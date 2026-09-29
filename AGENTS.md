@@ -26,7 +26,7 @@ Use npm (`package-lock.json` present). Don't edit `next-env.d.ts` (generated, gi
 - `src/app/layout.tsx` — root layout (Geist fonts, `h-full`/`min-h-full flex flex-col` shell)
 - `src/app/page.tsx` — landing site; `/signin` + `/signup` functional auth (password + TOTP step)
 - Routes: `/platform` `/institutions` `/pricing` `/safety` `/about` `/security` (all dynamic — root layout reads session; share `page-hero.tsx`)
-- App: `/dashboard` (role router) → `/dashboard/{master,school,staff,student,parent,settings}`; `/admin` console; `/api/auth/[...all]` + `/api/admin/*`
+- App: `/dashboard` (role router) → `/dashboard/{master,school,teaching,student,parent,settings}`; `/api/auth/[...all]` + session-scoped auth routes (no `/admin` surface by owner decision)
 - `src/components/` — shared `site-navbar.tsx` (Sign in → `/signin`), `site-footer.tsx`
 - `public/` — static assets (`next.svg`, `vercel.svg` referenced via `next/image`)
 - `src/lib/db.ts` — Prisma singleton (`db`); import client only from `@/generated/prisma/client` in server code

@@ -67,7 +67,7 @@ export function TwoFactorSetup({ enabled }: { enabled: boolean }) {
   if (backupCodes) {
     return (
       <div>
-        <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
+        <p className="text-sm font-semibold text-zinc-50">
           Save these backup codes — each works once:
         </p>
         <ul className="mt-3 grid grid-cols-2 gap-2 font-mono text-sm">
@@ -94,15 +94,15 @@ export function TwoFactorSetup({ enabled }: { enabled: boolean }) {
   if (pending?.totpURI) {
     return (
       <form onSubmit={confirm} className="space-y-4">
-        <p className="text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+        <p className="text-sm leading-6 text-zinc-400">
           Scan this URI with your authenticator app (or enter it manually),
           then type the 6-digit code:
         </p>
-        <code className="block rounded-xl bg-zinc-100 p-3 text-xs break-all dark:bg-zinc-900">
+        <code className="block rounded-xl bg-white/5 p-3 text-xs break-all ring-1 ring-white/10">
           {pending.totpURI}
         </code>
         {error ? (
-          <p className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700 dark:bg-red-950 dark:text-red-300">
+          <p className="rounded-xl bg-red-400/10 px-4 py-3 text-sm font-medium text-red-300 ring-1 ring-red-400/30">
             {error}
           </p>
         ) : null}
@@ -117,7 +117,7 @@ export function TwoFactorSetup({ enabled }: { enabled: boolean }) {
         <button
           type="submit"
           disabled={busy}
-          className="cursor-pointer rounded-full bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+          className="cursor-pointer rounded-full bg-violet-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-violet-400 disabled:opacity-50"
         >
           {busy ? "Verifying…" : "Verify & enable"}
         </button>
@@ -134,7 +134,7 @@ export function TwoFactorSetup({ enabled }: { enabled: boolean }) {
         </span>
       </p>
       {error ? (
-        <p className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700 dark:bg-red-950 dark:text-red-300">
+        <p className="rounded-xl bg-red-400/10 px-4 py-3 text-sm font-medium text-red-300 ring-1 ring-red-400/30">
           {error}
         </p>
       ) : null}
@@ -144,7 +144,7 @@ export function TwoFactorSetup({ enabled }: { enabled: boolean }) {
         onChange={(e) => setPassword(e.target.value)}
         placeholder="Confirm your password"
         autoComplete="current-password"
-        className="w-full max-w-sm rounded-xl border border-zinc-300 bg-transparent px-4 py-2.5 dark:border-zinc-700"
+        className="w-full max-w-sm rounded-xl border border-white/10 bg-transparent px-4 py-2.5 text-zinc-100 placeholder:text-zinc-500"
       />
       {on ? (
         <div>
@@ -163,7 +163,7 @@ export function TwoFactorSetup({ enabled }: { enabled: boolean }) {
             type="button"
             onClick={start}
             disabled={busy || !password}
-            className="cursor-pointer rounded-full bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+            className="cursor-pointer rounded-full bg-violet-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-violet-400 disabled:opacity-50"
           >
             {busy ? "…" : "Enable two-factor"}
           </button>

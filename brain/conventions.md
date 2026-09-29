@@ -10,6 +10,7 @@ Part of [[index|🧠 Brain]] · See also [[architecture]], [[tech-stack]]
 - Tailwind v4 CSS-first: theme via `@theme inline` in `src/app/globals.css`. No `tailwind.config.js`.
 - React Compiler is ON (`next.config.ts`) — no conditional hooks, no mutated props/state, no manual `useMemo` purely for memoization.
 - Dark mode = `prefers-color-scheme` + `dark:` variants on `--background` / `--foreground` vars.
+- Marketing site supports light/dark; **dashboard shell is dark-only by design** (IISCC-inspired: sidebar + topbar, violet accent, icon-chip stat cards in `components/dashboard.tsx`).
 - Import alias `@/*` → `./src/*`.
 - Never hand-edit generated files: `next-env.d.ts`, `.next/**`, `out/**`, `build/**`, `src/generated/**`.
 - Keep `prisma7.config.ts` filename as generated (CLI references it). Import the client only from `@/generated/prisma/client` (server code — never from client components); query via `db` in `src/lib/db.ts`.

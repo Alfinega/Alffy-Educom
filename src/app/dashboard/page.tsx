@@ -7,8 +7,8 @@ const HOME: Record<Role, string> = {
   system_admin: "/dashboard/master",
   system_operator: "/dashboard/master",
   institution_admin: "/dashboard/school",
-  hod: "/dashboard/staff",
-  staff: "/dashboard/staff",
+  hod: "/dashboard/teaching",
+  teacher: "/dashboard/teaching",
   student: "/dashboard/student",
   parent: "/dashboard/parent",
 };

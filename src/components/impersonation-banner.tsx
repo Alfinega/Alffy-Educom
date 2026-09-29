@@ -8,8 +8,8 @@ export function ImpersonationBanner({ subjectName }: { subjectName: string }) {
   const [busy, setBusy] = useState(false);
   async function stop() {
     setBusy(true);
-    await fetch("/api/admin/stop-impersonate", { method: "POST" });
-    router.push("/admin");
+    await fetch("/api/auth/stop-impersonate", { method: "POST" });
+    router.push("/dashboard");
     router.refresh();
   }
   return (

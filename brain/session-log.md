@@ -6,6 +6,31 @@ tags: [brain, log]
 
 Part of [[index|🧠 Brain]] — append one entry per task (newest on top).
 
+## 2026-10-01 — Dashboards restyled (IISCC-inspired, dark shell)
+
+- New shell: icon sidebar + topbar (avatar initials, institution, violet sign-out), dark-only `#0c0913`. New primitives: Hero, icon-chip StatCards, ring panels. All 5 role pages + settings restyled; data logic untouched.
+- tsc/lint/build/test green. Updated [[conventions]].
+
+## 2026-10-01 — `/admin` surface removed (owner security call)
+
+- Deleted `src/app/admin/*` + `src/app/api/admin/*` (console, ban/role/create/impersonate-start). Stop-impersonation relocated to session-scoped `/api/auth/stop-impersonate` (audited); banner/nav/master-page refs updated.
+- Guards + audit + RBAC lib retained; user-management powers suspended until hardened re-exposure. tsc/lint/build/test green. Updated [[architecture]]; synced `AGENTS.md`.
+
+## 2026-10-01 — Roles package implemented (E2E 12/12 + 9/9)
+
+- Teacher rename (`staff` → `teacher`; route `/dashboard/teaching`), operator functions field + validation + console checkboxes, parent impersonation ≥ institution_admin, Master 4h cap + login-alert audit. Migration `role-refinement` applied.
+- Static green (tsc/lint/build/test 9/9); both E2E suites green on prod + live Neon. Updated [[spec-roles]], [[architecture]]; synced `AGENTS.md`.
+
+## 2026-10-01 — SSL warning silenced properly
+
+- `pg` warned `sslmode=require` will weaken in v9. Fix: `sslmode=verify-full` in `.env` + `.env.example` (same behavior as before, explicit; stronger). Verified: warning gone, live query OK.
+
+## 2026-10-01 — User provisioning added (E2E 9/9)
+
+- `POST /api/admin/create-user` + console form (role options limited below actor rank); forced password rotation (`requiresPasswordChange` enforced in `requireSession` + `/change-password` + clear-flag route, audited).
+- Finding: plugin rejects unregistered role strings — all 8 roles now declared in `access.ts` (non-admins zero-permission).
+- Provisioning E2E (`scripts/e2e-provision.mts`, self-cleaning) 9/9 on prod + live Neon. Updated [[architecture]].
+
 ## 2026-10-01 — Dashboards built, auth E2E 12/12 green
 
 - 5 role dashboards (master w/ real platform stats; school/staff/student/parent thin + honest ComingSoon), settings with working TOTP enroll/verify/disable + backup codes, session-aware navbar, signin → `/dashboard`.

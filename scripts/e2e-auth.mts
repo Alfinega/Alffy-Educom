@@ -4,7 +4,7 @@ import "dotenv/config";
 import { db } from "../src/lib/db";
 
 const BASE = "http://localhost:3000";
-let jar = new Map<string, string>();
+const jar = new Map<string, string>();
 const results: [string, boolean][] = [];
 const cookie = () => [...jar.entries()].map(([k, v]) => `${k}=${v}`).join("; ");
 

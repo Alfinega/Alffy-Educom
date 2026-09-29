@@ -32,6 +32,9 @@ model User {
   phone                  String?
   isActive               Boolean?    @default(true)
   requiresPasswordChange Boolean?    @default(false)
+  // Function attributes for system_operator (db-admin, data-entrant,
+  // security, support). Meaningless on other roles — enforced in code.
+  operatorFunctions      String[]    @default([])
   sessions               Session[]
   accounts               Account[]
   twofactors             TwoFactor[]

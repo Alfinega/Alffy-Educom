@@ -66,11 +66,14 @@ src/lib/permissions.ts   → ROLES, rank(), canImpersonate() (full chain rule) +
 src/lib/session.ts       → getSession() / requireSession(roles[]) for layout guards
 src/lib/mail.ts          → SMTP-direct w/ console fallback; src/lib/audit.ts → append-only AuditLog writer
 src/app/api/auth/[...all] → Better Auth handler
-src/app/api/admin/{impersonate,stop-impersonate,ban,role} → guarded wrappers (downward checks, reason rule, audit, session revoke on ban)
+src/app/api/auth/stop-impersonate → ends caller's impersonation (audited; session-scoped, no admin path)
+src/app/api/auth/clear-password-flag → clears must-change flag after rotation (audited)
+src/app/change-password/page.tsx + /api/auth/clear-password-flag → forced rotation enforcement via requireSession redirect
 src/app/{signin,signup}  → functional (password + TOTP step + verified flow)
-src/app/admin/{layout,page,console} → role-gated console (users, ban, role, impersonate w/ reason, audit tail)
 scripts/seed.mts          → `npm run db:seed` first System Master (env-driven; dotenv preload)
 ```
+
+> `/admin` UI + `/api/admin/*` (console, ban/role/create/impersonate-start) **removed 2026-10-01** (owner: predictable privileged path = risk). Capabilities suspended; enforcement code (permissions, access, audit) retained for hardened re-exposure. Admin E2E coverage suspended with the routes.
 
 ## Dashboards (built 2026-10-01)
 
@@ -91,6 +94,9 @@ src/lib/dashboard-stats.ts   → DB aggregations (kept out of components: React 
 - Passkeys: **no plugin in better-auth 1.7** — FIDO2-for-privileged deferred; TOTP mandatory interim (enforced at admin console review, not yet in code).
 - Root layout reads session (impersonation banner) → all routes dynamic (`ƒ`), no longer static.
 - `pg` must stay runtime-required: `serverExternalPackages: ["pg", "@prisma/adapter-pg"]` in `next.config.ts`.
+- Master cap: session `create.after` hook caps System Master sessions at 4h + writes privileged `auth.signin` audit.
+- E2E `scripts/e2e-auth.mts` 12/12 green (signup, signin, role, impersonation lifecycle, audit, ban). Must run prod server on `:3000` (matches `BETTER_AUTH_URL` origin); script sends `Origin` like a browser. Test users cleaned up after run.
+- Provisioning E2E `scripts/e2e-provision.mts` 9/9 green (weak-pw reject, create, flags, rotation, new-password signin).
 - Neon free-tier flakiness observed 2026-10-01 (transient ETIMEDOUT bursts); pool tuned (max 5, 60s connect timeout).
 
 ## Key configs (wiring)

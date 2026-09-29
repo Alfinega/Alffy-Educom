@@ -9,6 +9,7 @@ import {
 import { accessControl, pluginRoles } from "@/lib/access";
 import { db } from "@/lib/db";
 import { otpEmail, sendMail } from "@/lib/mail";
+import { writeAudit } from "@/lib/audit";
 
 export const auth = betterAuth({
   appName: "Alffy Educom",
@@ -74,6 +75,29 @@ export const auth = betterAuth({
           ) {
             throw new Error("Account is banned.");
           }
+        },
+        // System Master sessions are capped at 4 hours (break-glass mirror)
+        // and every Master login is audit-logged as a privileged event.
+        after: async (session) => {
+          const user = await db.user.findUnique({
+            where: { id: session.userId },
+            select: { role: true, email: true },
+          });
+          if (user?.role !== "system_master") return;
+          const cap = new Date(Date.now() + 4 * 3600000);
+          if (session.expiresAt > cap) {
+            await db.session.update({
+              where: { id: session.id },
+              data: { expiresAt: cap },
+            });
+          }
+          await writeAudit({
+            actorId: session.userId,
+            action: "auth.signin",
+            targetType: "user",
+            targetId: session.userId,
+            metadata: { privileged: true, email: user.email },
+          });
         },
       },
     },

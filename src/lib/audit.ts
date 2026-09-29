@@ -7,9 +7,11 @@ export type AuditAction =
   | "auth.signout"
   | "auth.impersonate.start"
   | "auth.impersonate.end"
+  | "auth.password-change"
   | "admin.ban"
   | "admin.unban"
-  | "admin.set-role";
+  | "admin.set-role"
+  | "admin.create-user";
 
 // Append-only by convention: this module exposes insert + read only.
 // No update/delete path exists anywhere in the codebase.

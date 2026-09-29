@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/session";
 import { getSchoolStats } from "@/lib/dashboard-stats";
-import { ComingSoon, Panel, StatCard, TwoFactorNudge } from "@/components/dashboard";
+import { ComingSoon, Hero, Panel, StatCard, TwoFactorNudge } from "@/components/dashboard";
 
 export const dynamic = "force-dynamic";
 
@@ -17,59 +17,67 @@ export default async function SchoolDashboard() {
     ? await db.institution.findUnique({ where: { id: institutionId } })
     : null;
   const stats = institutionId ? await getSchoolStats(institutionId) : null;
-  const { total, byRole, sessions, newest } = stats ?? {
-    total: 0,
-    byRole: [],
-    sessions: 0,
-    newest: [],
-  };
+  const staffCount =
+    stats?.byRole
+      .filter((r) =>
+        ["hod", "teacher", "institution_admin"].includes(r.role ?? "")
+      )
+      .reduce((n, r) => n + r._count, 0) ?? 0;
 
   return (
     <>
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-          {institution ? institution.name : "School overview"}
-        </h1>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          {institution
-            ? `Admissions, people and daily operations`
-            : "Your account is not attached to an institution yet — ask your administrator."}
-        </p>
-      </div>
+      <Hero
+        eyebrow={institution ? institution.name : "School overview"}
+        title={`Welcome back, ${session.user.name.split(" ")[0]}`}
+        body={
+          institution
+            ? "Track enrolment momentum, monitor people and daily operations, and steer your school toward stronger outcomes."
+            : "Your account is not attached to an institution yet — ask your administrator."
+        }
+        badge={institution ? `${stats?.total ?? 0} people on roll` : undefined}
+      />
       {!session.user.twoFactorEnabled ? <TwoFactorNudge /> : null}
-      {institution ? (
+      {institution && stats ? (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label="People" value={String(total)} />
-            <StatCard label="Active sessions" value={String(sessions)} />
+            <StatCard
+              label="People"
+              value={String(stats.total)}
+              sub="total on roll"
+              icon="users"
+            />
             <StatCard
               label="Staff"
-              value={String(
-                byRole
-                  .filter((r) =>
-                    ["hod", "staff", "institution_admin"].includes(r.role ?? "")
-                  )
-                  .reduce((n, r) => n + r._count, 0)
-              )}
+              value={String(staffCount)}
+              sub="teaching + admin"
+              icon="grad"
             />
             <StatCard
               label="Students"
               value={String(
-                byRole.find((r) => r.role === "student")?._count ?? 0
+                stats.byRole.find((r) => r.role === "student")?._count ?? 0
               )}
+              sub="enrolled learners"
+              icon="book"
+            />
+            <StatCard
+              label="Active sessions"
+              value={String(stats.sessions)}
+              sub="online now"
+              icon="bolt"
             />
           </div>
           <Panel title="Newest members">
-            <ul className="space-y-2">
-              {newest.map((u) => (
-                <li key={u.email} className="text-sm text-zinc-700 dark:text-zinc-300">
-                  <span className="font-medium">{u.name}</span>{" "}
+            <ul className="space-y-2.5">
+              {stats.newest.map((u) => (
+                <li key={u.email} className="text-sm">
+                  <span className="font-medium text-zinc-100">{u.name}</span>{" "}
                   <span className="text-zinc-500">
                     {(u.role ?? "student").replaceAll("_", " ")}
                   </span>
                 </li>
               ))}
-              {newest.length === 0 ? (
+              {stats.newest.length === 0 ? (
                 <li className="text-sm text-zinc-500">No members yet.</li>
               ) : null}
             </ul>

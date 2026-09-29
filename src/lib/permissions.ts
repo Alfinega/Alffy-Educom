@@ -1,12 +1,13 @@
-// Canonical 8-role hierarchy (spec §3). Higher rank = more authority.
-// Parent is relational, not hierarchical — rank 0 keeps it out of the chain.
+// Canonical 8-role hierarchy (spec §3, as refined: teaching role is named
+// Teacher — "Staff" is reserved for non-teaching function roles).
+// Higher rank = more authority. Parent is relational, not hierarchical.
 export const ROLES = [
   "system_master",
   "system_admin",
   "system_operator",
   "institution_admin",
   "hod",
-  "staff",
+  "teacher",
   "student",
   "parent",
 ] as const;
@@ -19,7 +20,7 @@ const RANK: Record<Role, number> = {
   system_operator: 5,
   institution_admin: 4,
   hod: 3,
-  staff: 2,
+  teacher: 2,
   student: 1,
   parent: 0,
 };
@@ -35,9 +36,33 @@ export function isValidRole(role: string): role is Role {
 // Platform-wide admin roles (Better Auth admin plugin `adminRoles`).
 export const PLATFORM_ADMIN_ROLES: Role[] = ["system_master", "system_admin"];
 
+// Function attributes for system_operator (Operator is a category, not a
+// single role — functions scope what an operator may touch).
+export const OPERATOR_FUNCTIONS = [
+  "db-admin",
+  "data-entrant",
+  "security",
+  "support",
+] as const;
+
+export type OperatorFunction = (typeof OPERATOR_FUNCTIONS)[number];
+
+export function isValidOperatorFunction(fn: string): fn is OperatorFunction {
+  return (OPERATOR_FUNCTIONS as readonly string[]).includes(fn);
+}
+
+export function hasFunction(
+  user: { role: Role; operatorFunctions?: string[] | null },
+  fn: OperatorFunction
+): boolean {
+  return user.role === "system_operator" && (user.operatorFunctions ?? []).includes(fn);
+}
+
 // Impersonation policy (security-impersonation.md, owner-locked):
 // strictly downward by rank, same institution (master is platform-wide and
 // exempt), never targeting system_master (except by system_master).
+// Parent accounts hold payment instruments: only institution_admin and
+// above may impersonate them.
 export function canImpersonate(
   actor: { role: Role; institutionId: string | null },
   target: { role: Role; institutionId: string | null }
@@ -48,6 +73,14 @@ export function canImpersonate(
     return { ok: false, reason: "System Master cannot be impersonated" };
   if (RANK[actor.role] <= RANK[target.role] && actor.role !== "system_master")
     return { ok: false, reason: "Impersonation is strictly downward" };
+  if (
+    target.role === "parent" &&
+    RANK[actor.role] < RANK["institution_admin"]
+  )
+    return {
+      ok: false,
+      reason: "Parent accounts may only be impersonated from Institution Admin up",
+    };
   if (
     actor.role !== "system_master" &&
     actor.institutionId !== target.institutionId

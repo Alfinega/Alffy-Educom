@@ -1,5 +1,5 @@
 import { requireSession } from "@/lib/session";
-import { ComingSoon } from "@/components/dashboard";
+import { ComingSoon, Hero } from "@/components/dashboard";
 
 export const dynamic = "force-dynamic";
 
@@ -7,14 +7,12 @@ export default async function StudentDashboard() {
   const session = await requireSession(["student"]);
   return (
     <>
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-          Welcome, {session.user.name.split(" ")[0]}
-        </h1>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Your learning, all in one place.
-        </p>
-      </div>
+      <Hero
+        eyebrow="Learning"
+        title={`Welcome back, ${session.user.name.split(" ")[0]}`}
+        body="Your courses, assignments and results — all in one place."
+        badge="Learner account"
+      />
       <div className="grid gap-4 md:grid-cols-2">
         <ComingSoon
           title="My courses"

@@ -1,5 +1,5 @@
 import { requireSession } from "@/lib/session";
-import { ComingSoon } from "@/components/dashboard";
+import { ComingSoon, Hero } from "@/components/dashboard";
 
 export const dynamic = "force-dynamic";
 
@@ -7,14 +7,12 @@ export default async function ParentDashboard() {
   const session = await requireSession(["parent"]);
   return (
     <>
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-          Welcome, {session.user.name.split(" ")[0]}
-        </h1>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Your children&apos;s schooling, fees and consents.
-        </p>
-      </div>
+      <Hero
+        eyebrow="Family"
+        title={`Welcome back, ${session.user.name.split(" ")[0]}`}
+        body="Your children's schooling, fees and consents — at a glance."
+        badge="Guardian account"
+      />
       <div className="grid gap-4 md:grid-cols-2">
         <ComingSoon
           title="My children"

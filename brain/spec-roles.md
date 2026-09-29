@@ -44,6 +44,13 @@ Institution isolation · campus · department · class enrolment (teachers see o
 | Kill Switch | ✓ | L1–3 | ✗ | L4 | ✗ | ✗ | ✗ | ✗ |
 | Marketplace Sell | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | Peer only | ✗ |
 
+## Role refinements (owner-approved 2026-10-01, amend spec)
+
+- Teaching role is `teacher` (spec: Staff). Operator is function-scoped (`operatorFunctions`: db-admin, data-entrant, security, support).
+- Parent impersonation restricted to institution_admin+.
+- System Master sessions capped at 4h + login-alert audit (`auth.signin` privileged).
+- Planned, not yet built: Auditor (read-only), Support lane, API principal, named Finance Officer; custom role editor needs a Role table (string roles today).
+
 ## Roles management tooling (spec §4.7)
 
 Visual role editor, system vs custom roles, per-role Select-All, granular matrix across 7 categories: General & System · Student Information · Academics · HR & Staff · Examinations · Finance · Facilities.

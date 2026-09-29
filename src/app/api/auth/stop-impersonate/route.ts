@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { requestMeta, writeAudit } from "@/lib/audit";
 
-// POST /api/admin/stop-impersonate — ends the impersonation session, then
-// audits against the restored (real) session.
+// POST /api/auth/stop-impersonate — ends the caller's impersonation session,
+// then audits against the restored (real) session. Session-scoped: it can
+// only ever end your own impersonation, so no admin path is involved.
 export async function POST(req: Request) {
   const session = await auth.api.getSession({ headers: req.headers });
   if (!session?.user) {
@@ -24,7 +25,6 @@ export async function POST(req: Request) {
   );
   const outHeaders = new Headers();
   for (const c of upstream.headers.getSetCookie()) outHeaders.append("set-cookie", c);
-  // Re-read session after stop: identifies the real actor for the audit row.
   const after = await auth.api.getSession({ headers: req.headers });
   const meta = requestMeta(req.headers);
   await writeAudit({

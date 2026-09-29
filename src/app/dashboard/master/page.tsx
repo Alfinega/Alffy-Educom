@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { requireSession } from "@/lib/session";
 import { getPlatformStats } from "@/lib/dashboard-stats";
-import { Panel, StatCard, TwoFactorNudge } from "@/components/dashboard";
+import { Hero, Panel, StatCard, TwoFactorNudge } from "@/components/dashboard";
 
 export const dynamic = "force-dynamic";
 
@@ -13,51 +12,63 @@ export default async function MasterDashboard() {
   ]);
   const { userCount, byRole, institutions, sessions, audit24h, banned, newest, recentAudit } =
     await getPlatformStats();
-  const showNudge = !session.user.twoFactorEnabled;
 
   return (
     <>
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-          Platform overview
-        </h1>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Alfinega operations · all institutions
-        </p>
-      </div>
-      {showNudge ? <TwoFactorNudge /> : null}
+      <Hero
+        eyebrow="Alfinega operations"
+        title={`Welcome back, ${session.user.name.split(" ")[0]}`}
+        body="Track every institution, monitor account momentum, and steer the platform toward stronger global outcomes."
+        badge={`${userCount} total users · ${banned} banned`}
+      />
+      {!session.user.twoFactorEnabled ? <TwoFactorNudge /> : null}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Users" value={String(userCount)} hint={`${banned} banned`} />
-        <StatCard label="Institutions" value={String(institutions)} />
-        <StatCard label="Active sessions" value={String(sessions)} />
-        <StatCard label="Audit events (24h)" value={String(audit24h)} />
+        <StatCard
+          label="Institutions"
+          value={String(institutions)}
+          sub="across all regions"
+          icon="building"
+        />
+        <StatCard
+          label="Active sessions"
+          value={String(sessions)}
+          sub="right now"
+          icon="bolt"
+        />
+        <StatCard
+          label="Audit events · 24h"
+          value={String(audit24h)}
+          sub="immutable trail"
+          icon="shield"
+        />
+        <StatCard
+          label="Banned accounts"
+          value={String(banned)}
+          sub="enforcement total"
+          icon="out"
+        />
       </div>
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Users by role">
-          <ul className="space-y-2">
+          <ul className="space-y-2.5">
             {byRole.map((r) => (
               <li
                 key={r.role ?? "unset"}
-                className="flex justify-between text-sm text-zinc-700 dark:text-zinc-300"
+                className="flex items-center justify-between text-sm"
               >
-                <span>{(r.role ?? "unset").replaceAll("_", " ")}</span>
-                <span className="font-semibold">{r._count}</span>
+                <span className="text-zinc-400">
+                  {(r.role ?? "unset").replaceAll("_", " ")}
+                </span>
+                <span className="font-bold text-zinc-50">{r._count}</span>
               </li>
             ))}
           </ul>
         </Panel>
-        <Panel
-          title="Newest users"
-          action={
-            <Link href="/admin" className="text-sm font-medium text-indigo-600 dark:text-indigo-400">
-              Open console →
-            </Link>
-          }
-        >
-          <ul className="space-y-2">
+        <Panel title="Newest users">
+          <ul className="space-y-2.5">
             {newest.map((u) => (
-              <li key={u.email} className="text-sm text-zinc-700 dark:text-zinc-300">
-                <span className="font-medium">{u.name}</span>{" "}
+              <li key={u.email} className="text-sm">
+                <span className="font-medium text-zinc-100">{u.name}</span>{" "}
                 <span className="text-zinc-500">
                   {u.email} · {(u.role ?? "student").replaceAll("_", " ")}
                 </span>
@@ -74,10 +85,10 @@ export default async function MasterDashboard() {
           {recentAudit.map((a) => (
             <li
               key={a.id}
-              className="flex flex-wrap gap-x-3 font-mono text-xs text-zinc-700 dark:text-zinc-300"
+              className="flex flex-wrap gap-x-3 font-mono text-xs text-zinc-400"
             >
               <span>{a.createdAt.toLocaleString()}</span>
-              <span className="font-semibold">{a.action}</span>
+              <span className="font-semibold text-zinc-200">{a.action}</span>
               <span>actor={a.actorId?.slice(0, 8) ?? "—"}</span>
             </li>
           ))}
