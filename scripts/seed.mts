@@ -1,6 +1,7 @@
 // First-admin bootstrap: creates the System Master account.
 // Usage: SEED_ADMIN_EMAIL=a@b.c SEED_ADMIN_NAME="..." SEED_ADMIN_PASSWORD="..." npm run db:seed
 // Email verification is marked done (the owner provisions this account).
+import "dotenv/config";
 import { auth } from "../src/lib/auth";
 import { db } from "../src/lib/db";
 

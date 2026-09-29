@@ -9,7 +9,7 @@ Part of [[index|🧠 Brain]] · See also [[project-overview]], [[architecture]]
 Owner-confirmed build order:
 
 1. **Landing site** — public marketing pages for Alffy Educom — [x] built + expanded 2026-10-01: `/`, `/platform`, `/institutions`, `/pricing`, `/safety`, `/about`, `/signin` placeholder (all static, `build` clean)
-2. **Auth & roles** — login + roles — [~] built 2026-10-01 (Better Auth: password+OTP+TOTP, RBAC, ban, impersonation, audit, admin console, seed). Binding constraints: Better Auth, FIDO2-for-privileged (deferred — no plugin in v1.7, TOTP interim), SMS-scope, step-up ops, impersonation model. E2E pending (Neon flakiness during test window).
+2. **Auth & roles** — login + roles — [x] built + E2E-green 2026-10-01 (Better Auth: password+OTP+TOTP, RBAC, ban, impersonation, audit, admin console, seed, 5 dashboards + settings/TOTP enrollment).
 3. **Enrolment flow** — student sign-up + course enrolment
 4. **Course catalog** — browse and manage courses/programs
 

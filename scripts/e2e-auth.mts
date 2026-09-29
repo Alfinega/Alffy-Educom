@@ -3,9 +3,10 @@
 import "dotenv/config";
 import { db } from "../src/lib/db";
 
-const BASE = "http://localhost:3100";
-let cookie = "";
+const BASE = "http://localhost:3000";
+let jar = new Map<string, string>();
 const results: [string, boolean][] = [];
+const cookie = () => [...jar.entries()].map(([k, v]) => `${k}=${v}`).join("; ");
 
 function check(name: string, cond: boolean) {
   results.push([name, cond]);
@@ -17,16 +18,24 @@ async function api(
   body?: unknown,
   method = "POST"
 ): Promise<{ status: number; data: unknown }> {
-  const headers: Record<string, string> = { "content-type": "application/json" };
-  if (cookie) headers.cookie = cookie;
+  const headers: Record<string, string> = {
+    "content-type": "application/json",
+    Origin: BASE, // real browsers always send Origin on POST
+  };
+  const c = cookie();
+  if (c) headers.cookie = c;
   const res = await fetch(`${BASE}${path}`, {
     method,
     headers,
     body: body ? JSON.stringify(body) : undefined,
   });
-  const setCookies = res.headers.getSetCookie();
-  if (setCookies.length) {
-    cookie = setCookies.map((c) => c.split(";")[0]).join("; ");
+  for (const sc of res.headers.getSetCookie()) {
+    const [pair] = sc.split(";");
+    const i = pair.indexOf("=");
+    const k = pair.slice(0, i).trim();
+    const v = pair.slice(i + 1).trim();
+    if (!v) jar.delete(k);
+    else jar.set(k, v);
   }
   let data: unknown = null;
   try {
@@ -58,7 +67,7 @@ await db.user.update({
 });
 
 // sign in as admin
-cookie = "";
+jar.clear();
 const s = await api("/api/auth/sign-in/email", {
   email: "e2e-admin@x.test",
   password: "correct-horse-12",
@@ -106,7 +115,7 @@ const stop = await api("/api/admin/stop-impersonate");
 check(`stop impersonating (${stop.status})`, stop.status === 200);
 
 // upward impersonation blocked: user cannot impersonate master
-cookie = "";
+jar.clear();
 await api("/api/auth/sign-in/email", {
   email: "e2e-user@x.test",
   password: "correct-horse-12",
@@ -122,14 +131,14 @@ const up = await api("/api/admin/impersonate", {
 check(`upward impersonation blocked (${up.status})`, up.status === 403);
 
 // ban user -> signin fails
-cookie = "";
+jar.clear();
 await api("/api/auth/sign-in/email", {
   email: "e2e-admin@x.test",
   password: "correct-horse-12",
 });
 const ban = await api("/api/admin/ban", { userId: target!.id });
 check(`ban (${ban.status})`, ban.status === 200);
-cookie = "";
+jar.clear();
 const bannedSignin = await api("/api/auth/sign-in/email", {
   email: "e2e-user@x.test",
   password: "correct-horse-12",

@@ -69,8 +69,24 @@ src/app/api/auth/[...all] → Better Auth handler
 src/app/api/admin/{impersonate,stop-impersonate,ban,role} → guarded wrappers (downward checks, reason rule, audit, session revoke on ban)
 src/app/{signin,signup}  → functional (password + TOTP step + verified flow)
 src/app/admin/{layout,page,console} → role-gated console (users, ban, role, impersonate w/ reason, audit tail)
-scripts/seed.ts          → `npm run db:seed` first System Master (env-driven)
+scripts/seed.mts          → `npm run db:seed` first System Master (env-driven; dotenv preload)
 ```
+
+## Dashboards (built 2026-10-01)
+
+```text
+src/app/dashboard/layout.tsx → signed-in shell (role-aware nav, sign-out)
+src/app/dashboard/page.tsx   → role → home redirect map
+src/app/dashboard/master/page.tsx → platform stats (users/roles, institutions, sessions, 24h audit, newest, audit tail)
+src/app/dashboard/school/page.tsx → institution stats + enrolment/fees ComingSoon placeholders
+src/app/dashboard/{staff,student,parent}/page.tsx → thin role homes + honest ComingSoon cards
+src/app/dashboard/settings/{page,two-factor-setup}.tsx → profile + real TOTP enroll/verify/disable + backup codes
+src/components/dashboard.tsx → StatCard, Panel, ComingSoon, TwoFactorNudge
+src/components/sign-out-button.tsx + session-aware SiteNavbar (Dashboard vs Sign in)
+src/lib/dashboard-stats.ts   → DB aggregations (kept out of components: React Compiler purity rule)
+```
+
+- E2E `scripts/e2e-auth.mts` 12/12 green (signup, signin, role, impersonation lifecycle, audit, ban). Must run prod server on `:3000` (matches `BETTER_AUTH_URL` origin); script sends `Origin` like a browser. Test users cleaned up after run.
 
 - Passkeys: **no plugin in better-auth 1.7** — FIDO2-for-privileged deferred; TOTP mandatory interim (enforced at admin console review, not yet in code).
 - Root layout reads session (impersonation banner) → all routes dynamic (`ƒ`), no longer static.

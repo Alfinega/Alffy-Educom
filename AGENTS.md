@@ -14,16 +14,19 @@ Stock `create-next-app` repo — Next.js 16.3.8, React 19, Tailwind CSS v4, Type
 - Build: `npm run build` / Serve prod: `npm run start`
 - Lint: `npm run lint` (flat `eslint.config.mjs`, `eslint-config-next` core-web-vitals + typescript)
 - Typecheck: `npx tsc --noEmit` (no `typecheck` script defined)
-- DB: `npx prisma validate` · `npx prisma generate` (after schema edits) · `npx prisma migrate dev` (needs live Neon URL — `.env` still placeholder)
-- CI runs on push/PR (`.github/workflows/ci.yml`): tsc → lint → build → `npm audit --audit-level=high` + SBOM artifact. No test runner.
+- DB: `npx prisma validate` · `npx prisma generate` (after schema edits) · `npx prisma migrate dev` (live Neon; uses `DIRECT_URL`)
+- CI runs on push/PR (`.github/workflows/ci.yml`): tsc → lint → build → `npm audit --audit-level=high` + SBOM artifact.
+- Tests: `npm test` (vitest, `src/**/*.test.ts`). E2E: `npx tsx scripts/e2e-auth.mts` against prod server on `:3000` (origin must match `BETTER_AUTH_URL`).
+- Seed first admin: `SEED_ADMIN_EMAIL=… SEED_ADMIN_PASSWORD=… npm run db:seed`.
 
 Use npm (`package-lock.json` present). Don't edit `next-env.d.ts` (generated, gitignored).
 
 ## Structure
 
 - `src/app/layout.tsx` — root layout (Geist fonts, `h-full`/`min-h-full flex flex-col` shell)
-- `src/app/page.tsx` — landing site; `src/app/signin/page.tsx` — sign-in placeholder (real auth in auth phase)
-- Routes: `/platform` `/institutions` `/pricing` `/safety` `/about` (all static, share `page-hero.tsx`)
+- `src/app/page.tsx` — landing site; `/signin` + `/signup` functional auth (password + TOTP step)
+- Routes: `/platform` `/institutions` `/pricing` `/safety` `/about` `/security` (all dynamic — root layout reads session; share `page-hero.tsx`)
+- App: `/dashboard` (role router) → `/dashboard/{master,school,staff,student,parent,settings}`; `/admin` console; `/api/auth/[...all]` + `/api/admin/*`
 - `src/components/` — shared `site-navbar.tsx` (Sign in → `/signin`), `site-footer.tsx`
 - `public/` — static assets (`next.svg`, `vercel.svg` referenced via `next/image`)
 - `src/lib/db.ts` — Prisma singleton (`db`); import client only from `@/generated/prisma/client` in server code

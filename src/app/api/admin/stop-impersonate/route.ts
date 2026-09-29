@@ -9,11 +9,17 @@ export async function POST(req: Request) {
   if (!session?.user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const origin = new URL(req.url).origin;
   const upstream = await fetch(
     new URL("/api/auth/admin/stop-impersonating", req.url),
     {
       method: "POST",
-      headers: { cookie: req.headers.get("cookie") ?? "" },
+      headers: {
+        cookie: req.headers.get("cookie") ?? "",
+        "content-type": "application/json",
+        origin,
+      },
+      body: "{}",
     }
   );
   const outHeaders = new Headers();

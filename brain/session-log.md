@@ -6,6 +6,17 @@ tags: [brain, log]
 
 Part of [[index|🧠 Brain]] — append one entry per task (newest on top).
 
+## 2026-10-01 — Dashboards built, auth E2E 12/12 green
+
+- 5 role dashboards (master w/ real platform stats; school/staff/student/parent thin + honest ComingSoon), settings with working TOTP enroll/verify/disable + backup codes, session-aware navbar, signin → `/dashboard`.
+- E2E green on prod build + live Neon. Harness lessons: send `Origin` like a browser; run on `:3000` (trusted origin = `BETTER_AUTH_URL`); implement cookie-jar delete semantics. App fixes from E2E: admin wrappers now forward `origin`/`referer` + content-type.
+- Neon flakiness earlier was transient (TCP opens, protocol stalls, then recovers). Static green: tsc + lint + build + `npm test` (6/6).
+- Updated [[architecture]], [[roadmap]]; synced `AGENTS.md`.
+
+## 2026-10-01 — System Master seeded
+
+- `educom@alfinega.com` → `system_master`, verified, active (via `npm run db:seed`). Seed fixed: `.mts` + dotenv preload. Test users purged.
+
 ## 2026-10-01 — Auth & roles built (E2E pending)
 
 - Better Auth 1.7.7: email/password (12+, verified, HIBP-screened), email OTP, TOTP, admin plugin (ban/impersonate), rate limits mirroring §6.2 triggers, ban hook on session create. Schema via `better-auth generate` + Institution/AuditLog; migration `auth-foundation` applied live.

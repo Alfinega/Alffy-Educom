@@ -29,7 +29,7 @@ export default function SignIn() {
         setNeedTotp(true);
         return;
       }
-      router.push("/");
+      router.push("/dashboard");
       router.refresh();
     } finally {
       setBusy(false);
@@ -46,7 +46,7 @@ export default function SignIn() {
         setError(res.error.message ?? "Invalid code.");
         return;
       }
-      router.push("/");
+      router.push("/dashboard");
       router.refresh();
     } finally {
       setBusy(false);

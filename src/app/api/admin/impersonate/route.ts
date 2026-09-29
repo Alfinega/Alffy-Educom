@@ -58,6 +58,7 @@ export async function POST(req: Request) {
     ...meta,
     metadata: { reason: reason.trim(), targetEmail: target.email },
   });
+  const origin = new URL(req.url).origin;
   const upstream = await fetch(
     new URL("/api/auth/admin/impersonate-user", req.url),
     {
@@ -65,6 +66,9 @@ export async function POST(req: Request) {
       headers: {
         cookie: req.headers.get("cookie") ?? "",
         "content-type": "application/json",
+        // Server-to-server forward: behave like the browser that called us.
+        origin,
+        referer: `${origin}/admin`,
       },
       body: JSON.stringify({ userId }),
     }
