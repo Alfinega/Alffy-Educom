@@ -13,11 +13,22 @@ tags: [moc, brain, index]
 - [[tech-stack]] — exact versions + config files
 - [[commands]] — dev / build / lint / typecheck commands
 - [[conventions]] — quirks, constraints, gotchas
+- [[roadmap]] — build order + phase details (owner-confirmed)
+- [[spec-vision]] — spec §1: vision, 3B+ scale, scope, ownership
+- [[spec-roles]] — spec §3: 8-level hierarchy, RBAC/ABAC, permission matrix
+- [[spec-features]] — spec §4: 35+ modules in 10 categories
+- [[spec-security]] — spec §5–6 + §12.3: auth/MFA, kill switches, failsafe, child safety
+- [[spec-marketplace]] — spec §7 + §12.2: money movement, wallet invariant, compliance gates
+- [[spec-scale-data]] — spec §8–9 + §11: scale design, entities, quality gates
+- [[spec-roadmap]] — spec §10 + §12: 6 phases, policies, platform decisions
+- [[security-impersonation]] — owner-added impersonation design (NOT in spec)
+- [[security-standards]] — global standards gap analysis + beyond-compliance upgrades
+- [[spec-techstack]] — owner-selected stack (locked vs deferred)
 - [[session-log]] — running decisions + change history
 
 ## Quick orientation
 
-Stock `create-next-app` (Next 16.3.8 + React 19 + Tailwind v4) + `babylonjs ^9.28.0` for 3D. Single route `/` at `src/app/page.tsx`, root layout `src/app/layout.tsx`. No backend, no DB, no tests, no CI.
+Alffy Educom (by Alffy Alfinega) — online international education management system. Landing site shipped (`/`, `/signin` placeholder); Prisma 7.10 on live Neon PG 17.11, schema still model-less. No tests, no CI. Scope in `brain/spec-*.md`; stack in [[spec-techstack]]; order in [[roadmap]].
 
 ## Protocol
 

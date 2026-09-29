@@ -6,6 +6,74 @@ tags: [brain, log]
 
 Part of [[index|🧠 Brain]] — append one entry per task (newest on top).
 
+## 2026-10-01 — Auth & roles built (E2E pending)
+
+- Better Auth 1.7.7: email/password (12+, verified, HIBP-screened), email OTP, TOTP, admin plugin (ban/impersonate), rate limits mirroring §6.2 triggers, ban hook on session create. Schema via `better-auth generate` + Institution/AuditLog; migration `auth-foundation` applied live.
+- RBAC lib + 6 vitest tests green; admin console (users/ban/role/impersonate+reason/audit); functional signin (TOTP step) + signup; seed script; impersonation banner in root layout.
+- Findings: no passkey plugin in v1.7 (FIDO2 deferred); `pg` needs `serverExternalPackages`; Neon free-tier had transient ETIMEDOUT bursts (TCP opens, protocol stalls) — E2E retrying in background (`scripts/e2e-auth.mts`).
+- Static green: tsc + lint + build + `npm test`. Updated [[tech-stack]], [[architecture]], [[roadmap]]; `AGENTS.md` sync pending E2E.
+
+## 2026-10-01 — Security upgrades implemented
+
+- Headers in `next.config.ts` (HSTS+preload, nosniff, DENY, strict referrer, locked permissions-policy) + `/.well-known` rewrite — all verified live via `next start` + curl.
+- CI (`verify` + SBOM jobs), Dependabot weekly, `/security` page, `/security.txt` route. Ratified spec corrections applied to [[spec-security]]; auth-phase bindings added to [[roadmap]].
+- `tsc` + `lint` + `build` clean. Updated [[architecture]], [[commands]]; synced `AGENTS.md`.
+- Provisional: `security@alffyeducom.com` + `alffyeducom.com` domain in security.txt — owner to confirm; no GitHub remote yet so CI hasn't run.
+
+## 2026-10-01 — Global standards gap analysis
+
+- Researched current versions (ASVS 5.0, NIST 800-63-4/CSF 2.0, ISO 27001:2022, PCI v4.0.1, DSA minors Jul-2025, SLSA v1.1). Wrote [[security-standards]]: per-standard table + binding upgrade proposals + 3 spec corrections (password complexity, SMS scope, privileged MFA). Pending owner ratification.
+
+## 2026-10-01 — Impersonation designed (owner requirement, absent from spec)
+
+- Verified zero spec hits; drafted [[security-impersonation]] on spec §5–6 rules. Owner locked: full downward chain · minors allowed audit-only · full-with-audit powers + blocklist · self-serve with reason, 30-min sessions. Binds auth-phase session model.
+
+## 2026-10-01 — Error handling added
+
+- `error.tsx` (retry + home), `not-found.tsx` (404 + shortcuts), `global-error.tsx` (self-contained root fallback). Error logging hook left as `console.error` for future Sentry/OTel.
+- `tsc` + `lint` + `build` clean. Updated [[architecture]].
+
+## 2026-10-01 — Site expanded to 7 pages
+
+- Added `/platform` (10 categories), `/institutions` (8 types + role portals), `/pricing` (5 tiers + FAQ), `/safety` (5 filter layers, auth, 10-row compliance table), `/about` (pillars + milestones); shared `PageHero`; navbar/footer switched to page links.
+- `tsc` + `lint` clean; `build` prerenders all 7 routes. Updated [[architecture]], [[roadmap]].
+
+## 2026-10-01 — Landing site built
+
+- Replaced boilerplate `/` with Alffy Educom marketing page (hero + stats, 6 feature pillars, 8 institution types, safety + global sections); new `SiteNavbar` (Sign in → `/signin`), `SiteFooter`, `/signin` honest placeholder (auth lands next phase); metadata updated.
+- `tsc` + `lint` clean; `next build` prerenders `/` + `/signin`. Updated [[architecture]], [[roadmap]], [[index]].
+
+## 2026-10-01 — Live Neon DB connected
+
+- Owner supplied Neon credentials → stored **only in local `.env`** (gitignored; placeholders in `.env.example`). Split: `DATABASE_URL` pooled (runtime) + `DIRECT_URL` unpooled (`prisma7.config.ts` datasource).
+- Verified both paths: `prisma db execute` OK (direct) · `pg` Pool `SELECT version()` → PostgreSQL 17.11 (pooled).
+- Schema still model-less; first `migrate dev` runs when initial models land. Updated [[architecture]], [[roadmap]].
+
+## 2026-10-01 — Prisma 7.10 scaffolded (no live DB)
+
+- Pinned stable `prisma` + `@prisma/client` 7.10.0 (`latest` was 8.0.0-rc.19 — rejected). Added `@prisma/adapter-pg` + `pg` + `@types/pg` + `dotenv` (dev). Approved `prisma`/`@prisma/engines` install scripts.
+- `prisma/schema.prisma` (generator → `src/generated/prisma`, postgresql, no models) · `prisma7.config.ts` (keep filename) · `src/lib/db.ts` singleton (dev HMR-safe, throws without `DATABASE_URL`) · `.env` placeholder + `.env.example` (fixed `.gitignore` to commit it).
+- Gotcha found by `tsc`: Prisma 7 mandates `new PrismaClient({ adapter })` — recorded in [[architecture]]/[[conventions]].
+- `validate` + `generate` pass; `tsc` + `lint` clean. Migrations blocked until real Neon URL lands.
+- Updated [[tech-stack]], [[architecture]], [[commands]], [[conventions]], [[roadmap]], [[index]]; synced `AGENTS.md`.
+
+## 2026-10-01 — Master spec V5.0 extracted (minus tech stack)
+
+- Received `EDUCOM_Master_Specification_V5-0-1.docx` (V5.0, CONFIDENTIAL — handling noted in [[spec-vision]]). Extracted §§1,3–13 into 7 notes: [[spec-vision]], [[spec-roles]], [[spec-features]], [[spec-security]], [[spec-marketplace]], [[spec-scale-data]], [[spec-roadmap]]. §2 Technology Stack deliberately skipped (owner clarifies in design).
+- Embedded vendor mentions (Paystack/Flutterwave/Stripe/MoMo, BMS Africa, Better Auth, TweetNaCl, R3F) kept as spec-stated but NOT adopted — revisit in design.
+- **Conflicts needing owner ruling:** (1) roadmap order (chat vs spec §10 six phases); (2) spec mandates React Three Fiber for 3D but repo has `babylonjs` installed.
+- Note: background `prisma` install was killed by server restart — setup still pending.
+
+## 2026-10-01 — Roadmap confirmed
+
+- Build order: landing site → auth & roles → enrolment flow → course catalog. **Waiting on details per phase.**
+- DB decision: pick now (pending). Created [[roadmap]] and linked it from [[index]].
+
+## 2026-10-01 — Product vision recorded
+
+- Project defined: **Alffy Educom**, online international education management system; owned/run/maintained/powered by **Alffy Alfinega**.
+- Recorded in [[project-overview]] (+ scope open-questions); [[index]] orientation updated. No code changes.
+
 ## 2026-10-01 — Approved install scripts
 
 - `npm install-scripts approve babylonjs` + `npm rebuild babylonjs` — postinstall ran clean. Only blocked script was `babylonjs@9.28.0`; `allowScripts` in `package.json` now covers it. Nothing else was pending.

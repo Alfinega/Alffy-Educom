@@ -12,6 +12,22 @@ Part of [[index|🧠 Brain]] · See also [[project-overview]], [[tech-stack]], [
 src/app/layout.tsx    → root layout (Geist fonts, html/body shell)
 src/app/page.tsx      → route `/` (default export `Home`)
 src/app/globals.css   → Tailwind v4 entry, imported by layout
+src/app/signin/page.tsx → route `/signin` (placeholder — real auth lands in auth & roles phase)
+src/app/platform/page.tsx → route `/platform` (10 module categories from spec §4)
+src/app/institutions/page.tsx → route `/institutions` (8 institution types + role portals)
+src/app/pricing/page.tsx → route `/pricing` (5 tiers + FAQ from spec §4.4/§7.5)
+src/app/safety/page.tsx → route `/safety` (filter layers, auth, compliance table)
+src/app/about/page.tsx → route `/about` (vision pillars + build milestones)
+src/app/error.tsx → segment error boundary ("use client"; Try again via `reset()`; `console.error` hook reserved for Sentry/OTel)
+src/app/not-found.tsx → 404 page with section shortcuts
+src/app/global-error.tsx → root failure fallback (own `<html>/<body>`, inline styles — no globals dependency)
+src/app/security/page.tsx → public `/security` posture + disclosure policy
+src/app/security.txt/route.ts → serves `/security.txt`, rewritten from `/.well-known/security.txt`
+`next.config.ts` → HSTS, nosniff, DENY framing, strict referrer, locked-down permissions-policy on `/:path*`
+`.github/workflows/ci.yml` → verify (install, tsc, lint, build, `npm audit --audit-level=high`) + CycloneDX SBOM artifact; `.github/dependabot.yml` → weekly npm
+src/components/site-navbar.tsx → page links (Platform, Institutions, Pricing, Safety, About) + Sign in → /signin
+src/components/page-hero.tsx → shared eyebrow/title/lede header for content pages
+src/components/site-footer.tsx → shared footer (Alfinega ownership line)
 public/*              → served statically, referenced via `next/image`
 ```
 
@@ -22,6 +38,44 @@ public/*              → served statically, referenced via `next/image`
 ## Data flow
 
 None yet — static server component page. No fetching, no state, no server actions.
+
+## Database wiring (scaffolded, no live DB)
+
+```text
+prisma/schema.prisma   → generator (prisma-client → src/generated/prisma) + postgresql datasource, NO models yet
+prisma7.config.ts      → CLI config: schema path, migrations path, DIRECT_URL (unpooled — migrations bypass pgbouncer)
+src/lib/db.ts          → PrismaClient singleton (dev HMR-safe) + PrismaPg adapter on DATABASE_URL (pooled); throws if unset
+.env / .env.example    → DATABASE_URL (pooled, app runtime) + DIRECT_URL (unpooled, migrations). `.env` gitignored, secrets never in docs.
+```
+
+- Live DB connected 2026-10-01: Neon Postgres 17.11 (us-east-1). Both paths verified (`prisma db execute` + `pg` Pool `SELECT version()`).
+- Prisma 7 requires a driver adapter at runtime (`new PrismaClient({ adapter })`) — never `new PrismaClient()`.
+
+- Prisma 7 requires a driver adapter at runtime (`new PrismaClient({ adapter })`) — never `new PrismaClient()`.
+- After any schema edit: `npx prisma validate` → `npx prisma generate` (regenerates `src/generated/prisma`, gitignored).
+- Migrations (`npx prisma migrate dev`) only once a real Neon URL is in `.env`.
+- Live DB connected 2026-10-01: Neon Postgres 17.11 (us-east-1). `DATABASE_URL` pooled (runtime) + `DIRECT_URL` unpooled (`prisma7.config.ts`).
+
+## Auth wiring (Better Auth 1.7, all built 2026-10-01)
+
+```text
+src/lib/auth.ts          → betterAuth config: email/password (12+, verified), emailOTP, TOTP, admin, HIBP; rate limits (5 signins/2min…); ban hook on session create
+src/lib/auth-client.ts   → react client (emailOTP + twoFactor + admin plugins)
+src/lib/access.ts        → plugin access-control roles (master/sysadmin full, inst-admin scoped; HOD+ none — impersonation admins-only Phase 1)
+src/lib/permissions.ts   → ROLES, rank(), canImpersonate() (full chain rule) + vitest coverage
+src/lib/session.ts       → getSession() / requireSession(roles[]) for layout guards
+src/lib/mail.ts          → SMTP-direct w/ console fallback; src/lib/audit.ts → append-only AuditLog writer
+src/app/api/auth/[...all] → Better Auth handler
+src/app/api/admin/{impersonate,stop-impersonate,ban,role} → guarded wrappers (downward checks, reason rule, audit, session revoke on ban)
+src/app/{signin,signup}  → functional (password + TOTP step + verified flow)
+src/app/admin/{layout,page,console} → role-gated console (users, ban, role, impersonate w/ reason, audit tail)
+scripts/seed.ts          → `npm run db:seed` first System Master (env-driven)
+```
+
+- Passkeys: **no plugin in better-auth 1.7** — FIDO2-for-privileged deferred; TOTP mandatory interim (enforced at admin console review, not yet in code).
+- Root layout reads session (impersonation banner) → all routes dynamic (`ƒ`), no longer static.
+- `pg` must stay runtime-required: `serverExternalPackages: ["pg", "@prisma/adapter-pg"]` in `next.config.ts`.
+- Neon free-tier flakiness observed 2026-10-01 (transient ETIMEDOUT bursts); pool tuned (max 5, 60s connect timeout).
 
 ## Key configs (wiring)
 
