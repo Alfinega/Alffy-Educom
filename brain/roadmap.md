@@ -10,8 +10,8 @@ Owner-confirmed build order:
 
 1. **Landing site** — public marketing pages for Alffy Educom — [x] built + expanded 2026-10-01: `/`, `/platform`, `/institutions`, `/pricing`, `/safety`, `/about`, `/signin` placeholder (all static, `build` clean)
 2. **Auth & roles** — login + roles — [x] built + E2E-green 2026-10-01 (Better Auth: password+OTP+TOTP, RBAC, ban, impersonation, audit, admin console, seed, 5 dashboards + settings/TOTP enrollment).
-3. **Enrolment flow** — student sign-up + course enrolment
-4. **Course catalog** — browse and manage courses/programs
+3. **Enrolment flow** — student sign-up + course enrolment — [x] built 2026-10-04: admissions pipeline (APPLIED→ENROLLED, 9 statuses, board + lodge form), 6-step enrolment wizard (DRAFT→ACTIVE + consents triple-gate, guardian links, auto Student ID), academic structure (campus/year/level/class), guardians + classes APIs. Migration `20261004000000_enrolment_catalog` applied live; curricula seeded (IB/IGCSE/CBSE/WAEC/NATIONAL/AP). tsc/lint/build/test (25/25) green + prod smoke (401/307 guards, 200 public).
+4. **Course catalog** — browse and manage courses/programs — [x] built 2026-10-04: public `/courses` (PUBLISHED) + dashboard catalog (programs CRUD, courses CRUD + modules, capacity + duplicate-guarded self-enrol, COMPLETED/WITHDRAWN), nav + school/teaching/student/parent dashboards wired. Same verification as (3).
 
 ## Prerequisites (do first)
 

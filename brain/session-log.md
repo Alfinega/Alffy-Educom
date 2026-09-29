@@ -6,6 +6,15 @@ tags: [brain, log]
 
 Part of [[index|🧠 Brain]] — append one entry per task (newest on top).
 
+## 2026-10-04 — Enrolment flow + course catalog built (roadmap phases 3–4 complete)
+
+- Restored working tree from `HEAD` (fresh-restart wipe had deleted 170+ tracked files incl. landing/auth/dashboards), `npm install`, `prisma generate` — baseline tsc/lint/build/test green before new work.
+- Schema: Campus, AcademicYear, SchoolLevel, SchoolClass, Guardian, Application (9-status pipeline), Enrolment + EnrolmentGuardian (triple-consent gate, auto `EDU-year-XXXXXX` ID), Curriculum (platform-wide, seeded IB/IGCSE/CBSE/WAEC/NATIONAL/AP), Program, Course, CourseModule, CourseEnrolment — all institution-scoped. Applied live via diff→`db execute`→`resolve --applied` as `20261004000000_enrolment_catalog` (`migrate status` clean).
+- Domain libs: `src/lib/enrolment.ts` + `catalog.ts` (state machines, consent gate, ID gen, slugify, RBAC) with 16 new vitest tests (25/25 total green).
+- APIs (all session-guarded, institution-scoped, audited): applications, enrolments, courses (+enrol), programs, meta, guardians, classes. UI: public `/courses`, dashboard enrolments list + 6-step wizard + record, admissions board + lodge form, courses catalog + detail, nav + school/teaching/student/parent dashboards wired.
+- Verification: tsc + lint + build (40 routes) + `npm test` green; prod smoke on :3100 — `/`=200, `/courses`=200 (live DB read), APIs=401 unauthed, dashboards=307→signin.
+- Known issue: `migrate dev` shadow replay fails on pre-existing inverted history (role_refinement ALTER before auth_foundation CREATE, P3006) — use the diff/execute/resolve workaround until old migrations are reordered. Updated [[roadmap]], [[architecture]]; synced `AGENTS.md`.
+
 ## 2026-10-01 — Dashboards restyled (IISCC-inspired, dark shell)
 
 - New shell: icon sidebar + topbar (avatar initials, institution, violet sign-out), dark-only `#0c0913`. New primitives: Hero, icon-chip StatCards, ring panels. All 5 role pages + settings restyled; data logic untouched.

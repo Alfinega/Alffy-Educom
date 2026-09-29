@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth";
 const links = [
   { href: "/platform", label: "Platform" },
   { href: "/institutions", label: "Institutions" },
+  { href: "/courses", label: "Courses" },
   { href: "/pricing", label: "Pricing" },
   { href: "/safety", label: "Safety" },
   { href: "/about", label: "About" },

@@ -46,3 +46,31 @@ export async function getSchoolStats(institutionId: string) {
   ]);
   return { total, byRole, sessions, newest };
 }
+
+export async function getEnrolmentStats(institutionId: string) {
+  const where = { institutionId };
+  const [byStatus, total, active, drafts, applications] = await Promise.all([
+    db.enrolment.groupBy({ by: ["status"], where, _count: true }),
+    db.enrolment.count({ where }),
+    db.enrolment.count({ where: { ...where, status: "ACTIVE" } }),
+    db.enrolment.count({ where: { ...where, status: "DRAFT" } }),
+    db.application.groupBy({ by: ["status"], where, _count: true }),
+  ]);
+  const pendingApps = applications
+    .filter((a) => !["ENROLLED", "REJECTED", "WITHDRAWN"].includes(a.status))
+    .reduce((n, a) => n + a._count, 0);
+  return { byStatus, total, active, drafts, applications, pendingApps };
+}
+
+export async function getCatalogStats(institutionId: string) {
+  const where = { institutionId };
+  const [courses, published, programs, courseEnrolments] = await Promise.all([
+    db.course.count({ where }),
+    db.course.count({ where: { ...where, status: "PUBLISHED" } }),
+    db.program.count({ where }),
+    db.courseEnrolment.count({
+      where: { course: { institutionId } },
+    }),
+  ]);
+  return { courses, published, programs, courseEnrolments };
+}

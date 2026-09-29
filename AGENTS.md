@@ -25,12 +25,13 @@ Use npm (`package-lock.json` present). Don't edit `next-env.d.ts` (generated, gi
 
 - `src/app/layout.tsx` — root layout (Geist fonts, `h-full`/`min-h-full flex flex-col` shell)
 - `src/app/page.tsx` — landing site; `/signin` + `/signup` functional auth (password + TOTP step)
-- Routes: `/platform` `/institutions` `/pricing` `/safety` `/about` `/security` (all dynamic — root layout reads session; share `page-hero.tsx`)
-- App: `/dashboard` (role router) → `/dashboard/{master,school,teaching,student,parent,settings}`; `/api/auth/[...all]` + session-scoped auth routes (no `/admin` surface by owner decision)
+- Routes: `/platform` `/institutions` `/courses` (PUBLISHED catalog) `/pricing` `/safety` `/about` `/security` (all dynamic — root layout reads session; share `page-hero.tsx`)
+- App: `/dashboard` (role router) → `/dashboard/{master,school,admissions,enrolments(+/new,/[id]),courses(+/[id]),teaching,student,parent,settings}`; `/api/auth/[...all]` + session-scoped auth routes (no `/admin` surface by owner decision); domain APIs `/api/{applications,enrolments,courses,programs,meta,guardians,classes}` (guarded, institution-scoped, audited)
 - `src/components/` — shared `site-navbar.tsx` (Sign in → `/signin`), `site-footer.tsx`
 - `public/` — static assets (`next.svg`, `vercel.svg` referenced via `next/image`)
 - `src/lib/db.ts` — Prisma singleton (`db`); import client only from `@/generated/prisma/client` in server code
-- `prisma/schema.prisma` — no models yet; `prisma7.config.ts` keeps its filename (CLI-generated)
+- `src/lib/{enrolment,catalog}.ts` — pipeline/wizard/course state machines + RBAC (vitest-covered); `src/lib/api-guard.ts` — session + institution scoping for APIs
+- `prisma/schema.prisma` — auth models + Institution/AuditLog + enrolment flow (Campus/Year/Level/Class/Guardian/Application/Enrolment) + catalog (Curriculum/Program/Course/Module/CourseEnrolment); `prisma7.config.ts` keeps its filename (CLI-generated). NOTE: don't run plain `migrate dev` (broken shadow replay on old inverted history) — use diff→`db execute`→`resolve --applied`
 - Path alias: `@/*` → `./src/*` (`tsconfig.json`)
 
 ## Conventions / gotchas

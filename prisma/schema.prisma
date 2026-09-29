@@ -39,6 +39,8 @@ model User {
   accounts               Account[]
   twofactors             TwoFactor[]
   auditLogs              AuditLog[]  @relation("AuditActor")
+  enrolments             Enrolment[] @relation("EnrolmentStudent")
+  courseEnrolments       CourseEnrolment[] @relation("CourseEnrolmentStudent")
 
   @@unique([email])
   @@map("user")
@@ -111,12 +113,21 @@ model TwoFactor {
 // ---- Custom models (hand-maintained) ----
 
 model Institution {
-  id        String   @id @default(cuid())
-  name      String
-  slug      String   @unique
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  users     User[]
+  id            String         @id @default(cuid())
+  name          String
+  slug          String         @unique
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  users         User[]
+  campuses      Campus[]
+  academicYears AcademicYear[]
+  levels        SchoolLevel[]
+  classes       SchoolClass[]
+  guardians     Guardian[]
+  applications  Application[]
+  enrolments    Enrolment[]
+  programs      Program[]
+  courses       Course[]
 
   @@map("institution")
 }
@@ -139,4 +150,270 @@ model AuditLog {
   @@index([action])
   @@index([createdAt])
   @@map("audit_log")
+}
+
+// ---- Enrolment flow (spec §4.1 admissions + §4.3 wizard + academic structure) ----
+// Every entity carries institutionId (tenancy) + audit via API layer + erasure
+// path (cascade or explicit delete in code). Correctness > query convenience.
+
+model Campus {
+  id            String       @id @default(cuid())
+  institutionId String
+  institution   Institution  @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  name          String
+  slug          String
+  address       String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  classes       SchoolClass[]
+
+  @@unique([institutionId, slug])
+  @@index([institutionId])
+  @@map("campus")
+}
+
+model AcademicYear {
+  id            String        @id @default(cuid())
+  institutionId String
+  institution   Institution   @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  name          String
+  startsAt      DateTime
+  endsAt        DateTime
+  isCurrent     Boolean       @default(false)
+  classes       SchoolClass[]
+  applications  Application[]
+  enrolments    Enrolment[]
+
+  @@index([institutionId])
+  @@map("academic_year")
+}
+
+model SchoolLevel {
+  id            String       @id @default(cuid())
+  institutionId String
+  institution   Institution  @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  // Stage: NURSERY | PRIMARY | SECONDARY | COLLEGE | UNIVERSITY | VOCATIONAL | OTHER
+  stage         String
+  name          String
+  order         Int          @default(0)
+  classes       SchoolClass[]
+
+  @@index([institutionId])
+  @@map("school_level")
+}
+
+model SchoolClass {
+  id             String        @id @default(cuid())
+  institutionId  String
+  institution    Institution   @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  campusId       String?
+  campus         Campus?       @relation(fields: [campusId], references: [id], onDelete: SetNull)
+  levelId        String?
+  level          SchoolLevel?  @relation(fields: [levelId], references: [id], onDelete: SetNull)
+  academicYearId String?
+  academicYear   AcademicYear? @relation(fields: [academicYearId], references: [id], onDelete: SetNull)
+  name           String
+  section        String?
+  capacity       Int?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  applications   Application[]
+  enrolments     Enrolment[]
+
+  @@index([institutionId])
+  @@index([academicYearId])
+  @@map("school_class")
+}
+
+model Guardian {
+  id                 String               @id @default(cuid())
+  institutionId      String
+  institution        Institution          @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  name               String
+  email              String?
+  phone              String?
+  relationship       String
+  isPrimaryFeePayer  Boolean              @default(false)
+  address            String?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  enrolmentLinks     EnrolmentGuardian[]
+
+  @@index([institutionId])
+  @@map("guardian")
+}
+
+// Admissions pipeline: Application → Review → Interview → Decision → Enrollment.
+// Statuses: APPLIED | UNDER_REVIEW | DOCS_MISSING | INTERVIEW_SET |
+// INTERVIEW_DONE | PAYMENT_PENDING | ENROLLED | REJECTED | WITHDRAWN.
+model Application {
+  id             String        @id @default(cuid())
+  institutionId  String
+  institution    Institution   @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  studentName    String
+  dob            DateTime?
+  email          String?
+  phone          String?
+  academicYearId String?
+  academicYear   AcademicYear? @relation(fields: [academicYearId], references: [id], onDelete: SetNull)
+  classId        String?
+  class          SchoolClass?  @relation(fields: [classId], references: [id], onDelete: SetNull)
+  status         String        @default("APPLIED")
+  guardianName   String?
+  guardianPhone  String?
+  guardianEmail  String?
+  notes          String?
+  documents      Json?
+  createdById    String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([institutionId])
+  @@index([status])
+  @@index([academicYearId])
+  @@map("application")
+}
+
+// Student enrolment record (6-step wizard): Basic → Admission → Parents →
+// Health & Academic → Logistics & Finance → Documents & Consent.
+// Statuses: DRAFT → CONSENT_GIVEN → ACTIVE (+ SUSPENDED | GRADUATED | WITHDRAWN | PENDING).
+model Enrolment {
+  id                 String              @id @default(cuid())
+  institutionId      String
+  institution        Institution         @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  studentId          String?
+  student            User?               @relation("EnrolmentStudent", fields: [studentId], references: [id], onDelete: SetNull)
+  studentIdNumber    String              @unique
+  classId            String?
+  class              SchoolClass?        @relation(fields: [classId], references: [id], onDelete: SetNull)
+  academicYearId     String?
+  academicYear       AcademicYear?       @relation(fields: [academicYearId], references: [id], onDelete: SetNull)
+  status             String              @default("DRAFT")
+  photoUrl           String?
+  admissionDate      DateTime?
+  admissionType      String?
+  previousSchool     String?
+  health             Json?
+  logistics          Json?
+  documents          Json?
+  consentEnrolment   Boolean             @default(false)
+  consentPrivacy     Boolean             @default(false)
+  consentMedia       Boolean             @default(false)
+  createdById        String?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  guardianLinks      EnrolmentGuardian[]
+
+  @@index([institutionId])
+  @@index([studentId])
+  @@index([classId])
+  @@index([status])
+  @@map("enrolment")
+}
+
+model EnrolmentGuardian {
+  id          String    @id @default(cuid())
+  enrolmentId String
+  enrolment   Enrolment @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
+  guardianId  String
+  guardian    Guardian  @relation(fields: [guardianId], references: [id], onDelete: Cascade)
+
+  @@unique([enrolmentId, guardianId])
+  @@map("enrolment_guardian")
+}
+
+// ---- Course catalog (spec §4.1 academic + §4.5 resources + §7.1 catalogue) ----
+// Curriculum ontology is platform-wide (no hard-coded grades/subjects);
+// programs/courses are per-institution with tenancy.
+
+model Curriculum {
+  id      String   @id @default(cuid())
+  code    String   @unique
+  name    String
+  programs Program[]
+  courses  Course[]
+
+  @@map("curriculum")
+}
+
+// Statuses: DRAFT | PUBLISHED | ARCHIVED.
+model Program {
+  id            String      @id @default(cuid())
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  curriculumId  String?
+  curriculum    Curriculum? @relation(fields: [curriculumId], references: [id], onDelete: SetNull)
+  name          String
+  slug          String
+  stage         String?
+  description   String?
+  durationWeeks Int?
+  status        String      @default("DRAFT")
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  courses       Course[]
+
+  @@unique([institutionId, slug])
+  @@index([institutionId])
+  @@index([status])
+  @@map("program")
+}
+
+// Statuses: DRAFT | PUBLISHED | ARCHIVED.
+model Course {
+  id            String           @id @default(cuid())
+  institutionId String
+  institution   Institution      @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  programId     String?
+  program       Program?         @relation(fields: [programId], references: [id], onDelete: SetNull)
+  curriculumId  String?
+  curriculum    Curriculum?      @relation(fields: [curriculumId], references: [id], onDelete: SetNull)
+  code          String
+  title         String
+  description   String?
+  level         String?
+  credits       Int              @default(0)
+  capacity      Int?
+  status        String           @default("DRAFT")
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  modules       CourseModule[]
+  enrolments    CourseEnrolment[]
+
+  @@unique([institutionId, code])
+  @@index([institutionId])
+  @@index([programId])
+  @@index([status])
+  @@map("course")
+}
+
+model CourseModule {
+  id        String   @id @default(cuid())
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title     String
+  position  Int      @default(0)
+  content   String?
+  createdAt DateTime @default(now())
+
+  @@index([courseId])
+  @@map("course_module")
+}
+
+// Course enrolment: student signs up for a course.
+// Statuses: ENROLLED | COMPLETED | WITHDRAWN.
+model CourseEnrolment {
+  id          String    @id @default(cuid())
+  courseId    String
+  course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  studentId   String
+  student     User      @relation("CourseEnrolmentStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  status      String    @default("ENROLLED")
+  enrolledAt  DateTime  @default(now())
+  completedAt DateTime?
+
+  @@unique([courseId, studentId])
+  @@index([courseId])
+  @@index([studentId])
+  @@map("course_enrolment")
 }

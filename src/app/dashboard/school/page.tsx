@@ -1,6 +1,7 @@
+import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/session";
-import { getSchoolStats } from "@/lib/dashboard-stats";
+import { getCatalogStats, getEnrolmentStats, getSchoolStats } from "@/lib/dashboard-stats";
 import { ComingSoon, Hero, Panel, StatCard, TwoFactorNudge } from "@/components/dashboard";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +18,12 @@ export default async function SchoolDashboard() {
     ? await db.institution.findUnique({ where: { id: institutionId } })
     : null;
   const stats = institutionId ? await getSchoolStats(institutionId) : null;
+  const [enrolStats, catalogStats] = institutionId
+    ? await Promise.all([
+        getEnrolmentStats(institutionId).catch(() => null),
+        getCatalogStats(institutionId).catch(() => null),
+      ])
+    : [null, null];
   const staffCount =
     stats?.byRole
       .filter((r) =>
@@ -85,13 +92,78 @@ export default async function SchoolDashboard() {
         </>
       ) : null}
       <div className="grid gap-4 md:grid-cols-2">
-        <ComingSoon
+        <Panel
           title="Enrolment pipeline"
-          body="Applications moving through review, interview, decision and enrolment — arrives with the enrolment flow."
-        />
+          action={
+            <Link
+              href="/dashboard/admissions"
+              className="rounded-lg bg-violet-500 px-2.5 py-1 text-xs font-semibold text-white"
+            >
+              Open board
+            </Link>
+          }
+        >
+          {enrolStats ? (
+            <div className="grid grid-cols-3 gap-3 text-center">
+              <div>
+                <p className="text-2xl font-bold text-zinc-50">{enrolStats.total}</p>
+                <p className="text-xs text-zinc-500">records</p>
+              </div>
+              <div>
+                <p className="text-2xl font-bold text-zinc-50">{enrolStats.active}</p>
+                <p className="text-xs text-zinc-500">active</p>
+              </div>
+              <div>
+                <p className="text-2xl font-bold text-zinc-50">{enrolStats.pendingApps}</p>
+                <p className="text-xs text-zinc-500">apps pending</p>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-zinc-500">No enrolment data yet.</p>
+          )}
+          <Link href="/dashboard/enrolments" className="mt-3 inline-block text-sm text-violet-300 underline">
+            View all enrolments
+          </Link>
+        </Panel>
+        <Panel
+          title="Course catalog"
+          action={
+            <Link
+              href="/dashboard/courses"
+              className="rounded-lg bg-violet-500 px-2.5 py-1 text-xs font-semibold text-white"
+            >
+              Open catalog
+            </Link>
+          }
+        >
+          {catalogStats ? (
+            <div className="grid grid-cols-3 gap-3 text-center">
+              <div>
+                <p className="text-2xl font-bold text-zinc-50">{catalogStats.published}</p>
+                <p className="text-xs text-zinc-500">published</p>
+              </div>
+              <div>
+                <p className="text-2xl font-bold text-zinc-50">{catalogStats.programs}</p>
+                <p className="text-xs text-zinc-500">programs</p>
+              </div>
+              <div>
+                <p className="text-2xl font-bold text-zinc-50">{catalogStats.courseEnrolments}</p>
+                <p className="text-xs text-zinc-500">seats taken</p>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-zinc-500">No catalog data yet.</p>
+          )}
+        </Panel>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
         <ComingSoon
           title="Fees outstanding"
           body="Invoices, receipts and per-class fee tracking — arrives with fees & billing."
+        />
+        <ComingSoon
+          title="Timetable & attendance"
+          body="Auto-scheduling, geo+QR attendance and gradebook — arrives with the academic core."
         />
       </div>
     </>

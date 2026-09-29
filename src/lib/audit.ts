@@ -11,7 +11,15 @@ export type AuditAction =
   | "admin.ban"
   | "admin.unban"
   | "admin.set-role"
-  | "admin.create-user";
+  | "admin.create-user"
+  | "enrolment.create"
+  | "enrolment.consent"
+  | "enrolment.status"
+  | "application.create"
+  | "application.status"
+  | "course.create"
+  | "course.status"
+  | "course.enrol";
 
 // Append-only by convention: this module exposes insert + read only.
 // No update/delete path exists anywhere in the codebase.

@@ -18,11 +18,27 @@ src/app/institutions/page.tsx → route `/institutions` (8 institution types + r
 src/app/pricing/page.tsx → route `/pricing` (5 tiers + FAQ from spec §4.4/§7.5)
 src/app/safety/page.tsx → route `/safety` (filter layers, auth, compliance table)
 src/app/about/page.tsx → route `/about` (vision pillars + build milestones)
+src/app/courses/page.tsx → public `/courses` (PUBLISHED catalog from live DB, sign-in CTA)
 src/app/error.tsx → segment error boundary ("use client"; Try again via `reset()`; `console.error` hook reserved for Sentry/OTel)
 src/app/not-found.tsx → 404 page with section shortcuts
 src/app/global-error.tsx → root failure fallback (own `<html>/<body>`, inline styles — no globals dependency)
 src/app/security/page.tsx → public `/security` posture + disclosure policy
 src/app/security.txt/route.ts → serves `/security.txt`, rewritten from `/.well-known/security.txt`
+src/app/dashboard/enrolments/page.tsx → list + stats (role/institution-scoped, ?status filter)
+src/app/dashboard/enrolments/new/page.tsx → 6-step wizard ("use client": meta dropdowns → POST DRAFT → PATCH consents/guardians)
+src/app/dashboard/enrolments/[id]/page.tsx + actions.tsx → tabbed record + status/consent island
+src/app/dashboard/admissions/page.tsx + actions.tsx + apply-form.tsx → pipeline board (7 columns + moves) + lodge form
+src/app/dashboard/courses/page.tsx + forms.tsx + enrol-button.tsx → catalog (search, programs, create forms, student Enrol)
+src/app/dashboard/courses/[id]/page.tsx + manage.tsx → detail (modules, seats) + publish/archive/modules/enrol island
+src/app/api/applications(+/[id]) → pipeline list/lodge + guarded status moves (audited)
+src/app/api/enrolments(+/[id]) → records list/open-DRAFT + wizard/status/consent/guardian PATCH (audited)
+src/app/api/courses(+/[id],/[id]/enrol) → catalog browse/create/edit/publish + capacity-guarded self-enrol, complete/withdraw (audited)
+src/app/api/programs(+/[id]) → program CRUD, delete only empty DRAFT (audited)
+src/app/api/meta → form dropdowns (campuses/years/levels/classes/curricula)
+src/app/api/guardians + /api/classes → directory + staff-lane create (audited)
+src/lib/enrolment.ts → pipeline/wizard machines, triple-consent gate, Student-ID gen, RBAC (+ enrolment.test.ts)
+src/lib/catalog.ts → course lifecycle, course-enrolment machine, slugify, RBAC (+ catalog.test.ts)
+src/lib/api-guard.ts → session + role allowlist + institution scoping (master/sysadmin ?institutionId, others pinned)
 `next.config.ts` → HSTS, nosniff, DENY framing, strict referrer, locked-down permissions-policy on `/:path*`
 `.github/workflows/ci.yml` → verify (install, tsc, lint, build, `npm audit --audit-level=high`) + CycloneDX SBOM artifact; `.github/dependabot.yml` → weekly npm
 src/components/site-navbar.tsx → page links (Platform, Institutions, Pricing, Safety, About) + Sign in → /signin
@@ -55,6 +71,25 @@ src/lib/db.ts          → PrismaClient singleton (dev HMR-safe) + PrismaPg adap
 - After any schema edit: `npx prisma validate` → `npx prisma generate` (regenerates `src/generated/prisma`, gitignored).
 - Migrations (`npx prisma migrate dev`) only once a real Neon URL is in `.env`.
 - Live DB connected 2026-10-01: Neon Postgres 17.11 (us-east-1). `DATABASE_URL` pooled (runtime) + `DIRECT_URL` unpooled (`prisma7.config.ts`).
+
+## Enrolment + catalog data (built 2026-10-04, migration `20261004000000_enrolment_catalog`)
+
+```text
+prisma/schema.prisma   → + Campus, AcademicYear, SchoolLevel, SchoolClass, Guardian,
+                          Application (9-status pipeline), Enrolment (+ EnrolmentGuardian,
+                          triple consents, auto studentIdNumber), Curriculum (platform-wide:
+                          IB/IGCSE/CBSE/WAEC/NATIONAL/AP seeded), Program, Course,
+                          CourseModule, CourseEnrolment. All carry institutionId + audit via API.
+src/lib/dashboard-stats.ts → + getEnrolmentStats / getCatalogStats (school dashboard panels)
+```
+
+- Migration workflow note: `migrate dev` shadow DB still replays the inverted
+  history (`20260929 role_refinement` ALTERs `user` before `20261001 auth_foundation`
+  CREATEs it) and fails with P3006/P3018. Workaround used: `migrate diff
+  --from-config-datasource --to-schema … --script` → `db execute --file` →
+  `migrate resolve --applied`. Do NOT run plain `migrate dev` until the two old
+  migration dirs are reordered/squashed.
+- Live DB: Neon PG 17.11, `migrate status` clean (3 migrations).
 
 ## Auth wiring (Better Auth 1.7, all built 2026-10-01)
 
