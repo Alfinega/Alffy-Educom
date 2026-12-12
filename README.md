@@ -22,6 +22,17 @@ Stack: **Next.js 16 (App Router, server actions) · PostgreSQL · Drizzle ORM ·
 - **Alumni** (`/alumni`): graduates are added automatically at promotion; contact details and transcript requests.
 - Assumptions: PAYE uses the July 2026 bands (nil to 335,000; 20% to 410,000; 25% to 485,000; 30% above; extra 10% above 10m) and NSSF 5% employee / 10% employer, to confirm with URA and NSSF; library fine 500 a day capped at 20,000 (in settings); working days exclude weekends but not public holidays.
 
+## Batch 3: safety and control (added 2026-12-12)
+- **Sign-in security:** 5 wrong passwords in 15 minutes lock the account for 15 minutes. Two-step sign-in with any authenticator app (TOTP), with 10 one-time recovery codes; secrets are encrypted with `MFA_ENCRYPTION_KEY`. System Admins always need it; a school can require it for admins, HODs or all staff, and an admin can require it for one person. Up to 5 devices at once (a school can set fewer). **My account** (`/account`) shows every device signed in and can sign them out.
+- **Users** (`/users`): reset password (temporary one shown once, forced change at next sign-in), sign out everywhere, unlock, require or reset two-step, change email, make someone a safeguarding lead. New people get an auto-generated temporary password.
+- **Strikes** (kill switch level 4): 1 warning, 2 restrict features for up to 30 days, 3 suspend read-only (a child's parent is told by SMS), 4 lock, 5 terminate (System Admin only). Nobody can act on someone at their own level or above; HODs can give strikes 1 and 2 to staff in their own department and to students.
+- **Safety controls** (`/switches`, kill switch levels 2–3): switch a feature off for the school (payments, SMS, email, announcements, grading, admissions, portal, payroll, library) with a reason everyone sees. EDUCOM staff can also switch a feature off for all schools or freeze a school read-only; only they can undo that. Security policy (two-step for roles, device limit, stricter filter) lives here too.
+- **Safeguarding** (`/safeguarding`): any teacher can flag a student (Child Safety Override); students and parents can "Report a concern" from the portal. The admin and safeguarding leads are alerted at once by email (and SMS if urgent), with no details in the message. Only they can open a case; each look is logged. Cases need an outcome to close.
+- **Content filter** (text layer): announcements go through it now, and chat, feed and marketplace will in batch 5. Swearing is hidden (or blocked if the school chooses), sexual content, hate, threats, bullying and grooming wording are blocked, phone numbers and emails are hidden in children's messages, and grooming or a child's mention of self-harm opens a safeguarding case. A school can add words but never loosen it.
+- **Custom roles** (`/roles`): build roles from permissions in the spec's 7 groups and give them to staff. Managing users, roles, settings and safety stays with the Institution Admin.
+- Assumptions: no CAPTCHA provider, so failed sign-ins lock instead; safeguarding access is admin + named leads (decision 18 still open); Uganda Child Helpline 116 and police 999 are shown to children. Payment callbacks still record money that already moved while payments are switched off; only new collections stop.
+- Not built here: image abuse detection and malware scanning (needs a provider such as PhotoDNA; uploads in batch 4 must wait for it), AI moderation, kill switch levels 0–1 (two System Masters), impossible-travel and new-device checks, impersonation.
+
 ## Run it
 
 ```bash
@@ -73,5 +84,5 @@ Checks: `npm test` (grading, promotion, working-day and phone rules), `npm run t
 
 ## Not yet in this slice
 
-MFA, custom role editor, bulk Excel/CSV import, file uploads, SMS/email notifications (publish and correction events are already
-logged as `notify.*` audit entries for the notifications module to pick up), kill switches and the content filter.
+Bulk Excel/CSV import and file uploads (batch 4); wallets, marketplace, chat and feed (batch 5). Publish and correction
+events are logged as `notify.*` audit entries for a notifications module to pick up.

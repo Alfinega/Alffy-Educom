@@ -8,6 +8,7 @@ import { attempt } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { settingsSchema, memberSchema } from "@/lib/validation";
 import { hashPassword } from "@/lib/password";
+import { tempPassword } from "@/lib/authority";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
 
@@ -35,13 +36,17 @@ export async function addMember(_: FormState, fd: FormData): Promise<FormState> 
     if (v.role === "hod" && !v.department) throw new UserError("An HOD needs a department");
     let user = await db.query.users.findFirst({ where: eq(s.users.email, v.email) });
     // One login across schools (decision 22): reuse an existing account, otherwise create one.
-    if (!user) [user] = await db.insert(s.users).values({ email: v.email, name: v.name, passwordHash: await hashPassword(v.password) }).returning();
+    let temp: string | null = null;
+    if (!user) {
+      temp = v.password || tempPassword(); // auto-generated unless the admin typed one; changed at first sign-in either way
+      [user] = await db.insert(s.users).values({ email: v.email, name: v.name, passwordHash: await hashPassword(temp), mustChangePassword: true }).returning();
+    }
     const exists = await db.query.memberships.findFirst({ where: and(eq(s.memberships.userId, user.id), eq(s.memberships.schoolId, ctx.school.id), eq(s.memberships.role, v.role)) });
     if (exists) throw new UserError("That person already has this role here");
     const [m] = await db.insert(s.memberships).values({ userId: user.id, schoolId: ctx.school.id, role: v.role, department: v.department ?? null, attributes: v.finance ? { finance: true } : {} }).returning();
     await audit(ctx, "members.add", "membership", m.id, { email: v.email, role: v.role, department: v.department });
     revalidatePath("/settings");
-    return `Added ${v.name}.`;
+    return temp ? `Added ${v.name}. Temporary password: ${temp}  They must choose a new one when they first sign in.` : `Added ${v.name} (they already have an EDUCOM account and use their existing password).`;
   });
 }
 

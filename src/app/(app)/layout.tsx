@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireCtx } from "@/lib/auth";
 import { ROLE_LABEL } from "@/lib/rbac";
 import type { Perm } from "@/lib/rbac";
@@ -25,12 +26,18 @@ const NAV: { href: string; label: string; perms: Perm[] }[] = [
   { href: "/library", label: "Library", perms: ["library.manage", "portal", "hr.self"] },
   { href: "/inventory", label: "Inventory", perms: ["inventory.manage"] },
   { href: "/alumni", label: "Alumni", perms: ["alumni.manage"] },
+  { href: "/safeguarding", label: "Safeguarding", perms: ["safeguarding.manage", "safeguarding.flag", "safeguarding.report"] },
+  { href: "/users", label: "Users", perms: ["members.manage", "users.discipline"] },
+  { href: "/roles", label: "Roles", perms: ["roles.manage"] },
+  { href: "/switches", label: "Safety controls", perms: ["switches.manage", "settings.manage"] },
   { href: "/settings", label: "Settings", perms: ["settings.manage"] },
   { href: "/audit", label: "Audit log", perms: ["audit.view"] },
 ];
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const ctx = await requireCtx();
+  // A temporary password or a role that requires two-step sign-in: finish that before anything else.
+  if (ctx.mustChangePassword || ctx.needsMfaSetup) redirect("/account");
   const items = NAV.filter((n) => n.perms.some((p) => ctx.perms.has(p)));
   const roleText = ctx.user.systemRole
     ? ctx.user.systemRole.replace("_", " ")
@@ -48,7 +55,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <div className="border-t border-stone-200 pt-3 text-sm">
           <div className="font-medium">{ctx.user.name}</div>
           <div className="text-xs capitalize text-stone-500">{roleText}</div>
-          <form action={logout}><button className="mt-2 text-xs text-stone-500 hover:text-ink">Sign out</button></form>
+          <div className="mt-2 flex gap-3 text-xs text-stone-500"><Link href="/account" className="hover:text-ink">My account</Link><form action={logout}><button className="hover:text-ink">Sign out</button></form></div>
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
@@ -69,6 +76,13 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             {items.map((i) => <Link key={i.href} href={i.href}>{i.label}</Link>)}
           </nav>
         </header>
+        {(ctx.readOnly || ctx.warnings.length > 0 || ctx.switchedOff.length > 0) && (
+          <div className="space-y-1 border-b border-amber-200 bg-amber-50 px-6 py-2 text-sm text-amber-900" role="status">
+            {ctx.readOnly && <p><b>Read-only.</b> {ctx.readOnly}</p>}
+            {ctx.warnings.map((w) => <p key={w}>{w}</p>)}
+            {ctx.switchedOff.map((k) => <p key={k.feature}><b>{k.feature}</b> is switched off{k.platform ? " on EDUCOM" : ""}: {k.reason}</p>)}
+          </div>
+        )}
         <main className="mx-auto w-full max-w-6xl flex-1 p-6">{children}</main>
       </div>
     </div>

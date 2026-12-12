@@ -4,6 +4,7 @@ import { createContext, startTransition, useActionState, useContext, useEffect, 
 export type FormState = { ok?: string; error?: string; fields?: Record<string, string> } | null;
 
 const Pending = createContext(false);
+const StateCtx = createContext<FormState>(null);
 
 /**
  * Form bound to a server action. Submits without React's automatic form reset, so a validation error
@@ -34,7 +35,9 @@ export function ActionForm({
       }}
     >
       <Pending.Provider value={pending}>
-        {typeof children === "function" ? children(state) : children}
+        <StateCtx.Provider value={state}>
+          {typeof children === "function" ? children(state) : children}
+        </StateCtx.Provider>
       </Pending.Provider>
       <Notice state={state} />
     </form>
@@ -55,6 +58,13 @@ export function Submit({ children, className = "btn", name, value, pending: forc
 }
 
 export function FieldError({ state, name }: { state: FormState; name: string }) {
+  const msg = state?.fields?.[name];
+  return msg ? <p className="err">{msg}</p> : null;
+}
+
+/** Field error that reads the enclosing ActionForm's state, so server components can use it. */
+export function FormFieldError({ name }: { name: string }) {
+  const state = useContext(StateCtx);
   const msg = state?.fields?.[name];
   return msg ? <p className="err">{msg}</p> : null;
 }

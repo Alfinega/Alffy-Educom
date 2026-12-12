@@ -8,6 +8,7 @@ import { audit } from "@/lib/audit";
 import { announcementSchema } from "@/lib/validation";
 import { activeYear, primaryContacts } from "@/lib/queries";
 import { send, type OutMsg } from "@/lib/messaging";
+import { moderate } from "@/lib/moderation";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
 
@@ -40,6 +41,8 @@ export async function postAnnouncement(_: FormState, fd: FormData): Promise<Form
   return attempt(async () => {
     const ctx = await requirePerm("announce.send");
     const v = announcementSchema.parse(Object.fromEntries(fd));
+    v.title = await moderate(ctx, "announcement", v.title);
+    v.body = await moderate(ctx, "announcement", v.body);
     if (v.streamId) {
       const ok = await db.query.streams.findFirst({ where: and(eq(s.streams.id, v.streamId), eq(s.streams.schoolId, ctx.school.id)) });
       if (!ok) throw new UserError("Choose a class from this school");

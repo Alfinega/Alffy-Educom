@@ -177,7 +177,7 @@ export const memberSchema = z.object({
   role: z.enum(["institution_admin", "hod", "staff", "student", "parent"]),
   department: opt,
   finance: checkbox,
-  password: z.string().min(10, "Temporary password must be at least 10 characters"),
+  password: z.union([z.literal(""), z.string().min(10, "Temporary password must be at least 10 characters")]).optional(),
 });
 
 /** Flatten Zod errors into { path: message } for forms. */

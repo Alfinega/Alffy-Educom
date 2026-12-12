@@ -40,6 +40,17 @@ export const users = pgTable("users", {
   systemRole: systemRole(),
   createdAt: created(),
   deletedAt: ts(),
+  /* Security (batch 3) */
+  mustChangePassword: boolean().notNull().default(false),
+  mfaRequired: boolean().notNull().default(false), // the "2FA flag" an admin can set
+  mfaSecret: text(), // AES-GCM encrypted base32 TOTP secret
+  mfaEnabledAt: ts(),
+  mfaLastStep: bigint({ mode: "number" }), // last TOTP time step used, blocks replay
+  mfaRecovery: jsonb().$type<string[]>().notNull().default([]), // sha256 of unused recovery codes
+  failedLogins: integer().notNull().default(0),
+  firstFailedAt: ts(),
+  lockedUntil: ts(),
+  lastLoginAt: ts(),
 });
 
 export const sessions = pgTable("sessions", {
@@ -48,7 +59,11 @@ export const sessions = pgTable("sessions", {
   activeSchoolId: uuid(),
   expiresAt: ts().notNull(),
   createdAt: created(),
-});
+  mfaPassed: boolean().notNull().default(true), // false until the TOTP step is done
+  ip: text(),
+  userAgent: text(),
+  lastSeenAt: ts(),
+}, (t) => [index().on(t.userId)]);
 
 export const schools = pgTable("schools", {
   id: uuid().primaryKey().defaultRandom(),
@@ -70,7 +85,7 @@ export const memberships = pgTable("memberships", {
   schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
   role: schoolRole().notNull(),
   department: text(), // HODs and staff, e.g. "Sciences", "Finance"
-  attributes: jsonb().$type<{ finance?: boolean; title?: string }>().notNull().default({}),
+  attributes: jsonb().$type<{ finance?: boolean; title?: string; safeguardingLead?: boolean }>().notNull().default({}),
   createdAt: created(),
 }, (t) => [uniqueIndex().on(t.userId, t.schoolId, t.role)]);
 
@@ -319,6 +334,7 @@ export const auditLogs = pgTable("audit_logs", {
   entity: text().notNull(),
   entityId: text(),
   meta: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+  ip: text(),
   createdAt: created(),
 }, (t) => [index().on(t.schoolId, t.createdAt)]);
 
@@ -350,6 +366,8 @@ export type SchoolSettings = {
   library?: { loanDays: number; finePerDay: number; fineCap: number };
   /** Prepaid SMS credits. One credit per 160 characters per recipient. */
   smsCredits?: number;
+  /** Security & Privacy. Schools can only make these stricter than the platform defaults. */
+  security?: { mfaRoles: ("institution_admin" | "hod" | "staff")[]; maxSessions: number; filterExtraWords: string[]; filterStrict: boolean };
 };
 
 export type Consents = {
@@ -674,3 +692,87 @@ export const transcriptRequests = pgTable("transcript_requests", {
   createdAt: created(),
   issuedAt: ts(),
 });
+
+/* ───────────── Batch 3: safety and control ───────────── */
+
+/** Level 4 kill switch on one user: strikes 1–5 (warning, restrict, suspend, lock, terminate). schoolId null = platform-wide. */
+export const userSanctions = pgTable("user_sanctions", {
+  id: uuid().primaryKey().defaultRandom(),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  schoolId: uuid().references(() => schools.id, { onDelete: "cascade" }),
+  level: integer().notNull(),
+  features: text().array().notNull().default([]), // level 2: which features are restricted
+  reason: text().notNull(),
+  expiresAt: ts(),
+  by: uuid().references(() => users.id),
+  byRank: integer().notNull(), // authority rank of whoever applied it; only the same rank or higher can lift it
+  createdAt: created(),
+  liftedAt: ts(),
+  liftedBy: uuid().references(() => users.id),
+}, (t) => [index().on(t.userId)]);
+
+/** Levels 2–3 kill switches: a feature off for one school or the whole platform, or a whole school frozen read-only (feature "*"). */
+export const killSwitches = pgTable("kill_switches", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().references(() => schools.id, { onDelete: "cascade" }), // null = platform
+  feature: text().notNull(),
+  reason: text().notNull(),
+  by: uuid().references(() => users.id),
+  byRank: integer().notNull(),
+  createdAt: created(),
+  liftedAt: ts(),
+  liftedBy: uuid().references(() => users.id),
+});
+
+export const customRoles = pgTable("custom_roles", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  name: text().notNull(),
+  description: text(),
+  perms: text().array().notNull().default([]),
+  createdAt: created(),
+}, (t) => [uniqueIndex().on(t.schoolId, t.name)]);
+
+export const membershipRoles = pgTable("membership_roles", {
+  membershipId: uuid().notNull().references(() => memberships.id, { onDelete: "cascade" }),
+  roleId: uuid().notNull().references(() => customRoles.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.membershipId, t.roleId] })]);
+
+export const caseStatus = pgEnum("case_status", ["open", "in_progress", "closed"]);
+
+/** Child Safety Override and "report a concern". Only the school admin and safeguarding leads can open these. */
+export const safeguardingCases = pgTable("safeguarding_cases", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  studentId: uuid().references(() => students.id, { onDelete: "set null" }),
+  source: text().notNull(), // staff | report | filter
+  category: text().notNull(),
+  severity: text().notNull(), // urgent | high | normal
+  summary: text().notNull(),
+  raisedBy: uuid().references(() => users.id),
+  status: caseStatus().notNull().default("open"),
+  assignedTo: uuid().references(() => users.id),
+  outcome: text(),
+  createdAt: created(),
+  closedAt: ts(),
+}, (t) => [index().on(t.schoolId, t.status)]);
+
+export const safeguardingNotes = pgTable("safeguarding_notes", {
+  id: uuid().primaryKey().defaultRandom(),
+  caseId: uuid().notNull().references(() => safeguardingCases.id, { onDelete: "cascade" }),
+  by: uuid().references(() => users.id),
+  note: text().notNull(),
+  createdAt: created(),
+});
+
+/** Every time the content filter masks or blocks something. */
+export const moderationEvents = pgTable("moderation_events", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().references(() => schools.id, { onDelete: "cascade" }),
+  userId: uuid().references(() => users.id),
+  context: text().notNull(), // announcement | chat | feed | listing ...
+  action: text().notNull(), // mask | block | flag
+  categories: text().array().notNull(),
+  excerpt: text().notNull(),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId, t.createdAt)]);

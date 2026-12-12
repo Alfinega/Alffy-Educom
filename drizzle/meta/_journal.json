@@ -29,6 +29,13 @@
       "when": 1797088966823,
       "tag": "0003_batch2_admin_modules",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797090064179,
+      "tag": "0004_batch3_safety",
+      "breakpoints": true
     }
   ]
 }

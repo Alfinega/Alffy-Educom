@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { UserError } from "./errors";
 
@@ -85,3 +85,11 @@ export async function primaryContacts(studentIds: string[]) {
 
 /** Kampala calendar date today (UTC+3, no daylight saving). */
 export const todayUG = () => new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
+
+/** Relational scope: the children linked to a parent's account, or the student themself. */
+export async function myStudents(schoolId: string, userId: string) {
+  return (await db.selectDistinct({ st: s.students }).from(s.students)
+    .leftJoin(s.studentGuardians, eq(s.studentGuardians.studentId, s.students.id))
+    .leftJoin(s.guardians, eq(s.guardians.id, s.studentGuardians.guardianId))
+    .where(and(eq(s.students.schoolId, schoolId), or(eq(s.guardians.userId, userId), eq(s.students.userId, userId))))).map((r) => r.st);
+}

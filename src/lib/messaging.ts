@@ -2,6 +2,7 @@ import "server-only";
 import { eq, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { UserError } from "./errors";
+import { assertFeature } from "./safety";
 
 /**
  * ASSUMPTION: no SMS or email provider is chosen yet (Africa's Talking is the likely SMS choice for Uganda).
@@ -21,6 +22,7 @@ export type OutMsg = { channel: "sms" | "email"; to: string; subject?: string; b
 /** Sends a batch. SMS needs enough prepaid credits for the whole batch, or nothing is sent. */
 export async function send(schoolId: string, msgs: OutMsg[]) {
   if (!msgs.length) return { sent: 0, failed: 0, credits: 0 };
+  for (const ch of new Set(msgs.map((m) => m.channel))) await assertFeature(schoolId, ch); // kill switch
   const need = msgs.filter((m) => m.channel === "sms").reduce((a, m) => a + smsCredits(m.body), 0);
   if (need) {
     const school = await db.query.schools.findFirst({ where: eq(s.schools.id, schoolId) });

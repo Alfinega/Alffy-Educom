@@ -1,7 +1,17 @@
+import { headers } from "next/headers";
 import { db, schema as s, type Tx } from "@/db";
 
+async function ipOf(): Promise<string | null> {
+  try {
+    const h = await headers();
+    return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
+  } catch {
+    return null; // outside a request (scripts, tests)
+  }
+}
+
 export async function audit(
-  ctx: { user: { id: string }; school: { id: string } } | null,
+  ctx: { user: { id: string }; school: { id: string } | null } | null,
   action: string,
   entity: string,
   entityId?: string | null,
@@ -9,11 +19,12 @@ export async function audit(
   tx?: Tx,
 ) {
   await (tx ?? db).insert(s.auditLogs).values({
-    schoolId: ctx?.school.id ?? null,
+    schoolId: ctx?.school?.id ?? null,
     userId: ctx?.user.id || null,
     action,
     entity,
     entityId: entityId ?? null,
     meta,
+    ip: await ipOf(),
   });
 }

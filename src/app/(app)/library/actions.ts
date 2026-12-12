@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { and, count, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
-import { requirePerm, requireCtx } from "@/lib/auth";
+import { requirePerm, requireWrite } from "@/lib/auth";
 import { attempt } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { bookSchema, issueSchema } from "@/lib/validation";
@@ -78,7 +78,7 @@ export async function payFine(_: FormState, fd: FormData): Promise<FormState> {
 /** Students (and staff) can reserve a book that is out; librarians see the queue. */
 export async function reserveBook(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
-    const ctx = await requireCtx();
+    const ctx = await requireWrite();
     const bookId = z.uuid().parse(fd.get("bookId"));
     const book = await db.query.books.findFirst({ where: and(eq(s.books.id, bookId), eq(s.books.schoolId, ctx.school.id)) });
     if (!book) throw new UserError("Book not found");
