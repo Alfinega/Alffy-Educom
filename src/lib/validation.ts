@@ -2,6 +2,8 @@ import { z } from "zod";
 
 const req = (label: string) => z.string().trim().min(1, `${label} is required`);
 const opt = z.string().trim().optional().transform((v) => (v ? v : undefined));
+/** An HTML checkbox: "on" when ticked, missing when not. */
+const checkbox = z.union([z.string(), z.boolean()]).optional().transform((v) => v === true || v === "on" || v === "true");
 const ugPhone = z
   .string()
   .transform((v) => v.replace(/[\s-]/g, ""))
@@ -143,11 +145,11 @@ export const settingsSchema = z.object({
   courseworkWeight: z.coerce.number().int().min(0).max(100),
   passMark: z.coerce.number().min(0).max(100),
   publishing: z.enum(["admin_approval", "auto"]),
-  lockAfterSubmit: z.coerce.boolean(),
+  lockAfterSubmit: checkbox,
   minAverage: z.coerce.number().min(0).max(100),
   maxFailedSubjects: z.coerce.number().int().min(0),
   distinctionAverage: z.coerce.number().min(0).max(100),
-  coreMustPass: z.coerce.boolean(),
+  coreMustPass: checkbox,
   promotionMode: z.enum(["automatic", "manual"]),
   houses: z.string().transform((v) => v.split(",").map((x) => x.trim()).filter(Boolean)),
   scale: z
@@ -174,7 +176,7 @@ export const memberSchema = z.object({
   email: z.email().transform((v) => v.toLowerCase()),
   role: z.enum(["institution_admin", "hod", "staff", "student", "parent"]),
   department: opt,
-  finance: z.coerce.boolean(),
+  finance: checkbox,
   password: z.string().min(10, "Temporary password must be at least 10 characters"),
 });
 
@@ -187,3 +189,30 @@ export function fieldErrors(err: z.ZodError): Record<string, string> {
   }
   return out;
 }
+
+/* Batch 1 */
+export const attendanceSchema = z.object({
+  streamId: z.uuid(),
+  date: z.iso.date(),
+  rows: z.array(z.object({ studentId: z.uuid(), status: z.enum(["present", "late", "absent", "excused"]), note: opt })).min(1, "No students to mark"),
+});
+
+export const slotSchema = z.object({
+  id: z.union([z.uuid(), z.literal("")]).optional(),
+  termId: z.uuid(),
+  streamId: z.uuid(),
+  subjectId: z.uuid("Choose a subject"),
+  teacherId: z.union([z.uuid(), z.literal("")]),
+  day: z.coerce.number().int().min(1).max(5),
+  period: z.coerce.number().int().min(1).max(12),
+  room: opt,
+});
+
+export const announcementSchema = z.object({
+  title: req("Title").pipe(z.string().max(120)),
+  body: req("Message").pipe(z.string().max(2000)),
+  audience: z.enum(["all", "staff", "parents", "students", "stream"]),
+  streamId: z.union([z.uuid(), z.literal("")]).optional(),
+  sms: checkbox,
+  email: checkbox,
+}).refine((v) => v.audience !== "stream" || !!v.streamId, { path: ["streamId"], message: "Choose the class" });

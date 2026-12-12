@@ -61,3 +61,27 @@ export async function visibleStreamIds(ctx: { memberships: { id: string; role: s
   const rows = await db.selectDistinct({ id: s.teachingAssignments.streamId }).from(s.teachingAssignments).where(inArray(s.teachingAssignments.membershipId, staff));
   return rows.map((r) => r.id);
 }
+
+/** Students actively enrolled in a stream for a year, sorted by surname. */
+export async function roster(streamId: string, yearId: string) {
+  return db
+    .select({ id: s.students.id, firstName: s.students.firstName, lastName: s.students.lastName, studentNo: s.students.studentNo, userId: s.students.userId })
+    .from(s.enrolments)
+    .innerJoin(s.students, eq(s.students.id, s.enrolments.studentId))
+    .where(and(eq(s.enrolments.streamId, streamId), eq(s.enrolments.yearId, yearId), eq(s.enrolments.status, "active")))
+    .orderBy(asc(s.students.lastName), asc(s.students.firstName));
+}
+
+/** Primary fee payer contact for each student (decision: reminders and alerts go to the primary payer). */
+export async function primaryContacts(studentIds: string[]) {
+  if (!studentIds.length) return new Map<string, { name: string; phone: string; email: string | null }>();
+  const rows = await db
+    .select({ studentId: s.studentGuardians.studentId, name: s.guardians.name, phone: s.guardians.phone, email: s.guardians.email })
+    .from(s.studentGuardians)
+    .innerJoin(s.guardians, eq(s.guardians.id, s.studentGuardians.guardianId))
+    .where(and(inArray(s.studentGuardians.studentId, studentIds), eq(s.studentGuardians.isPrimaryFeePayer, true)));
+  return new Map(rows.map((r) => [r.studentId, r]));
+}
+
+/** Kampala calendar date today (UTC+3, no daylight saving). */
+export const todayUG = () => new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);

@@ -344,6 +344,11 @@ export type SchoolSettings = {
   houses: string[];
   receiptPrefix: string;
   settlementDelayDays: number; // working days after clearing
+  /** Timetable shape. Assumption: 8 periods of 40 minutes from 08:00, Monday to Friday. */
+  timetable?: { periodsPerDay: number; startTime: string; periodMinutes: number };
+  attendance?: { alertParentsOnAbsence: boolean; alertOnLate: boolean };
+  /** Prepaid SMS credits. One credit per 160 characters per recipient. */
+  smsCredits?: number;
 };
 
 export type Consents = {
@@ -365,3 +370,63 @@ export type PromotionResult = {
   distinction: boolean;
   override?: boolean;
 };
+
+/* ───────────── Batch 1: daily school life ───────────── */
+
+export const attendanceStatus = pgEnum("attendance_status", ["present", "late", "absent", "excused"]);
+
+export const attendance = pgTable("attendance", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  streamId: uuid().notNull().references(() => streams.id),
+  studentId: uuid().notNull().references(() => students.id, { onDelete: "cascade" }),
+  date: date().notNull(),
+  status: attendanceStatus().notNull(),
+  note: text(),
+  markedBy: uuid().references(() => users.id),
+  updatedAt: created(),
+}, (t) => [uniqueIndex().on(t.studentId, t.date), index().on(t.streamId, t.date)]);
+
+/** One lesson slot. Clash rules: a stream, a teacher and a room can each be in one place per (term, day, period). */
+export const timetableSlots = pgTable("timetable_slots", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  termId: uuid().notNull().references(() => terms.id),
+  streamId: uuid().notNull().references(() => streams.id, { onDelete: "cascade" }),
+  subjectId: uuid().notNull().references(() => subjects.id, { onDelete: "cascade" }),
+  teacherId: uuid().references(() => memberships.id, { onDelete: "set null" }),
+  day: integer().notNull(), // 1 = Monday … 5 = Friday
+  period: integer().notNull(), // 1 … periodsPerDay
+  room: text(),
+}, (t) => [uniqueIndex().on(t.termId, t.streamId, t.day, t.period), index().on(t.termId, t.teacherId)]);
+
+export const announcements = pgTable("announcements", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  title: text().notNull(),
+  body: text().notNull(),
+  audience: text().notNull(), // all | staff | parents | students | stream
+  streamId: uuid().references(() => streams.id),
+  channels: text().array().notNull().default(["app"]), // app | sms | email
+  createdBy: uuid().references(() => users.id),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId, t.createdAt)]);
+
+export const outboxStatus = pgEnum("outbox_status", ["queued", "sent", "failed"]);
+
+/** Every SMS and email EDUCOM sends, with its delivery state (decision: SMS credit tracking + delivery reports). */
+export const outbox = pgTable("outbox", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  announcementId: uuid().references(() => announcements.id, { onDelete: "set null" }),
+  channel: text().notNull(), // sms | email
+  to: text().notNull(),
+  subject: text(),
+  body: text().notNull(),
+  kind: text().notNull().default("broadcast"), // broadcast | absence_alert | system
+  status: outboxStatus().notNull().default("queued"),
+  providerRef: text(),
+  credits: integer().notNull().default(0),
+  error: text(),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId, t.createdAt)]);

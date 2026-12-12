@@ -5,6 +5,13 @@ promotion rules, fees through an escrow ledger (UGX, MTN MoMo and Airtel Money),
 
 Stack: **Next.js 16 (App Router, server actions) · PostgreSQL · Drizzle ORM · Zod · Babylon.js** · Tailwind CSS.
 
+## Batch 1: daily school life (added 2026-12-12)
+- **Attendance** (`/attendance`): register per class and day with Present / Late / Absent / Excused, "mark all present", school-wide daily counts, term attendance % per student. Staff only see the classes they teach. A child newly marked absent today triggers an SMS to the primary fee payer.
+- **Timetable** (`/timetable`): grid per class or "my lessons" for teachers. Adding a lesson is blocked if the class, the teacher or the room is already busy in that period. "Auto-fill this class" schedules a class from its teaching assignments with no clashes.
+- **Announcements** (`/announcements`): post to the whole school, staff, parents, students or one class, optionally by SMS and email. SMS credits are tracked and a delivery report lists every message.
+- **Portal** (`/portal`): parents and students see attendance, today's lessons, latest announcements, fees and report cards. Demo student login: `student@demo.educom.test`.
+- Assumptions: no SMS/email provider is connected yet (sandbox adapter records and marks messages sent); lessons per week for auto-fill are core 5, elective 4, extra 2; the school day is 8 × 40 minutes from 08:00 (configurable in settings JSON).
+
 ## Run it
 
 ```bash
