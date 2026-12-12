@@ -40,6 +40,15 @@ Stack: **Next.js 16 (App Router, server actions) · PostgreSQL · Drizzle ORM ·
 - **File uploads are held** (the person's decision, 2026-12-12) until an abuse-image scanner is connected. Students type their answers instead.
 - Assumptions: exams are online-only and supervised in person (no webcam proctoring); the grace period is 10 minutes; class capacity is enforced on import.
 
+## Batch 5: platform (added 2026-12-12)
+- **Wallets** (`/wallet`): every person has one. The balance is always worked out from an append-only, double-entry ledger; the database refuses edits, deletions and any transaction that doesn't balance. Top up by MTN or Airtel mobile money (sandbox adapter, cleared by the signed provider callback) or cash at the bursar, who confirms it. Parents see their children's wallets and set a daily limit, an "ask me above" amount, permission to sell, and freeze. Children under 13 can't spend or sell themselves. The bursar can freeze any wallet with a reason.
+- **Marketplace** (`/market`): buy and sell inside the school. Payment comes from the wallet and is held in escrow: PENDING → AUTHORISED → CAPTURED → DELIVERY_CONFIRMED → SETTLED, with DISPUTED, refund, cancel and void paths, and every step logged. The seller marks hand-over; the buyer confirms, or it confirms itself 48 hours later. Disputes freeze the money; the seller has 48 hours to answer or the buyer wins; the school admin decides. Students 13 to 17 can sell only with a parent's permission and every listing they post is checked first; contact details are hidden.
+- **Chat** (`/chat`): one-to-one chats and class groups, limited by role: admins reach everyone, staff reach staff, teachers reach the students they teach and those students' parents, students reach classmates. Parents never message other families. Messages are encrypted at rest with their own key and go through the content filter. They are **not end-to-end encrypted**; safeguarding leads can review chats involving students, and each look is logged. New messages appear within 5 seconds.
+- **Community feed** (`/feed`): posts, comments and likes for the whole school, through the content filter (contact details always hidden, since children read it). Three reports hide a post until the school reviews it; moderators hide or restore.
+- Wallets, marketplace, chat and feed can each be switched off from Safety controls, or restricted for one person with a strike 2.
+- Assumptions: a 5% seller fee (Individual Creator tier); the marketplace is school-only for now; time-based steps run when someone opens the marketplace (no scheduler yet); mild insults like "you idiot" count as bullying.
+- Not built here: payouts to mobile money or bank (needs the licensing route, decision 14), seller identity checks, disputes after settlement (clawback), appeals, cross-school marketplace and digital goods, true end-to-end encryption with the two-approval recovery design (decision 18 still open), typing indicators and online status, reels and video.
+
 ## Run it
 
 ```bash
@@ -91,5 +100,5 @@ Checks: `npm test` (grading, promotion, working-day and phone rules), `npm run t
 
 ## Not yet in this slice
 
-File uploads (held until an abuse-image scanner is connected); wallets, marketplace, chat and feed (batch 5). Publish and correction
+File uploads (held until an abuse-image scanner is connected). Publish and correction
 events are logged as `notify.*` audit entries for a notifications module to pick up.

@@ -9,6 +9,7 @@ export const PERMS = [
   "users.discipline", "roles.manage", "switches.manage",
   "safeguarding.flag", "safeguarding.report", "safeguarding.manage",
   "learning.teach", "learning.study", "import.run",
+  "wallet.use", "wallet.manage", "market.use", "market.manage", "chat.use", "feed.use", "feed.manage",
 ] as const;
 export type Perm = (typeof PERMS)[number];
 
@@ -21,6 +22,8 @@ const DEPT_PERMS: Record<string, Perm[]> = {
   Library: ["library.manage"], Transport: ["transport.manage"], Boarding: ["hostel.manage"], Stores: ["inventory.manage"],
   Finance: ["payroll.manage", "inventory.manage"], HR: ["hr.manage"],
 };
+
+const COMMUNITY: Perm[] = ["wallet.use", "market.use", "chat.use", "feed.use"];
 
 const isFinance = (m: MembershipLike) => m.department === "Finance" || !!m.attributes.finance;
 
@@ -39,6 +42,8 @@ export function permsFor(memberships: MembershipLike[], systemRole: SystemRole):
         // Decision 9: a Finance HOD (bursar) gets the full finance module except provider settings.
         if (isFinance(m)) ["fees.manage", "fees.record", "fees.view"].forEach((x) => p.add(x as Perm));
         ["hr.self", "leave.approve", "users.discipline", "safeguarding.flag", "learning.teach"].forEach((x) => p.add(x as Perm));
+        COMMUNITY.forEach((x) => p.add(x));
+        if (isFinance(m)) p.add("wallet.manage");
         if (m.attributes.safeguardingLead) p.add("safeguarding.manage");
         (DEPT_PERMS[m.department ?? ""] ?? []).forEach((x) => p.add(x));
         break;
@@ -48,6 +53,8 @@ export function permsFor(memberships: MembershipLike[], systemRole: SystemRole):
         p.add("hr.self");
         p.add("safeguarding.flag"); // Child Safety Override: any teacher or above can flag
         p.add("learning.teach"); // scope (own classes) is checked per stream and subject
+        COMMUNITY.forEach((x) => p.add(x));
+        if (isFinance(m)) p.add("wallet.manage"); // the bursar's office takes cash top-ups
         if (m.attributes.safeguardingLead) p.add("safeguarding.manage");
         (DEPT_PERMS[m.department ?? ""] ?? []).filter((x) => x !== "payroll.manage").forEach((x) => p.add(x));
         break;
@@ -57,6 +64,7 @@ export function permsFor(memberships: MembershipLike[], systemRole: SystemRole):
         p.add("announce.view");
         p.add("safeguarding.report"); // "report a concern"
         if (m.role === "student") p.add("learning.study");
+        COMMUNITY.forEach((x) => p.add(x)); // who they can reach is scoped in chat and market rules
         break;
     }
   }
@@ -81,12 +89,12 @@ export function rankOf(memberships: { role: Role }[], systemRole: SystemRole): n
 
 /** Perms a custom role may grant. Anything that changes who can do what stays with the built-in Institution Admin. */
 export const PERM_GROUPS: { group: string; perms: { perm: Perm; label: string }[] }[] = [
-  { group: "General & System", perms: [{ perm: "announce.send", label: "Send announcements" }, { perm: "audit.view", label: "Read the audit log" }] },
+  { group: "General & System", perms: [{ perm: "announce.send", label: "Send announcements" }, { perm: "audit.view", label: "Read the audit log" }, { perm: "market.manage", label: "Review marketplace listings and disputes" }, { perm: "feed.manage", label: "Moderate the community feed" }] },
   { group: "Student Information", perms: [{ perm: "students.view", label: "View students" }, { perm: "students.manage", label: "Edit students" }, { perm: "admissions.manage", label: "Run admissions" }, { perm: "import.run", label: "Bulk import from CSV" }, { perm: "attendance.mark", label: "Mark attendance" }, { perm: "alumni.manage", label: "Manage alumni" }, { perm: "safeguarding.flag", label: "Flag a safeguarding concern" }] },
   { group: "Academics", perms: [{ perm: "timetable.view", label: "View timetable" }, { perm: "timetable.manage", label: "Edit timetable" }, { perm: "promotion.run", label: "Run promotion" }] },
   { group: "HR & Staff", perms: [{ perm: "hr.manage", label: "Manage staff records" }, { perm: "leave.approve", label: "Approve leave" }, { perm: "payroll.manage", label: "Prepare payroll" }, { perm: "payroll.approve", label: "Approve payroll" }] },
   { group: "Examinations", perms: [{ perm: "grades.enter", label: "Enter marks" }, { perm: "grades.publish", label: "Publish results" }, { perm: "grades.correct", label: "Correct published grades" }, { perm: "learning.teach", label: "Set assignments and e-exams" }] },
-  { group: "Finance", perms: [{ perm: "fees.view", label: "View fees" }, { perm: "fees.record", label: "Record payments" }, { perm: "fees.manage", label: "Set fees and invoices" }] },
+  { group: "Finance", perms: [{ perm: "fees.view", label: "View fees" }, { perm: "fees.record", label: "Record payments" }, { perm: "fees.manage", label: "Set fees and invoices" }, { perm: "wallet.manage", label: "Take wallet top-ups and freeze wallets" }] },
   { group: "Facilities", perms: [{ perm: "transport.manage", label: "Transport" }, { perm: "hostel.manage", label: "Hostel" }, { perm: "library.manage", label: "Library" }, { perm: "inventory.manage", label: "Inventory" }] },
 ];
 export const GRANTABLE = new Set<Perm>(PERM_GROUPS.flatMap((g) => g.perms.map((p) => p.perm)));
@@ -104,6 +112,10 @@ export const FEATURES: Record<string, { label: string; perms: Perm[] }> = {
   exams: { label: "E-exams", perms: [] },
   payroll: { label: "Payroll", perms: ["payroll.manage", "payroll.approve"] },
   library: { label: "Library", perms: ["library.manage"] },
+  wallets: { label: "Wallets", perms: ["wallet.use"] },
+  marketplace: { label: "Marketplace", perms: ["market.use"] },
+  chat: { label: "Chat", perms: ["chat.use"] },
+  feed: { label: "Community feed", perms: ["feed.use"] },
 };
 
 export const STRIKES: Record<number, string> = {

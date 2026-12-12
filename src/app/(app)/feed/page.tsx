@@ -1,0 +1,86 @@
+import type { Metadata } from "next";
+import { and, count, desc, eq, inArray, isNull } from "drizzle-orm";
+import { db, schema as s } from "@/db";
+import { requirePage } from "@/lib/auth";
+import { members } from "@/lib/people";
+import { ROLE_LABEL } from "@/lib/rbac";
+import { ActionForm, FormFieldError, Submit } from "@/components/action-form";
+import { RowAction } from "@/components/quick-form";
+import { addComment, createPost, deleteOwnPost, moderateItem, report, toggleLike } from "./actions";
+
+export const metadata: Metadata = { title: "Community" };
+const when = (d: Date) => d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" });
+
+function Report({ kind, id }: { kind: string; id: string }) {
+  return (
+    <details className="inline-block text-xs"><summary className="cursor-pointer text-stone-500">Report</summary>
+      <ActionForm action={report} className="mt-1 flex gap-1"><input type="hidden" name="kind" value={kind} /><input type="hidden" name="targetId" value={id} />
+        <input name="reason" aria-label="What's wrong" placeholder="What's wrong?" className="input py-1 text-xs" required /><Submit className="btn-secondary btn-sm">Send</Submit></ActionForm>
+    </details>
+  );
+}
+
+export default async function Feed() {
+  const ctx = await requirePage("feed.use", "feed.manage");
+  const manage = ctx.perms.has("feed.manage");
+  const posts = await db.select().from(s.posts).where(manage ? eq(s.posts.schoolId, ctx.school.id) : and(eq(s.posts.schoolId, ctx.school.id), isNull(s.posts.hiddenAt))).orderBy(desc(s.posts.createdAt)).limit(50);
+  const ids = posts.map((p) => p.id);
+  const [cs, likes, mine, reports] = await Promise.all([
+    ids.length ? db.select().from(s.comments).where(inArray(s.comments.postId, ids)).orderBy(s.comments.createdAt) : [],
+    ids.length ? db.select({ id: s.reactions.postId, n: count() }).from(s.reactions).where(inArray(s.reactions.postId, ids)).groupBy(s.reactions.postId) : [],
+    ids.length ? db.select({ id: s.reactions.postId }).from(s.reactions).where(and(inArray(s.reactions.postId, ids), eq(s.reactions.userId, ctx.user.id))) : [],
+    manage ? db.select().from(s.contentReports).where(and(eq(s.contentReports.schoolId, ctx.school.id), isNull(s.contentReports.resolvedAt))).orderBy(desc(s.contentReports.createdAt)) : [],
+  ]);
+  const people = await members(ctx.school.id, [...new Set([...posts.map((p) => p.authorId), ...cs.map((c) => c.authorId), ...reports.map((r) => r.reporterId)])]);
+  const who = (u: string) => { const p = people.get(u); return p ? `${p.name} · ${ROLE_LABEL[p.role]}` : "Former member"; };
+  const can = ctx.perms.has("feed.use");
+  const reportCount = (kind: string, id: string) => reports.filter((r) => r.kind === kind && r.targetId === id).length;
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      <div><h1 className="h1">Community</h1><p className="muted">News and conversation for everyone at {ctx.school.name}. Be kind: posts are checked by the content filter, and anyone can report something that isn&apos;t right.</p></div>
+      {manage && reports.length > 0 && (
+        <section className="card space-y-1 border-amber-300 text-sm">
+          <h2 className="font-semibold">Reports to review ({reports.length})</h2>
+          {reports.map((r) => <p key={r.id}>{r.kind} · “{r.reason}” · by {who(r.reporterId)}{r.kind === "listing" ? " (see Marketplace)" : ""}</p>)}
+        </section>
+      )}
+      {can && (
+        <ActionForm action={createPost} resetOnSuccess className="card space-y-2">
+          <label className="label" htmlFor="body">Share something with the school</label>
+          <textarea id="body" name="body" className="input min-h-20" required /><FormFieldError name="body" />
+          <Submit>Post</Submit>
+        </ActionForm>
+      )}
+      {posts.map((p) => {
+        const n = likes.find((l) => l.id === p.id)?.n ?? 0, liked = mine.some((m) => m.id === p.id);
+        return (
+          <article key={p.id} className={`card space-y-3 ${p.hiddenAt ? "opacity-60" : ""}`} data-testid="post">
+            <div className="flex justify-between gap-2 text-xs text-stone-500"><span className="font-semibold text-stone-800">{who(p.authorId)}</span><span>{when(p.createdAt)}</span></div>
+            {p.hiddenAt && <p className="rounded bg-amber-50 p-1 text-xs text-amber-900">Hidden: {p.hideReason}{reportCount("post", p.id) ? ` · ${reportCount("post", p.id)} reports` : ""}</p>}
+            <p className="whitespace-pre-wrap text-sm">{p.body}</p>
+            <div className="flex flex-wrap items-center gap-3">
+              {can && !p.hiddenAt && <RowAction action={toggleLike} hidden={{ postId: p.id }} label={`${liked ? "♥" : "♡"} ${n}`} className="btn-secondary btn-sm" />}
+              {can && p.authorId !== ctx.user.id && !p.hiddenAt && <Report kind="post" id={p.id} />}
+              {p.authorId === ctx.user.id && !p.hiddenAt && <RowAction action={deleteOwnPost} hidden={{ postId: p.id }} label="Delete" />}
+              {manage && (p.hiddenAt ? <RowAction action={moderateItem} hidden={{ kind: "post", targetId: p.id, hide: "0" }} label="Restore" />
+                : <RowAction action={moderateItem} hidden={{ kind: "post", targetId: p.id, hide: "1", reason: "Hidden by the school" }} label="Hide" />)}
+            </div>
+            <div className="space-y-2 border-t pt-2">
+              {cs.filter((c) => c.postId === p.id && (manage || !c.hiddenAt)).map((c) => (
+                <div key={c.id} className={`text-sm ${c.hiddenAt ? "opacity-60" : ""}`}><span className="text-xs font-semibold">{who(c.authorId)}</span> <span className="whitespace-pre-wrap">{c.body}</span>
+                  <span className="ml-2 inline-flex gap-2">{can && c.authorId !== ctx.user.id && !c.hiddenAt && <Report kind="comment" id={c.id} />}
+                    {manage && <RowAction action={moderateItem} hidden={{ kind: "comment", targetId: c.id, hide: c.hiddenAt ? "0" : "1", reason: "Hidden by the school" }} label={c.hiddenAt ? "Restore" : "Hide"} className="text-xs text-stone-500 underline" />}</span></div>
+              ))}
+              {can && !p.hiddenAt && (
+                <ActionForm action={addComment} resetOnSuccess className="flex gap-2"><input type="hidden" name="postId" value={p.id} />
+                  <input name="body" aria-label="Comment" placeholder="Write a comment" className="input py-1 text-sm" required /><Submit className="btn-secondary btn-sm">Reply</Submit></ActionForm>
+              )}
+            </div>
+          </article>
+        );
+      })}
+      {!posts.length && <p className="card muted">Nothing here yet. Start the conversation.</p>}
+    </div>
+  );
+}

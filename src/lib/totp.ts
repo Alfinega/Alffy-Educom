@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual, hkdfSync } from "node:crypto";
 
 /* RFC 6238 TOTP (SHA-1, 6 digits, 30 s), the format every authenticator app (Google, Microsoft, Authy) reads. */
 
@@ -91,3 +91,21 @@ export function recoveryCodes(n = 10): string[] {
   });
 }
 export const hashCode = (c: string) => createHash("sha256").update(c.trim().toLowerCase()).digest("hex");
+
+/* Other data at rest (chat messages) uses its own key derived from the same master key, so one secret can't open the other. */
+const subkey = (purpose: string) => Buffer.from(hkdfSync("sha256", key(), Buffer.alloc(0), `educom:${purpose}:v1`, 32));
+
+export function sealFor(purpose: string, plain: string): string {
+  const iv = randomBytes(12);
+  const c = createCipheriv("aes-256-gcm", subkey(purpose), iv);
+  const enc = Buffer.concat([c.update(plain, "utf8"), c.final()]);
+  return ["k1", iv.toString("base64"), c.getAuthTag().toString("base64"), enc.toString("base64")].join(".");
+}
+
+export function unsealFor(purpose: string, sealed: string): string {
+  const [v, iv, tag, enc] = sealed.split(".");
+  if (v !== "k1") throw new Error("Unknown format");
+  const d = createDecipheriv("aes-256-gcm", subkey(purpose), Buffer.from(iv, "base64"));
+  d.setAuthTag(Buffer.from(tag, "base64"));
+  return Buffer.concat([d.update(Buffer.from(enc, "base64")), d.final()]).toString("utf8");
+}

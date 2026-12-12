@@ -56,6 +56,7 @@ const PHRASES: { cat: Category; action: "block" | "allow"; severity: "urgent" | 
   ] },
   { cat: "bullying", action: "block", severity: "normal", list: [
     "kil yourself", "kys", "go die", "nobody likes you", "everyone hates you", "you are ugly", "ur ugly", "you are stupid", "you should die",
+    "you are all stupid", "stupid idiots", "youre an idiot", "youre stupid", "youre dumb", "youre ugly", "you idiot", "you are an idiot", "you are idiots", "ur stupid", "you are dumb", "you are a loser", "you are worthless", "you are fat",
   ] },
 ];
 const PHRASE_NORM = PHRASES.map((p) => ({ ...p, list: p.list.map((x) => x.split(" ").map(norm).join(" ")) }));

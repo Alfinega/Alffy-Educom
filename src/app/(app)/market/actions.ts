@@ -1,0 +1,184 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { db, schema as s } from "@/db";
+import { attempt } from "@/lib/action";
+import { audit } from "@/lib/audit";
+import { Forbidden, requirePerm, type Ctx } from "@/lib/auth";
+import { UserError } from "@/lib/errors";
+import { formatUGX } from "@/lib/money";
+import { moderate } from "@/lib/moderation";
+import { assertFeature } from "@/lib/safety";
+import { feeOf, sellerRule, spendCheck } from "@/lib/community-rules";
+import { capture, lockPurchase, move, refund, returnStock, settle } from "@/lib/market";
+import { ageOfStudent, balanceOf, ensureWallet, lockWallet, spentToday, studentOf } from "@/lib/wallet";
+import type { FormState } from "@/components/action-form";
+
+const CATEGORIES = ["books", "uniform", "stationery", "tutoring", "sports", "other"] as const;
+const done = (id?: string) => { revalidatePath("/market"); revalidatePath("/wallet"); if (id) revalidatePath(`/market/orders/${id}`); };
+const role = (ctx: Ctx) => [...ctx.roles][0] ?? "user";
+
+async function marketCtx() {
+  const ctx = await requirePerm("market.use");
+  await assertFeature(ctx.school.id, "marketplace");
+  await assertFeature(ctx.school.id, "wallets");
+  return ctx;
+}
+
+export async function createListing(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await marketCtx();
+    const v = z.object({
+      title: z.string().trim().min(3, "Give it a title").max(80), description: z.string().trim().min(5, "Describe it").max(2000),
+      category: z.enum(CATEGORIES), price: z.coerce.number().int("Whole shillings only").min(500, "At least UGX 500").max(5_000_000),
+      quantity: z.coerce.number().int().min(1).max(100),
+    }).parse(Object.fromEntries(fd));
+    const st = await studentOf(ctx.user.id, ctx.school.id);
+    const age = ageOfStudent(st);
+    const w = await ensureWallet(ctx.user.id, ctx.school.id);
+    if (w.frozen) throw new UserError("Your wallet is frozen, so you can't sell right now.");
+    const rule = sellerRule(age, w.sellingAllowed);
+    if (!rule.ok) throw new UserError(rule.reason!);
+    if (age != null && age < 18 && v.category === "tutoring") throw new UserError("Students under 18 can't offer tutoring sessions.");
+    const minor = age != null && age < 18;
+    const title = await moderate(ctx, "listing", v.title, { minor, studentId: st?.id });
+    const description = await moderate(ctx, "listing", v.description, { minor, studentId: st?.id });
+    const [l] = await db.insert(s.listings).values({ schoolId: ctx.school.id, sellerId: ctx.user.id, title, description, category: v.category, price: v.price, quantity: v.quantity, status: rule.review ? "pending_review" : "live", sellerIsMinor: minor }).returning();
+    await audit(ctx, "market.list", "listing", l.id, { price: v.price });
+    done();
+    return rule.review ? "Sent for review. A teacher checks every listing by a student before it goes live." : "Your listing is live.";
+  });
+}
+
+export async function reviewListing(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requirePerm("market.manage");
+    const l = await db.query.listings.findFirst({ where: and(eq(s.listings.id, z.uuid().parse(fd.get("listingId"))), eq(s.listings.schoolId, ctx.school.id)) });
+    if (!l || l.status !== "pending_review") throw new UserError("Nothing to review.");
+    const ok = fd.get("approve") === "1";
+    const note = String(fd.get("note") ?? "").trim() || null;
+    if (!ok && !note) throw new UserError("Say why it was rejected, so the seller can fix it.");
+    await db.update(s.listings).set({ status: ok ? "live" : "rejected", reviewedBy: ctx.user.id, reviewNote: note }).where(eq(s.listings.id, l.id));
+    await audit(ctx, ok ? "market.approve" : "market.reject", "listing", l.id, { note });
+    done();
+    return ok ? "Approved and live." : "Rejected.";
+  });
+}
+
+export async function removeListing(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requirePerm("market.use", "market.manage");
+    const l = await db.query.listings.findFirst({ where: and(eq(s.listings.id, z.uuid().parse(fd.get("listingId"))), eq(s.listings.schoolId, ctx.school.id)) });
+    if (!l) throw new UserError("Not found");
+    if (l.sellerId !== ctx.user.id && !ctx.perms.has("market.manage")) throw new Forbidden();
+    await db.update(s.listings).set({ status: "removed" }).where(eq(s.listings.id, l.id));
+    await audit(ctx, "market.remove", "listing", l.id);
+    done();
+    return "Removed. Orders already paid carry on.";
+  });
+}
+
+export async function buy(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await marketCtx();
+    const listingId = z.uuid().parse(fd.get("listingId"));
+    const st = await studentOf(ctx.user.id, ctx.school.id);
+    const age = ageOfStudent(st);
+    if (age != null && age < 13) throw new UserError("Ask your parent to buy this for you.");
+    const by = { id: ctx.user.id, role: role(ctx) };
+    const wallet = await ensureWallet(ctx.user.id, ctx.school.id);
+    const r = await db.transaction(async (tx) => {
+      const [l] = await tx.select().from(s.listings).where(and(eq(s.listings.id, listingId), eq(s.listings.schoolId, ctx.school.id))).for("update");
+      if (!l || l.status !== "live" || l.quantity < 1) throw new UserError("This item is no longer available.");
+      if (l.sellerId === ctx.user.id) throw new UserError("You can't buy your own item.");
+      const w = await lockWallet(tx, wallet.id);
+      const check = spendCheck({ balance: await balanceOf(w.id, tx), frozen: w.frozen, dailyLimit: w.dailyLimit, approveAbove: w.approveAbove, spentToday: await spentToday(w.id, tx) }, l.price);
+      if (check !== "ok" && check !== "approval") throw new UserError(check);
+      await tx.update(s.listings).set({ quantity: l.quantity - 1, status: l.quantity - 1 === 0 ? "sold_out" : "live" }).where(eq(s.listings.id, l.id));
+      const [p] = await tx.insert(s.purchases).values({ schoolId: ctx.school.id, listingId: l.id, buyerId: ctx.user.id, sellerId: l.sellerId, amount: l.price, fee: feeOf(l.price) }).returning();
+      await tx.insert(s.purchaseEvents).values({ purchaseId: p.id, from: null, to: "PENDING", by: ctx.user.id });
+      if (check === "approval") return { p, waiting: true };
+      return { p: await capture(tx, p, w.id, by), waiting: false };
+    });
+    await audit(ctx, "market.buy", "purchase", r.p.id, { amount: r.p.amount, waiting: r.waiting });
+    done();
+    return r.waiting ? "Sent to your parent to approve. Nothing is paid until they do." : `Paid ${formatUGX(r.p.amount)}. The money is held safely until you confirm you've received the item.`;
+  });
+}
+
+/** Steps on an order by the buyer or seller. */
+export async function orderAction(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await marketCtx();
+    const id = z.uuid().parse(fd.get("purchaseId"));
+    const step = z.enum(["handed_over", "received", "cancel", "dispute", "respond"]).parse(fd.get("step"));
+    const by = { id: ctx.user.id, role: role(ctx) };
+    const st = await studentOf(ctx.user.id, ctx.school.id);
+    const minor = (ageOfStudent(st) ?? 99) < 18;
+    const text = step === "dispute" || step === "respond"
+      ? await moderate(ctx, "market dispute", z.string().trim().min(5, "Explain in a few words").max(2000).parse(fd.get("text")), { minor, studentId: st?.id }) : null;
+    const msg = await db.transaction(async (tx) => {
+      let p = await lockPurchase(tx, id);
+      if (p.schoolId !== ctx.school.id) throw new UserError("Not found");
+      const buyer = p.buyerId === ctx.user.id, seller = p.sellerId === ctx.user.id;
+      switch (step) {
+        case "handed_over":
+          if (!seller || p.state !== "CAPTURED" || p.handedOverAt) throw new UserError("Only the seller can mark a paid order as handed over, once.");
+          await tx.update(s.purchases).set({ handedOverAt: new Date() }).where(eq(s.purchases.id, p.id));
+          await tx.insert(s.purchaseEvents).values({ purchaseId: p.id, from: p.state, to: p.state, by: ctx.user.id, note: "Seller handed the item over" });
+          return "Marked as handed over. The buyer has 48 hours to confirm or raise a problem; then you're paid automatically.";
+        case "received":
+          if (!buyer || p.state !== "CAPTURED") throw new UserError("Only the buyer can confirm a paid order.");
+          p = await move(tx, p, "DELIVERY_CONFIRMED", by, "Buyer confirmed receipt");
+          await settle(tx, p, by);
+          return "Thanks. The seller has been paid.";
+        case "cancel":
+          if (p.state === "PENDING" && buyer) { await move(tx, p, "VOIDED", by, "Buyer cancelled before approval"); await returnStock(tx, p.listingId); return "Cancelled. Nothing was paid."; }
+          if (p.state !== "CAPTURED" || p.handedOverAt || !(buyer || seller)) throw new UserError("An order can be cancelled only before the item is handed over.");
+          p = await move(tx, p, "CANCELLED", by, `${buyer ? "Buyer" : "Seller"} cancelled before hand-over`);
+          await refund(tx, p, by);
+          await returnStock(tx, p.listingId);
+          return "Cancelled. The buyer's money is back in their wallet.";
+        case "dispute":
+          if (!buyer || p.state !== "CAPTURED") throw new UserError("Only the buyer can raise a problem on a paid order that isn't confirmed yet.");
+          p = await move(tx, p, "DISPUTED", by, text!);
+          await tx.update(s.purchases).set({ disputeReason: text, disputedAt: new Date() }).where(eq(s.purchases.id, p.id));
+          return "Problem raised. The money stays in escrow. The seller has 48 hours to answer; if they don't, you get a refund.";
+        case "respond":
+          if (!seller || p.state !== "DISPUTED" || p.respondedAt) throw new UserError("Only the seller can answer, once.");
+          await tx.update(s.purchases).set({ sellerResponse: text, respondedAt: new Date() }).where(eq(s.purchases.id, p.id));
+          await tx.insert(s.purchaseEvents).values({ purchaseId: p.id, from: p.state, to: p.state, by: ctx.user.id, note: "Seller answered the dispute" });
+          return "Answer sent. The school will decide.";
+      }
+    });
+    await audit(ctx, `market.${step}`, "purchase", id);
+    done(id);
+    return msg;
+  });
+}
+
+/** The school admin decides institution disputes (spec 5.1). */
+export async function resolveDispute(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requirePerm("market.manage");
+    const id = z.uuid().parse(fd.get("purchaseId"));
+    const winner = z.enum(["buyer", "seller"]).parse(fd.get("winner"));
+    const reason = z.string().trim().min(5, "Record the reason for both sides").parse(fd.get("reason"));
+    const by = { id: ctx.user.id, role: "school_admin" };
+    await db.transaction(async (tx) => {
+      let p = await lockPurchase(tx, id);
+      if (p.schoolId !== ctx.school.id || p.state !== "DISPUTED") throw new UserError("No open dispute here.");
+      if (p.buyerId === ctx.user.id || p.sellerId === ctx.user.id) throw new Forbidden("You can't decide a dispute you're part of.");
+      await tx.update(s.purchases).set({ resolution: `${winner === "buyer" ? "Buyer" : "Seller"} wins: ${reason}` }).where(eq(s.purchases.id, p.id));
+      if (winner === "seller") { p = await move(tx, p, "DISPUTE_RESOLVED_SELLER", by, reason); await settle(tx, p, by); return; }
+      p = await move(tx, p, "DISPUTE_RESOLVED_BUYER", by, reason);
+      p = await move(tx, p, "REFUND_INITIATED", by);
+      await refund(tx, p, by);
+      await move(tx, p, "REFUNDED", by);
+    });
+    await audit(ctx, "market.resolve", "purchase", id, { winner, reason });
+    done(id);
+    return winner === "buyer" ? "Refunded to the buyer." : "Released to the seller.";
+  });
+}

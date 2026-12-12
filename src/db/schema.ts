@@ -863,3 +863,170 @@ export const importRuns = pgTable("import_runs", {
   by: uuid().references(() => users.id),
   createdAt: created(),
 });
+
+/* ───────────── Batch 5: wallets, marketplace, chat, feed ───────────── */
+
+/** One wallet per person. The balance is never stored: it is the sum of that wallet's ledger entries. */
+export const wallets = pgTable("wallets", {
+  id: uuid().primaryKey().defaultRandom(),
+  userId: uuid().notNull().unique().references(() => users.id, { onDelete: "cascade" }),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }), // school where it was opened (top-ups at that bursar)
+  // Parent controls for a child's wallet (decision 17). Set by a linked parent.
+  dailyLimit: money(), // most a child may spend per Kampala day
+  approveAbove: money(), // purchases above this wait for the parent
+  sellingAllowed: boolean().notNull().default(false), // 13–17: parent must allow selling (decision 12)
+  frozen: boolean().notNull().default(false),
+  frozenReason: text(),
+  createdAt: created(),
+});
+
+export const walletAccount = pgEnum("wallet_account", ["wallet", "escrow", "topup_clearing", "platform_fees"]);
+export const walletCategory = pgEnum("wallet_category", ["topup", "purchase", "escrow_hold", "escrow_release", "refund", "fee", "adjustment"]);
+
+/** Append-only double-entry ledger: each txnId sums to zero (a deferred database trigger checks it), rows can't be edited. */
+export const walletEntries = pgTable("wallet_entries", {
+  id: uuid().primaryKey().defaultRandom(),
+  txnId: uuid().notNull(),
+  account: walletAccount().notNull(),
+  walletId: uuid().references(() => wallets.id), // set when account = wallet
+  amount: money().notNull(), // signed: + into the account, - out of it
+  category: walletCategory().notNull(),
+  purchaseId: uuid(),
+  topupId: uuid(),
+  memo: text().notNull(),
+  createdBy: uuid().references(() => users.id),
+  createdRole: text(),
+  createdAt: created(),
+}, (t) => [index().on(t.walletId), index().on(t.txnId), index().on(t.purchaseId)]);
+
+export const topupStatus = pgEnum("topup_status", ["pending", "cleared", "failed"]);
+export const walletTopups = pgTable("wallet_topups", {
+  id: uuid().primaryKey().defaultRandom(),
+  walletId: uuid().notNull().references(() => wallets.id, { onDelete: "cascade" }),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  amount: money().notNull(),
+  method: paymentMethod().notNull(),
+  phone: text(),
+  providerRef: text().unique(),
+  status: topupStatus().notNull().default("pending"),
+  requestedBy: uuid().references(() => users.id),
+  clearedBy: uuid().references(() => users.id),
+  clearedAt: ts(),
+  createdAt: created(),
+});
+
+export const listingStatus = pgEnum("listing_status", ["pending_review", "live", "sold_out", "removed", "rejected"]);
+export const listings = pgTable("listings", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  sellerId: uuid().notNull().references(() => users.id),
+  title: text().notNull(),
+  description: text().notNull(),
+  category: text().notNull(), // books | uniform | stationery | tutoring | other
+  price: money().notNull(),
+  quantity: integer().notNull().default(1),
+  status: listingStatus().notNull().default("pending_review"),
+  sellerIsMinor: boolean().notNull().default(false),
+  reviewedBy: uuid().references(() => users.id),
+  reviewNote: text(),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId, t.status)]);
+
+export const purchaseState = pgEnum("purchase_state", [
+  "PENDING", "AUTHORISED", "CAPTURED", "DELIVERY_CONFIRMED", "SETTLED",
+  "DISPUTED", "DISPUTE_RESOLVED_BUYER", "DISPUTE_RESOLVED_SELLER", "REFUND_INITIATED", "REFUNDED", "CANCELLED", "VOIDED",
+]);
+export const purchases = pgTable("purchases", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  listingId: uuid().notNull().references(() => listings.id),
+  buyerId: uuid().notNull().references(() => users.id),
+  sellerId: uuid().notNull().references(() => users.id),
+  amount: money().notNull(),
+  fee: money().notNull(),
+  state: purchaseState().notNull().default("PENDING"),
+  handedOverAt: ts(), // seller says the item was handed over; auto-confirms 48 h later unless disputed
+  disputeReason: text(),
+  disputedAt: ts(),
+  sellerResponse: text(),
+  respondedAt: ts(),
+  resolution: text(),
+  createdAt: created(),
+}, (t) => [index().on(t.buyerId), index().on(t.sellerId)]);
+
+/** Every state change, in order. Nothing changes without a row here. */
+export const purchaseEvents = pgTable("purchase_events", {
+  id: uuid().primaryKey().defaultRandom(),
+  purchaseId: uuid().notNull().references(() => purchases.id, { onDelete: "cascade" }),
+  from: purchaseState(),
+  to: purchaseState().notNull(),
+  by: uuid().references(() => users.id),
+  note: text(),
+  createdAt: created(),
+}, (t) => [index().on(t.purchaseId)]);
+
+export const conversations = pgTable("conversations", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  kind: text().notNull(), // direct | class
+  title: text(),
+  streamId: uuid().references(() => streams.id, { onDelete: "cascade" }),
+  directKey: text().unique(), // "<userA>:<userB>" sorted, so one direct chat per pair per school
+  involvesMinor: boolean().notNull().default(false),
+  createdBy: uuid().references(() => users.id),
+  createdAt: created(),
+});
+
+export const conversationMembers = pgTable("conversation_members", {
+  conversationId: uuid().notNull().references(() => conversations.id, { onDelete: "cascade" }),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  canPost: boolean().notNull().default(true),
+  lastReadAt: ts(),
+}, (t) => [primaryKey({ columns: [t.conversationId, t.userId] }), index().on(t.userId)]);
+
+/** Message bodies are encrypted at rest (AES-256-GCM). Not end-to-end: the server reads them to filter and for safeguarding. */
+export const messages = pgTable("messages", {
+  id: uuid().primaryKey().defaultRandom(),
+  conversationId: uuid().notNull().references(() => conversations.id, { onDelete: "cascade" }),
+  senderId: uuid().notNull().references(() => users.id),
+  body: text().notNull(),
+  hiddenAt: ts(),
+  createdAt: created(),
+}, (t) => [index().on(t.conversationId, t.createdAt)]);
+
+export const posts = pgTable("posts", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  authorId: uuid().notNull().references(() => users.id),
+  body: text().notNull(),
+  hiddenAt: ts(),
+  hiddenBy: uuid().references(() => users.id),
+  hideReason: text(),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId, t.createdAt)]);
+
+export const comments = pgTable("comments", {
+  id: uuid().primaryKey().defaultRandom(),
+  postId: uuid().notNull().references(() => posts.id, { onDelete: "cascade" }),
+  authorId: uuid().notNull().references(() => users.id),
+  body: text().notNull(),
+  hiddenAt: ts(),
+  createdAt: created(),
+}, (t) => [index().on(t.postId)]);
+
+export const reactions = pgTable("reactions", {
+  postId: uuid().notNull().references(() => posts.id, { onDelete: "cascade" }),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.postId, t.userId] })]);
+
+export const contentReports = pgTable("content_reports", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  kind: text().notNull(), // post | comment | listing | message
+  targetId: uuid().notNull(),
+  reporterId: uuid().notNull().references(() => users.id),
+  reason: text().notNull(),
+  resolvedAt: ts(),
+  resolvedBy: uuid().references(() => users.id),
+  createdAt: created(),
+}, (t) => [uniqueIndex().on(t.kind, t.targetId, t.reporterId)]);

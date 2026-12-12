@@ -1,0 +1,123 @@
+import type { Metadata } from "next";
+import { and, desc, eq, inArray, sum } from "drizzle-orm";
+import { db, schema as s } from "@/db";
+import { requirePage } from "@/lib/auth";
+import { formatUGX } from "@/lib/money";
+import { members } from "@/lib/people";
+import { myStudents } from "@/lib/queries";
+import { ageOn } from "@/lib/community-rules";
+import { balanceOf, balancesOf, ensureWallet, spentToday } from "@/lib/wallet";
+import { ActionForm, FormFieldError, Submit } from "@/components/action-form";
+import { RowAction } from "@/components/quick-form";
+import { confirmTopup, decidePurchase, freezeWallet, requestTopup, setControls } from "./actions";
+
+export const metadata: Metadata = { title: "Wallet" };
+const when = (d: Date) => d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" });
+const CAT: Record<string, string> = { topup: "Top-up", escrow_hold: "Paid (held in escrow)", escrow_release: "Sale received", refund: "Refund", fee: "Fee", adjustment: "Adjustment", purchase: "Purchase" };
+
+async function history(walletId: string) {
+  return db.select().from(s.walletEntries).where(and(eq(s.walletEntries.account, "wallet"), eq(s.walletEntries.walletId, walletId))).orderBy(desc(s.walletEntries.createdAt)).limit(25);
+}
+
+function TopUp({ walletId, label }: { walletId?: string; label: string }) {
+  return (
+    <ActionForm action={requestTopup} resetOnSuccess className="space-y-2">
+      {walletId && <input type="hidden" name="walletId" value={walletId} />}
+      <div className="grid gap-2 sm:grid-cols-4">
+        <div><label className="label" htmlFor={`amt-${walletId ?? "me"}`}>Amount (UGX)</label><input id={`amt-${walletId ?? "me"}`} name="amount" type="number" min={500} step={500} defaultValue={10000} className="input" required /><FormFieldError name="amount" /></div>
+        <div><label className="label" htmlFor={`m-${walletId ?? "me"}`}>How</label><select id={`m-${walletId ?? "me"}`} name="method" className="input"><option value="mtn_momo">MTN Mobile Money</option><option value="airtel_money">Airtel Money</option><option value="cash">Cash at the bursar</option></select></div>
+        <div><label className="label" htmlFor={`p-${walletId ?? "me"}`}>Phone (mobile money)</label><input id={`p-${walletId ?? "me"}`} name="phone" className="input" placeholder="0772 123456" /><FormFieldError name="phone" /></div>
+        <div className="flex items-end"><Submit className="btn w-full">{label}</Submit></div>
+      </div>
+    </ActionForm>
+  );
+}
+
+function History({ rows }: { rows: (typeof s.walletEntries.$inferSelect)[] }) {
+  return (
+    <table className="table text-sm"><thead><tr><th>When</th><th>What</th><th className="text-right">Amount</th></tr></thead>
+      <tbody>{rows.map((r) => <tr key={r.id}><td className="text-xs">{when(r.createdAt)}</td><td>{CAT[r.category] ?? r.category} · <span className="muted">{r.memo}</span></td>
+        <td className={`text-right font-mono ${r.amount < 0 ? "text-red-700" : "text-green-700"}`}>{r.amount > 0 ? "+" : ""}{formatUGX(r.amount)}</td></tr>)}
+        {!rows.length && <tr><td colSpan={3} className="muted text-center">No transactions yet.</td></tr>}</tbody></table>
+  );
+}
+
+export default async function Wallet() {
+  const ctx = await requirePage("wallet.use", "wallet.manage");
+  const me = await ensureWallet(ctx.user.id, ctx.school.id);
+  const [bal, rows] = await Promise.all([balanceOf(me.id), history(me.id)]);
+  const kids = (await myStudents(ctx.school.id, ctx.user.id)).filter((k) => k.userId && k.userId !== ctx.user.id);
+  const kidWallets = await Promise.all(kids.map(async (k) => {
+    const w = await ensureWallet(k.userId!, ctx.school.id);
+    const [b, h, today, pending] = await Promise.all([balanceOf(w.id), history(w.id), spentToday(w.id),
+      db.select({ p: s.purchases, title: s.listings.title }).from(s.purchases).innerJoin(s.listings, eq(s.listings.id, s.purchases.listingId)).where(and(eq(s.purchases.buyerId, k.userId!), eq(s.purchases.state, "PENDING")))]);
+    return { k, w, b, h, today, pending };
+  }));
+  const meStudent = await db.query.students.findFirst({ where: and(eq(s.students.userId, ctx.user.id), eq(s.students.schoolId, ctx.school.id)) });
+  const under13 = meStudent ? ageOn(meStudent.dateOfBirth) < 13 : false;
+
+  let bursar: React.ReactNode = null;
+  if (ctx.perms.has("wallet.manage")) {
+    const pending = await db.select({ t: s.walletTopups, owner: s.users.name }).from(s.walletTopups).innerJoin(s.wallets, eq(s.wallets.id, s.walletTopups.walletId)).innerJoin(s.users, eq(s.users.id, s.wallets.userId))
+      .where(and(eq(s.walletTopups.schoolId, ctx.school.id), eq(s.walletTopups.status, "pending"))).orderBy(desc(s.walletTopups.createdAt));
+    const all = await db.select().from(s.wallets).where(eq(s.wallets.schoolId, ctx.school.id));
+    const [names, bals] = await Promise.all([members(ctx.school.id, all.map((w) => w.userId)), balancesOf(all.map((w) => w.id))]);
+    const totals = await db.select({ a: s.walletEntries.account, b: sum(s.walletEntries.amount) }).from(s.walletEntries)
+      .where(inArray(s.walletEntries.account, ["escrow", "platform_fees", "topup_clearing"])).groupBy(s.walletEntries.account);
+    const t = (a: string) => Number(totals.find((x) => x.a === a)?.b ?? 0);
+    bursar = (
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Bursar: wallet top-ups</h2>
+        <p className="muted text-sm">Across EDUCOM: {formatUGX(-t("topup_clearing"))} topped up in total, {formatUGX(t("escrow"))} held in escrow, {formatUGX(t("platform_fees"))} in platform fees.</p>
+        <div className="card overflow-x-auto p-0"><table className="table text-sm"><thead><tr><th>Requested</th><th>Wallet of</th><th>How</th><th>Ref</th><th className="text-right">Amount</th><th></th></tr></thead>
+          <tbody>{pending.map(({ t: x, owner }) => <tr key={x.id}><td className="text-xs">{when(x.createdAt)}</td><td>{owner}</td><td>{x.method}</td><td className="font-mono text-xs">{x.id.slice(0, 8).toUpperCase()}</td><td className="text-right">{formatUGX(x.amount)}</td>
+            <td className="space-x-1 whitespace-nowrap"><RowAction action={confirmTopup} hidden={{ topupId: x.id }} label="Received" className="btn btn-sm" /><RowAction action={confirmTopup} hidden={{ topupId: x.id, fail: "1" }} label="Not received" /></td></tr>)}
+            {!pending.length && <tr><td colSpan={6} className="muted text-center">No top-ups waiting.</td></tr>}</tbody></table></div>
+        <div className="card overflow-x-auto p-0"><table className="table text-sm"><thead><tr><th>Wallet of</th><th className="text-right">Balance</th><th>Status</th><th></th></tr></thead>
+          <tbody>{all.map((w) => <tr key={w.id}><td>{names.get(w.userId)?.name ?? "?"}</td><td className="text-right">{formatUGX(bals.get(w.id) ?? 0)}</td><td>{w.frozen ? <span className="badge bg-red-100 text-red-800">Frozen: {w.frozenReason}</span> : "Active"}</td>
+            <td>{w.frozen ? <RowAction action={freezeWallet} hidden={{ walletId: w.id, freeze: "0" }} label="Unfreeze" /> : (
+              <ActionForm action={freezeWallet} className="flex gap-1"><input type="hidden" name="walletId" value={w.id} /><input type="hidden" name="freeze" value="1" /><input name="reason" aria-label="Reason to freeze" placeholder="Reason" className="input py-1 text-xs" required /><Submit className="btn-secondary btn-sm">Freeze</Submit></ActionForm>)}</td></tr>)}</tbody></table></div>
+      </section>
+    );
+  }
+
+  return (
+    <div className="space-y-8">
+      <div><h1 className="h1">Wallet</h1><p className="muted">Your balance is worked out from every transaction, never typed in. Marketplace payments are held in escrow until the item reaches the buyer.</p></div>
+      {ctx.perms.has("wallet.use") && (
+        <section className="card space-y-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-lg font-semibold">My wallet</h2><span className="text-2xl font-semibold" data-testid="my-balance">{formatUGX(bal)}</span></div>
+          {me.frozen && <p className="rounded-lg bg-red-50 p-2 text-sm text-red-800">Frozen: {me.frozenReason}</p>}
+          {under13 ? <p className="muted text-sm">Your parent looks after your wallet.</p> : meStudent ? <p className="muted text-sm">Ask a parent to top up your wallet.{me.dailyLimit != null ? ` Daily spending limit: ${formatUGX(me.dailyLimit)}.` : ""}</p> : <TopUp label="Top up" />}
+          <History rows={rows} />
+        </section>
+      )}
+      {kidWallets.map(({ k, w, b, h, today, pending }) => (
+        <section key={w.id} className="card space-y-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-lg font-semibold">{k.firstName}&apos;s wallet</h2><span className="text-2xl font-semibold" data-testid="child-balance">{formatUGX(b)}</span></div>
+          <p className="muted text-sm">Spent today: {formatUGX(today)}{w.frozen ? ` · Frozen: ${w.frozenReason}` : ""}</p>
+          {pending.map(({ p, title }) => (
+            <div key={p.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm">
+              <span className="flex-1">{k.firstName} wants to buy <b>{title}</b> for {formatUGX(p.amount)}.</span>
+              <RowAction action={decidePurchase} hidden={{ purchaseId: p.id, approve: "1" }} label="Approve" className="btn btn-sm" />
+              <RowAction action={decidePurchase} hidden={{ purchaseId: p.id, approve: "0" }} label="Decline" />
+            </div>
+          ))}
+          <TopUp walletId={w.id} label={`Top up ${k.firstName}`} />
+          <ActionForm action={setControls} className="grid gap-2 rounded-lg bg-stone-50 p-3 sm:grid-cols-4">
+            <input type="hidden" name="walletId" value={w.id} />
+            <div><label className="label" htmlFor={`dl-${w.id}`}>Daily limit (UGX, blank = none)</label><input id={`dl-${w.id}`} name="dailyLimit" type="number" min={0} defaultValue={w.dailyLimit ?? ""} className="input" /></div>
+            <div><label className="label" htmlFor={`aa-${w.id}`}>Ask me above (UGX)</label><input id={`aa-${w.id}`} name="approveAbove" type="number" min={0} defaultValue={w.approveAbove ?? ""} className="input" /></div>
+            <div className="space-y-1 pt-5 text-sm">
+              <label className="flex items-center gap-2"><input type="checkbox" name="sellingAllowed" defaultChecked={w.sellingAllowed} /> Allow selling (13+)</label>
+              <label className="flex items-center gap-2"><input type="checkbox" name="frozen" defaultChecked={w.frozen} /> Freeze</label>
+            </div>
+            <div className="flex items-end"><Submit className="btn-secondary w-full">Save controls</Submit></div>
+          </ActionForm>
+          <History rows={h} />
+        </section>
+      ))}
+      {bursar}
+    </div>
+  );
+}
