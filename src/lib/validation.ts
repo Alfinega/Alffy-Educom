@@ -216,3 +216,56 @@ export const announcementSchema = z.object({
   sms: checkbox,
   email: checkbox,
 }).refine((v) => v.audience !== "stream" || !!v.streamId, { path: ["streamId"], message: "Choose the class" });
+
+/* Batch 2 */
+/** "Housing: 300000, Transport: 100000" → [{ name, amount }]. */
+const payLines = z.string().optional().transform((v, ctx) => {
+  if (!v?.trim()) return [];
+  const out: { name: string; amount: number }[] = [];
+  for (const part of v.split(/[,\n]/).map((x) => x.trim()).filter(Boolean)) {
+    const m = part.match(/^(.+?)\s*[:=]\s*([\d,]+)$/);
+    if (!m) { ctx.addIssue({ code: "custom", message: `Write each item as "Name: amount" (problem: ${part})` }); return z.NEVER; }
+    out.push({ name: m[1].trim(), amount: Number(m[2].replace(/,/g, "")) });
+  }
+  return out;
+});
+const ugx = (label: string) => z.coerce.number({ message: `${label} must be a number` }).int().min(0, `${label} can't be negative`);
+
+export const staffProfileSchema = z.object({
+  membershipId: z.uuid("Choose a staff member"),
+  staffNo: req("Staff number"),
+  jobTitle: req("Job title"),
+  contractType: z.enum(["permanent", "contract", "part_time", "volunteer"]),
+  startDate: z.iso.date("Start date is required"),
+  endDate: z.union([z.iso.date(), z.literal("")]).optional(),
+  basicSalary: ugx("Basic salary"),
+  allowances: payLines,
+  deductions: payLines,
+  payMethod: z.enum(["bank", "mobile_money", "cash"]),
+  bankName: opt, accountNo: opt, momoPhone: opt, nssfNo: opt, tin: opt,
+  annualLeaveDays: z.coerce.number().int().min(0).max(60),
+}).superRefine((v, ctx) => {
+  if (v.payMethod === "bank" && !v.accountNo) ctx.addIssue({ code: "custom", path: ["accountNo"], message: "Bank account number is needed for bank payment" });
+  if (v.payMethod === "mobile_money" && !ugPhone.safeParse(v.momoPhone ?? "").success) ctx.addIssue({ code: "custom", path: ["momoPhone"], message: "A Ugandan mobile number is needed for mobile money" });
+});
+
+export const leaveSchema = z.object({
+  type: z.enum(["annual", "sick", "maternity", "paternity", "compassionate", "study", "unpaid"]),
+  startsOn: z.iso.date("Start date is required"),
+  endsOn: z.iso.date("End date is required"),
+  reason: opt,
+}).refine((v) => v.endsOn >= v.startsOn, { path: ["endsOn"], message: "The end date is before the start date" });
+
+export const vehicleSchema = z.object({ regNo: req("Registration").transform((v) => v.toUpperCase()), capacity: z.coerce.number().int().min(1).max(100), driverName: req("Driver"), driverPhone: ugPhone });
+export const routeSchema = z.object({ name: req("Route name"), vehicleId: z.union([z.uuid(), z.literal("")]), stops: z.string().transform((v) => v.split(",").map((x) => x.trim()).filter(Boolean)).pipe(z.array(z.string()).min(1, "Add at least one stop")), termFee: ugx("Term fee") });
+export const routeAssignSchema = z.object({ studentId: z.uuid("Choose a student"), routeId: z.uuid("Choose a route"), stop: req("Stop") });
+export const hostelSchema = z.object({ name: req("Hostel name"), gender: z.enum(["female", "male", "mixed"]), wardenName: opt });
+export const roomSchema = z.object({ hostelId: z.uuid(), name: req("Room name"), beds: z.coerce.number().int().min(1).max(40) });
+export const allocateSchema = z.object({ roomId: z.uuid("Choose a room"), studentId: z.uuid("Choose a student") });
+export const bookSchema = z.object({ title: req("Title"), author: req("Author"), isbn: opt, category: opt, copies: z.coerce.number().int().min(1).max(500) });
+export const issueSchema = z.object({ bookId: z.uuid("Choose a book"), borrower: z.string().regex(/^(student|staff):[0-9a-f-]{36}$/, "Choose a borrower"), days: z.coerce.number().int().min(1).max(60) });
+export const itemSchema = z.object({ name: req("Item name"), unit: req("Unit"), reorderLevel: z.coerce.number().int().min(0), supplierId: z.union([z.uuid(), z.literal("")]), openingStock: z.coerce.number().int().min(0) });
+export const supplierSchema = z.object({ name: req("Supplier name"), phone: opt, email: opt });
+export const movementSchema = z.object({ itemId: z.uuid(), kind: z.enum(["received", "issued", "adjustment"]), qty: z.coerce.number().int().refine((n) => n !== 0, "Quantity can't be zero"), department: opt, note: opt });
+export const alumniSchema = z.object({ studentId: z.uuid(), email: opt, phone: opt, occupation: opt, contactOk: checkbox });
+export const transcriptSchema = z.object({ studentId: z.uuid("Choose a graduate"), purpose: req("Purpose") });

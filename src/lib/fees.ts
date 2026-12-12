@@ -30,11 +30,16 @@ export async function generateInvoices(ctx: Ctx, termId: string, dueOn: string) 
     const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(s.invoices).where(eq(s.invoices.schoolId, ctx.school.id));
     let seq = n;
     let created = 0;
+    // Transport fees are billed from the student's route (decision 4: transport fees linked to billing).
+    const rides = new Map((await tx.select({ studentId: s.routeAssignments.studentId, name: s.routes.name, fee: s.routes.termFee }).from(s.routeAssignments)
+      .innerJoin(s.routes, eq(s.routes.id, s.routeAssignments.routeId)).where(eq(s.routes.schoolId, ctx.school.id))).map((r) => [r.studentId, r]));
     for (const { student, levelId } of enrolled) {
       if (already.has(student.id)) continue;
       const lines = items
         .filter((i) => (!i.levelId || i.levelId === levelId) && (!i.studentType || i.studentType === student.studentType))
         .map((i) => ({ name: i.name, amount: i.amount }));
+      const ride = rides.get(student.id);
+      if (ride && ride.fee > 0) lines.push({ name: `Transport (${ride.name})`, amount: ride.fee });
       const amount = lines.reduce((a, l) => a + l.amount, 0);
       const discount = Math.round((amount * (student.logistics.scholarshipPct ?? 0)) / 100);
       seq += 1;

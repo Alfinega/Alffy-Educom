@@ -1,0 +1,50 @@
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
+import { eq } from "drizzle-orm";
+import { db, schema as s } from "@/db";
+import { requireCtx } from "@/lib/auth";
+import { formatUGX } from "@/lib/money";
+import { PrintButton } from "@/components/print-button";
+
+export const metadata: Metadata = { title: "Payslip" };
+
+function Line({ l, v, strong }: { l: string; v: number; strong?: boolean }) {
+  return <div className={`flex justify-between py-1 ${strong ? "border-t border-stone-300 font-semibold" : ""}`}><span>{l}</span><span>{formatUGX(v)}</span></div>;
+}
+
+export default async function Slip({ params }: PageProps<"/payroll/slip/[id]">) {
+  const ctx = await requireCtx();
+  const { id } = await params;
+  const row = await db.select({ p: s.payslips, run: s.payrollRuns, m: s.memberships, prof: s.staffProfiles }).from(s.payslips)
+    .innerJoin(s.payrollRuns, eq(s.payrollRuns.id, s.payslips.runId)).innerJoin(s.memberships, eq(s.memberships.id, s.payslips.membershipId))
+    .leftJoin(s.staffProfiles, eq(s.staffProfiles.membershipId, s.payslips.membershipId)).where(eq(s.payslips.id, id)).then((r) => r[0]);
+  if (!row || row.run.schoolId !== ctx.school.id) notFound();
+  const own = row.m.userId === ctx.user.id;
+  // Payroll staff see every slip; anyone else only their own, and only once approved.
+  if (!(ctx.perms.has("payroll.manage") || ctx.perms.has("payroll.approve")) && !(own && ["approved", "paid"].includes(row.run.status))) redirect("/denied");
+  const { p } = row;
+  return (
+    <div className="mx-auto max-w-xl space-y-4">
+      <div className="flex justify-end print:hidden"><PrintButton /></div>
+      <div className="card space-y-4">
+        <div className="flex justify-between"><div><div className="text-lg font-semibold">{ctx.school.name}</div><div className="muted">Payslip · {row.run.month}</div></div>
+          <span className="badge h-fit">{row.run.status.replace("_", " ")}</span></div>
+        <div className="grid grid-cols-2 gap-2 text-sm">
+          <div><div className="label">Name</div>{p.name}</div><div><div className="label">Staff no.</div>{row.prof?.staffNo ?? "—"}</div>
+          <div><div className="label">Job title</div>{row.prof?.jobTitle ?? "—"}</div><div><div className="label">NSSF / TIN</div>{row.prof?.nssfNo ?? "—"} / {row.prof?.tin ?? "—"}</div>
+        </div>
+        <div className="text-sm">
+          <Line l="Basic salary" v={p.basic} />
+          {p.allowances.map((a) => <Line key={a.name} l={a.name} v={a.amount} />)}
+          {p.unpaidLeaveDeduction > 0 && <Line l="Unpaid leave" v={-p.unpaidLeaveDeduction} />}
+          <Line l="Gross pay" v={p.gross} strong />
+          <Line l="PAYE" v={-p.paye} />
+          <Line l="NSSF (5%)" v={-p.nssfEmployee} />
+          {p.otherDeductions.map((d) => <Line key={d.name} l={d.name} v={-d.amount} />)}
+          <Line l="Net pay" v={p.net} strong />
+          <div className="mt-2 text-xs text-stone-500">School&apos;s NSSF contribution (10%): {formatUGX(p.nssfEmployer)} · Paid by {p.payMethod.replace("_", " ")} {p.payTo ?? ""}</div>
+        </div>
+      </div>
+    </div>
+  );
+}

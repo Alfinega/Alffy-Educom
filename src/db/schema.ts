@@ -347,6 +347,7 @@ export type SchoolSettings = {
   /** Timetable shape. Assumption: 8 periods of 40 minutes from 08:00, Monday to Friday. */
   timetable?: { periodsPerDay: number; startTime: string; periodMinutes: number };
   attendance?: { alertParentsOnAbsence: boolean; alertOnLate: boolean };
+  library?: { loanDays: number; finePerDay: number; fineCap: number };
   /** Prepaid SMS credits. One credit per 160 characters per recipient. */
   smsCredits?: number;
 };
@@ -430,3 +431,246 @@ export const outbox = pgTable("outbox", {
   error: text(),
   createdAt: created(),
 }, (t) => [index().on(t.schoolId, t.createdAt)]);
+
+/* ───────────── Batch 2: HR, payroll, transport, hostel, library, inventory, alumni ───────────── */
+
+export type PayLine = { name: string; amount: number };
+
+export const staffProfiles = pgTable("staff_profiles", {
+  membershipId: uuid().primaryKey().references(() => memberships.id, { onDelete: "cascade" }),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  staffNo: text().notNull(),
+  jobTitle: text().notNull(),
+  contractType: text().notNull().default("permanent"), // permanent | contract | part_time | volunteer
+  startDate: date().notNull(),
+  endDate: date(),
+  basicSalary: money().notNull().default(0),
+  allowances: jsonb().$type<PayLine[]>().notNull().default([]),
+  deductions: jsonb().$type<PayLine[]>().notNull().default([]), // loans, SACCO, advances (PAYE/NSSF are computed)
+  payMethod: text().notNull().default("bank"), // bank | mobile_money | cash
+  bankName: text(),
+  accountNo: text(),
+  momoPhone: text(),
+  nssfNo: text(),
+  tin: text(),
+  annualLeaveDays: integer().notNull().default(21),
+}, (t) => [uniqueIndex().on(t.schoolId, t.staffNo)]);
+
+export const staffAttendance = pgTable("staff_attendance", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  membershipId: uuid().notNull().references(() => memberships.id, { onDelete: "cascade" }),
+  date: date().notNull(),
+  status: attendanceStatus().notNull(),
+  markedBy: uuid().references(() => users.id),
+}, (t) => [uniqueIndex().on(t.membershipId, t.date)]);
+
+export const leaveStatus = pgEnum("leave_status", ["pending", "hod_approved", "approved", "rejected", "cancelled"]);
+
+export const leaveRequests = pgTable("leave_requests", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  membershipId: uuid().notNull().references(() => memberships.id, { onDelete: "cascade" }),
+  type: text().notNull(), // annual | sick | maternity | paternity | compassionate | study | unpaid
+  startsOn: date().notNull(),
+  endsOn: date().notNull(),
+  days: integer().notNull(),
+  reason: text(),
+  status: leaveStatus().notNull().default("pending"),
+  hodBy: uuid().references(() => users.id),
+  adminBy: uuid().references(() => users.id),
+  note: text(),
+  createdAt: created(),
+});
+
+export const payrollStatus = pgEnum("payroll_status", ["draft", "finance_approved", "approved", "paid"]);
+
+export const payrollRuns = pgTable("payroll_runs", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  month: text().notNull(), // yyyy-mm
+  status: payrollStatus().notNull().default("draft"),
+  createdBy: uuid().references(() => users.id),
+  financeBy: uuid().references(() => users.id),
+  adminBy: uuid().references(() => users.id),
+  paidAt: ts(),
+  createdAt: created(),
+}, (t) => [uniqueIndex().on(t.schoolId, t.month)]);
+
+export const payslips = pgTable("payslips", {
+  id: uuid().primaryKey().defaultRandom(),
+  runId: uuid().notNull().references(() => payrollRuns.id, { onDelete: "cascade" }),
+  membershipId: uuid().notNull().references(() => memberships.id),
+  name: text().notNull(),
+  basic: money().notNull(),
+  allowances: jsonb().$type<PayLine[]>().notNull(),
+  gross: money().notNull(),
+  paye: money().notNull(),
+  nssfEmployee: money().notNull(),
+  nssfEmployer: money().notNull(),
+  otherDeductions: jsonb().$type<PayLine[]>().notNull(),
+  unpaidLeaveDeduction: money().notNull().default(0),
+  net: money().notNull(),
+  payMethod: text().notNull(),
+  payTo: text(),
+}, (t) => [uniqueIndex().on(t.runId, t.membershipId)]);
+
+/* Transport */
+export const vehicles = pgTable("vehicles", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  regNo: text().notNull(),
+  capacity: integer().notNull(),
+  driverName: text().notNull(),
+  driverPhone: text().notNull(),
+}, (t) => [uniqueIndex().on(t.schoolId, t.regNo)]);
+
+export const routes = pgTable("routes", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  name: text().notNull(),
+  vehicleId: uuid().references(() => vehicles.id, { onDelete: "set null" }),
+  stops: text().array().notNull().default([]),
+  termFee: money().notNull().default(0),
+});
+
+export const routeAssignments = pgTable("route_assignments", {
+  studentId: uuid().primaryKey().references(() => students.id, { onDelete: "cascade" }),
+  routeId: uuid().notNull().references(() => routes.id, { onDelete: "cascade" }),
+  stop: text().notNull(),
+});
+
+export const transportLogs = pgTable("transport_logs", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  routeId: uuid().notNull().references(() => routes.id, { onDelete: "cascade" }),
+  studentId: uuid().notNull().references(() => students.id, { onDelete: "cascade" }),
+  event: text().notNull(), // boarded_am | dropped_am | boarded_pm | dropped_pm
+  at: ts().notNull().defaultNow(),
+  by: uuid().references(() => users.id),
+});
+
+/* Hostel */
+export const hostels = pgTable("hostels", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  name: text().notNull(),
+  gender: text().notNull(), // female | male | mixed
+  wardenName: text(),
+});
+
+export const rooms = pgTable("rooms", {
+  id: uuid().primaryKey().defaultRandom(),
+  hostelId: uuid().notNull().references(() => hostels.id, { onDelete: "cascade" }),
+  name: text().notNull(),
+  beds: integer().notNull(),
+});
+
+export const bedAllocations = pgTable("bed_allocations", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  roomId: uuid().notNull().references(() => rooms.id, { onDelete: "cascade" }),
+  bed: integer().notNull(),
+  studentId: uuid().notNull().references(() => students.id, { onDelete: "cascade" }),
+  checkedInAt: ts(),
+  checkedOutAt: ts(),
+  createdAt: created(),
+}, (t) => [index().on(t.roomId)]);
+
+export const hostelIncidents = pgTable("hostel_incidents", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  hostelId: uuid().notNull().references(() => hostels.id, { onDelete: "cascade" }),
+  studentId: uuid().references(() => students.id, { onDelete: "set null" }),
+  note: text().notNull(),
+  by: uuid().references(() => users.id),
+  createdAt: created(),
+});
+
+/* Library */
+export const books = pgTable("books", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  title: text().notNull(),
+  author: text().notNull(),
+  isbn: text(),
+  category: text(),
+  copies: integer().notNull().default(1),
+});
+
+export const loans = pgTable("loans", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  bookId: uuid().notNull().references(() => books.id, { onDelete: "cascade" }),
+  borrowerType: text().notNull(), // student | staff
+  studentId: uuid().references(() => students.id, { onDelete: "cascade" }),
+  membershipId: uuid().references(() => memberships.id, { onDelete: "cascade" }),
+  issuedOn: date().notNull(),
+  dueOn: date().notNull(),
+  returnedOn: date(),
+  fine: money().notNull().default(0),
+  finePaid: boolean().notNull().default(false),
+}, (t) => [index().on(t.bookId)]);
+
+export const reservations = pgTable("reservations", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  bookId: uuid().notNull().references(() => books.id, { onDelete: "cascade" }),
+  studentId: uuid().references(() => students.id, { onDelete: "cascade" }),
+  membershipId: uuid().references(() => memberships.id, { onDelete: "cascade" }),
+  createdAt: created(),
+  fulfilledAt: ts(),
+});
+
+/* Inventory */
+export const suppliers = pgTable("suppliers", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  name: text().notNull(),
+  phone: text(),
+  email: text(),
+});
+
+export const inventoryItems = pgTable("inventory_items", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  name: text().notNull(),
+  unit: text().notNull().default("pcs"),
+  reorderLevel: integer().notNull().default(0),
+  supplierId: uuid().references(() => suppliers.id, { onDelete: "set null" }),
+});
+
+/** Stock is the sum of movements (like the money ledger, never an editable number). */
+export const stockMovements = pgTable("stock_movements", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  itemId: uuid().notNull().references(() => inventoryItems.id, { onDelete: "cascade" }),
+  qty: integer().notNull(), // + received, - issued
+  kind: text().notNull(), // received | issued | adjustment
+  department: text(),
+  note: text(),
+  by: uuid().references(() => users.id),
+  createdAt: created(),
+}, (t) => [index().on(t.itemId)]);
+
+/* Alumni */
+export const alumni = pgTable("alumni", {
+  studentId: uuid().primaryKey().references(() => students.id, { onDelete: "cascade" }),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  graduatedYear: text().notNull(),
+  email: text(),
+  phone: text(),
+  occupation: text(),
+  contactOk: boolean().notNull().default(true),
+  updatedAt: created(),
+});
+
+export const transcriptRequests = pgTable("transcript_requests", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  studentId: uuid().notNull().references(() => students.id, { onDelete: "cascade" }),
+  purpose: text().notNull(),
+  status: text().notNull().default("requested"), // requested | issued | rejected
+  createdAt: created(),
+  issuedAt: ts(),
+});

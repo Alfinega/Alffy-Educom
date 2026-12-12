@@ -33,6 +33,8 @@ export async function applyPromotion(_: FormState, fd: FormData): Promise<FormSt
         await tx.update(s.enrolments).set({ status }).where(and(eq(s.enrolments.studentId, d.studentId), eq(s.enrolments.yearId, p.year.id)));
         if (d.decision === "graduate") {
           await tx.update(s.students).set({ status: "graduated" }).where(eq(s.students.id, d.studentId));
+          // Graduates move into the alumni directory (decision 4).
+          await tx.insert(s.alumni).values({ studentId: d.studentId, schoolId: ctx.school.id, graduatedYear: p.year.name }).onConflictDoNothing();
         } else {
           const to = d.decision === "promote" ? p.target?.id : repeatStreamId;
           if (!to) throw new UserError("There is no next class to promote into. Mark the level as final or add the next level.");

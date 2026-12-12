@@ -12,6 +12,16 @@ Stack: **Next.js 16 (App Router, server actions) · PostgreSQL · Drizzle ORM ·
 - **Portal** (`/portal`): parents and students see attendance, today's lessons, latest announcements, fees and report cards. Demo student login: `student@demo.educom.test`.
 - Assumptions: no SMS/email provider is connected yet (sandbox adapter records and marks messages sent); lessons per week for auto-fill are core 5, elective 4, extra 2; the school day is 8 × 40 minutes from 08:00 (configurable in settings JSON).
 
+## Batch 2: admin modules (added 2026-12-12)
+- **HR and leave** (`/hr`): staff profiles (job title, salary, allowances, deductions, bank or mobile money), staff attendance, leave requests checked against working days, overlaps and the yearly allowance. Leave goes HOD then admin; nobody decides their own.
+- **Payroll** (`/payroll`): monthly run with PAYE, NSSF and unpaid-leave deductions, then finance approval and a separate final approver, then "paid". Payslips per staff member and a CSV export for bank or mobile money.
+- **Transport** (`/transport`): vehicles, routes with stops and a term fee (added to the next invoice), student assignment, ride log.
+- **Hostel** (`/hostel`): hostels, rooms, bed allocation, check in/out, incident log.
+- **Library** (`/library`): catalogue, issue and return, overdue fines, reservations; students see their own loans.
+- **Inventory** (`/inventory`): suppliers, items, stock in/out by department, low-stock warning, issue blocked beyond stock.
+- **Alumni** (`/alumni`): graduates are added automatically at promotion; contact details and transcript requests.
+- Assumptions: PAYE uses the July 2026 bands (nil to 335,000; 20% to 410,000; 25% to 485,000; 30% above; extra 10% above 10m) and NSSF 5% employee / 10% employer, to confirm with URA and NSSF; library fine 500 a day capped at 20,000 (in settings); working days exclude weekends but not public holidays.
+
 ## Run it
 
 ```bash
@@ -63,6 +73,5 @@ Checks: `npm test` (grading, promotion, working-day and phone rules), `npm run t
 
 ## Not yet in this slice
 
-Timetable, attendance, HR/payroll (PAYE, NSSF), transport, hostel, library, inventory, alumni, MFA, custom role
-editor, bulk Excel/CSV import, file uploads, SMS/email notifications (publish and correction events are already
+MFA, custom role editor, bulk Excel/CSV import, file uploads, SMS/email notifications (publish and correction events are already
 logged as `notify.*` audit entries for the notifications module to pick up), kill switches and the content filter.

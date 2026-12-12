@@ -18,6 +18,13 @@ const NAV: { href: string; label: string; perms: Perm[] }[] = [
   { href: "/portal", label: "Portal", perms: ["portal"] },
   { href: "/announcements", label: "Announcements", perms: ["announce.view", "announce.send"] },
   { href: "/campus", label: "Campus 3D", perms: ["students.view", "portal"] },
+  { href: "/hr", label: "HR and leave", perms: ["hr.manage", "hr.self", "leave.approve"] },
+  { href: "/payroll", label: "Payroll", perms: ["payroll.manage", "payroll.approve"] },
+  { href: "/transport", label: "Transport", perms: ["transport.manage"] },
+  { href: "/hostel", label: "Hostel", perms: ["hostel.manage"] },
+  { href: "/library", label: "Library", perms: ["library.manage", "portal", "hr.self"] },
+  { href: "/inventory", label: "Inventory", perms: ["inventory.manage"] },
+  { href: "/alumni", label: "Alumni", perms: ["alumni.manage"] },
   { href: "/settings", label: "Settings", perms: ["settings.manage"] },
   { href: "/audit", label: "Audit log", perms: ["audit.view"] },
 ];
@@ -35,7 +42,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-600 font-bold text-white">E</span>
           <span className="font-semibold">EDUCOM</span>
         </Link>
-        <nav className="flex flex-1 flex-col gap-0.5">
+        <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto">
           {items.map((i) => <NavLink key={i.href} href={i.href}>{i.label}</NavLink>)}
         </nav>
         <div className="border-t border-stone-200 pt-3 text-sm">
