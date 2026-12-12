@@ -1,5 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import { Geist, Geist_Mono } from "next/font/google";
+import { ACCENT_COOKIE, MODE_COOKIE, parseAccent, parseMode } from "@/lib/theme";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -9,10 +11,18 @@ export const metadata: Metadata = {
   title: { default: "EDUCOM", template: "%s · EDUCOM" },
   description: "EDUCOM school management: admissions, enrolment, grading, promotion and fees.",
 };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: [{ media: "(prefers-color-scheme: dark)", color: "#0f1311" }, { color: "#fafaf9" }] };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+// "System" follows the device; this runs before paint so there's no flash of the wrong theme.
+const SYSTEM_THEME = `(function(){try{var d=document.documentElement;if(d.dataset.mode!=='system')return;var m=matchMedia('(prefers-color-scheme: dark)');var f=function(){d.dataset.theme=m.matches?'dark':'light'};f();m.addEventListener('change',f)}catch(e){}})()`;
+
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const jar = await cookies();
+  const mode = parseMode(jar.get(MODE_COOKIE)?.value), accent = parseAccent(jar.get(ACCENT_COOKIE)?.value);
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="en" data-mode={mode} data-theme={mode === "system" ? "light" : mode} data-accent={accent} suppressHydrationWarning
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+      <head><script dangerouslySetInnerHTML={{ __html: SYSTEM_THEME }} /></head>
       <body className="min-h-full">{children}</body>
     </html>
   );

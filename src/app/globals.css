@@ -3,11 +3,15 @@
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+}
+/* Not inline: the accent and dark themes swap these at runtime. */
+@theme {
   --color-brand-50: #eef7f2;
   --color-brand-100: #d5ecdf;
   --color-brand-500: #1f8a5b;
   --color-brand-600: #17724a;
   --color-brand-700: #115a3a;
+  --color-brand-800: #0c4429;
   --color-ink: #14201a;
 }
 
@@ -28,4 +32,49 @@ body { @apply bg-stone-50 text-ink font-sans; }
   .h2 { @apply text-base font-semibold; }
   .muted { @apply text-sm text-stone-500; }
   .err { @apply mt-1 text-xs text-red-600; }
+  /* Chart tooltip: dark chip with white text in both themes */
+  .chart-tip { @apply rounded-md px-2 py-1 text-xs shadow; background: #1c1f1d; color: #fff; }
+}
+
+/* ───────── Accents ───────── */
+[data-accent="blue"] { --color-brand-50: #eef4fb; --color-brand-100: #d6e6f7; --color-brand-500: #2f6fb5; --color-brand-600: #245a96; --color-brand-700: #1b4677; --color-brand-800: #133459; }
+[data-accent="purple"] { --color-brand-50: #f4f0fb; --color-brand-100: #e4dbf5; --color-brand-500: #7051bd; --color-brand-600: #5b3f9e; --color-brand-700: #47307d; --color-brand-800: #34235c; }
+[data-accent="maroon"] { --color-brand-50: #fbeff1; --color-brand-100: #f4d7dc; --color-brand-500: #a8324a; --color-brand-600: #8a2335; --color-brand-700: #6d1a29; --color-brand-800: #51131e; }
+[data-accent="amber"] { --color-brand-50: #fdf5e6; --color-brand-100: #f8e3bb; --color-brand-500: #b86e0a; --color-brand-600: #9a5b07; --color-brand-700: #7a4705; --color-brand-800: #5b3504; }
+
+/* ───────── Dark theme ─────────
+   Surfaces and the stone scale flip; status tints become dark washes with light text.
+   Solid buttons (brand, red) keep their colour and white text. */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ink: #e7ece9;
+  --color-stone-50: #0f1311; --color-stone-100: #1c2320; --color-stone-200: #29322e; --color-stone-300: #3a4540; --color-stone-400: #7f8c85;
+  --color-stone-500: #9ca8a1; --color-stone-600: #b6c0ba; --color-stone-700: #cbd3ce; --color-stone-800: #dde3df; --color-stone-900: #eef1ef;
+  --color-amber-50: #2a2110; --color-amber-100: #3b2d12; --color-amber-200: #5a4518; --color-amber-300: #7a5d1d; --color-amber-400: #a07a25;
+  --color-red-50: #2c1515; --color-red-100: #3e1b1b; --color-red-200: #5c2626; --color-red-400: #b65252;
+  --color-green-100: #15301f; --color-yellow-100: #36300f; --color-sky-100: #12283a;
+  --color-brand-50: color-mix(in oklab, var(--color-brand-600) 22%, #0f1311);
+  --color-brand-100: color-mix(in oklab, var(--color-brand-600) 38%, #0f1311);
+}
+[data-theme="dark"] .bg-white, [data-theme="dark"] .card, [data-theme="dark"] .input, [data-theme="dark"] .btn-secondary { background-color: #161c19; }
+[data-theme="dark"] .bg-white\/95 { background-color: rgb(22 28 25 / 0.95); }
+[data-theme="dark"] .btn-secondary:hover { background-color: var(--color-stone-100); }
+[data-theme="dark"] .text-white, [data-theme="dark"] .btn { color: #fff; }
+[data-theme="dark"] .text-brand-700, [data-theme="dark"] .text-brand-800 { color: color-mix(in oklab, var(--color-brand-500) 45%, #fff); }
+[data-theme="dark"] .text-brand-100 { color: color-mix(in oklab, var(--color-brand-500) 30%, #fff); }
+[data-theme="dark"] .text-amber-700, [data-theme="dark"] .text-amber-800, [data-theme="dark"] .text-amber-900, [data-theme="dark"] .text-yellow-800 { color: #f3cf86; }
+[data-theme="dark"] .text-red-600, [data-theme="dark"] .text-red-700, [data-theme="dark"] .text-red-800 { color: #f19a9a; }
+[data-theme="dark"] .text-green-700, [data-theme="dark"] .text-green-800 { color: #86d6a6; }
+[data-theme="dark"] .text-sky-700 { color: #8cc4ef; }
+[data-theme="dark"] .bg-red-50\/50 { background-color: rgb(44 21 21 / 0.5); }
+[data-theme="dark"] .card { box-shadow: none; }
+
+/* ───────── Small screens ───────── */
+@media (max-width: 640px) {
+  /* Wide tables scroll sideways inside their card instead of stretching the page. */
+  .table { display: block; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }
+  .table td, .table th { white-space: normal; min-width: 6rem; }
+  .card { padding: 1rem; }
+  .h1 { font-size: 1.35rem; line-height: 1.8rem; }
+  .input, select.input, textarea.input { font-size: 16px; } /* stops iOS zooming into fields */
 }

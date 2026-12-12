@@ -49,6 +49,15 @@ Stack: **Next.js 16 (App Router, server actions) · PostgreSQL · Drizzle ORM ·
 - Assumptions: a 5% seller fee (Individual Creator tier); the marketplace is school-only for now; time-based steps run when someone opens the marketplace (no scheduler yet); mild insults like "you idiot" count as bullying.
 - Not built here: payouts to mobile money or bank (needs the licensing route, decision 14), seller identity checks, disputes after settlement (clawback), appeals, cross-school marketplace and digital goods, true end-to-end encryption with the two-approval recovery design (decision 18 still open), typing indicators and online status, reels and video.
 
+## Batch 6: layout, themes, analytics, voting (added 2026-12-12)
+- **Phones and tablets**: the sidebar becomes a drawer behind a menu button and closes after you pick a page; wide tables scroll inside their card, so the page never scrolls sideways; form fields are 16px so phones don't zoom in.
+- **Sidebar**: on a computer, the button at the top left hides and shows it. The choice is remembered on that device.
+- **Themes**: Light, Dark or Device (follows the phone or computer setting), plus five accent colours (green, blue, purple, maroon, gold), in the sidebar footer. Stored in cookies and applied before the page paints, so there is no flash.
+- **Analytics** (`/analytics`, admins and HODs; custom roles can be given it): enrolment, 30-day attendance, fee collection and weekly active users at the top; daily attendance; attendance and enrolment by class; subject averages; assignment hand-in; fee collection by term; and community activity. Every chart has a table view, and money figures show only to people who can see fees.
+- **Voting** (`/voting`): admins (or a custom role) run polls and elections for everyone, staff, students or parents. Elections always use a secret ballot: a ballot row never holds the voter, and the audit log records that someone voted, never their choice. One vote per person, enforced by the database, and a cast vote can't be changed. Results show live or only after closing; turnout shows throughout. Text goes through the content filter. Voting can be switched off from Safety controls.
+- Assumptions: an attendance rate is present or late out of all marks except excused; HODs see analytics for the whole school; only admins run votes by default.
+- Not built here: ranked-choice and multi-seat elections, voting by class, exporting analytics, date-range filters.
+
 ## Run it
 
 ```bash

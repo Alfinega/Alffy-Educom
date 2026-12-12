@@ -1030,3 +1030,49 @@ export const contentReports = pgTable("content_reports", {
   resolvedBy: uuid().references(() => users.id),
   createdAt: created(),
 }, (t) => [uniqueIndex().on(t.kind, t.targetId, t.reporterId)]);
+
+/* ───────────── Voting (polls and elections) ───────────── */
+
+/** Who may vote: everyone in the school, or one group. */
+export const pollAudience = pgEnum("poll_audience", ["everyone", "staff", "students", "parents"]);
+
+export const polls = pgTable("polls", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  kind: text().notNull().default("poll"), // poll | election
+  title: text().notNull(),
+  description: text().notNull().default(""),
+  audience: pollAudience().notNull().default("everyone"),
+  opensAt: ts().notNull(),
+  closesAt: ts().notNull(),
+  /** Secret ballot: the vote row never holds the voter, only poll_voters records that they voted. */
+  anonymous: boolean().notNull().default(true),
+  /** live = voters see running totals; after_close = nobody sees totals until it closes. */
+  showResults: text().notNull().default("after_close"),
+  cancelledAt: ts(),
+  createdBy: uuid().references(() => users.id),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId, t.closesAt)]);
+
+export const pollOptions = pgTable("poll_options", {
+  id: uuid().primaryKey().defaultRandom(),
+  pollId: uuid().notNull().references(() => polls.id, { onDelete: "cascade" }),
+  label: text().notNull(),
+  detail: text().notNull().default(""), // a candidate's short statement
+  sortOrder: integer().notNull().default(0),
+}, (t) => [index().on(t.pollId)]);
+
+/** One ballot. No timestamp, so ballots can't be matched to poll_voters by time. */
+export const pollVotes = pgTable("poll_votes", {
+  id: uuid().primaryKey().defaultRandom(),
+  pollId: uuid().notNull().references(() => polls.id, { onDelete: "cascade" }),
+  optionId: uuid().notNull().references(() => pollOptions.id, { onDelete: "cascade" }),
+  voterId: uuid().references(() => users.id), // null on a secret ballot
+}, (t) => [index().on(t.pollId)]);
+
+/** Who has voted. The primary key makes it one vote per person per poll. */
+export const pollVoters = pgTable("poll_voters", {
+  pollId: uuid().notNull().references(() => polls.id, { onDelete: "cascade" }),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  votedAt: created(),
+}, (t) => [primaryKey({ columns: [t.pollId, t.userId] })]);
