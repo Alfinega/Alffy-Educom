@@ -776,3 +776,90 @@ export const moderationEvents = pgTable("moderation_events", {
   excerpt: text().notNull(),
   createdAt: created(),
 }, (t) => [index().on(t.schoolId, t.createdAt)]);
+
+/* ───────────── Batch 4: learning ───────────── */
+
+export const assignments = pgTable("assignments", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  streamId: uuid().notNull().references(() => streams.id, { onDelete: "cascade" }),
+  subjectId: uuid().notNull().references(() => subjects.id, { onDelete: "cascade" }),
+  title: text().notNull(),
+  instructions: text().notNull(),
+  dueAt: ts().notNull(),
+  maxScore: integer().notNull().default(10),
+  allowLate: boolean().notNull().default(true),
+  createdBy: uuid().references(() => users.id),
+  createdAt: created(),
+}, (t) => [index().on(t.streamId)]);
+
+export const submissions = pgTable("submissions", {
+  id: uuid().primaryKey().defaultRandom(),
+  assignmentId: uuid().notNull().references(() => assignments.id, { onDelete: "cascade" }),
+  studentId: uuid().notNull().references(() => students.id, { onDelete: "cascade" }),
+  body: text().notNull(),
+  submittedAt: ts().notNull().defaultNow(),
+  late: boolean().notNull().default(false),
+  score: integer(),
+  feedback: text(),
+  markedBy: uuid().references(() => users.id),
+  markedAt: ts(),
+}, (t) => [uniqueIndex().on(t.assignmentId, t.studentId)]);
+
+export const examStatus = pgEnum("exam_status", ["draft", "scheduled", "closed", "released"]);
+
+export const exams = pgTable("exams", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  streamId: uuid().notNull().references(() => streams.id, { onDelete: "cascade" }),
+  subjectId: uuid().notNull().references(() => subjects.id, { onDelete: "cascade" }),
+  title: text().notNull(),
+  instructions: text(),
+  opensAt: ts().notNull(),
+  closesAt: ts().notNull(),
+  durationMin: integer().notNull(),
+  shuffle: boolean().notNull().default(true),
+  graceMin: integer().notNull().default(10), // a disconnected student's attempt stays open this long past its deadline
+  status: examStatus().notNull().default("draft"),
+  createdBy: uuid().references(() => users.id),
+  createdAt: created(),
+});
+
+export const examQuestions = pgTable("exam_questions", {
+  id: uuid().primaryKey().defaultRandom(),
+  examId: uuid().notNull().references(() => exams.id, { onDelete: "cascade" }),
+  position: integer().notNull(),
+  kind: text().notNull(), // mcq | short
+  prompt: text().notNull(),
+  options: text().array().notNull().default([]),
+  answer: text(), // mcq: index of the right option; short: model answer for the marker
+  marks: integer().notNull().default(1),
+}, (t) => [index().on(t.examId)]);
+
+/** One per student per exam. Once submitted, answers can never change (a database trigger enforces it). */
+export const examAttempts = pgTable("exam_attempts", {
+  id: uuid().primaryKey().defaultRandom(),
+  examId: uuid().notNull().references(() => exams.id, { onDelete: "cascade" }),
+  studentId: uuid().notNull().references(() => students.id, { onDelete: "cascade" }),
+  order: jsonb().$type<string[]>().notNull(), // question order for this student
+  answers: jsonb().$type<Record<string, string>>().notNull().default({}),
+  startedAt: ts().notNull().defaultNow(),
+  extraMin: integer().notNull().default(0),
+  savedAt: ts(),
+  lastSeenAt: ts(),
+  submittedAt: ts(),
+  autoSubmitted: boolean().notNull().default(false),
+  focusLost: integer().notNull().default(0), // times the student left the exam tab: flagged for review, never ends the exam
+  autoScore: integer(),
+  manualScores: jsonb().$type<Record<string, number>>().notNull().default({}),
+  score: integer(),
+}, (t) => [uniqueIndex().on(t.examId, t.studentId)]);
+
+export const importRuns = pgTable("import_runs", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  kind: text().notNull(), // students | staff
+  rows: integer().notNull(),
+  by: uuid().references(() => users.id),
+  createdAt: created(),
+});

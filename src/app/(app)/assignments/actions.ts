@@ -1,0 +1,79 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { db, schema as s } from "@/db";
+import { attempt } from "@/lib/action";
+import { audit } from "@/lib/audit";
+import { Forbidden, requirePerm } from "@/lib/auth";
+import { UserError } from "@/lib/errors";
+import { canTeach, isMinor, myEnrolment } from "@/lib/learning";
+import { moderate } from "@/lib/moderation";
+import { assertFeature } from "@/lib/safety";
+import type { FormState } from "@/components/action-form";
+
+const kampala = (local: string) => new Date(`${local}:00+03:00`); // form gives Kampala wall-clock time
+
+const setSchema = z.object({
+  streamId: z.uuid("Choose a class"), subjectId: z.uuid("Choose a subject"),
+  title: z.string().trim().min(3, "Give it a title").max(120),
+  instructions: z.string().trim().min(5, "Write the instructions").max(8000),
+  dueAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "Choose a due date and time"),
+  maxScore: z.coerce.number().int().min(1).max(100),
+  allowLate: z.string().optional(),
+});
+
+export async function setAssignment(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requirePerm("learning.teach");
+    await assertFeature(ctx.school.id, "assignments");
+    const [streamId, subjectId] = String(fd.get("pair") ?? "").split("|");
+    const v = setSchema.parse({ ...Object.fromEntries(fd), streamId, subjectId });
+    if (!(await canTeach(ctx, v.streamId, v.subjectId))) throw new Forbidden("You can only set work for classes and subjects you teach.");
+    const due = kampala(v.dueAt);
+    if (due < new Date()) throw new UserError("The due date is in the past.");
+    const title = await moderate(ctx, "assignment", v.title);
+    const instructions = await moderate(ctx, "assignment", v.instructions);
+    const [a] = await db.insert(s.assignments).values({ schoolId: ctx.school.id, streamId: v.streamId, subjectId: v.subjectId, title, instructions, dueAt: due, maxScore: v.maxScore, allowLate: v.allowLate === "on", createdBy: ctx.user.id }).returning();
+    await audit(ctx, "assignment.set", "assignment", a.id, { streamId: v.streamId, subjectId: v.subjectId });
+    revalidatePath("/assignments");
+    return `“${title}” set. Students in the class see it now.`;
+  });
+}
+
+export async function submitWork(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requirePerm("learning.study");
+    await assertFeature(ctx.school.id, "assignments");
+    const me = await myEnrolment(ctx);
+    if (!me) throw new UserError("You're not enrolled in a class this year.");
+    const a = await db.query.assignments.findFirst({ where: and(eq(s.assignments.id, z.uuid().parse(fd.get("assignmentId"))), eq(s.assignments.streamId, me.streamId)) });
+    if (!a) throw new UserError("Assignment not found");
+    const late = new Date() > a.dueAt;
+    if (late && !a.allowLate) throw new UserError("The deadline has passed and your teacher isn't accepting late work.");
+    const raw = z.string().trim().min(1, "Write your answer first").max(20000).parse(fd.get("body"));
+    const body = await moderate(ctx, "assignment answer", raw, { minor: isMinor(me.student.dateOfBirth), studentId: me.student.id });
+    const prev = await db.query.submissions.findFirst({ where: and(eq(s.submissions.assignmentId, a.id), eq(s.submissions.studentId, me.student.id)) });
+    if (prev?.markedAt) throw new UserError("Your teacher has already marked this, so it can't be changed.");
+    if (prev) await db.update(s.submissions).set({ body, submittedAt: new Date(), late }).where(eq(s.submissions.id, prev.id));
+    else await db.insert(s.submissions).values({ assignmentId: a.id, studentId: me.student.id, body, late });
+    revalidatePath(`/assignments/${a.id}`);
+    return late ? "Handed in (late)." : prev ? "Updated. You can change it until the deadline or until it's marked." : "Handed in.";
+  });
+}
+
+export async function markWork(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requirePerm("learning.teach");
+    const sub = await db.query.submissions.findFirst({ where: eq(s.submissions.id, z.uuid().parse(fd.get("submissionId"))) });
+    const a = sub && await db.query.assignments.findFirst({ where: and(eq(s.assignments.id, sub.assignmentId), eq(s.assignments.schoolId, ctx.school.id)) });
+    if (!sub || !a) throw new UserError("Not found");
+    if (!(await canTeach(ctx, a.streamId, a.subjectId))) throw new Forbidden();
+    const v = z.object({ score: z.coerce.number().int().min(0, "Score can't be negative").max(a.maxScore, `Out of ${a.maxScore}`), feedback: z.string().trim().max(4000).optional() }).parse(Object.fromEntries(fd));
+    const feedback = v.feedback ? await moderate(ctx, "feedback", v.feedback) : null;
+    await db.update(s.submissions).set({ score: v.score, feedback, markedBy: ctx.user.id, markedAt: new Date() }).where(eq(s.submissions.id, sub.id));
+    await audit(ctx, "assignment.mark", "submission", sub.id, { score: v.score });
+    revalidatePath(`/assignments/${a.id}`);
+    return `Marked ${v.score}/${a.maxScore}.`;
+  });
+}

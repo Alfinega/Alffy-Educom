@@ -1,0 +1,112 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { and, count, eq, inArray, sql } from "drizzle-orm";
+import { db, schema as s } from "@/db";
+import { audit } from "@/lib/audit";
+import { Forbidden, requirePerm } from "@/lib/auth";
+import { tempPassword } from "@/lib/authority";
+import { UserError } from "@/lib/errors";
+import { checkStaff, checkStudents, type RowError } from "@/lib/importer";
+import { hashPassword } from "@/lib/password";
+import { activeYear, streamsOf } from "@/lib/queries";
+
+export type ImportState = {
+  error?: string;
+  ok?: string;
+  preview?: { kind: "students" | "staff"; count: number; sample: string[][]; errors: RowError[] };
+  created?: { name: string; email: string; password: string | null }[];
+} | null;
+
+async function streamMap(schoolId: string) {
+  const st = await streamsOf(schoolId);
+  return new Map(st.map((x) => [`${x.level} ${x.name}`.toLowerCase().replace(/\s+/g, " "), x.id]));
+}
+
+async function run(fn: () => Promise<ImportState>): Promise<ImportState> {
+  try { return await fn(); } catch (e) {
+    if (e instanceof UserError || e instanceof Forbidden) return { error: e.message };
+    console.error(e);
+    return { error: "Something went wrong. Nothing was imported." };
+  }
+}
+
+export async function importCsv(_: ImportState, fd: FormData): Promise<ImportState> {
+  return run(async () => {
+    const ctx = await requirePerm("import.run");
+    const kind = fd.get("kind") === "staff" ? "staff" : "students";
+    const text = String(fd.get("csv") ?? "");
+    if (!text.trim()) throw new UserError("Choose a CSV file or paste the rows first.");
+    if (text.length > 2_000_000) throw new UserError("That file is too big (2 MB max). Split it.");
+    const commit = fd.get("step") === "import";
+
+    if (kind === "students") {
+      const { rows, errors } = checkStudents(text, await streamMap(ctx.school.id));
+      const preview = { kind: "students" as const, count: rows.length, errors, sample: rows.slice(0, 8).map((r) => [String(r.line), `${r.first_name} ${r.last_name}`, r.gender, r.date_of_birth, r.class, r.guardian_name, r.guardian_phone]) };
+      if (!commit || errors.length) return { preview, ...(commit ? { error: "Fix the rows with problems first. Nothing was imported." } : {}) };
+      // Keep the preview on screen for problems the user can fix without re-checking the file.
+      if (fd.get("consent") !== "on") return { preview, error: "Confirm the school holds signed enrolment and data-privacy consent for every student." };
+      const year = await activeYear(ctx.school.id);
+      if (!year) return { preview, error: "Set an active academic year in Settings first." };
+      const n = await db.transaction(async (tx) => {
+        // Capacity per class, counting this file.
+        const ids = [...new Set(rows.map((r) => r.streamId))];
+        const now = await tx.select({ id: s.enrolments.streamId, n: count() }).from(s.enrolments).where(and(inArray(s.enrolments.streamId, ids), eq(s.enrolments.yearId, year.id), eq(s.enrolments.status, "active"))).groupBy(s.enrolments.streamId);
+        const caps = await tx.select().from(s.streams).where(inArray(s.streams.id, ids));
+        for (const st of caps) {
+          const total = (now.find((x) => x.id === st.id)?.n ?? 0) + rows.filter((r) => r.streamId === st.id).length;
+          if (total > st.capacity) throw new UserError(`A class would have ${total} students but its capacity is ${st.capacity}. Raise the capacity or split the class.`);
+        }
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"enrol:" + ctx.school.id}))`);
+        const [{ n: existing }] = await tx.select({ n: count() }).from(s.students).where(eq(s.students.schoolId, ctx.school.id));
+        const guardians = new Map<string, string>();
+        const known = await tx.select({ id: s.guardians.id, phone: s.guardians.phone }).from(s.guardians).where(and(eq(s.guardians.schoolId, ctx.school.id), inArray(s.guardians.phone, [...new Set(rows.map((r) => r.guardian_phone))])));
+        known.forEach((g) => guardians.set(g.phone, g.id));
+        const givenAt = new Date().toISOString();
+        for (const [i, r] of rows.entries()) {
+          const seq = String(existing + i + 1).padStart(4, "0");
+          const [stu] = await tx.insert(s.students).values({
+            schoolId: ctx.school.id, studentNo: `STU-${year.name}-${seq}`, admissionNo: `ADM/${year.name}/${seq}`,
+            firstName: r.first_name, lastName: r.last_name, otherNames: r.other_names || null, gender: r.gender, dateOfBirth: r.date_of_birth,
+            nationality: r.nationality, studentType: r.student_type, house: r.house || null, status: "active",
+            logistics: { boarding: r.student_type === "boarding" ? "yes" : "no" },
+            consents: { enrolment: true, dataPrivacy: true, media: false, crossBorderStorage: false, givenBy: `School, bulk import by ${ctx.user.name}`, givenAt },
+          }).returning({ id: s.students.id });
+          let gid = guardians.get(r.guardian_phone);
+          if (!gid) {
+            [{ id: gid }] = await tx.insert(s.guardians).values({ schoolId: ctx.school.id, name: r.guardian_name, relationship: r.guardian_relationship, phone: r.guardian_phone, email: r.guardian_email || null }).returning({ id: s.guardians.id });
+            guardians.set(r.guardian_phone, gid);
+          }
+          await tx.insert(s.studentGuardians).values({ studentId: stu.id, guardianId: gid, isPrimaryFeePayer: true });
+          await tx.insert(s.enrolments).values({ schoolId: ctx.school.id, studentId: stu.id, yearId: year.id, streamId: r.streamId, admittedOn: givenAt.slice(0, 10) });
+        }
+        await tx.insert(s.importRuns).values({ schoolId: ctx.school.id, kind, rows: rows.length, by: ctx.user.id });
+        await audit(ctx, "import.students", "school", ctx.school.id, { rows: rows.length }, tx);
+        return rows.length;
+      });
+      revalidatePath("/students");
+      return { ok: `Imported ${n} students. Media and cross-border consents were left off; update them per student if the family agreed.` };
+    }
+
+    const { rows, errors } = checkStaff(text);
+    if (!commit || errors.length) return { preview: { kind, count: rows.length, errors, sample: rows.slice(0, 8).map((r) => [String(r.line), r.name, r.email, r.role, r.department ?? ""]) }, ...(commit ? { error: "Fix the rows with problems first. Nothing was imported." } : {}) };
+    const created = await db.transaction(async (tx) => {
+      const out: { name: string; email: string; password: string | null }[] = [];
+      for (const r of rows) {
+        let u = await tx.query.users.findFirst({ where: eq(s.users.email, r.email) });
+        let pw: string | null = null;
+        if (!u) {
+          pw = tempPassword();
+          [u] = await tx.insert(s.users).values({ email: r.email, name: r.name, phone: r.phone || null, passwordHash: await hashPassword(pw), mustChangePassword: true }).returning();
+        }
+        const has = await tx.query.memberships.findFirst({ where: and(eq(s.memberships.userId, u.id), eq(s.memberships.schoolId, ctx.school.id), eq(s.memberships.role, r.role)) });
+        if (!has) await tx.insert(s.memberships).values({ userId: u.id, schoolId: ctx.school.id, role: r.role, department: r.department || null });
+        out.push({ name: r.name, email: r.email, password: pw });
+      }
+      await tx.insert(s.importRuns).values({ schoolId: ctx.school.id, kind, rows: rows.length, by: ctx.user.id });
+      await audit(ctx, "import.staff", "school", ctx.school.id, { rows: rows.length }, tx);
+      return out;
+    });
+    revalidatePath("/users");
+    return { ok: `Imported ${created.length} staff. Copy the temporary passwords now: they are shown only once.`, created };
+  });
+}

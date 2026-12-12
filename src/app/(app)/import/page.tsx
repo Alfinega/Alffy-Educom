@@ -1,0 +1,24 @@
+import type { Metadata } from "next";
+import { desc, eq } from "drizzle-orm";
+import { db, schema as s } from "@/db";
+import { requirePage } from "@/lib/auth";
+import { STAFF_TEMPLATE, STUDENT_TEMPLATE } from "@/lib/importer";
+import { ImportTool } from "./import-tool";
+
+export const metadata: Metadata = { title: "Bulk import" };
+
+export default async function Import() {
+  const ctx = await requirePage("import.run");
+  const runs = await db.select({ r: s.importRuns, by: s.users.name }).from(s.importRuns).leftJoin(s.users, eq(s.users.id, s.importRuns.by))
+    .where(eq(s.importRuns.schoolId, ctx.school.id)).orderBy(desc(s.importRuns.createdAt)).limit(10);
+  return (
+    <div className="space-y-6">
+      <div><h1 className="h1">Bulk import</h1><p className="muted">Bring in a whole class list or staff list at once. Every row is checked first and you see the problems by line; nothing is saved until the whole file is clean.</p></div>
+      <ImportTool templates={{ students: STUDENT_TEMPLATE, staff: STAFF_TEMPLATE }} />
+      {runs.length > 0 && (
+        <section className="card text-sm"><h2 className="mb-2 font-semibold">Recent imports</h2>
+          {runs.map(({ r, by }) => <p key={r.id}>{r.createdAt.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" })} · {r.rows} {r.kind} · {by}</p>)}</section>
+      )}
+    </div>
+  );
+}

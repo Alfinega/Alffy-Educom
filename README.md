@@ -33,6 +33,13 @@ Stack: **Next.js 16 (App Router, server actions) · PostgreSQL · Drizzle ORM ·
 - Assumptions: no CAPTCHA provider, so failed sign-ins lock instead; safeguarding access is admin + named leads (decision 18 still open); Uganda Child Helpline 116 and police 999 are shown to children. Payment callbacks still record money that already moved while payments are switched off; only new collections stop.
 - Not built here: image abuse detection and malware scanning (needs a provider such as PhotoDNA; uploads in batch 4 must wait for it), AI moderation, kill switch levels 0–1 (two System Masters), impossible-travel and new-device checks, impersonation.
 
+## Batch 4: learning (added 2026-12-12)
+- **Assignments** (`/assignments`): teachers set homework for the classes and subjects they teach, with a due time (Kampala time), a mark out of N and whether late work is accepted. Students type their answers; teachers mark with feedback. Titles, instructions and answers go through the content filter.
+- **E-exams** (`/exams`): multiple-choice (auto-marked) and short-answer (teacher-marked) questions. Each student gets the same question order on every reload, shuffled per student. Answers save every 30 seconds, after each change and on reconnect, and are also kept on the device. The countdown uses the server's clock; when time runs out the exam submits itself. A student whose connection dropped gets a 10-minute grace period to send what their device kept. Teachers can give extra time with a reason (logged). Leaving the exam tab is counted for the teacher and never ends the exam. Once submitted, answers are locked by a database trigger. Results are released after the window closes and every short answer is marked. Correct answers never reach the student's browser before release.
+- **Bulk import** (`/import`): students with their guardian, or staff, from a CSV saved out of Excel (template provided, up to 1,000 rows, dates as 2011-03-14 or 14/03/2011, Ugandan mobile numbers). Every row is checked first and problems are listed by line; then all rows go in together or none do. Student imports need the admin to confirm the school holds signed consent; media and cross-border consents stay off. Staff get temporary passwords, shown once.
+- **File uploads are held** (the person's decision, 2026-12-12) until an abuse-image scanner is connected. Students type their answers instead.
+- Assumptions: exams are online-only and supervised in person (no webcam proctoring); the grace period is 10 minutes; class capacity is enforced on import.
+
 ## Run it
 
 ```bash
@@ -84,5 +91,5 @@ Checks: `npm test` (grading, promotion, working-day and phone rules), `npm run t
 
 ## Not yet in this slice
 
-Bulk Excel/CSV import and file uploads (batch 4); wallets, marketplace, chat and feed (batch 5). Publish and correction
+File uploads (held until an abuse-image scanner is connected); wallets, marketplace, chat and feed (batch 5). Publish and correction
 events are logged as `notify.*` audit entries for a notifications module to pick up.

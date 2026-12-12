@@ -15,6 +15,8 @@ const NAV: { href: string; label: string; perms: Perm[] }[] = [
   { href: "/grading", label: "Grading", perms: ["grades.enter"] },
   { href: "/reports", label: "Report cards", perms: ["students.view"] },
   { href: "/promotion", label: "Promotion", perms: ["promotion.run"] },
+  { href: "/assignments", label: "Assignments", perms: ["learning.teach", "learning.study"] },
+  { href: "/exams", label: "Exams", perms: ["learning.teach", "learning.study"] },
   { href: "/fees", label: "Fees", perms: ["fees.view", "fees.record"] },
   { href: "/portal", label: "Portal", perms: ["portal"] },
   { href: "/announcements", label: "Announcements", perms: ["announce.view", "announce.send"] },
@@ -30,6 +32,7 @@ const NAV: { href: string; label: string; perms: Perm[] }[] = [
   { href: "/users", label: "Users", perms: ["members.manage", "users.discipline"] },
   { href: "/roles", label: "Roles", perms: ["roles.manage"] },
   { href: "/switches", label: "Safety controls", perms: ["switches.manage", "settings.manage"] },
+  { href: "/import", label: "Bulk import", perms: ["import.run"] },
   { href: "/settings", label: "Settings", perms: ["settings.manage"] },
   { href: "/audit", label: "Audit log", perms: ["audit.view"] },
 ];

@@ -8,6 +8,7 @@ export const PERMS = [
   "transport.manage", "hostel.manage", "library.manage", "inventory.manage", "alumni.manage",
   "users.discipline", "roles.manage", "switches.manage",
   "safeguarding.flag", "safeguarding.report", "safeguarding.manage",
+  "learning.teach", "learning.study", "import.run",
 ] as const;
 export type Perm = (typeof PERMS)[number];
 
@@ -26,18 +27,18 @@ const isFinance = (m: MembershipLike) => m.department === "Finance" || !!m.attri
 /** Permissions a membership grants in its school. Scope (department, class) is checked separately. */
 export function permsFor(memberships: MembershipLike[], systemRole: SystemRole): Set<Perm> {
   const p = new Set<Perm>();
-  if (systemRole === "system_master" || systemRole === "system_admin") PERMS.forEach((x) => x !== "portal" && x !== "safeguarding.report" && p.add(x));
+  if (systemRole === "system_master" || systemRole === "system_admin") PERMS.forEach((x) => x !== "portal" && x !== "safeguarding.report" && x !== "learning.study" && p.add(x));
   if (systemRole === "system_operator") p.add("audit.view");
   for (const m of memberships) {
     switch (m.role) {
       case "institution_admin":
-        PERMS.forEach((x) => x !== "portal" && x !== "safeguarding.report" && p.add(x));
+        PERMS.forEach((x) => x !== "portal" && x !== "safeguarding.report" && x !== "learning.study" && p.add(x));
         break;
       case "hod":
         ["students.view", "grades.enter", "grades.publish", "grades.correct", "attendance.mark", "timetable.view", "announce.send", "announce.view"].forEach((x) => p.add(x as Perm));
         // Decision 9: a Finance HOD (bursar) gets the full finance module except provider settings.
         if (isFinance(m)) ["fees.manage", "fees.record", "fees.view"].forEach((x) => p.add(x as Perm));
-        ["hr.self", "leave.approve", "users.discipline", "safeguarding.flag"].forEach((x) => p.add(x as Perm));
+        ["hr.self", "leave.approve", "users.discipline", "safeguarding.flag", "learning.teach"].forEach((x) => p.add(x as Perm));
         if (m.attributes.safeguardingLead) p.add("safeguarding.manage");
         (DEPT_PERMS[m.department ?? ""] ?? []).forEach((x) => p.add(x));
         break;
@@ -46,6 +47,7 @@ export function permsFor(memberships: MembershipLike[], systemRole: SystemRole):
         if (isFinance(m)) ["fees.record", "fees.view"].forEach((x) => p.add(x as Perm));
         p.add("hr.self");
         p.add("safeguarding.flag"); // Child Safety Override: any teacher or above can flag
+        p.add("learning.teach"); // scope (own classes) is checked per stream and subject
         if (m.attributes.safeguardingLead) p.add("safeguarding.manage");
         (DEPT_PERMS[m.department ?? ""] ?? []).filter((x) => x !== "payroll.manage").forEach((x) => p.add(x));
         break;
@@ -54,6 +56,7 @@ export function permsFor(memberships: MembershipLike[], systemRole: SystemRole):
         p.add("portal");
         p.add("announce.view");
         p.add("safeguarding.report"); // "report a concern"
+        if (m.role === "student") p.add("learning.study");
         break;
     }
   }
@@ -79,10 +82,10 @@ export function rankOf(memberships: { role: Role }[], systemRole: SystemRole): n
 /** Perms a custom role may grant. Anything that changes who can do what stays with the built-in Institution Admin. */
 export const PERM_GROUPS: { group: string; perms: { perm: Perm; label: string }[] }[] = [
   { group: "General & System", perms: [{ perm: "announce.send", label: "Send announcements" }, { perm: "audit.view", label: "Read the audit log" }] },
-  { group: "Student Information", perms: [{ perm: "students.view", label: "View students" }, { perm: "students.manage", label: "Edit students" }, { perm: "admissions.manage", label: "Run admissions" }, { perm: "attendance.mark", label: "Mark attendance" }, { perm: "alumni.manage", label: "Manage alumni" }, { perm: "safeguarding.flag", label: "Flag a safeguarding concern" }] },
+  { group: "Student Information", perms: [{ perm: "students.view", label: "View students" }, { perm: "students.manage", label: "Edit students" }, { perm: "admissions.manage", label: "Run admissions" }, { perm: "import.run", label: "Bulk import from CSV" }, { perm: "attendance.mark", label: "Mark attendance" }, { perm: "alumni.manage", label: "Manage alumni" }, { perm: "safeguarding.flag", label: "Flag a safeguarding concern" }] },
   { group: "Academics", perms: [{ perm: "timetable.view", label: "View timetable" }, { perm: "timetable.manage", label: "Edit timetable" }, { perm: "promotion.run", label: "Run promotion" }] },
   { group: "HR & Staff", perms: [{ perm: "hr.manage", label: "Manage staff records" }, { perm: "leave.approve", label: "Approve leave" }, { perm: "payroll.manage", label: "Prepare payroll" }, { perm: "payroll.approve", label: "Approve payroll" }] },
-  { group: "Examinations", perms: [{ perm: "grades.enter", label: "Enter marks" }, { perm: "grades.publish", label: "Publish results" }, { perm: "grades.correct", label: "Correct published grades" }] },
+  { group: "Examinations", perms: [{ perm: "grades.enter", label: "Enter marks" }, { perm: "grades.publish", label: "Publish results" }, { perm: "grades.correct", label: "Correct published grades" }, { perm: "learning.teach", label: "Set assignments and e-exams" }] },
   { group: "Finance", perms: [{ perm: "fees.view", label: "View fees" }, { perm: "fees.record", label: "Record payments" }, { perm: "fees.manage", label: "Set fees and invoices" }] },
   { group: "Facilities", perms: [{ perm: "transport.manage", label: "Transport" }, { perm: "hostel.manage", label: "Hostel" }, { perm: "library.manage", label: "Library" }, { perm: "inventory.manage", label: "Inventory" }] },
 ];
@@ -97,6 +100,8 @@ export const FEATURES: Record<string, { label: string; perms: Perm[] }> = {
   grading: { label: "Grade entry and publishing", perms: ["grades.enter", "grades.publish", "grades.correct"] },
   admissions: { label: "Admissions", perms: ["admissions.manage"] },
   portal: { label: "Parent and student portal", perms: ["portal"] },
+  assignments: { label: "Assignments", perms: [] },
+  exams: { label: "E-exams", perms: [] },
   payroll: { label: "Payroll", perms: ["payroll.manage", "payroll.approve"] },
   library: { label: "Library", perms: ["library.manage"] },
 };

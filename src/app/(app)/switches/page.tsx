@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { and, desc, eq, isNull, or } from "drizzle-orm";
+import { desc, eq, isNull, or } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
 import { FEATURES } from "@/lib/rbac";
