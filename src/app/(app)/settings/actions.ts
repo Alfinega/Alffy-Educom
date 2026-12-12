@@ -1,0 +1,89 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { and, eq, ne } from "drizzle-orm";
+import { z } from "zod";
+import { db, schema as s } from "@/db";
+import { requirePerm } from "@/lib/auth";
+import { attempt } from "@/lib/action";
+import { audit } from "@/lib/audit";
+import { settingsSchema, memberSchema } from "@/lib/validation";
+import { hashPassword } from "@/lib/password";
+import { UserError } from "@/lib/errors";
+import type { FormState } from "@/components/action-form";
+
+export async function saveSettings(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requirePerm("settings.manage");
+    const v = settingsSchema.parse({ ...Object.fromEntries(fd), lockAfterSubmit: fd.has("lockAfterSubmit") ? "1" : "", coreMustPass: fd.has("coreMustPass") ? "1" : "" });
+    const settings = {
+      ...ctx.school.settings,
+      grading: { courseworkWeight: v.courseworkWeight, passMark: v.passMark, publishing: v.publishing, lockAfterSubmit: v.lockAfterSubmit, scale: v.scale },
+      promotion: { minAverage: v.minAverage, maxFailedSubjects: v.maxFailedSubjects, distinctionAverage: v.distinctionAverage, coreMustPass: v.coreMustPass, mode: v.promotionMode },
+      houses: v.houses,
+    };
+    await db.update(s.schools).set({ name: v.name, motto: v.motto ?? null, address: v.address ?? null, phone: v.phone ?? null, email: v.email ?? null, settings }).where(eq(s.schools.id, ctx.school.id));
+    await audit(ctx, "settings.update", "school", ctx.school.id, { before: ctx.school.settings, after: settings });
+    revalidatePath("/", "layout");
+    return "Settings saved.";
+  });
+}
+
+export async function addMember(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requirePerm("members.manage");
+    const v = memberSchema.parse({ ...Object.fromEntries(fd), finance: fd.has("finance") ? "1" : "" });
+    if (v.role === "hod" && !v.department) throw new UserError("An HOD needs a department");
+    let user = await db.query.users.findFirst({ where: eq(s.users.email, v.email) });
+    // One login across schools (decision 22): reuse an existing account, otherwise create one.
+    if (!user) [user] = await db.insert(s.users).values({ email: v.email, name: v.name, passwordHash: await hashPassword(v.password) }).returning();
+    const exists = await db.query.memberships.findFirst({ where: and(eq(s.memberships.userId, user.id), eq(s.memberships.schoolId, ctx.school.id), eq(s.memberships.role, v.role)) });
+    if (exists) throw new UserError("That person already has this role here");
+    const [m] = await db.insert(s.memberships).values({ userId: user.id, schoolId: ctx.school.id, role: v.role, department: v.department ?? null, attributes: v.finance ? { finance: true } : {} }).returning();
+    await audit(ctx, "members.add", "membership", m.id, { email: v.email, role: v.role, department: v.department });
+    revalidatePath("/settings");
+    return `Added ${v.name}.`;
+  });
+}
+
+export async function removeMember(fd: FormData) {
+  const ctx = await requirePerm("members.manage");
+  const id = String(fd.get("id"));
+  const m = await db.query.memberships.findFirst({ where: and(eq(s.memberships.id, id), eq(s.memberships.schoolId, ctx.school.id)) });
+  if (!m || m.userId === ctx.user.id) return; // can't remove yourself
+  if (m.role === "institution_admin") {
+    const others = await db.select().from(s.memberships).where(and(eq(s.memberships.schoolId, ctx.school.id), eq(s.memberships.role, "institution_admin"), ne(s.memberships.id, id)));
+    if (!others.length) return; // keep at least one admin
+  }
+  await db.delete(s.memberships).where(eq(s.memberships.id, id));
+  await audit(ctx, "members.remove", "membership", id, { role: m.role });
+  revalidatePath("/settings");
+}
+
+const yearSchema = z.object({ name: z.string().trim().min(4), startsOn: z.iso.date(), endsOn: z.iso.date() }).refine((v) => v.endsOn > v.startsOn, "End must be after start");
+
+export async function addYear(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requirePerm("settings.manage");
+    const v = yearSchema.parse(Object.fromEntries(fd));
+    const [y] = await db.insert(s.academicYears).values({ schoolId: ctx.school.id, ...v, isActive: false }).returning();
+    // Three terms split evenly; edit dates later.
+    const start = new Date(v.startsOn).getTime(), span = (new Date(v.endsOn).getTime() - start) / 3, d = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+    await db.insert(s.terms).values([0, 1, 2].map((i) => ({ schoolId: ctx.school.id, yearId: y.id, name: `Term ${i + 1}`, number: i + 1, startsOn: d(start + span * i), endsOn: d(start + span * (i + 1) - 86400000) })));
+    await audit(ctx, "years.add", "academic_year", y.id, v);
+    revalidatePath("/settings");
+    return `Added ${v.name} with three terms.`;
+  });
+}
+
+export async function activateYear(fd: FormData) {
+  const ctx = await requirePerm("settings.manage");
+  const id = String(fd.get("id"));
+  await db.transaction(async (tx) => {
+    const y = await tx.query.academicYears.findFirst({ where: and(eq(s.academicYears.id, id), eq(s.academicYears.schoolId, ctx.school.id)) });
+    if (!y) return;
+    await tx.update(s.academicYears).set({ isActive: false }).where(eq(s.academicYears.schoolId, ctx.school.id));
+    await tx.update(s.academicYears).set({ isActive: true }).where(eq(s.academicYears.id, id));
+    await audit(ctx, "years.activate", "academic_year", id, { name: y.name }, tx);
+  });
+  revalidatePath("/", "layout");
+}

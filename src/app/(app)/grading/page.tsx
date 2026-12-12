@@ -1,0 +1,90 @@
+import type { Metadata } from "next";
+import { and, asc, eq } from "drizzle-orm";
+import { db, schema as s } from "@/db";
+import { requirePage } from "@/lib/auth";
+import { currentTerm, streamsOf, streamLabel, termsOf } from "@/lib/queries";
+import { canApproveGrades, canEnterGrades, gradableScope } from "@/lib/scope";
+import { GradeSheet } from "./sheet";
+
+export const metadata: Metadata = { title: "Grading" };
+
+export default async function Grading({ searchParams }: PageProps<"/grading">) {
+  const ctx = await requirePage("grades.enter");
+  const sp = await searchParams;
+  const [terms, streams, subjects, scope, cur] = await Promise.all([
+    termsOf(ctx.school.id), streamsOf(ctx.school.id),
+    db.select().from(s.subjects).where(eq(s.subjects.schoolId, ctx.school.id)).orderBy(asc(s.subjects.name)),
+    gradableScope(ctx), currentTerm(ctx.school.id),
+  ]);
+  const allowedStream = (id: string) => !scope || scope.departments.length > 0 || scope.pairs.some((p) => p.streamId === id);
+  const allowedSubject = (id: string, dept: string) => !scope || scope.departments.includes(dept) || scope.pairs.some((p) => p.subjectId === id);
+  const myStreams = streams.filter((x) => allowedStream(x.id));
+  const termId = typeof sp.term === "string" ? sp.term : cur?.id ?? "";
+  const streamId = typeof sp.stream === "string" ? sp.stream : scope?.pairs[0]?.streamId ?? "";
+  const stream = streams.find((x) => x.id === streamId);
+  const mySubjects = subjects.filter((x) => allowedSubject(x.id, x.department) && (!stream || x.stages.length === 0 || x.stages.includes(stream.stage)));
+  const subjectId = typeof sp.subject === "string" ? sp.subject : scope?.pairs[0]?.subjectId ?? "";
+  const term = terms.find((t) => t.id === termId);
+  const subject = subjects.find((x) => x.id === subjectId);
+
+  let sheet: React.ReactNode = <div className="card muted">Choose a term, class and subject.</div>;
+  if (term && stream && subject) {
+    if (!(await canEnterGrades(ctx, stream.id, subject.id))) {
+      sheet = <div className="card text-sm text-red-700">You can only enter marks for your own classes and subjects.</div>;
+    } else {
+      const rows = await db
+        .select({ st: s.students, a: s.assessments })
+        .from(s.enrolments)
+        .innerJoin(s.students, eq(s.students.id, s.enrolments.studentId))
+        .leftJoin(s.assessments, and(eq(s.assessments.studentId, s.students.id), eq(s.assessments.termId, term.id), eq(s.assessments.subjectId, subject.id)))
+        .where(and(eq(s.enrolments.streamId, stream.id), eq(s.enrolments.yearId, term.yearId)))
+        .orderBy(asc(s.students.lastName));
+      const approver = await canApproveGrades(ctx, subject.id);
+      sheet = (
+        <GradeSheet
+          key={`${term.id}${stream.id}${subject.id}`}
+          ids={{ termId: term.id, streamId: stream.id, subjectId: subject.id }}
+          title={`${subject.name} · ${streamLabel(stream)} · ${term.name} ${term.year}`}
+          readOnly={!term.isActive}
+          approver={approver}
+          settings={ctx.school.settings.grading}
+          rows={rows.map(({ st, a }) => ({
+            studentId: st.id, name: `${st.lastName}, ${st.firstName}`, studentNo: st.studentNo,
+            assessmentId: a?.id ?? null, coursework: a?.coursework == null ? "" : String(Number(a.coursework)), exam: a?.exam == null ? "" : String(Number(a.exam)),
+            total: a?.total == null ? null : String(Number(a.total)), grade: a?.grade ?? null, status: a?.status ?? null,
+          }))}
+        />
+      );
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="h1">Grading hub</h1>
+        <p className="muted">
+          Coursework {ctx.school.settings.grading.courseworkWeight}% · Exam {100 - ctx.school.settings.grading.courseworkWeight}% · Pass mark {ctx.school.settings.grading.passMark} ·
+          {ctx.school.settings.grading.publishing === "auto" ? " Auto-publish" : " Publishing needs HOD or admin approval"}
+        </p>
+      </div>
+      <form className="card flex flex-wrap items-end gap-3">
+        <div><label className="label">Term</label>
+          <select name="term" defaultValue={termId} className="input w-auto">
+            {terms.map((t) => <option key={t.id} value={t.id}>{t.name} {t.year}{t.isActive ? "" : " (closed)"}</option>)}
+          </select></div>
+        <div><label className="label">Class</label>
+          <select name="stream" defaultValue={streamId} className="input w-auto">
+            <option value="">Choose…</option>
+            {myStreams.map((x) => <option key={x.id} value={x.id}>{streamLabel(x)}</option>)}
+          </select></div>
+        <div><label className="label">Subject</label>
+          <select name="subject" defaultValue={subjectId} className="input w-auto">
+            <option value="">Choose…</option>
+            {mySubjects.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select></div>
+        <button className="btn-secondary">Open sheet</button>
+      </form>
+      {sheet}
+    </div>
+  );
+}

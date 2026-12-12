@@ -1,0 +1,1 @@
+ALTER TABLE "subjects" ADD COLUMN "stages" "stage"[] DEFAULT '{}' NOT NULL;

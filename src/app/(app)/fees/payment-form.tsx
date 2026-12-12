@@ -1,0 +1,22 @@
+"use client";
+import { useState } from "react";
+import { ActionForm, Submit } from "@/components/action-form";
+import { takePayment } from "./actions";
+
+export function PaymentForm({ invoiceId, balance }: { invoiceId: string; balance: number }) {
+  const [open, setOpen] = useState(false);
+  const [method, setMethod] = useState("mtn_momo");
+  if (!open) return <button className="btn-secondary btn-sm" onClick={() => setOpen(true)}>Pay</button>;
+  return (
+    <ActionForm action={takePayment} className="flex flex-wrap items-center gap-1">
+      <input type="hidden" name="invoiceId" value={invoiceId} />
+      <input name="amount" type="number" min={1} max={balance} defaultValue={balance} className="input w-28 py-1 text-xs" aria-label="Amount" />
+      <select name="method" value={method} onChange={(e) => setMethod(e.target.value)} className="input w-auto py-1 text-xs" aria-label="Method">
+        <option value="mtn_momo">MTN MoMo</option><option value="airtel_money">Airtel Money</option><option value="cash">Cash</option><option value="bank">Bank deposit</option>
+      </select>
+      {(method === "mtn_momo" || method === "airtel_money") && <input name="payerPhone" placeholder="07XX XXXXXX" className="input w-32 py-1 text-xs" aria-label="Payer phone" required />}
+      {method === "bank" && <input name="providerRef" placeholder="Bank slip no." className="input w-28 py-1 text-xs" required />}
+      <Submit className="btn btn-sm">Go</Submit>
+    </ActionForm>
+  );
+}

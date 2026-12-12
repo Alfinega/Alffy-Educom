@@ -1,0 +1,189 @@
+import { z } from "zod";
+
+const req = (label: string) => z.string().trim().min(1, `${label} is required`);
+const opt = z.string().trim().optional().transform((v) => (v ? v : undefined));
+const ugPhone = z
+  .string()
+  .transform((v) => v.replace(/[\s-]/g, ""))
+  .pipe(z.string().regex(/^(\+?256|0)7\d{8}$/, "Use a Ugandan mobile number, e.g. 0772 123456 or +256772123456"))
+  .transform((v) => v.replace(/^0/, "+256").replace(/^256/, "+256"));
+
+export const loginSchema = z.object({
+  email: z.email("Enter a valid email").transform((v) => v.toLowerCase()),
+  password: z.string().min(1, "Password is required"),
+});
+
+/* Admissions: the 5-step application form (Student Info, Academic, Guardian, Documents, Notes). */
+export const applicationSchema = z.object({
+  student: z.object({
+    firstName: req("First name"),
+    lastName: req("Last name"),
+    gender: z.enum(["female", "male"]),
+    dateOfBirth: z.iso.date("Date of birth is required"),
+    nationality: req("Nationality"),
+  }),
+  academic: z.object({ levelId: z.uuid("Choose the class applied for"), previousSchool: opt, lastResults: opt }),
+  guardian: z.object({ name: req("Guardian name"), relationship: req("Relationship"), phone: ugPhone, email: opt }),
+  documents: z.object({ birthCertificate: z.boolean(), reportCard: z.boolean(), photo: z.boolean() }),
+  notes: z.object({ notes: opt }),
+});
+export type ApplicationInput = z.infer<typeof applicationSchema>;
+
+export const applicationStatusSchema = z.object({
+  id: z.uuid(),
+  status: z.enum(["applied", "under_review", "docs_missing", "interview_set", "interview_done", "payment_pending", "rejected"]),
+  interviewAt: z.string().optional(),
+  decisionNote: opt,
+});
+
+/* Enrolment wizard (6 steps). */
+export const guardianSchema = z.object({
+  name: req("Guardian name"),
+  relationship: req("Relationship"),
+  occupation: opt,
+  phone: ugPhone,
+  email: z.union([z.email(), z.literal("")]).optional(),
+  isPrimaryFeePayer: z.boolean(),
+});
+
+export const enrolmentSchema = z.object({
+  applicationId: z.uuid().optional(),
+  basic: z.object({
+    firstName: req("First name"),
+    lastName: req("Last name"),
+    otherNames: opt,
+    gender: z.enum(["female", "male"]),
+    dateOfBirth: z.iso.date("Date of birth is required"),
+    nationality: req("Nationality"),
+    nationalId: opt,
+    phone: opt,
+  }),
+  admission: z.object({
+    admittedOn: z.iso.date(),
+    streamId: z.uuid("Choose a class and stream"),
+    house: opt,
+    studentType: z.enum(["day", "boarding"]),
+    previousSchool: opt,
+    transferReason: opt,
+  }),
+  guardians: z
+    .array(guardianSchema)
+    .min(1, "Add at least one parent or guardian")
+    .refine((g) => g.filter((x) => x.isPrimaryFeePayer).length === 1, "Mark exactly one guardian as the primary fee payer"),
+  health: z.object({ bloodGroup: opt, allergies: opt, conditions: opt, doctorContact: opt, lastClass: opt, lastAverage: opt }),
+  logistics: z.object({
+    transport: z.enum(["none", "school_bus", "private"]),
+    feePlan: z.enum(["standard", "sibling", "staff_child"]),
+    scholarshipPct: z.coerce.number().min(0).max(100),
+    paymentFrequency: z.enum(["termly", "monthly", "annually"]),
+  }),
+  consent: z.object({
+    enrolment: z.literal(true, "Enrolment consent is required"),
+    dataPrivacy: z.literal(true, "The data privacy agreement must be accepted (Uganda DPPA 2019)"),
+    media: z.boolean(),
+    crossBorderStorage: z.boolean(),
+    givenBy: req("Name of the parent or guardian giving consent"),
+  }),
+});
+export type EnrolmentInput = z.infer<typeof enrolmentSchema>;
+
+/* Grading */
+const score = z.union([z.literal(""), z.coerce.number().min(0, "Scores are 0–100").max(100, "Scores are 0–100")]);
+export const scoresSchema = z.object({
+  termId: z.uuid(),
+  streamId: z.uuid(),
+  subjectId: z.uuid(),
+  rows: z.array(z.object({ studentId: z.uuid(), coursework: score, exam: score })),
+  intent: z.enum(["save", "submit"]),
+});
+
+export const correctionSchema = z.object({
+  assessmentId: z.uuid(),
+  coursework: score,
+  exam: score,
+  reason: z.string().trim().min(10, "Give a reason of at least 10 characters"),
+});
+
+/* Fees */
+export const feeItemSchema = z.object({
+  termId: z.uuid(),
+  levelId: z.union([z.uuid(), z.literal("")]),
+  studentType: z.enum(["", "day", "boarding"]),
+  name: req("Name"),
+  amount: z.coerce.number().int().positive("Amount must be above zero"),
+});
+
+export const paymentSchema = z
+  .object({
+    invoiceId: z.uuid(),
+    amount: z.coerce.number().int().positive("Amount must be above zero"),
+    method: z.enum(["mtn_momo", "airtel_money", "card", "bank", "cash"]),
+    payerPhone: z.string().trim().optional(),
+    providerRef: opt,
+  })
+  .superRefine((v, ctx) => {
+    if ((v.method === "mtn_momo" || v.method === "airtel_money") && !ugPhone.safeParse(v.payerPhone ?? "").success)
+      ctx.addIssue({ code: "custom", path: ["payerPhone"], message: "A Ugandan mobile number is needed for mobile money" });
+  });
+
+/** Provider callback body (MTN MoMo / Airtel Money adapters normalise to this). */
+export const paymentCallbackSchema = z.object({
+  providerRef: z.string().min(3),
+  status: z.enum(["SUCCESSFUL", "FAILED"]),
+  amount: z.number().int().positive(),
+});
+
+/* Settings */
+export const settingsSchema = z.object({
+  name: req("School name"),
+  motto: opt,
+  address: opt,
+  phone: opt,
+  email: opt,
+  courseworkWeight: z.coerce.number().int().min(0).max(100),
+  passMark: z.coerce.number().min(0).max(100),
+  publishing: z.enum(["admin_approval", "auto"]),
+  lockAfterSubmit: z.coerce.boolean(),
+  minAverage: z.coerce.number().min(0).max(100),
+  maxFailedSubjects: z.coerce.number().int().min(0),
+  distinctionAverage: z.coerce.number().min(0).max(100),
+  coreMustPass: z.coerce.boolean(),
+  promotionMode: z.enum(["automatic", "manual"]),
+  houses: z.string().transform((v) => v.split(",").map((x) => x.trim()).filter(Boolean)),
+  scale: z
+    .string()
+    .transform((v, ctx) => {
+      try {
+        const rows = v.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
+          const [grade, min, points, ...remark] = l.split(",").map((x) => x.trim());
+          const r = { grade, min: Number(min), points: Number(points), remark: remark.join(", ") };
+          if (!grade || Number.isNaN(r.min) || Number.isNaN(r.points)) throw new Error(l);
+          return r;
+        });
+        if (!rows.some((r) => r.min === 0)) throw new Error("A band must start at 0");
+        return rows;
+      } catch (e) {
+        ctx.addIssue({ code: "custom", message: `Grade scale line not understood: ${(e as Error).message}` });
+        return z.NEVER;
+      }
+    }),
+});
+
+export const memberSchema = z.object({
+  name: req("Name"),
+  email: z.email().transform((v) => v.toLowerCase()),
+  role: z.enum(["institution_admin", "hod", "staff", "student", "parent"]),
+  department: opt,
+  finance: z.coerce.boolean(),
+  password: z.string().min(10, "Temporary password must be at least 10 characters"),
+});
+
+/** Flatten Zod errors into { path: message } for forms. */
+export function fieldErrors(err: z.ZodError): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const i of err.issues) {
+    const k = i.path.join(".") || "_form";
+    out[k] ??= i.message;
+  }
+  return out;
+}

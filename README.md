@@ -1,36 +1,61 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# EDUCOM: School Core (Release 1, first slice)
 
-## Getting Started
+School management for Ugandan schools first: admissions, the six-step enrolment wizard, grading and report cards,
+promotion rules, fees through an escrow ledger (UGX, MTN MoMo and Airtel Money), school settings, and roles.
 
-First, run the development server:
+Stack: **Next.js 16 (App Router, server actions) · PostgreSQL · Drizzle ORM · Zod · Babylon.js** · Tailwind CSS.
+
+## Run it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local        # set DATABASE_URL and PAYMENTS_WEBHOOK_SECRET
+npm install
+npm run db:migrate                # applies drizzle/*.sql
+npm run db:seed                   # demo school "Mutundwe Hill School (demo)"
+npm run dev                       # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Demo accounts (password `Educom-demo-2026`, or set `SEED_PASSWORD` before seeding):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Email | Role |
+|---|---|
+| admin@demo.educom.test | Institution Admin |
+| bursar@demo.educom.test | HOD, Finance (bursar) |
+| hod.sciences@demo.educom.test | HOD, Sciences |
+| teacher@demo.educom.test | Staff, teaches English to S4 A |
+| parent@demo.educom.test | Parent of Esther Nakato (S4 A) |
+| sysadmin@educom.test | System Admin (platform) |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Checks: `npm test` (grading, promotion, working-day and phone rules), `npm run typecheck`, `npm run lint`, `npm run build`.
 
-## Learn More
+## What's in this slice
 
-To learn more about Next.js, take a look at the following resources:
+| Area | Where | Notes |
+|---|---|---|
+| Sign-in, one login for many schools | `src/lib/auth.ts`, `src/app/login` | Server sessions (hashed token in Postgres, httpOnly cookie), scrypt passwords, school switcher (decision 22). |
+| Roles and permissions | `src/lib/rbac.ts`, `src/lib/scope.ts` | Institution Admin, HOD, Staff, Student, Parent, plus System roles. Context rules: staff see only the classes they teach, HODs grade their department, parents see only linked children, past years are read-only (decision 13). Every server action checks permission again. |
+| Admissions | `src/app/(app)/admissions` | Pipeline Applied → Under review / Docs missing → Interview → Payment pending → Enrolled, dashboard counts, five-part application form. |
+| Enrolment wizard | `src/app/(app)/students/new` | Six steps with client and server Zod validation, several guardians with one primary fee payer, DPPA 2019 consent step, DRAFT → CONSENT_GIVEN → ACTIVE, generated student and admission numbers, stream capacity check. |
+| Student record | `src/app/(app)/students/[id]` | Tabs: Bio & Admission, Family, Academics, Medical, Logistics & Finance, Docs & Compliance. |
+| Grading hub | `src/app/(app)/grading` | Coursework/exam weighting, grade bands, pass mark, draft → submitted → published, lock after submit, HOD/admin approval or auto-publish, post-publish corrections by HOD+ with reason and history (decision 11). |
+| Report cards | `src/app/(app)/reports` | Class results with GPA and competition ranking, printable report card (print to PDF). |
+| Promotion | `src/app/(app)/promotion`, `src/lib/promotion.ts` | Min average, max failed subjects, core must pass, distinction, manual overrides, graduation at final level, run log. |
+| Fees and escrow | `src/app/(app)/fees`, `src/lib/fees.ts` | Fee items per term/class/day-boarding, invoice generation with bursary discounts, MoMo/Airtel/cash/bank payments, receipts, double-entry ledger (balances always calculated), settlement the next working day after clearing (decision 14), signed provider callback at `POST /api/payments/callback`. |
+| Settings | `src/app/(app)/settings` | School profile, grading and promotion rules, grade scale, houses, academic years, people and roles. |
+| Parent portal | `src/app/(app)/portal` | Children, fee balance, report cards. |
+| Campus 3D | `src/app/(app)/campus` | Babylon.js scene: one block per school stage, rooms filled by enrolment against capacity. |
+| Audit log | `src/app/(app)/audit` | Every change is logged. |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Assumptions to confirm
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- **Escrow licensing (decision 14, open):** money flows are modelled as EDUCOM escrow → school. The mobile money adapter (`src/lib/providers.ts`) is a sandbox until the route (Bank of Uganda PSP licence or a licensed partner's collection account) is chosen.
+- **Uganda stages:** Nursery, P1–P7, S1–S4, S5–S6 are the defaults. Grade bands are placeholders for each school to edit; confirm against UNEB and the new lower-secondary curriculum.
+- **One database for now:** tenancy is by `school_id` on every table. Decision 21 (central DB plus per-school DBs, data in the school's country) needs a split of the school tables into regional databases later; queries already go through the school context.
+- **Public holidays** are not yet excluded from the settlement working-day count.
+- Plan prices (decision 2), archive retention (24) and chat safeguarding access (18) don't affect this slice.
 
-## Deploy on Vercel
+## Not yet in this slice
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Timetable, attendance, HR/payroll (PAYE, NSSF), transport, hostel, library, inventory, alumni, MFA, custom role
+editor, bulk Excel/CSV import, file uploads, SMS/email notifications (publish and correction events are already
+logged as `notify.*` audit entries for the notifications module to pick up), kill switches and the content filter.

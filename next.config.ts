@@ -2,8 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Every screen is per-user and per-school, so pages render on request rather than through Cache Components.
+  cacheComponents: false,
   turbopack: {
     rules: {
       "*.css": {

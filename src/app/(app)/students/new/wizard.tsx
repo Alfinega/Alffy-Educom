@@ -1,0 +1,223 @@
+"use client";
+import { useActionState, useState } from "react";
+import { z } from "zod";
+import { enrolmentSchema, fieldErrors } from "@/lib/validation";
+import { Notice, Submit } from "@/components/action-form";
+import { enrolStudent } from "../actions";
+
+type Input = z.input<typeof enrolmentSchema>;
+export type WizardData = Omit<Input, "consent" | "logistics"> & {
+  consent: { enrolment: boolean; dataPrivacy: boolean; media: boolean; crossBorderStorage: boolean; givenBy: string };
+  logistics: { transport: string; feePlan: string; scholarshipPct: number; paymentFrequency: string };
+};
+
+const STEPS = ["Basic info", "Admission", "Parents", "Health & history", "Logistics & finance", "Documents & consent"] as const;
+const stepKeys = ["basic", "admission", "guardians", "health", "logistics", "consent"] as const;
+
+export function EnrolmentWizard({ initial, streams, houses }: { initial: WizardData; streams: { id: string; label: string }[]; houses: string[] }) {
+  const [data, setData] = useState<WizardData>(initial);
+  const [step, setStep] = useState(0);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [state, action, pending] = useActionState(enrolStudent, null);
+
+  const set = <K extends keyof WizardData>(k: K, patch: Partial<WizardData[K]>) =>
+    setData((d) => ({ ...d, [k]: Array.isArray(d[k]) ? patch : { ...(d[k] as object), ...patch } }));
+
+  const next = () => {
+    const key = stepKeys[step];
+    const r = enrolmentSchema.shape[key].safeParse(data[key]);
+    if (!r.success) {
+      setErrors(Object.fromEntries(Object.entries(fieldErrors(r.error)).map(([k, v]) => [`${key}.${k}`.replace(/\._form$/, ""), v])));
+      return;
+    }
+    setErrors({});
+    setStep((x) => x + 1);
+  };
+
+  const err = (k: string) => (errors[k] || state?.fields?.[k]) && <p className="err">{errors[k] || state?.fields?.[k]}</p>;
+  const text = (k: "basic" | "admission" | "health", f: string, label: string, type = "text", required = false) => (
+    <div>
+      <label className="label">{label}{required && " *"}</label>
+      <input type={type} className="input" value={String((data[k] as Record<string, unknown>)[f] ?? "")} onChange={(e) => set(k, { [f]: e.target.value } as never)} />
+      {err(`${k}.${f}`)}
+    </div>
+  );
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
+      <ol className="space-y-1">
+        {STEPS.map((label, i) => (
+          <li key={label}>
+            <button type="button" onClick={() => i < step && setStep(i)}
+              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm ${i === step ? "bg-brand-50 font-medium text-brand-700" : i < step ? "text-ink hover:bg-stone-100" : "text-stone-400"}`}>
+              <span className={`grid h-6 w-6 place-items-center rounded-full text-xs ${i <= step ? "bg-brand-600 text-white" : "bg-stone-200"}`}>{i < step ? "✓" : i + 1}</span>
+              {label}
+            </button>
+          </li>
+        ))}
+      </ol>
+
+      <div className="card">
+        <h2 className="h2 mb-4">Step {step + 1}: {STEPS[step]}</h2>
+
+        {step === 0 && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {text("basic", "firstName", "First name", "text", true)}
+            {text("basic", "lastName", "Last name", "text", true)}
+            {text("basic", "otherNames", "Other names")}
+            <div>
+              <label className="label">Gender *</label>
+              <select className="input" value={data.basic.gender} onChange={(e) => set("basic", { gender: e.target.value as "female" })}>
+                <option value="female">Female</option><option value="male">Male</option>
+              </select>
+            </div>
+            {text("basic", "dateOfBirth", "Date of birth", "date", true)}
+            {text("basic", "nationality", "Nationality", "text", true)}
+            {text("basic", "nationalId", "National ID / NIN (if any)")}
+            {text("basic", "phone", "Student phone (optional)")}
+            <p className="muted sm:col-span-2">Student number, admission number and school email are generated on enrolment. Photo upload arrives with the storage module.</p>
+          </div>
+        )}
+
+        {step === 1 && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {text("admission", "admittedOn", "Admission date", "date", true)}
+            <div>
+              <label className="label">Class and stream *</label>
+              <select className="input" value={data.admission.streamId} onChange={(e) => set("admission", { streamId: e.target.value })}>
+                <option value="">Choose…</option>
+                {streams.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+              </select>
+              {err("admission.streamId")}
+            </div>
+            <div>
+              <label className="label">House</label>
+              <select className="input" value={data.admission.house ?? ""} onChange={(e) => set("admission", { house: e.target.value })}>
+                <option value="">None</option>
+                {houses.map((h) => <option key={h}>{h}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="label">Student type *</label>
+              <select className="input" value={data.admission.studentType} onChange={(e) => set("admission", { studentType: e.target.value as "day" })}>
+                <option value="day">Day</option><option value="boarding">Boarding</option>
+              </select>
+            </div>
+            {text("admission", "previousSchool", "Previous school")}
+            {text("admission", "transferReason", "Reason for transfer")}
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="space-y-4">
+            {data.guardians.map((g, i) => {
+              const upd = (patch: Partial<typeof g>) =>
+                setData((d) => ({ ...d, guardians: d.guardians.map((x, j) => (j === i ? { ...x, ...patch } : patch.isPrimaryFeePayer ? { ...x, isPrimaryFeePayer: false } : x)) }));
+              return (
+                <div key={i} className="rounded-lg border border-stone-200 p-4">
+                  <div className="mb-3 flex items-center justify-between">
+                    <span className="text-sm font-medium">Guardian {i + 1}</span>
+                    {data.guardians.length > 1 && (
+                      <button type="button" className="text-xs text-red-600" onClick={() => setData((d) => ({ ...d, guardians: d.guardians.filter((_, j) => j !== i) }))}>Remove</button>
+                    )}
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {(["name", "relationship", "occupation", "phone", "email"] as const).map((f) => (
+                      <div key={f}>
+                        <label className="label capitalize">{f === "phone" ? "Mobile number" : f}{["name", "relationship", "phone"].includes(f) && " *"}</label>
+                        <input className="input" value={g[f] ?? ""} onChange={(e) => upd({ [f]: e.target.value })} placeholder={f === "phone" ? "0772 123456" : ""} />
+                        {err(`guardians.${i}.${f}`)}
+                      </div>
+                    ))}
+                    <label className="flex items-center gap-2 self-end text-sm">
+                      <input type="radio" name="primary" checked={g.isPrimaryFeePayer} onChange={() => upd({ isPrimaryFeePayer: true })} /> Primary fee payer
+                    </label>
+                  </div>
+                </div>
+              );
+            })}
+            {err("guardians")}
+            <button type="button" className="btn-secondary btn-sm"
+              onClick={() => setData((d) => ({ ...d, guardians: [...d.guardians, { name: "", relationship: "", occupation: "", phone: "", email: "", isPrimaryFeePayer: false }] }))}>
+              Add another guardian
+            </button>
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {text("health", "bloodGroup", "Blood group")}
+            {text("health", "allergies", "Allergies")}
+            {text("health", "conditions", "Medical conditions")}
+            {text("health", "doctorContact", "Doctor or clinic contact")}
+            {text("health", "lastClass", "Last class completed")}
+            {text("health", "lastAverage", "Last results or aggregate")}
+          </div>
+        )}
+
+        {step === 4 && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {([
+              ["transport", "Transport", [["none", "None"], ["school_bus", "School bus"], ["private", "Private"]]],
+              ["feePlan", "Fee plan", [["standard", "Standard"], ["sibling", "Sibling discount"], ["staff_child", "Staff child"]]],
+              ["paymentFrequency", "Payment frequency", [["termly", "Termly"], ["monthly", "Monthly"], ["annually", "Annually"]]],
+            ] as const).map(([f, label, opts]) => (
+              <div key={f}>
+                <label className="label">{label}</label>
+                <select className="input" value={data.logistics[f]} onChange={(e) => set("logistics", { [f]: e.target.value })}>
+                  {opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+              </div>
+            ))}
+            <div>
+              <label className="label">Scholarship or bursary (%)</label>
+              <input type="number" min={0} max={100} className="input" value={data.logistics.scholarshipPct} onChange={(e) => set("logistics", { scholarshipPct: Number(e.target.value) })} />
+              {err("logistics.scholarshipPct")}
+            </div>
+          </div>
+        )}
+
+        {step === 5 && (
+          <div className="space-y-3 text-sm">
+            <p className="muted">Under the Uganda Data Protection and Privacy Act 2019, a child&apos;s data needs prior consent from a parent or guardian.</p>
+            {([
+              ["enrolment", "I consent to this enrolment. *"],
+              ["dataPrivacy", "I accept the data privacy agreement for the student's records. *"],
+              ["media", "The school may use photos and video of the student in school media."],
+              ["crossBorderStorage", "For international students: I consent to the student's data being stored in the school's country."],
+            ] as const).map(([k, l]) => (
+              <label key={k} className="flex items-start gap-2">
+                <input type="checkbox" className="mt-0.5" checked={data.consent[k]} onChange={(e) => set("consent", { [k]: e.target.checked })} /> <span>{l}</span>
+              </label>
+            ))}
+            {err("consent.enrolment")}{err("consent.dataPrivacy")}
+            <div className="max-w-sm">
+              <label className="label">Consent given by (parent or guardian) *</label>
+              <input className="input" value={data.consent.givenBy} onChange={(e) => set("consent", { givenBy: e.target.value })} />
+              {err("consent.givenBy")}
+            </div>
+          </div>
+        )}
+
+        <div className="mt-6 flex justify-between border-t border-stone-100 pt-4">
+          <button type="button" className="btn-secondary" disabled={step === 0} onClick={() => setStep((x) => x - 1)}>Back</button>
+          {step < STEPS.length - 1 ? (
+            <button type="button" className="btn" onClick={next}>Continue</button>
+          ) : (
+            <form action={action} onSubmit={(e) => {
+              const r = enrolmentSchema.safeParse(data);
+              if (!r.success) { e.preventDefault(); setErrors(fieldErrors(r.error)); }
+            }}>
+              <input type="hidden" name="payload" value={JSON.stringify(data)} />
+              <Submit pending={pending}>Enrol student</Submit>
+            </form>
+          )}
+        </div>
+        <Notice state={state} />
+        {Object.keys(errors).length > 0 && step === 5 && (
+          <p className="err">{Object.values(errors)[0]}</p>
+        )}
+      </div>
+    </div>
+  );
+}

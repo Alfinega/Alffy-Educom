@@ -1,0 +1,105 @@
+import type { Metadata } from "next";
+import { asc, desc, eq } from "drizzle-orm";
+import { db, schema as s } from "@/db";
+import { requirePage } from "@/lib/auth";
+import { ROLE_LABEL } from "@/lib/rbac";
+import { ActionForm, Submit } from "@/components/action-form";
+import { saveSettings, addMember, removeMember, addYear, activateYear } from "./actions";
+
+export const metadata: Metadata = { title: "Settings" };
+
+export default async function Settings() {
+  const ctx = await requirePage("settings.manage");
+  const st = ctx.school.settings;
+  const [members, years] = await Promise.all([
+    db.select({ m: s.memberships, u: s.users }).from(s.memberships).innerJoin(s.users, eq(s.users.id, s.memberships.userId))
+      .where(eq(s.memberships.schoolId, ctx.school.id)).orderBy(asc(s.memberships.role), asc(s.users.name)),
+    db.select().from(s.academicYears).where(eq(s.academicYears.schoolId, ctx.school.id)).orderBy(desc(s.academicYears.startsOn)),
+  ]);
+  const num = (name: string, label: string, value: number, extra: Record<string, number> = {}) => (
+    <div><label className="label">{label}</label><input type="number" name={name} defaultValue={value} className="input" {...extra} /></div>
+  );
+
+  return (
+    <div className="space-y-8">
+      <h1 className="h1">Settings</h1>
+
+      <ActionForm action={saveSettings} className="space-y-4">
+        <section className="card grid gap-4 sm:grid-cols-2">
+          <h2 className="h2 sm:col-span-2">School</h2>
+          {(["name", "motto", "address", "phone", "email"] as const).map((k) => (
+            <div key={k}><label className="label capitalize">{k}</label><input name={k} defaultValue={ctx.school[k] ?? ""} className="input" required={k === "name"} /></div>
+          ))}
+          <div><label className="label">Houses (comma separated)</label><input name="houses" defaultValue={st.houses.join(", ")} className="input" /></div>
+        </section>
+        <section className="card grid gap-4 sm:grid-cols-3">
+          <h2 className="h2 sm:col-span-3">Grading</h2>
+          {num("courseworkWeight", "Coursework weight %", st.grading.courseworkWeight, { min: 0, max: 100 })}
+          {num("passMark", "Pass mark", st.grading.passMark, { min: 0, max: 100 })}
+          <div><label className="label">Publishing</label>
+            <select name="publishing" defaultValue={st.grading.publishing} className="input"><option value="admin_approval">HOD or admin approval</option><option value="auto">Auto-publish on submit</option></select></div>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="lockAfterSubmit" defaultChecked={st.grading.lockAfterSubmit} /> Lock marks after submission</label>
+          <div className="sm:col-span-3">
+            <label className="label">Grade scale: one band per line as grade, minimum mark, points, remark</label>
+            <textarea name="scale" rows={7} className="input font-mono text-xs" defaultValue={st.grading.scale.map((b) => `${b.grade}, ${b.min}, ${b.points}, ${b.remark}`).join("\n")} />
+          </div>
+        </section>
+        <section className="card grid gap-4 sm:grid-cols-3">
+          <h2 className="h2 sm:col-span-3">Promotion rules</h2>
+          {num("minAverage", "Minimum average", st.promotion.minAverage)}
+          {num("maxFailedSubjects", "Max failed subjects", st.promotion.maxFailedSubjects, { min: 0 })}
+          {num("distinctionAverage", "Distinction average", st.promotion.distinctionAverage)}
+          <div><label className="label">Mode</label><select name="promotionMode" defaultValue={st.promotion.mode} className="input"><option value="manual">Manual review</option><option value="automatic">Automatic</option></select></div>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="coreMustPass" defaultChecked={st.promotion.coreMustPass} /> Core subjects must be passed</label>
+        </section>
+        <Submit>Save settings</Submit>
+      </ActionForm>
+
+      <section className="card space-y-4">
+        <h2 className="h2">Academic years</h2>
+        <ul className="divide-y divide-stone-100 text-sm">
+          {years.map((y) => (
+            <li key={y.id} className="flex items-center justify-between py-2">
+              <span>{y.name} <span className="text-stone-500">({y.startsOn} to {y.endsOn})</span></span>
+              {y.isActive ? <span className="badge bg-brand-100 text-brand-700">Active</span> : (
+                <form action={activateYear}><input type="hidden" name="id" value={y.id} /><button className="btn-secondary btn-sm">Make active</button></form>
+              )}
+            </li>
+          ))}
+        </ul>
+        <ActionForm action={addYear} resetOnSuccess className="flex flex-wrap items-end gap-3">
+          <div><label className="label">Name</label><input name="name" placeholder="2027" className="input w-28" required /></div>
+          <div><label className="label">Starts</label><input type="date" name="startsOn" className="input w-auto" required /></div>
+          <div><label className="label">Ends</label><input type="date" name="endsOn" className="input w-auto" required /></div>
+          <Submit className="btn-secondary">Add year</Submit>
+        </ActionForm>
+        <p className="muted">Only the active year can be edited. Past years stay readable.</p>
+      </section>
+
+      <section className="card space-y-4">
+        <h2 className="h2">People and roles</h2>
+        <table className="table">
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Department</th><th /></tr></thead>
+          <tbody>
+            {members.map(({ m, u }) => (
+              <tr key={m.id}>
+                <td>{u.name}</td><td className="text-xs">{u.email}</td><td>{ROLE_LABEL[m.role]}{m.attributes.finance && <span className="badge ml-1">Finance</span>}</td><td>{m.department ?? "–"}</td>
+                <td>{m.userId !== ctx.user.id && <form action={removeMember}><input type="hidden" name="id" value={m.id} /><button className="text-xs text-red-600">Remove</button></form>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <ActionForm action={addMember} resetOnSuccess className="grid gap-3 sm:grid-cols-3">
+          <div><label className="label">Name</label><input name="name" className="input" required /></div>
+          <div><label className="label">Email</label><input name="email" type="email" className="input" required /></div>
+          <div><label className="label">Role</label><select name="role" className="input">{Object.entries(ROLE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
+          <div><label className="label">Department</label><input name="department" className="input" placeholder="Sciences, Finance…" /></div>
+          <div><label className="label">Temporary password (new accounts)</label><input name="password" type="password" minLength={10} className="input" required /></div>
+          <label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" name="finance" /> Finance access (bursar or finance officer)</label>
+          <div className="sm:col-span-3"><Submit>Add person</Submit></div>
+        </ActionForm>
+        <p className="muted">Existing EDUCOM accounts are linked by email, so one person can hold roles at several schools. Custom role editor and MFA come in a later slice.</p>
+      </section>
+    </div>
+  );
+}

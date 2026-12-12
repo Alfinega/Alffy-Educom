@@ -1,0 +1,33 @@
+import type { Metadata } from "next";
+import { ActionForm, Submit } from "@/components/action-form";
+import { login } from "./actions";
+
+export const metadata: Metadata = { title: "Sign in" };
+
+export default function LoginPage() {
+  return (
+    <main className="grid min-h-screen place-items-center bg-gradient-to-br from-brand-50 to-stone-100 p-6">
+      <div className="w-full max-w-sm">
+        <div className="mb-6 text-center">
+          <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-xl bg-brand-600 text-xl font-bold text-white">E</div>
+          <h1 className="h1">Sign in to EDUCOM</h1>
+          <p className="muted mt-1">One account for every school you belong to.</p>
+        </div>
+        <ActionForm action={login} className="card space-y-4">
+          <div>
+            <label className="label" htmlFor="email">Email</label>
+            <input className="input" id="email" name="email" type="email" autoComplete="username" required />
+          </div>
+          <div>
+            <label className="label" htmlFor="password">Password</label>
+            <input className="input" id="password" name="password" type="password" autoComplete="current-password" required />
+          </div>
+          <Submit className="btn w-full">Sign in</Submit>
+        </ActionForm>
+        {process.env.NODE_ENV !== "production" && (
+          <p className="muted mt-4 text-center text-xs">Demo: admin@demo.educom.test · password Educom-demo-2026</p>
+        )}
+      </div>
+    </main>
+  );
+}
