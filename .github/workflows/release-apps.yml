@@ -1,0 +1,120 @@
+# Builds the EDUCOM installers and publishes them on a GitHub release:
+#   desktop/ -> Windows (.exe, .msi), macOS (.dmg, Apple silicon + Intel), Linux (.AppImage, .deb, .rpm)
+#   mobile/  -> Android (.apk)
+# The website's /download page links to the newest release.
+# Run it from the Actions tab ("Release apps" > Run workflow), or push a tag like apps-v0.1.1.
+# The release tag comes from the version in desktop/src-tauri/tauri.conf.json.
+name: Release apps
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["apps-v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-apps
+  cancel-in-progress: false
+
+jobs:
+  desktop:
+    name: Desktop (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            args: ""
+          - name: macOS
+            os: macos-latest
+            args: "--target universal-apple-darwin"
+          - name: Linux
+            os: ubuntu-22.04
+            args: ""
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Linux packages for Tauri
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri -> target
+
+      - name: Install
+        run: npm ci --workspace=@educom/desktop --include-workspace-root
+
+      - name: Build and publish
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: desktop
+          tauriScript: npx tauri
+          args: ${{ matrix.args }}
+          tagName: apps-v__VERSION__
+          releaseName: EDUCOM apps v__VERSION__
+          releaseBody: |
+            Installers for EDUCOM. Pick the one for your device:
+            - Windows: the `x64-setup.exe` file (or the `.msi` for managed installs)
+            - Mac: the `.dmg` file (works on Apple silicon and Intel Macs)
+            - Linux: the `.AppImage` (any distribution), `.deb` (Ubuntu, Debian) or `.rpm` (Fedora)
+            - Android: the `.apk` file
+
+            These builds are not code-signed yet. Windows may show "Windows protected your PC": click More info, then Run anyway. On a Mac, right-click the app, choose Open, then Open again. On Android, allow installs from your browser when asked.
+          releaseDraft: false
+          prerelease: false
+
+  android:
+    name: Android (APK)
+    needs: desktop
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install
+        run: npm ci --workspace=@educom/mobile --workspace=@educom/brain --include-workspace-root
+
+      - name: Generate the Android project
+        working-directory: mobile
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: "1"
+
+      - name: Build the APK
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./desktop/src-tauri/tauri.conf.json').version")
+          cp mobile/android/app/build/outputs/apk/release/app-release.apk "EDUCOM_${VERSION}_android.apk"
+          gh release upload "apps-v${VERSION}" "EDUCOM_${VERSION}_android.apk" --clobber
