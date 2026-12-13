@@ -7,7 +7,7 @@ import { Forbidden, requirePerm } from "@/lib/auth";
 import { tempPassword } from "@/lib/authority";
 import { UserError } from "@/lib/errors";
 import { checkStaff, checkStudents, type RowError } from "@/lib/importer";
-import { hashPassword } from "@/lib/password";
+import { createUserWithPassword } from "@/lib/credentials";
 import { activeYear, streamsOf } from "@/lib/queries";
 
 export type ImportState = {
@@ -96,7 +96,7 @@ export async function importCsv(_: ImportState, fd: FormData): Promise<ImportSta
         let pw: string | null = null;
         if (!u) {
           pw = tempPassword();
-          [u] = await tx.insert(s.users).values({ email: r.email, name: r.name, phone: r.phone || null, passwordHash: await hashPassword(pw), mustChangePassword: true }).returning();
+          u = await createUserWithPassword({ email: r.email, name: r.name, phone: r.phone || null }, pw, tx);
         }
         const has = await tx.query.memberships.findFirst({ where: and(eq(s.memberships.userId, u.id), eq(s.memberships.schoolId, ctx.school.id), eq(s.memberships.role, r.role)) });
         if (!has) await tx.insert(s.memberships).values({ userId: u.id, schoolId: ctx.school.id, role: r.role, department: r.department || null });

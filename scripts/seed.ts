@@ -24,8 +24,12 @@ async function main() {
     settings: defaultSettings,
   }).returning();
 
-  const mkUser = async (email: string, name: string, extra: Partial<typeof s.users.$inferInsert> = {}) =>
-    (await db.insert(s.users).values({ email, name, passwordHash: pw, ...extra }).returning())[0];
+  const mkUser = async (email: string, name: string, extra: Partial<typeof s.users.$inferInsert> = {}) => {
+    const [u] = await db.insert(s.users).values({ email, name, ...extra }).returning();
+    // Better Auth email + password login
+    await db.insert(s.accounts).values({ id: crypto.randomUUID(), accountId: u.id, providerId: "credential", userId: u.id, password: pw });
+    return u;
+  };
   const member = (userId: string, role: typeof s.memberships.$inferInsert["role"], department?: string, attributes = {}) =>
     db.insert(s.memberships).values({ userId, schoolId: school.id, role, department, attributes }).returning().then((r) => r[0]);
 

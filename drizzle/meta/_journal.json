@@ -57,6 +57,13 @@
       "when": 1797104001166,
       "tag": "0007_batch6_voting",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797141230716,
+      "tag": "0008_better_auth_and_api",
+      "breakpoints": true
     }
   ]
 }

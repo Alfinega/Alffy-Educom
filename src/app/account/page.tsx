@@ -4,12 +4,12 @@ import QRCode from "qrcode";
 import { desc, eq } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requireCtx } from "@/lib/auth";
-import { otpauthUri, unseal } from "@/lib/totp";
+import { twoFactorState } from "@/lib/two-factor";
 import { ActionForm, Submit } from "@/components/action-form";
 import { RowAction } from "@/components/quick-form";
 import { STRIKES } from "@/lib/rbac";
 import { activeSanctions } from "@/lib/safety";
-import { changePassword, confirmMfa, disableMfa, endSession, newRecoveryCodes, startMfa } from "./actions";
+import { cancelMfaSetup, changePassword, confirmMfa, disableMfa, endSession, newRecoveryCodes, startMfa } from "./actions";
 import { logout } from "../login/actions";
 
 export const metadata: Metadata = { title: "My account" };
@@ -19,20 +19,23 @@ const device = (ua: string | null) => !ua ? "Unknown device" : /iPhone|Android|M
 
 export default async function Account() {
   const ctx = await requireCtx();
-  const [u, sessions, sanctions] = await Promise.all([
+  const [u, sessions, sanctions, tf] = await Promise.all([
     db.query.users.findFirst({ where: eq(s.users.id, ctx.user.id) }),
     db.select().from(s.sessions).where(eq(s.sessions.userId, ctx.user.id)).orderBy(desc(s.sessions.lastSeenAt)),
     activeSanctions(ctx.user.id),
+    twoFactorState(ctx.user.id, ctx.user.email).catch(() => null),
   ]);
-  const pending = u?.mfaSecret && !u.mfaEnabledAt ? unseal(u.mfaSecret) : null;
-  const qr = pending ? await QRCode.toString(otpauthUri(pending, u!.email), { type: "svg", margin: 1, width: 180 }) : null;
+  const pending = tf && !u?.twoFactorEnabled ? tf.key : null;
+  // Better Auth stamps updatedAt when two-step turns on; show the backup codes for the first 10 minutes only.
+  const justOn = !!u?.twoFactorEnabled && Date.now() - u.updatedAt.getTime() < 10 * 60_000;
+  const qr = pending ? await QRCode.toString(tf!.uri, { type: "svg", margin: 1, width: 180 }) : null;
   const forced = ctx.mustChangePassword || ctx.needsMfaSetup;
 
   return (
     <main className="mx-auto max-w-3xl space-y-6 p-6">
       <div className="flex items-center justify-between">
         <div><h1 className="h1">My account</h1><p className="muted">{ctx.user.name} · {ctx.user.email}</p></div>
-        {forced ? <form action={logout}><button className="btn-secondary btn-sm">Sign out</button></form> : <Link href="/" className="btn-secondary btn-sm">Back to EDUCOM</Link>}
+        {forced ? <form action={logout}><button className="btn-secondary btn-sm">Sign out</button></form> : <Link href="/start" className="btn-secondary btn-sm">Back to EDUCOM</Link>}
       </div>
 
       {forced && (
@@ -62,12 +65,21 @@ export default async function Account() {
       {!ctx.mustChangePassword && (
         <section className="card space-y-3">
           <h2 className="font-semibold">Two-step sign-in</h2>
-          {u?.mfaEnabledAt ? (<>
-            <p className="text-sm">On since {when(u.mfaEnabledAt)}. You have {u.mfaRecovery.length} unused recovery codes.</p>
+          {u?.twoFactorEnabled ? (<>
+            <p className="text-sm">On. You have {tf?.codes.length ?? 0} unused backup codes.</p>
+            {justOn && tf && (
+              <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                <p className="font-medium">Save these one-time backup codes somewhere safe. Each opens your account once if you lose your phone. They stop showing here 10 minutes after setup.</p>
+                <p className="mt-2 font-mono text-xs leading-6">{tf.codes.join("  ")}</p>
+              </div>
+            )}
             <div className="flex flex-wrap items-start gap-4">
-              <ActionForm action={newRecoveryCodes}><Submit className="btn-secondary btn-sm">New recovery codes</Submit></ActionForm>
+              <ActionForm action={newRecoveryCodes} className="flex items-end gap-2">
+                <div><label className="label" htmlFor="codes-pw">Password</label><input className="input w-40" id="codes-pw" name="password" type="password" autoComplete="current-password" required /></div>
+                <Submit className="btn-secondary btn-sm">New backup codes</Submit>
+              </ActionForm>
               <ActionForm action={disableMfa} className="flex items-end gap-2">
-                <div><label className="label" htmlFor="off-code">Code to turn off</label><input className="input w-32" id="off-code" name="code" inputMode="numeric" required /></div>
+                <div><label className="label" htmlFor="off-pw">Password to turn off</label><input className="input w-40" id="off-pw" name="password" type="password" autoComplete="current-password" required /></div>
                 <Submit className="btn-secondary btn-sm">Turn off</Submit>
               </ActionForm>
             </div>
@@ -81,11 +93,15 @@ export default async function Account() {
                   <label className="label" htmlFor="mfa-code">2. Type the 6-digit code it shows</label>
                   <div className="flex gap-2"><input className="input w-36 tracking-widest" id="mfa-code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} required /><Submit>Turn on</Submit></div>
                 </ActionForm>
+                <ActionForm action={cancelMfaSetup}><Submit className="btn-secondary btn-sm">Cancel setup</Submit></ActionForm>
               </div>
             </div>
           ) : (<>
             <p className="text-sm">Ask for a code from your phone each time you sign in, so a stolen password alone can&apos;t open your account.</p>
-            <ActionForm action={startMfa}><Submit>Set up two-step sign-in</Submit></ActionForm>
+            <ActionForm action={startMfa} className="flex flex-wrap items-end gap-2">
+              <div><label className="label" htmlFor="mfa-pw">Confirm your password</label><input className="input w-48" id="mfa-pw" name="password" type="password" autoComplete="current-password" required /></div>
+              <Submit>Set up two-step sign-in</Submit>
+            </ActionForm>
           </>)}
         </section>
       )}

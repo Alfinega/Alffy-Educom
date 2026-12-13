@@ -7,7 +7,7 @@ import { requirePerm } from "@/lib/auth";
 import { attempt } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { settingsSchema, memberSchema } from "@/lib/validation";
-import { hashPassword } from "@/lib/password";
+import { createUserWithPassword } from "@/lib/credentials";
 import { tempPassword } from "@/lib/authority";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
@@ -39,7 +39,7 @@ export async function addMember(_: FormState, fd: FormData): Promise<FormState> 
     let temp: string | null = null;
     if (!user) {
       temp = v.password || tempPassword(); // auto-generated unless the admin typed one; changed at first sign-in either way
-      [user] = await db.insert(s.users).values({ email: v.email, name: v.name, passwordHash: await hashPassword(temp), mustChangePassword: true }).returning();
+      user = await createUserWithPassword({ email: v.email, name: v.name }, temp);
     }
     const exists = await db.query.memberships.findFirst({ where: and(eq(s.memberships.userId, user.id), eq(s.memberships.schoolId, ctx.school.id), eq(s.memberships.role, v.role)) });
     if (exists) throw new UserError("That person already has this role here");

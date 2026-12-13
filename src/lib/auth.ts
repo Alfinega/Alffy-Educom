@@ -1,43 +1,28 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { headers } from "next/headers";
-import { and, eq, gt, inArray, isNull, ne } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { newToken, sha256 } from "./password";
+import { auth } from "./better-auth";
 import { FEATURES, permsFor, rankOf, type Perm, type Role } from "./rbac";
 import { activeSanctions, activeSwitches } from "./safety";
 
-const COOKIE = "educom_session";
-const TTL_MS = 1000 * 60 * 60 * 12;
+/* Sign-in, sessions and two-step codes are Better Auth's (see better-auth.ts). This file turns a Better Auth
+   session (or a developer API key) into EDUCOM's context: active school, roles, permissions, strikes, kill switches. */
 
 export async function clientInfo() {
   const h = await headers();
   return { ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null, userAgent: h.get("user-agent")?.slice(0, 300) ?? null };
 }
 
-export async function createSession(userId: string, schoolId: string | null, opts: { mfaPassed?: boolean; maxSessions?: number } = {}) {
-  const token = newToken();
-  const { ip, userAgent } = await clientInfo();
-  await db.insert(s.sessions).values({
-    id: sha256(token), userId, activeSchoolId: schoolId, expiresAt: new Date(Date.now() + TTL_MS),
-    mfaPassed: opts.mfaPassed ?? true, ip, userAgent, lastSeenAt: new Date(),
-  });
-  // Session limit: keep the newest N, end the rest.
-  const mine = await db.select({ id: s.sessions.id }).from(s.sessions).where(eq(s.sessions.userId, userId)).orderBy(s.sessions.createdAt);
-  const extra = mine.length - (opts.maxSessions ?? 5);
-  if (extra > 0) await db.delete(s.sessions).where(inArray(s.sessions.id, mine.slice(0, extra).map((x) => x.id)));
-  (await cookies()).set(COOKIE, token, {
-    httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: TTL_MS / 1000,
-  });
+export async function destroySession() {
+  await auth.api.signOut({ headers: await headers() }).catch(() => null);
 }
 
-export async function destroySession() {
-  const jar = await cookies();
-  const token = jar.get(COOKIE)?.value;
-  if (token) await db.delete(s.sessions).where(eq(s.sessions.id, sha256(token)));
-  jar.delete(COOKIE);
+/** Signed in with a password but the authenticator code is still due (Better Auth's two-factor cookie is set). */
+export async function hasPendingTwoFactor() {
+  return (await cookies()).getAll().some((c) => c.name.endsWith("educom.two_factor"));
 }
 
 export type Ctx = {
@@ -57,28 +42,31 @@ export type Ctx = {
   needsMfaSetup: boolean;
 };
 
-/** Signed in with a password but the authenticator code is still due. */
-export async function getPendingMfa() {
-  const token = (await cookies()).get(COOKIE)?.value;
-  if (!token) return null;
-  const row = await db.select({ session: s.sessions, user: s.users }).from(s.sessions).innerJoin(s.users, eq(s.users.id, s.sessions.userId))
-    .where(and(eq(s.sessions.id, sha256(token)), gt(s.sessions.expiresAt, new Date()), eq(s.sessions.mfaPassed, false))).then((r) => r[0]);
-  return row ?? null;
-}
-
 /** The signed-in user in their active school, or null. Cached per request. */
 export const getCtx = cache(async (): Promise<Ctx | null> => {
-  const token = (await cookies()).get(COOKIE)?.value;
-  if (!token) return null;
-  const sid = sha256(token);
-  const row = await db
-    .select({ session: s.sessions, user: s.users })
-    .from(s.sessions)
-    .innerJoin(s.users, eq(s.users.id, s.sessions.userId))
-    .where(and(eq(s.sessions.id, sid), gt(s.sessions.expiresAt, new Date()), isNull(s.users.deletedAt), eq(s.sessions.mfaPassed, true)))
-    .then((r) => r[0]);
-  if (!row) return null;
+  // Build the cookie header from cookies(), not the raw request: after a server action that rotates the
+  // session (password change, two-step on/off), cookies() already holds the new token for this render.
+  const h = new Headers(await headers());
+  h.set("cookie", (await cookies()).getAll().map((c) => `${c.name}=${encodeURIComponent(c.value)}`).join("; "));
+  const found = await auth.api.getSession({ headers: h }).catch(() => null);
+  if (!found) return null;
+  const session = await db.query.sessions.findFirst({ where: eq(s.sessions.id, found.session.id) });
+  if (!session) return null;
+  const ctx = await buildCtx(session.userId, session.activeSchoolId, session.id);
+  if (ctx && (!session.lastSeenAt || Date.now() - session.lastSeenAt.getTime() > 5 * 60_000)) {
+    await db.update(s.sessions).set({ lastSeenAt: new Date() }).where(eq(s.sessions.id, session.id));
+  }
+  return ctx;
+});
 
+/**
+ * EDUCOM context for a user acting in a school. Used for browser sessions and for developer API keys,
+ * so both obey the same roles, strikes and kill switches. sessionId is "" for API keys.
+ */
+export async function buildCtx(userId: string, activeSchoolId: string | null, sessionId: string): Promise<Ctx | null> {
+  const user = await db.query.users.findFirst({ where: and(eq(s.users.id, userId), isNull(s.users.deletedAt)) });
+  if (!user) return null;
+  const row = { user };
   const sanctions = await activeSanctions(row.user.id);
   if (sanctions.some((x) => x.level >= 4 && !x.schoolId)) return null; // locked platform-wide
   const lockedSchools = new Set(sanctions.filter((x) => x.level >= 4 && x.schoolId).map((x) => x.schoolId));
@@ -89,7 +77,7 @@ export const getCtx = cache(async (): Promise<Ctx | null> => {
     .innerJoin(s.schools, eq(s.schools.id, s.memberships.schoolId))
     .where(eq(s.memberships.userId, row.user.id))).filter((r) => !lockedSchools.has(r.school.id));
   const allSchools = [...new Map(all.map((r) => [r.school.id, { id: r.school.id, name: r.school.name }])).values()];
-  const schoolId = row.session.activeSchoolId ?? allSchools[0]?.id;
+  const schoolId = activeSchoolId ?? allSchools[0]?.id;
   if (!schoolId) return null;
   const school =
     all.find((r) => r.school.id === schoolId)?.school ??
@@ -115,14 +103,11 @@ export const getCtx = cache(async (): Promise<Ctx | null> => {
   const readOnly = suspended ? `Your account is suspended (read-only): ${suspended.reason}` : frozen && !row.user.systemRole ? `This school is frozen (read-only): ${frozen.reason}` : null;
 
   const mfaRoles = school.settings.security?.mfaRoles ?? [];
-  const needsMfaSetup = !row.user.mfaEnabledAt && (row.user.mfaRequired || row.user.systemRole === "system_master" || row.user.systemRole === "system_admin" || memberships.some((m) => (mfaRoles as string[]).includes(m.role)));
+  const needsMfaSetup = !row.user.twoFactorEnabled && (row.user.mfaRequired || row.user.systemRole === "system_master" || row.user.systemRole === "system_admin" || memberships.some((m) => (mfaRoles as string[]).includes(m.role)));
 
-  if (!row.session.lastSeenAt || Date.now() - row.session.lastSeenAt.getTime() > 5 * 60_000) {
-    await db.update(s.sessions).set({ lastSeenAt: new Date() }).where(eq(s.sessions.id, sid));
-  }
   return {
-    sessionId: sid,
-    user: { id: row.user.id, name: row.user.name, email: row.user.email, systemRole: row.user.systemRole, mfaOn: !!row.user.mfaEnabledAt },
+    sessionId,
+    user: { id: row.user.id, name: row.user.name, email: row.user.email, systemRole: row.user.systemRole, mfaOn: !!row.user.twoFactorEnabled },
     school,
     memberships,
     allSchools,
@@ -135,7 +120,7 @@ export const getCtx = cache(async (): Promise<Ctx | null> => {
     mustChangePassword: row.user.mustChangePassword,
     needsMfaSetup,
   };
-});
+}
 
 /** End every session of a user, optionally keeping one. */
 export async function endSessions(userId: string, keep?: string) {

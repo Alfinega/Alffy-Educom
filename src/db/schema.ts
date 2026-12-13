@@ -36,34 +36,119 @@ export const users = pgTable("users", {
   email: text().notNull().unique(),
   name: text().notNull(),
   phone: text(),
-  passwordHash: text().notNull(),
   systemRole: systemRole(),
   createdAt: created(),
   deletedAt: ts(),
+  /* Better Auth (2026-12-13): the password lives in accounts (provider "credential"), two-step secrets in two_factors. */
+  emailVerified: boolean().notNull().default(false),
+  image: text(),
+  updatedAt: created(),
+  twoFactorEnabled: boolean().default(false),
   /* Security (batch 3) */
   mustChangePassword: boolean().notNull().default(false),
   mfaRequired: boolean().notNull().default(false), // the "2FA flag" an admin can set
-  mfaSecret: text(), // AES-GCM encrypted base32 TOTP secret
-  mfaEnabledAt: ts(),
-  mfaLastStep: bigint({ mode: "number" }), // last TOTP time step used, blocks replay
-  mfaRecovery: jsonb().$type<string[]>().notNull().default([]), // sha256 of unused recovery codes
   failedLogins: integer().notNull().default(0),
   firstFailedAt: ts(),
   lockedUntil: ts(),
   lastLoginAt: ts(),
 });
 
+/** Better Auth sessions. The cookie holds the token; id is a separate uuid. */
 export const sessions = pgTable("sessions", {
-  id: text().primaryKey(), // sha256 of the cookie token
+  id: text().primaryKey(),
+  token: text().notNull().unique(),
   userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
   activeSchoolId: uuid(),
   expiresAt: ts().notNull(),
   createdAt: created(),
-  mfaPassed: boolean().notNull().default(true), // false until the TOTP step is done
+  updatedAt: created(),
   ip: text(),
   userAgent: text(),
   lastSeenAt: ts(),
 }, (t) => [index().on(t.userId)]);
+
+/** Better Auth sign-in methods. Email + password is providerId "credential" with accountId = user id. */
+export const accounts = pgTable("accounts", {
+  id: text().primaryKey(),
+  accountId: text().notNull(),
+  providerId: text().notNull(),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  accessToken: text(),
+  refreshToken: text(),
+  idToken: text(),
+  accessTokenExpiresAt: ts(),
+  refreshTokenExpiresAt: ts(),
+  scope: text(),
+  password: text(),
+  createdAt: created(),
+  updatedAt: created(),
+}, (t) => [index().on(t.userId), uniqueIndex().on(t.providerId, t.accountId)]);
+
+export const verifications = pgTable("verifications", {
+  id: text().primaryKey(),
+  identifier: text().notNull(),
+  value: text().notNull(),
+  expiresAt: ts().notNull(),
+  createdAt: created(),
+  updatedAt: created(),
+}, (t) => [index().on(t.identifier)]);
+
+/** Better Auth two-factor plugin: TOTP secret and backup codes, encrypted with BETTER_AUTH_SECRET. */
+export const twoFactors = pgTable("two_factors", {
+  id: text().primaryKey(),
+  secret: text().notNull(),
+  backupCodes: text().notNull(),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  verified: boolean().default(true),
+  failedVerificationCount: integer().default(0),
+  lockedUntil: ts(),
+}, (t) => [index().on(t.userId), index().on(t.secret)]);
+
+/** Better Auth api-key plugin. Only a hash of the key is stored. referenceId = the user who made it; metadata.schoolId = the school it acts in. */
+export const apiKeys = pgTable("api_keys", {
+  id: text().primaryKey(),
+  configId: text().notNull().default("default"),
+  name: text(),
+  start: text(),
+  referenceId: text().notNull(),
+  prefix: text(),
+  key: text().notNull(),
+  refillInterval: integer(),
+  refillAmount: integer(),
+  lastRefillAt: ts(),
+  enabled: boolean().default(true),
+  rateLimitEnabled: boolean().default(true),
+  rateLimitTimeWindow: integer(),
+  rateLimitMax: integer(),
+  requestCount: integer().default(0),
+  remaining: integer(),
+  lastRequest: ts(),
+  expiresAt: ts(),
+  createdAt: created(),
+  updatedAt: created(),
+  permissions: text(),
+  metadata: text(),
+}, (t) => [index().on(t.referenceId), index().on(t.key)]);
+
+export const rateLimits = pgTable("rate_limits", {
+  id: text().primaryKey(),
+  key: text().notNull().unique(),
+  count: integer().notNull(),
+  lastRequest: bigint({ mode: "number" }).notNull(),
+});
+
+/** Demo requests from the public website. */
+export const leads = pgTable("leads", {
+  id: uuid().primaryKey().defaultRandom(),
+  name: text().notNull(),
+  email: text().notNull(),
+  phone: text(),
+  school: text().notNull(),
+  role: text(),
+  students: integer(),
+  message: text(),
+  createdAt: created(),
+});
 
 export const schools = pgTable("schools", {
   id: uuid().primaryKey().defaultRandom(),

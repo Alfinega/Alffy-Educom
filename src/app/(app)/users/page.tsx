@@ -35,7 +35,7 @@ export default async function Users({ searchParams }: PageProps<"/users">) {
                 <td><div className="font-medium">{u.name}</div><div className="text-xs text-stone-500">{u.email}</div></td>
                 <td className="text-xs">{ms.map((m) => ROLE_LABEL[m.role] + (m.department ? ` · ${m.department}` : "") + (m.attributes.safeguardingLead ? " · Safeguarding lead" : "")).join(", ")}</td>
                 <td className="text-xs">{when(u.lastLoginAt)}</td>
-                <td className="text-xs">{u.mfaEnabledAt ? <span className="badge bg-green-100 text-green-800">On</span> : u.mfaRequired ? <span className="badge bg-amber-100 text-amber-800">Required, not set up</span> : "Off"}</td>
+                <td className="text-xs">{u.twoFactorEnabled ? <span className="badge bg-green-100 text-green-800">On</span> : u.mfaRequired ? <span className="badge bg-amber-100 text-amber-800">Required, not set up</span> : "Off"}</td>
                 <td className="space-x-1 text-xs">
                   {u.lockedUntil && u.lockedUntil > now && <span className="badge bg-red-100 text-red-800">Locked out (failed sign-ins)</span>}
                   {u.mustChangePassword && <span className="badge">Temporary password</span>}

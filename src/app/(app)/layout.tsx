@@ -57,7 +57,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     : ctx.memberships.map((m) => ROLE_LABEL[m.role] + (m.department ? ` · ${m.department}` : "")).join(", ");
   const jar = await cookies();
   const sidebar = (<>
-    <Link href="/" className="mb-6 flex items-center gap-2">
+    <Link href="/start" className="mb-6 flex items-center gap-2">
       <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-600 font-bold text-white">E</span>
       <span className="font-semibold">EDUCOM</span>
     </Link>

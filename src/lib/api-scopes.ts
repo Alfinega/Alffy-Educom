@@ -1,0 +1,38 @@
+import type { Perm } from "./rbac";
+
+/** Every key starts with this, so leaked keys are easy to spot in code and logs. */
+export const API_KEY_PREFIX = "edu_";
+
+/**
+ * Developer API scopes. A key can only do what its scopes allow AND what the person who made it
+ * may do in that school right now (role, kill switches, strikes all still apply).
+ */
+export const API_SCOPES = {
+  "school:read": { label: "School profile, years, terms, classes and subjects", perms: [] as Perm[] },
+  "students:read": { label: "Student records and enrolment", perms: ["students.view"] as Perm[] },
+  "results:read": { label: "Published results", perms: ["grades.enter", "grades.publish"] as Perm[] },
+  "attendance:read": { label: "Attendance registers", perms: ["attendance.mark"] as Perm[] },
+  "attendance:write": { label: "Mark attendance", perms: ["attendance.mark"] as Perm[] },
+  "fees:read": { label: "Invoices and payments", perms: ["fees.view", "fees.manage"] as Perm[] },
+  "timetable:read": { label: "Timetable", perms: ["timetable.view", "timetable.manage"] as Perm[] },
+  "announcements:read": { label: "Announcements", perms: ["announce.view", "announce.send"] as Perm[] },
+  "announcements:write": { label: "Post announcements (in-app only)", perms: ["announce.send"] as Perm[] },
+} as const;
+
+export type ApiScope = keyof typeof API_SCOPES;
+export const SCOPE_IDS = Object.keys(API_SCOPES) as ApiScope[];
+
+/** Better Auth stores key permissions as { resource: [actions] }. */
+export function toPermissions(scopes: ApiScope[]): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const sc of scopes) {
+    const [res, act] = sc.split(":");
+    (out[res] ??= []).push(act);
+  }
+  return out;
+}
+
+export function fromPermissions(p: Record<string, string[]> | null | undefined): ApiScope[] {
+  if (!p) return [];
+  return Object.entries(p).flatMap(([res, acts]) => acts.map((a) => `${res}:${a}`)).filter((x): x is ApiScope => x in API_SCOPES);
+}

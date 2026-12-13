@@ -1,0 +1,168 @@
+import { betterAuth } from "better-auth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { nextCookies } from "better-auth/next-js";
+import { twoFactor } from "better-auth/plugins";
+import { apiKey } from "@better-auth/api-key";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { db, schema as s } from "@/db";
+import { hashPassword, verifyPassword } from "./password";
+import { API_KEY_PREFIX } from "./api-scopes";
+import { activeSanctions, loginBlock } from "./safety";
+
+/**
+ * All sign-in runs through Better Auth (spec update 2026-12-13): email + password, sessions, TOTP two-step
+ * sign-in with backup codes, and developer API keys. EDUCOM rules are layered on with hooks:
+ * account lockout, strikes 4-5, one login across schools (active school on the session) and the session limit.
+ */
+
+/** ASSUMPTION (spec 5.7 asks for slow-down + CAPTCHA, no CAPTCHA provider yet): 5 failures within 15 minutes lock the account for 15 minutes. */
+const MAX_FAILS = 5;
+const WINDOW_MS = 15 * 60_000;
+type U = typeof s.users.$inferSelect;
+
+const lockedMsg = (u: U) => `Too many failed attempts. Try again after ${u.lockedUntil!.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" })}.`;
+const findUser = (email: string) => db.query.users.findFirst({ where: and(eq(s.users.email, email.trim().toLowerCase()), isNull(s.users.deletedAt)) });
+
+async function logAudit(userId: string | null, schoolId: string | null, action: string, meta: Record<string, unknown> = {}) {
+  await db.insert(s.auditLogs).values({ userId, schoolId, action, entity: "user", entityId: userId, meta });
+}
+
+export async function recordFailure(u: U) {
+  const fresh = u.firstFailedAt && Date.now() - u.firstFailedAt.getTime() < WINDOW_MS;
+  const fails = fresh ? u.failedLogins + 1 : 1;
+  await db.update(s.users).set({
+    failedLogins: fails, firstFailedAt: fresh ? u.firstFailedAt : new Date(),
+    lockedUntil: fails >= MAX_FAILS ? new Date(Date.now() + WINDOW_MS) : null,
+  }).where(eq(s.users.id, u.id));
+  await logAudit(u.id, null, fails >= MAX_FAILS ? "auth.locked" : "auth.failed", { fails });
+}
+
+/** The first school this person may work in (skipping schools where they are locked out). */
+export async function defaultSchool(userId: string, systemRole: string | null) {
+  const locked = new Set((await activeSanctions(userId)).filter((x) => x.level >= 4).map((x) => x.schoolId));
+  const ms = await db.select({ schoolId: s.memberships.schoolId }).from(s.memberships).where(eq(s.memberships.userId, userId));
+  const m = ms.find((x) => !locked.has(x.schoolId));
+  return m?.schoolId ?? (systemRole ? (await db.query.schools.findFirst())?.id ?? null : null);
+}
+
+const SIGN_IN = "/sign-in/email";
+
+export const auth = betterAuth({
+  appName: "EDUCOM",
+  baseURL: process.env.BETTER_AUTH_URL,
+  secret: process.env.BETTER_AUTH_SECRET,
+  trustedOrigins: [
+    "https://educom.alfinega.com",
+    ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
+    ...(process.env.VERCEL_BRANCH_URL ? [`https://${process.env.VERCEL_BRANCH_URL}`] : []),
+    ...(process.env.NODE_ENV !== "production" ? ["http://localhost:3000"] : []),
+  ],
+  database: drizzleAdapter(db, {
+    provider: "pg",
+    schema: { users: s.users, sessions: s.sessions, accounts: s.accounts, verifications: s.verifications, twoFactors: s.twoFactors, apiKeys: s.apiKeys, rateLimits: s.rateLimits },
+  }),
+  advanced: {
+    cookiePrefix: "educom",
+    database: { generateId: () => crypto.randomUUID() }, // users.id is a uuid column
+    ipAddress: { ipAddressHeaders: ["x-forwarded-for", "x-real-ip"] },
+  },
+  user: { modelName: "users" },
+  account: { modelName: "accounts" },
+  verification: { modelName: "verifications" },
+  session: {
+    modelName: "sessions",
+    fields: { ipAddress: "ip" },
+    expiresIn: 60 * 60 * 12, // 12 hours, as before
+    updateAge: 60 * 60,
+    additionalFields: {
+      activeSchoolId: { type: "string", required: false, input: false },
+      lastSeenAt: { type: "date", required: false, input: false },
+    },
+  },
+  emailAndPassword: {
+    enabled: true,
+    disableSignUp: true, // schools create accounts; there is no public sign-up
+    minPasswordLength: 10,
+    maxPasswordLength: 200,
+    // Keep the existing scrypt format so every password set before Better Auth still works.
+    password: { hash: hashPassword, verify: ({ hash, password }) => verifyPassword(password, hash) },
+    revokeSessionsOnPasswordReset: true,
+  },
+  rateLimit: {
+    enabled: true,
+    storage: "database",
+    modelName: "rateLimits",
+    window: 60,
+    max: 100,
+    customRules: { [SIGN_IN]: { window: 60, max: 10 }, "/two-factor/*": { window: 60, max: 10 } },
+  },
+  databaseHooks: {
+    session: {
+      create: {
+        before: async (session) => {
+          const u = await db.query.users.findFirst({ where: eq(s.users.id, session.userId) });
+          if (!u) return false;
+          const schoolId = await defaultSchool(u.id, u.systemRole);
+          if (!schoolId) throw new APIError("FORBIDDEN", { message: "Your account isn't linked to a school yet." });
+          return { data: { ...session, activeSchoolId: schoolId, lastSeenAt: new Date() } };
+        },
+        after: async (session) => {
+          const u = await db.query.users.findFirst({ where: eq(s.users.id, session.userId) });
+          const sid = (session as { activeSchoolId?: string }).activeSchoolId ?? null;
+          const school = sid ? await db.query.schools.findFirst({ where: eq(s.schools.id, sid) }) : null;
+          // Session limit: keep the newest N, end the rest.
+          const mine = await db.select({ id: s.sessions.id }).from(s.sessions).where(eq(s.sessions.userId, session.userId)).orderBy(desc(s.sessions.createdAt));
+          const max = school?.settings.security?.maxSessions ?? 5;
+          if (mine.length > max) await db.delete(s.sessions).where(inArray(s.sessions.id, mine.slice(max).map((x) => x.id)));
+          await db.update(s.users).set({ failedLogins: 0, firstFailedAt: null, lockedUntil: null, lastLoginAt: new Date() }).where(eq(s.users.id, session.userId));
+          await logAudit(session.userId, sid, "auth.login", { mfa: !!u?.twoFactorEnabled });
+        },
+      },
+    },
+  },
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== SIGN_IN) return;
+      const email = String((ctx.body as { email?: string } | undefined)?.email ?? "");
+      const u = email ? await findUser(email) : undefined;
+      if (u?.lockedUntil && u.lockedUntil > new Date()) throw new APIError("FORBIDDEN", { message: lockedMsg(u) });
+      if (u) {
+        const blocked = await loginBlock(u.id, u.systemRole);
+        if (blocked) throw new APIError("FORBIDDEN", { message: blocked });
+      }
+    }),
+    after: createAuthMiddleware(async (ctx) => {
+      const failed = ctx.context.returned instanceof APIError && ctx.context.returned.status === "UNAUTHORIZED";
+      if (!failed) return;
+      if (ctx.path === SIGN_IN) {
+        const email = String((ctx.body as { email?: string } | undefined)?.email ?? "");
+        const u = email ? await findUser(email) : undefined;
+        if (u) await recordFailure(u);
+      }
+    }),
+  },
+  plugins: [
+    twoFactor({
+      issuer: "EDUCOM",
+      schema: { twoFactor: { modelName: "twoFactors" }, user: { fields: { twoFactorEnabled: "twoFactorEnabled" } } },
+      backupCodeOptions: { amount: 10, length: 10 },
+      // Same rule as passwords: 5 wrong codes lock two-step sign-in for 15 minutes.
+      accountLockout: { enabled: true, maxFailedAttempts: 5, durationSeconds: 15 * 60 },
+    }),
+    apiKey({
+      schema: { apikey: { modelName: "apiKeys" } },
+      defaultPrefix: API_KEY_PREFIX,
+      apiKeyHeaders: ["x-api-key"],
+      enableMetadata: true,
+      requireName: true,
+      // Keys made through the raw HTTP endpoint get no scopes; schools issue scoped keys from the Developers screen.
+      permissions: { defaultPermissions: {} },
+      rateLimit: { enabled: true, timeWindow: 60_000, maxRequests: 120 },
+      keyExpiration: { defaultExpiresIn: null },
+    }),
+    nextCookies(), // must stay last
+  ],
+});
+
+export type Session = typeof auth.$Infer.Session;
