@@ -8,6 +8,7 @@ import { cookies } from "next/headers";
 import { NavLink } from "@/components/nav-link";
 import { Shell } from "@/components/shell";
 import { ThemePicker } from "@/components/theme-picker";
+import { SupportBanner } from "@/components/support-banner";
 import { ACCENT_COOKIE, MODE_COOKIE, SIDEBAR_COOKIE, parseAccent, parseMode } from "@/lib/theme";
 
 const NAV: { href: string; label: string; perms: Perm[] }[] = [
@@ -52,7 +53,7 @@ const NAV: { href: string; label: string; perms: Perm[] }[] = [
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const ctx = await requireCtx();
   // A temporary password or a role that requires two-step sign-in: finish that before anything else.
-  if (ctx.mustChangePassword || ctx.needsMfaSetup) redirect("/account");
+  if (!ctx.impersonation && (ctx.mustChangePassword || ctx.needsMfaSetup)) redirect("/account");
   const items = NAV.filter((n) => n.perms.some((p) => ctx.perms.has(p)) && (n.href !== "/leads" || ctx.user.systemRole === "system_master" || ctx.user.systemRole === "system_admin"));
   const roleText = ctx.user.systemRole
     ? ctx.user.systemRole.replace("_", " ")
@@ -96,5 +97,6 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       {ctx.switchedOff.map((k) => <p key={k.feature}><b>{k.feature}</b> is switched off{k.platform ? " on EDUCOM" : ""}: {k.reason}</p>)}
     </div>
   ) : null;
-  return <Shell sidebar={sidebar} top={top} banner={banner} collapsed={jar.get(SIDEBAR_COOKIE)?.value === "hidden"}>{children}</Shell>;
+  const support = ctx.impersonation && <SupportBanner imp={ctx.impersonation} userName={ctx.user.name} />;
+  return <Shell sidebar={sidebar} top={top} banner={<>{support}{banner}</>} collapsed={jar.get(SIDEBAR_COOKIE)?.value === "hidden"}>{children}</Shell>;
 }

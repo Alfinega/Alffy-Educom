@@ -64,6 +64,13 @@
       "when": 1797141230716,
       "tag": "0008_better_auth_and_api",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797151920250,
+      "tag": "0009_impersonation",
+      "breakpoints": true
     }
   ]
 }

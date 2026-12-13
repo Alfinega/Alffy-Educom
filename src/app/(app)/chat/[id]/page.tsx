@@ -23,6 +23,8 @@ export default async function Conversation({ params }: PageProps<"/chat/[id]">) 
   const reviewing = !me && ctx.perms.has("safeguarding.manage") && c.involvesMinor;
   if (!me && !reviewing) notFound();
   if (reviewing) await audit(ctx, "chat.safeguarding_view", "conversation", c.id);
+  // Support sign-in can read chats (decision 18): log every chat opened, and leave the user's unread markers alone.
+  else if (ctx.impersonation) await audit(ctx, "chat.support_view", "conversation", c.id);
   else await db.update(s.conversationMembers).set({ lastReadAt: new Date() }).where(and(eq(s.conversationMembers.conversationId, c.id), eq(s.conversationMembers.userId, ctx.user.id)));
   const msgs = await db.select().from(s.messages).where(and(eq(s.messages.conversationId, c.id), isNull(s.messages.hiddenAt))).orderBy(asc(s.messages.createdAt)).limit(300);
   const nm = (u: string) => mem.find((m) => m.userId === u)?.name ?? "Former member";

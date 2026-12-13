@@ -9,7 +9,7 @@ import { db, schema as s } from "@/db";
 import { attempt } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { auth } from "@/lib/better-auth";
-import { endSessions, requireCtx } from "@/lib/auth";
+import { endSessions, refuseInSupportSession, requireCtx } from "@/lib/auth";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
 
@@ -37,6 +37,7 @@ const pwSchema = z.object({
 export async function changePassword(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requireCtx();
+    refuseInSupportSession(ctx);
     const v = pwSchema.parse(Object.fromEntries(fd));
     // revokeOtherSessions: everyone else signed in as you is signed out; this device gets a fresh session.
     await ba(async () => auth.api.changePassword({ body: { currentPassword: v.current, newPassword: v.next, revokeOtherSessions: true }, headers: await headers() }), "Your current password isn't right.");
@@ -52,6 +53,7 @@ const pw = (fd: FormData) => z.string().min(1, "Enter your password").parse(fd.g
 export async function startMfa(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requireCtx();
+    refuseInSupportSession(ctx);
     if (ctx.user.mfaOn) throw new UserError("Two-step sign-in is already on.");
     await ba(async () => auth.api.enableTwoFactor({ body: { password: pw(fd) }, headers: await headers() }));
     revalidatePath("/account");
@@ -62,6 +64,7 @@ export async function startMfa(_: FormState, fd: FormData): Promise<FormState> {
 export async function confirmMfa(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requireCtx();
+    refuseInSupportSession(ctx);
     const code = String(fd.get("code") ?? "").replace(/\s/g, "");
     await ba(async () => auth.api.verifyTOTP({ body: { code }, headers: await headers() }));
     await audit(ctx, "account.mfa_on", "user", ctx.user.id);
@@ -73,6 +76,7 @@ export async function confirmMfa(_: FormState, fd: FormData): Promise<FormState>
 export async function cancelMfaSetup(): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requireCtx();
+    refuseInSupportSession(ctx);
     if (ctx.user.mfaOn) throw new UserError("Two-step sign-in is already on.");
     await db.delete(s.twoFactors).where(eq(s.twoFactors.userId, ctx.user.id));
     revalidatePath("/account");
@@ -83,6 +87,7 @@ export async function cancelMfaSetup(): Promise<FormState> {
 export async function disableMfa(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requireCtx();
+    refuseInSupportSession(ctx);
     const u = await db.query.users.findFirst({ where: eq(s.users.id, ctx.user.id) });
     if (!u?.twoFactorEnabled) throw new UserError("Two-step sign-in is already off.");
     if (u.mfaRequired || u.systemRole === "system_master" || u.systemRole === "system_admin" ||
@@ -98,6 +103,7 @@ export async function disableMfa(_: FormState, fd: FormData): Promise<FormState>
 export async function newRecoveryCodes(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requireCtx();
+    refuseInSupportSession(ctx);
     if (!ctx.user.mfaOn) throw new UserError("Turn on two-step sign-in first.");
     const res = await ba(async () => auth.api.generateBackupCodes({ body: { password: pw(fd) }, headers: await headers() }));
     await audit(ctx, "account.recovery_codes", "user", ctx.user.id);
@@ -108,6 +114,7 @@ export async function newRecoveryCodes(_: FormState, fd: FormData): Promise<Form
 export async function endSession(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requireCtx();
+    refuseInSupportSession(ctx);
     const id = String(fd.get("id"));
     if (id === "others") await endSessions(ctx.user.id, ctx.sessionId);
     else await db.delete(s.sessions).where(and(eq(s.sessions.id, id), eq(s.sessions.userId, ctx.user.id)));

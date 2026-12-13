@@ -5,7 +5,7 @@ import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { attempt } from "@/lib/action";
 import { audit } from "@/lib/audit";
-import { requirePerm } from "@/lib/auth";
+import { refuseInSupportSession, requirePerm } from "@/lib/auth";
 import { auth } from "@/lib/better-auth";
 import { API_SCOPES, SCOPE_IDS, toPermissions, type ApiScope } from "@/lib/api-scopes";
 import { UserError } from "@/lib/errors";
@@ -20,6 +20,7 @@ const createSchema = z.object({
 export async function createKey(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requirePerm("settings.manage");
+    refuseInSupportSession(ctx);
     const v = createSchema.parse({ name: fd.get("name"), scopes: fd.getAll("scopes"), expires: fd.get("expires") });
     // The owner must hold the permissions behind every scope they hand out.
     const missing = v.scopes.filter((sc) => API_SCOPES[sc].perms.length && !API_SCOPES[sc].perms.some((p) => ctx.perms.has(p)));
@@ -39,6 +40,7 @@ export async function createKey(_: FormState, fd: FormData): Promise<FormState> 
 export async function revokeKey(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requirePerm("settings.manage");
+    refuseInSupportSession(ctx);
     const id = z.string().min(1).parse(fd.get("id"));
     const key = await db.query.apiKeys.findFirst({ where: eq(s.apiKeys.id, id) });
     const meta = key?.metadata ? (JSON.parse(key.metadata) as { schoolId?: string }) : {};

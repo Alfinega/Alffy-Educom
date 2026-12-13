@@ -5,7 +5,7 @@ import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { attempt } from "@/lib/action";
 import { audit } from "@/lib/audit";
-import { endSessions, Forbidden, requirePerm } from "@/lib/auth";
+import { endSessions, Forbidden, refuseInSupportSession, requirePerm } from "@/lib/auth";
 import { authorityOver, tempPassword } from "@/lib/authority";
 import { UserError } from "@/lib/errors";
 import { send } from "@/lib/messaging";
@@ -76,6 +76,7 @@ export async function liftSanction(_: FormState, fd: FormData): Promise<FormStat
 export async function resetPassword(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requirePerm("members.manage");
+    refuseInSupportSession(ctx);
     const a = await authorityOver(ctx, uid().parse(fd.get("userId")));
     const pw = tempPassword();
     await setPassword(a.user.id, pw);
@@ -90,6 +91,7 @@ export async function resetPassword(_: FormState, fd: FormData): Promise<FormSta
 export async function userAction(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requirePerm("members.manage");
+    refuseInSupportSession(ctx);
     const op = z.enum(["end_sessions", "unlock", "require_mfa", "unrequire_mfa", "reset_mfa"]).parse(fd.get("op"));
     const a = await authorityOver(ctx, uid().parse(fd.get("userId")));
     const id = a.user.id;
@@ -116,6 +118,7 @@ export async function userAction(_: FormState, fd: FormData): Promise<FormState>
 export async function changeEmail(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requirePerm("members.manage");
+    refuseInSupportSession(ctx);
     const a = await authorityOver(ctx, uid().parse(fd.get("userId")));
     const email = z.email("Enter a valid email").transform((x) => x.toLowerCase()).parse(fd.get("email"));
     // One login across schools: only change it if this school is the person's only school (otherwise a System Admin must).
