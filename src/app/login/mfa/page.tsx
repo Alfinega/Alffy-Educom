@@ -19,7 +19,7 @@ export default async function MfaPage() {
           <div>
             <label className="label" htmlFor="code">Code</label>
             <input className="input text-center text-lg tracking-widest" id="code" name="code" inputMode="numeric" autoComplete="one-time-code" autoFocus required maxLength={24} />
-            <p className="muted mt-1 text-xs">Lost your phone? Type one of your backup codes instead.</p>
+            <p className="muted mt-1 text-xs">No access to your authenticator app? Type one of your backup codes instead.</p>
           </div>
           <Submit className="btn w-full">Verify</Submit>
         </ActionForm>
