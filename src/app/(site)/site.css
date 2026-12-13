@@ -66,4 +66,4 @@
 
 /* The header stays pinned, so jump links land below it. */
 .site [id] { scroll-margin-top: 5.5rem; }
-.site .s-header { position: sticky; top: 0; z-index: 40; background: color-mix(in oklab, var(--s-paper) 97%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.site .s-header { position: sticky; top: 0; z-index: 40; background: var(--s-paper); }
