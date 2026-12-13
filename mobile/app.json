@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "EDUCOM",
+    "slug": "educom",
+    "scheme": "educom",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": { "bundleIdentifier": "com.alfinega.educom", "supportsTablet": true },
+    "android": { "package": "com.alfinega.educom" },
+    "extra": { "apiUrl": "https://educom.alfinega.com" }
+  }
+}

@@ -1,4 +1,4 @@
-/** Appearance choices, stored in cookies so the server renders the right theme with no flash. */
+/** Appearance choices shared by every EDUCOM app. The web stores them in cookies; mobile and desktop keep them locally. */
 export const MODES = ["light", "dark", "system"] as const;
 export const ACCENTS = [
   { id: "green", label: "Green", swatch: "#17724a" },
@@ -9,6 +9,6 @@ export const ACCENTS = [
 ] as const;
 export type Mode = (typeof MODES)[number];
 export type Accent = (typeof ACCENTS)[number]["id"];
-export const MODE_COOKIE = "educom-theme", ACCENT_COOKIE = "educom-accent", SIDEBAR_COOKIE = "educom-sidebar";
 export const parseMode = (v?: string): Mode => (MODES as readonly string[]).includes(v ?? "") ? (v as Mode) : "system";
 export const parseAccent = (v?: string): Accent => ACCENTS.some((a) => a.id === v) ? (v as Accent) : "green";
+export const accentSwatch = (a: Accent) => ACCENTS.find((x) => x.id === a)!.swatch;

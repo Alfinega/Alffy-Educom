@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db, schema as s } from "@/db";
 import {
   AnnouncementService, AttendanceService, FeeService, ResultService, SchoolService, StudentService, TimetableService,
-} from "@/gen/educom/v1/educom_pb";
+} from "@educom/brain/api";
 import { recordAttendance } from "../attendance-service";
 import { paidByInvoice } from "../fees";
 import { moderate } from "../moderation";

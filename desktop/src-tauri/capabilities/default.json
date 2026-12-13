@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The bundled offline screen only. The live site gets no access to native commands.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}
