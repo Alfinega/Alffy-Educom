@@ -44,20 +44,22 @@ const NAV: { href: string; label: string; perms: Perm[] }[] = [
   { href: "/switches", label: "Safety controls", perms: ["switches.manage", "settings.manage"] },
   { href: "/import", label: "Bulk import", perms: ["import.run"] },
   { href: "/settings", label: "Settings", perms: ["settings.manage"] },
+  { href: "/api-keys", label: "Developer API", perms: ["settings.manage"] },
   { href: "/audit", label: "Audit log", perms: ["audit.view"] },
+  { href: "/leads", label: "Demo requests", perms: ["switches.manage"] },
 ];
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const ctx = await requireCtx();
   // A temporary password or a role that requires two-step sign-in: finish that before anything else.
   if (ctx.mustChangePassword || ctx.needsMfaSetup) redirect("/account");
-  const items = NAV.filter((n) => n.perms.some((p) => ctx.perms.has(p)));
+  const items = NAV.filter((n) => n.perms.some((p) => ctx.perms.has(p)) && (n.href !== "/leads" || ctx.user.systemRole === "system_master" || ctx.user.systemRole === "system_admin"));
   const roleText = ctx.user.systemRole
     ? ctx.user.systemRole.replace("_", " ")
     : ctx.memberships.map((m) => ROLE_LABEL[m.role] + (m.department ? ` · ${m.department}` : "")).join(", ");
   const jar = await cookies();
   const sidebar = (<>
-    <Link href="/" className="mb-6 flex items-center gap-2">
+    <Link href="/start" className="mb-6 flex items-center gap-2">
       <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-600 font-bold text-white">E</span>
       <span className="font-semibold">EDUCOM</span>
     </Link>

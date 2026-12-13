@@ -1,15 +1,19 @@
 import type { Metadata } from "next";
 import { ActionForm, Submit } from "@/components/action-form";
+import { redirect } from "next/navigation";
+import Link from "next/link";
+import { getCtx } from "@/lib/auth";
 import { login } from "./actions";
 
 export const metadata: Metadata = { title: "Sign in" };
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  if (await getCtx()) redirect("/start");
   return (
     <main className="grid min-h-screen place-items-center bg-gradient-to-br from-brand-50 to-stone-100 p-6">
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-xl bg-brand-600 text-xl font-bold text-white">E</div>
+          <Link href="/" className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-xl bg-brand-600 text-xl font-bold text-white" aria-label="EDUCOM home">E</Link>
           <h1 className="h1">Sign in to EDUCOM</h1>
           <p className="muted mt-1">One account for every school you belong to.</p>
         </div>
@@ -24,6 +28,7 @@ export default function LoginPage() {
           </div>
           <Submit className="btn w-full">Sign in</Submit>
         </ActionForm>
+        <p className="muted mt-4 text-center text-xs">New to EDUCOM? <Link href="/contact" className="font-medium text-brand-700 hover:underline">Book a demo for your school</Link></p>
         {process.env.NODE_ENV !== "production" && (
           <p className="muted mt-4 text-center text-xs">Demo: admin@demo.educom.test · password Educom-demo-2026</p>
         )}

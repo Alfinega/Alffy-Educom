@@ -9,7 +9,7 @@ import { endSessions, Forbidden, requirePerm } from "@/lib/auth";
 import { authorityOver, tempPassword } from "@/lib/authority";
 import { UserError } from "@/lib/errors";
 import { send } from "@/lib/messaging";
-import { hashPassword } from "@/lib/password";
+import { setPassword } from "@/lib/credentials";
 import { primaryContacts } from "@/lib/queries";
 import { FEATURES, STRIKES } from "@/lib/rbac";
 import type { FormState } from "@/components/action-form";
@@ -78,7 +78,8 @@ export async function resetPassword(_: FormState, fd: FormData): Promise<FormSta
     const ctx = await requirePerm("members.manage");
     const a = await authorityOver(ctx, uid().parse(fd.get("userId")));
     const pw = tempPassword();
-    await db.update(s.users).set({ passwordHash: await hashPassword(pw), mustChangePassword: true, failedLogins: 0, lockedUntil: null }).where(eq(s.users.id, a.user.id));
+    await setPassword(a.user.id, pw);
+    await db.update(s.users).set({ mustChangePassword: true, failedLogins: 0, lockedUntil: null }).where(eq(s.users.id, a.user.id));
     await endSessions(a.user.id);
     await audit(ctx, "user.password_reset", "user", a.user.id);
     done(a.user.id);
@@ -93,10 +94,14 @@ export async function userAction(_: FormState, fd: FormData): Promise<FormState>
     const a = await authorityOver(ctx, uid().parse(fd.get("userId")));
     const id = a.user.id;
     if (op === "end_sessions") await endSessions(id);
-    if (op === "unlock") await db.update(s.users).set({ failedLogins: 0, lockedUntil: null, firstFailedAt: null }).where(eq(s.users.id, id));
+    if (op === "unlock") {
+      await db.update(s.users).set({ failedLogins: 0, lockedUntil: null, firstFailedAt: null }).where(eq(s.users.id, id));
+      await db.update(s.twoFactors).set({ failedVerificationCount: 0, lockedUntil: null }).where(eq(s.twoFactors.userId, id));
+    }
     if (op === "require_mfa" || op === "unrequire_mfa") await db.update(s.users).set({ mfaRequired: op === "require_mfa" }).where(eq(s.users.id, id));
     if (op === "reset_mfa") {
-      await db.update(s.users).set({ mfaEnabledAt: null, mfaSecret: null, mfaRecovery: [], mfaLastStep: null }).where(eq(s.users.id, id));
+      await db.delete(s.twoFactors).where(eq(s.twoFactors.userId, id));
+      await db.update(s.users).set({ twoFactorEnabled: false }).where(eq(s.users.id, id));
       await endSessions(id);
     }
     await audit(ctx, `user.${op}`, "user", id);

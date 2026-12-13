@@ -40,7 +40,7 @@ export default async function ManageUser({ params }: PageProps<"/users/[id]">) {
 
       <div className="grid gap-4 md:grid-cols-3">
         <div className="card text-sm"><div className="muted text-xs">Last sign-in</div>{when(u.lastLoginAt)}<div className="muted mt-2 text-xs">Signed in on</div>{sessions.length} device{sessions.length === 1 ? "" : "s"}</div>
-        <div className="card text-sm"><div className="muted text-xs">Two-step sign-in</div>{u.mfaEnabledAt ? `On since ${when(u.mfaEnabledAt)}` : "Off"}{u.mfaRequired && <div className="badge mt-1">Required by admin</div>}</div>
+        <div className="card text-sm"><div className="muted text-xs">Two-step sign-in</div>{u.twoFactorEnabled ? "On" : "Off"}{u.mfaRequired && <div className="badge mt-1">Required by admin</div>}</div>
         <div className="card text-sm"><div className="muted text-xs">Password</div>{u.mustChangePassword ? "Temporary, must change at next sign-in" : "Set by the user"}
           {u.lockedUntil && u.lockedUntil > now && <div className="mt-1 text-red-700">Locked out until {when(u.lockedUntil)} after failed sign-ins</div>}</div>
       </div>
@@ -53,7 +53,7 @@ export default async function ManageUser({ params }: PageProps<"/users/[id]">) {
             {op("end_sessions", "Sign out everywhere")}
             {u.lockedUntil && u.lockedUntil > now && op("unlock", "Unlock")}
             {u.mfaRequired ? op("unrequire_mfa", "Stop requiring two-step") : op("require_mfa", "Require two-step sign-in")}
-            {u.mfaEnabledAt && op("reset_mfa", "Reset two-step (lost phone)")}
+            {u.twoFactorEnabled && op("reset_mfa", "Reset two-step (lost phone)")}
           </div>
           <ActionForm action={changeEmail} className="flex flex-wrap items-end gap-2">
             <><input type="hidden" name="userId" value={id} />

@@ -1,16 +1,31 @@
 "use server";
+import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { APIError } from "better-auth/api";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { attempt } from "@/lib/action";
 import { audit } from "@/lib/audit";
+import { auth } from "@/lib/better-auth";
 import { endSessions, requireCtx } from "@/lib/auth";
 import { UserError } from "@/lib/errors";
-import { hashPassword, verifyPassword } from "@/lib/password";
-import { hashCode, newSecret, recoveryCodes, seal, unseal, verifyTotp } from "@/lib/totp";
 import type { FormState } from "@/components/action-form";
+
+/** Runs a Better Auth call and turns its errors into messages people can act on. */
+async function ba<T>(fn: () => Promise<T>, wrongPassword = "Your password isn't right."): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (e instanceof APIError) {
+      if (/password/i.test(e.message)) throw new UserError(wrongPassword);
+      if (/code|otp|totp/i.test(e.message)) throw new UserError("That code didn't match. Check the time on your phone is set automatically, then try the newest code.");
+      throw new UserError(e.message);
+    }
+    throw e;
+  }
+}
 
 const pwSchema = z.object({
   current: z.string().min(1, "Enter your current password"),
@@ -23,21 +38,22 @@ export async function changePassword(_: FormState, fd: FormData): Promise<FormSt
   return attempt(async () => {
     const ctx = await requireCtx();
     const v = pwSchema.parse(Object.fromEntries(fd));
-    const u = await db.query.users.findFirst({ where: eq(s.users.id, ctx.user.id) });
-    if (!u || !(await verifyPassword(v.current, u.passwordHash))) throw new UserError("Your current password isn't right.");
-    await db.update(s.users).set({ passwordHash: await hashPassword(v.next), mustChangePassword: false }).where(eq(s.users.id, u.id));
-    await endSessions(u.id, ctx.sessionId); // everyone else signed in as you is signed out
-    await audit(ctx, "account.password_changed", "user", u.id);
+    // revokeOtherSessions: everyone else signed in as you is signed out; this device gets a fresh session.
+    await ba(async () => auth.api.changePassword({ body: { currentPassword: v.current, newPassword: v.next, revokeOtherSessions: true }, headers: await headers() }), "Your current password isn't right.");
+    await db.update(s.users).set({ mustChangePassword: false }).where(eq(s.users.id, ctx.user.id));
+    await audit(ctx, "account.password_changed", "user", ctx.user.id);
     revalidatePath("/", "layout");
     return "Password changed. Any other devices signed in as you have been signed out.";
   });
 }
 
-export async function startMfa(): Promise<FormState> {
+const pw = (fd: FormData) => z.string().min(1, "Enter your password").parse(fd.get("password"));
+
+export async function startMfa(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requireCtx();
     if (ctx.user.mfaOn) throw new UserError("Two-step sign-in is already on.");
-    await db.update(s.users).set({ mfaSecret: seal(newSecret()) }).where(eq(s.users.id, ctx.user.id));
+    await ba(async () => auth.api.enableTwoFactor({ body: { password: pw(fd) }, headers: await headers() }));
     revalidatePath("/account");
     return "Scan the code with your authenticator app, then type the 6-digit code to finish.";
   });
@@ -46,15 +62,21 @@ export async function startMfa(): Promise<FormState> {
 export async function confirmMfa(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requireCtx();
-    const u = await db.query.users.findFirst({ where: eq(s.users.id, ctx.user.id) });
-    if (!u?.mfaSecret || u.mfaEnabledAt) throw new UserError("Start the setup first.");
-    const step = verifyTotp(unseal(u.mfaSecret), String(fd.get("code") ?? ""));
-    if (step == null) throw new UserError("That code didn't match. Check the time on your phone is set automatically, then try the newest code.");
-    const codes = recoveryCodes();
-    await db.update(s.users).set({ mfaEnabledAt: new Date(), mfaLastStep: step, mfaRecovery: codes.map(hashCode) }).where(eq(s.users.id, u.id));
-    await audit(ctx, "account.mfa_on", "user", u.id);
-    // No revalidate here: the page would re-render without this form and the codes would vanish before they are saved.
-    return `Two-step sign-in is on. Save these one-time recovery codes somewhere safe; they are shown only once: ${codes.join("  ")}  Then reload this page.`;
+    const code = String(fd.get("code") ?? "").replace(/\s/g, "");
+    await ba(async () => auth.api.verifyTOTP({ body: { code }, headers: await headers() }));
+    await audit(ctx, "account.mfa_on", "user", ctx.user.id);
+    revalidatePath("/account"); // the page now shows the backup codes for the next 10 minutes
+    return "Two-step sign-in is on.";
+  });
+}
+
+export async function cancelMfaSetup(): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requireCtx();
+    if (ctx.user.mfaOn) throw new UserError("Two-step sign-in is already on.");
+    await db.delete(s.twoFactors).where(eq(s.twoFactors.userId, ctx.user.id));
+    revalidatePath("/account");
+    return "Setup cancelled.";
   });
 }
 
@@ -62,26 +84,24 @@ export async function disableMfa(_: FormState, fd: FormData): Promise<FormState>
   return attempt(async () => {
     const ctx = await requireCtx();
     const u = await db.query.users.findFirst({ where: eq(s.users.id, ctx.user.id) });
-    if (!u?.mfaEnabledAt || !u.mfaSecret) throw new UserError("Two-step sign-in is already off.");
-    if (ctx.needsMfaSetup || u.mfaRequired || u.systemRole === "system_master" || u.systemRole === "system_admin" ||
+    if (!u?.twoFactorEnabled) throw new UserError("Two-step sign-in is already off.");
+    if (u.mfaRequired || u.systemRole === "system_master" || u.systemRole === "system_admin" ||
       ctx.memberships.some((m) => (ctx.school.settings.security?.mfaRoles as string[] | undefined)?.includes(m.role)))
       throw new UserError("Your school or role requires two-step sign-in, so it can't be turned off.");
-    if (verifyTotp(unseal(u.mfaSecret), String(fd.get("code") ?? ""), u.mfaLastStep) == null) throw new UserError("That code didn't match.");
-    await db.update(s.users).set({ mfaEnabledAt: null, mfaSecret: null, mfaRecovery: [], mfaLastStep: null }).where(eq(s.users.id, u.id));
+    await ba(async () => auth.api.disableTwoFactor({ body: { password: pw(fd) }, headers: await headers() }));
     await audit(ctx, "account.mfa_off", "user", u.id);
     revalidatePath("/account");
     return "Two-step sign-in is off.";
   });
 }
 
-export async function newRecoveryCodes(): Promise<FormState> {
+export async function newRecoveryCodes(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requireCtx();
     if (!ctx.user.mfaOn) throw new UserError("Turn on two-step sign-in first.");
-    const codes = recoveryCodes();
-    await db.update(s.users).set({ mfaRecovery: codes.map(hashCode) }).where(eq(s.users.id, ctx.user.id));
+    const res = await ba(async () => auth.api.generateBackupCodes({ body: { password: pw(fd) }, headers: await headers() }));
     await audit(ctx, "account.recovery_codes", "user", ctx.user.id);
-    return `New recovery codes (the old ones no longer work): ${codes.join("  ")}`;
+    return `New backup codes (the old ones no longer work): ${res.backupCodes.join("  ")}`;
   });
 }
 
