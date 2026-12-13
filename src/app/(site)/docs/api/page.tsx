@@ -85,7 +85,7 @@ export default function ApiReference() {
   const shared = new Set<string>();
   return (
     <div className="mx-auto grid max-w-6xl gap-8 px-5 pt-8 sm:pt-12 lg:grid-cols-[15rem_1fr] lg:gap-10">
-      <div className="lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:self-start lg:overflow-y-auto">
+      <div className="lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto">
         <details className="s-toc rounded-xl border border-[var(--s-line)] lg:hidden">
           <summary className="cursor-pointer select-none px-4 py-3 font-semibold">On this page</summary>
           <div className="border-t border-[var(--s-line)] px-4 pb-4 pt-3"><Toc /></div>
@@ -100,7 +100,7 @@ export default function ApiReference() {
           Call it with plain HTTP and JSON, or generate a typed client from the <a href="/api/rpc/educom.proto" className="font-medium text-[var(--s-link)] underline underline-offset-4">educom.proto</a> file.
         </p>
 
-        <section id="start" className="mt-12 scroll-mt-6">
+        <section id="start" className="mt-12 scroll-mt-24">
           <h2 className="display text-2xl font-bold">Getting started</h2>
           <p className="mt-3 max-w-2xl leading-7">An Institution Admin makes a key under <b>Developer API</b> in EDUCOM (<Link href="/login" className="text-[var(--s-link)] underline underline-offset-4">sign in</Link>). Send it with every call as a Bearer token. Every method is an HTTP POST to the base URL plus <C>{`/${PACKAGE}.Service/Method`}</C>, with a JSON body:</p>
           <Pre>{curl(SERVICES[1].methods[0])}</Pre>
@@ -111,13 +111,13 @@ export default function ApiReference() {
           <p className="mt-4 max-w-2xl leading-7">A key acts in one school, as the person who made it. It can only use its scopes, and only while that person still has the matching permission there.</p>
         </section>
 
-        <section id="clients" className="mt-12 scroll-mt-6">
+        <section id="clients" className="mt-12 scroll-mt-24">
           <h2 className="display text-2xl font-bold">Generated clients</h2>
           <p className="mt-3 max-w-2xl leading-7">Download <a href="/api/rpc/educom.proto" className="text-[var(--s-link)] underline underline-offset-4">educom.proto</a> and generate a client with <a href="https://buf.build/docs" className="text-[var(--s-link)] underline underline-offset-4">Buf</a> for TypeScript, Go, Kotlin (Android), Swift (iOS) or Dart. The server speaks the Connect protocol and gRPC-Web, so use a Connect or gRPC-Web client. In TypeScript, with <C>@connectrpc/connect</C> and <C>@bufbuild/protoc-gen-es</C>:</p>
           <Pre>{TS_CLIENT}</Pre>
         </section>
 
-        <section id="errors" className="mt-12 scroll-mt-6">
+        <section id="errors" className="mt-12 scroll-mt-24">
           <h2 className="display text-2xl font-bold">Errors and limits</h2>
           <p className="mt-3 max-w-2xl leading-7">Errors use the standard Connect codes. The JSON body carries a <C>code</C> and a <C>message</C>, and the <C>educom-error</C> response header gives a finer reason you can check in code:</p>
           <Pre>{`HTTP/1.1 403 Forbidden
@@ -138,7 +138,7 @@ educom-error: missing_scope
           </table>
         </section>
 
-        <section id="types" className="mt-12 scroll-mt-6">
+        <section id="types" className="mt-12 scroll-mt-24">
           <h2 className="display text-2xl font-bold">Paging, money and dates</h2>
           <ul className="mt-3 max-w-2xl list-disc space-y-2 pl-5 leading-7">
             <li>Long lists take <C>{`page: { limit, offset }`}</C> (limit 1 to 100, default 50) and return <C>page</C> with <C>total</C> and <C>hasMore</C>.</li>
@@ -157,7 +157,7 @@ educom-error: missing_scope
               const extra = [...nestedMessages(m.input), ...nestedMessages(m.output)].filter((x, i, a) => a.indexOf(x) === i && !["Timestamp"].includes(x) && !shared.has(x));
               extra.forEach((x) => shared.add(x));
               return (
-                <article key={m.name} id={anchor(s.name, m.name)} className="scroll-mt-6 border-b border-[var(--s-line)] py-10">
+                <article key={m.name} id={anchor(s.name, m.name)} className="scroll-mt-24 border-b border-[var(--s-line)] py-10">
                   <h3 className="text-2xl font-bold"><span className="code" style={{ fontSize: "inherit" }}>{m.name}</span></h3>
                   <p className="mt-2 flex flex-wrap items-center gap-2">
                     <span className={`code rounded px-1.5 py-0.5 text-xs font-semibold ${m.readOnly ? "bg-[var(--s-wash)] text-[var(--s-link)]" : "bg-[var(--s-warn-bg)] text-[var(--s-warn-ink)]"}`}>{m.readOnly ? "POST or GET" : "POST"}</span>

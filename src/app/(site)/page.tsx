@@ -112,7 +112,7 @@ export default function Home() {
         <p className="mt-8 leading-7"><span className="font-semibold">Also for the people who keep the school running: </span><span className="s-muted">{OPS.join(", ")}.</span></p>
       </section>
 
-      <section className="bg-[var(--s-green-deep)] text-white">
+      <section id="fees" className="bg-[var(--s-green-deep)] text-white">
         <div className="mx-auto grid max-w-6xl gap-12 px-5 py-20 lg:grid-cols-2">
           <div>
             <h2 className="display text-3xl font-bold leading-tight sm:text-4xl">School fees that reconcile themselves</h2>
@@ -134,7 +134,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-5 py-20">
+      <section id="safety" className="mx-auto max-w-6xl px-5 py-20">
         <h2 className="display max-w-2xl text-3xl font-bold leading-tight sm:text-4xl">Built for a place where children are online</h2>
         <div className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           {SAFETY.map((x) => <div key={x.title}><h3 className="display text-lg font-bold">{x.title}</h3><p className="s-muted mt-2 leading-7">{x.text}</p></div>)}

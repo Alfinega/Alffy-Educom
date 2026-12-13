@@ -71,7 +71,7 @@ export function ExamRunner({ attemptId, questions, initial, deadline, serverNow 
 
   return (
     <div className="space-y-4">
-      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white/95 p-3 text-sm shadow-sm backdrop-blur">
+      <div className="sticky top-14 z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl sm:top-16 border bg-white/95 p-3 text-sm shadow-sm backdrop-blur">
         <span className={`font-mono text-lg font-semibold ${left < 5 * 60_000 ? "text-red-700" : ""}`} aria-live="polite" data-testid="countdown">{fmt(left)}</span>
         <span className="muted" data-testid="save-status">{answered}/{questions.length} answered · {status}</span>
       </div>

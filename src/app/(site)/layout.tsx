@@ -4,16 +4,25 @@ import { Bricolage_Grotesque } from "next/font/google";
 import { getCtx } from "@/lib/auth";
 import { MODE_COOKIE, parseMode } from "@/lib/theme";
 import { ModeSwitch } from "./mode-switch";
-import { MobileMenu } from "./mobile-menu";
+import { MobileMenu, type SiteNav } from "./mobile-menu";
+import { NavDropdown } from "@/components/nav-dropdown";
 import "./site.css";
 
 const display = Bricolage_Grotesque({ variable: "--font-display", subsets: ["latin"], weight: ["500", "700", "800"] });
 
-const NAV = [
-  { href: "/#modules", label: "What's inside" },
-  { href: "/pricing", label: "Pricing" },
-  { href: "/developers", label: "Developers" },
-  { href: "/docs/api", label: "API docs" },
+const NAV: SiteNav = [
+  { label: "Product", items: [
+    { href: "/#term", label: "How a term runs", hint: "From the first application to promotion day" },
+    { href: "/#modules", label: "Who uses it", hint: "Staff, parents and students in one place" },
+    { href: "/#fees", label: "Fees and mobile money", hint: "MTN MoMo and Airtel Money, matched to invoices" },
+    { href: "/#safety", label: "Safety", hint: "Built for a place where children are online" },
+  ] },
+  { label: "Pricing", href: "/pricing" },
+  { label: "Developers", items: [
+    { href: "/developers", label: "Developer API", hint: "Connect your own systems with a key" },
+    { href: "/docs/api", label: "API reference", hint: "Every service, method and field" },
+    { href: "/api/rpc/educom.proto", label: "educom.proto", hint: "The contract file for generating clients" },
+  ] },
 ];
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
@@ -22,21 +31,29 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   return (
     <div className={`site ${display.variable} min-h-screen`}>
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-[var(--s-paper)] focus:px-3 focus:py-2">Skip to content</a>
-      <header className="relative border-b border-[var(--s-line)]">
+      <header className="s-header border-b border-[var(--s-line)]">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3.5 lg:py-4">
           <Link href="/" className="flex items-center gap-2.5" aria-label="EDUCOM home">
             <span className="display grid h-9 w-9 place-items-center rounded-lg bg-[var(--s-green)] text-lg font-extrabold text-white">E</span>
             <span className="display text-lg font-extrabold sm:text-xl">EDUCOM</span>
           </Link>
-          <nav aria-label="Main" className="hidden items-center gap-6 text-[0.95rem] font-medium lg:flex">
-            {NAV.map((n) => <Link key={n.href} href={n.href} className="hover:text-[var(--s-link)]">{n.label}</Link>)}
+          <nav aria-label="Main" className="hidden items-center gap-1 text-[0.95rem] font-medium lg:flex">
+            {NAV.map((n) => "items" in n
+              ? <NavDropdown key={n.label} label={n.label} items={n.items} classes={{
+                  button: "flex items-center gap-1.5 rounded-full px-3 py-2 hover:text-[var(--s-link)] aria-expanded:bg-[var(--s-wash)]",
+                  panel: "absolute top-full z-50 mt-2 w-80 rounded-2xl border border-[var(--s-line)] bg-[var(--s-card)] p-2 shadow-[0_18px_40px_-18px_rgba(19,32,26,.45)]",
+                  item: "block rounded-xl px-3.5 py-2.5 font-semibold hover:bg-[var(--s-wash)] focus-visible:bg-[var(--s-wash)]",
+                  itemActive: "text-[var(--s-link)]",
+                  hint: "mt-0.5 text-sm font-normal text-[var(--s-ink-2)]",
+                }} />
+              : <Link key={n.href} href={n.href} className="rounded-full px-3 py-2 hover:text-[var(--s-link)]">{n.label}</Link>)}
           </nav>
           <div className="flex items-center gap-2">
             <div className="hidden lg:block"><ModeSwitch mode={mode} /></div>
             {signedIn
               ? <Link href="/start" className="s-btn whitespace-nowrap max-[380px]:px-3.5 max-[380px]:text-sm">Open EDUCOM</Link>
               : <><Link href="/login" className="hidden px-3 py-2 font-medium hover:text-[var(--s-link)] lg:inline">Sign in</Link><Link href="/contact" className="s-btn whitespace-nowrap max-[380px]:px-3.5 max-[380px]:text-sm">Book a demo</Link></>}
-            <MobileMenu mode={mode} links={signedIn ? NAV : [...NAV, { href: "/login", label: "Sign in" }]} />
+            <MobileMenu mode={mode} nav={signedIn ? NAV : [...NAV, { href: "/login", label: "Sign in" }]} />
           </div>
         </div>
       </header>
