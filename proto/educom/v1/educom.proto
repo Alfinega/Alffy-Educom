@@ -1,0 +1,490 @@
+// EDUCOM developer API, version 1.
+//
+// Served with ConnectRPC at https://educom.alfinega.com/api/rpc. Every method can be
+// called with the Connect protocol (plain HTTP POST with a JSON or binary protobuf body)
+// or with gRPC-Web. Read-only methods can also be called with HTTP GET.
+//
+// Authenticate with an API key made in EDUCOM under Developer API:
+//   Authorization: Bearer edu_...
+// A key acts in one school, with the scopes chosen when it was made, and never with more
+// than the person who made it can do there today.
+syntax = "proto3";
+
+package educom.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// ---------------------------------------------------------------------------
+// Shared
+// ---------------------------------------------------------------------------
+
+// Paging for list methods.
+message PageRequest {
+  // How many rows to return, 1 to 100. Defaults to 50.
+  int32 limit = 1;
+  // How many rows to skip.
+  int32 offset = 2;
+}
+
+// Where a list page sits in the full result.
+message PageInfo {
+  int32 limit = 1;
+  int32 offset = 2;
+  // Rows that match, across all pages.
+  int32 total = 3;
+  // True when another page follows this one.
+  bool has_more = 4;
+}
+
+// A short reference to a class.
+message ClassRef {
+  string id = 1;
+  // Level and stream, for example "S2 East".
+  string name = 2;
+}
+
+// ---------------------------------------------------------------------------
+// School
+// ---------------------------------------------------------------------------
+
+// The school profile, terms, classes and subjects. Scope: school:read.
+service SchoolService {
+  // The school this key acts in, with its current term.
+  rpc GetSchool(GetSchoolRequest) returns (GetSchoolResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Every term, newest first.
+  rpc ListTerms(ListTermsRequest) returns (ListTermsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Classes (a level and a stream), in school order.
+  rpc ListClasses(ListClassesRequest) returns (ListClassesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Subjects, by name.
+  rpc ListSubjects(ListSubjectsRequest) returns (ListSubjectsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message GetSchoolRequest {}
+
+message GetSchoolResponse {
+  School school = 1;
+}
+
+message School {
+  string id = 1;
+  string name = 2;
+  // Short code used in student numbers.
+  string code = 3;
+  // ISO country code, for example "UG".
+  string country = 4;
+  // ISO currency code. Money in this API is in whole units of it, for example UGX.
+  string currency = 5;
+  optional string motto = 6;
+  optional string address = 7;
+  optional string phone = 8;
+  optional string email = 9;
+  // Missing when no term covers today.
+  optional Term current_term = 10;
+}
+
+message Term {
+  string id = 1;
+  // For example "Term 1 2027".
+  string name = 2;
+  // 1, 2 or 3.
+  int32 number = 3;
+  string year_id = 4;
+  // The academic year, for example "2027".
+  string year = 5;
+  // True when this term's year is the school's active year.
+  bool active_year = 6;
+  // YYYY-MM-DD.
+  string starts_on = 7;
+  // YYYY-MM-DD.
+  string ends_on = 8;
+}
+
+message ListTermsRequest {}
+
+message ListTermsResponse {
+  repeated Term terms = 1;
+}
+
+message Class {
+  string id = 1;
+  // Level and stream, for example "S2 East".
+  string name = 2;
+  // For example "S2".
+  string level = 3;
+  string level_id = 4;
+  // For example "East".
+  string stream = 5;
+  // nursery, primary, lower_secondary, upper_secondary, tertiary or vocational.
+  string stage = 6;
+  optional int32 capacity = 7;
+  // True for the last class before students leave the school.
+  bool graduating = 8;
+}
+
+message ListClassesRequest {}
+
+message ListClassesResponse {
+  repeated Class classes = 1;
+}
+
+message Subject {
+  string id = 1;
+  string name = 2;
+  optional string code = 3;
+  optional string department = 4;
+  optional string category = 5;
+  // Stages that take this subject. Empty means every stage.
+  repeated string stages = 6;
+}
+
+message ListSubjectsRequest {}
+
+message ListSubjectsResponse {
+  repeated Subject subjects = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Students
+// ---------------------------------------------------------------------------
+
+// Student records with their class in the active year. Scope: students:read.
+// Teachers' keys only see students in the classes they teach.
+service StudentService {
+  // Students, by last name then first name.
+  rpc ListStudents(ListStudentsRequest) returns (ListStudentsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // One student. Answers not_found when the key can't see them.
+  rpc GetStudent(GetStudentRequest) returns (GetStudentResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message Student {
+  string id = 1;
+  string student_no = 2;
+  optional string admission_no = 3;
+  string first_name = 4;
+  string last_name = 5;
+  optional string other_names = 6;
+  optional string gender = 7;
+  // YYYY-MM-DD.
+  optional string date_of_birth = 8;
+  optional string nationality = 9;
+  // draft, consent_given, pending, active, suspended, graduated or withdrawn.
+  string status = 10;
+  // For example "day" or "boarding".
+  optional string student_type = 11;
+  optional string house = 12;
+  // Missing when not enrolled in the active year.
+  optional ClassRef class = 13;
+  google.protobuf.Timestamp created_at = 14;
+}
+
+message ListStudentsRequest {
+  PageRequest page = 1;
+  // Only students with this status.
+  optional string status = 2;
+  // Only students in this class.
+  optional string class_id = 3;
+  // Matches first name, last name or student number.
+  optional string query = 4;
+}
+
+message ListStudentsResponse {
+  repeated Student students = 1;
+  PageInfo page = 2;
+}
+
+message GetStudentRequest {
+  string id = 1;
+}
+
+message GetStudentResponse {
+  Student student = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Results
+// ---------------------------------------------------------------------------
+
+// Published marks. Drafts and unpublished corrections never leave EDUCOM. Scope: results:read.
+service ResultService {
+  // Marks for a term, by student then subject.
+  rpc ListResults(ListResultsRequest) returns (ListResultsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message Result {
+  string student_id = 1;
+  string class_id = 2;
+  string term_id = 3;
+  string subject_id = 4;
+  string subject_name = 5;
+  optional string subject_code = 6;
+  optional double coursework = 7;
+  optional double exam = 8;
+  optional double total = 9;
+  optional string grade = 10;
+}
+
+message ListResultsRequest {
+  PageRequest page = 1;
+  // Required.
+  string term_id = 2;
+  optional string class_id = 3;
+  optional string student_id = 4;
+}
+
+message ListResultsResponse {
+  repeated Result results = 1;
+  PageInfo page = 2;
+}
+
+// ---------------------------------------------------------------------------
+// Attendance
+// ---------------------------------------------------------------------------
+
+// Daily class registers. Scopes: attendance:read to read, attendance:write to mark.
+service AttendanceService {
+  // The registers for one day.
+  rpc ListAttendance(ListAttendanceRequest) returns (ListAttendanceResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Marks a class register for one day, with the same rules as the Attendance screen,
+  // parent absence alerts included. Marking the same student and day again replaces the mark.
+  rpc MarkAttendance(MarkAttendanceRequest) returns (MarkAttendanceResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message AttendanceRecord {
+  string student_id = 1;
+  string class_id = 2;
+  // YYYY-MM-DD.
+  string date = 3;
+  // present, late, absent or excused.
+  string status = 4;
+  optional string note = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message ListAttendanceRequest {
+  // Required, YYYY-MM-DD.
+  string date = 1;
+  optional string class_id = 2;
+}
+
+message ListAttendanceResponse {
+  repeated AttendanceRecord records = 1;
+}
+
+message AttendanceMark {
+  string student_id = 1;
+  // present, late, absent or excused.
+  string status = 2;
+  // Up to 200 characters.
+  optional string note = 3;
+}
+
+message MarkAttendanceRequest {
+  string class_id = 1;
+  // YYYY-MM-DD. Today or earlier.
+  string date = 2;
+  // 1 to 200 marks.
+  repeated AttendanceMark marks = 3;
+}
+
+message MarkAttendanceResponse {
+  string class_id = 1;
+  string date = 2;
+  // Marks saved.
+  int32 saved = 3;
+  // Marks skipped, for example for students who aren't in the class.
+  int32 skipped = 4;
+}
+
+// ---------------------------------------------------------------------------
+// Fees
+// ---------------------------------------------------------------------------
+
+// Fee invoices and payments. Money is in whole units of the school currency. Scope: fees:read.
+service FeeService {
+  // Invoices, newest first.
+  rpc ListInvoices(ListInvoicesRequest) returns (ListInvoicesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Payments, newest first.
+  rpc ListPayments(ListPaymentsRequest) returns (ListPaymentsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message InvoiceLine {
+  string name = 1;
+  int64 amount = 2;
+}
+
+message Invoice {
+  string id = 1;
+  string number = 2;
+  string student_id = 3;
+  string term_id = 4;
+  string currency = 5;
+  repeated InvoiceLine lines = 6;
+  int64 amount = 7;
+  int64 discount = 8;
+  // Cleared payments so far.
+  int64 paid = 9;
+  int64 balance = 10;
+  // YYYY-MM-DD.
+  optional string due_on = 11;
+  // unpaid, partial, paid or void.
+  string status = 12;
+  google.protobuf.Timestamp created_at = 13;
+}
+
+message ListInvoicesRequest {
+  PageRequest page = 1;
+  optional string term_id = 2;
+  optional string student_id = 3;
+  // unpaid, partial, paid or void.
+  optional string status = 4;
+}
+
+message ListInvoicesResponse {
+  repeated Invoice invoices = 1;
+  PageInfo page = 2;
+}
+
+message Payment {
+  string id = 1;
+  string invoice_id = 2;
+  int64 amount = 3;
+  string currency = 4;
+  // mtn_momo, airtel_money, card, bank or cash.
+  string method = 5;
+  // pending, cleared, failed or refunded.
+  string status = 6;
+  optional string receipt_no = 7;
+  // The mobile money or bank reference.
+  optional string provider_ref = 8;
+  optional google.protobuf.Timestamp cleared_at = 9;
+  google.protobuf.Timestamp created_at = 10;
+}
+
+message ListPaymentsRequest {
+  PageRequest page = 1;
+  // YYYY-MM-DD, East Africa Time, inclusive.
+  optional string from = 2;
+  // YYYY-MM-DD, East Africa Time, inclusive.
+  optional string to = 3;
+  optional string invoice_id = 4;
+  // pending, cleared, failed or refunded.
+  optional string status = 5;
+}
+
+message ListPaymentsResponse {
+  repeated Payment payments = 1;
+  PageInfo page = 2;
+}
+
+// ---------------------------------------------------------------------------
+// Timetable
+// ---------------------------------------------------------------------------
+
+// The teaching timetable. Scope: timetable:read.
+service TimetableService {
+  // Lessons for a term, by day then period.
+  rpc ListLessons(ListLessonsRequest) returns (ListLessonsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message Lesson {
+  string id = 1;
+  string class_id = 2;
+  // 1 is Monday.
+  int32 day = 3;
+  string day_name = 4;
+  int32 period = 5;
+  // HH:MM.
+  string starts_at = 6;
+  string subject_id = 7;
+  string subject_name = 8;
+  optional string teacher = 9;
+  optional string room = 10;
+}
+
+message ListLessonsRequest {
+  // Required.
+  string term_id = 1;
+  optional string class_id = 2;
+}
+
+message ListLessonsResponse {
+  repeated Lesson lessons = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Announcements
+// ---------------------------------------------------------------------------
+
+// School announcements. Scopes: announcements:read to read, announcements:write to post.
+service AnnouncementService {
+  // Announcements, newest first.
+  rpc ListAnnouncements(ListAnnouncementsRequest) returns (ListAnnouncementsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Posts an announcement in the EDUCOM app. It passes the same content filter as the
+  // screen. SMS and email, which cost credits, are sent from the app only.
+  rpc PostAnnouncement(PostAnnouncementRequest) returns (PostAnnouncementResponse);
+}
+
+message Announcement {
+  string id = 1;
+  string title = 2;
+  string body = 3;
+  // all, staff, parents, students or stream.
+  string audience = 4;
+  // Set when audience is stream.
+  optional string class_id = 5;
+  // app, sms or email.
+  repeated string channels = 6;
+  google.protobuf.Timestamp created_at = 7;
+}
+
+message ListAnnouncementsRequest {
+  PageRequest page = 1;
+  // all, staff, parents, students or stream.
+  optional string audience = 2;
+}
+
+message ListAnnouncementsResponse {
+  repeated Announcement announcements = 1;
+  PageInfo page = 2;
+}
+
+message PostAnnouncementRequest {
+  // Up to 120 characters.
+  string title = 1;
+  // Up to 2000 characters.
+  string body = 2;
+  // all, staff, parents, students or stream.
+  string audience = 3;
+  // Required when audience is stream.
+  optional string class_id = 4;
+}
+
+message PostAnnouncementResponse {
+  Announcement announcement = 1;
+}

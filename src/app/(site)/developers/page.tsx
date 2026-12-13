@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { API_SCOPES, SCOPE_IDS } from "@/lib/api-scopes";
 
-export const metadata: Metadata = { title: "Developer API", description: "Connect your systems to EDUCOM with a REST API: students, results, attendance, fees, timetable and announcements." };
+export const metadata: Metadata = { title: "Developer API", description: "Connect your systems to EDUCOM with a ConnectRPC API: students, results, attendance, fees, timetable and announcements." };
 
 const USES = [
   { title: "Gate and biometric scanners", text: "Mark the morning register automatically. Parents still get the absence SMS." },
@@ -23,14 +23,15 @@ export default function Developers() {
       <div className="grid gap-10 lg:grid-cols-[1fr_1fr] lg:items-end">
         <div>
           <h1 className="display text-[2.6rem] font-extrabold leading-[1.05] sm:text-5xl">Build on your school&apos;s data</h1>
-          <p className="s-muted mt-5 max-w-xl text-lg leading-8">A JSON REST API for students, published results, attendance, fees, timetables and announcements. Keys are made by the school, scoped to what they need, and can be revoked in one click.</p>
-          <div className="mt-8 flex flex-wrap gap-3"><Link href="/docs/api" className="s-btn">Read the API reference</Link><a href="/api/v1/openapi.json" className="s-btn-quiet">Download OpenAPI 3.1</a></div>
+          <p className="s-muted mt-5 max-w-xl text-lg leading-8">A ConnectRPC API for students, published results, attendance, fees, timetables and announcements. Call it with plain JSON over HTTPS, or generate typed clients for web, Android and iOS from one .proto file. Keys are made by the school, scoped to what they need, and can be revoked in one click.</p>
+          <div className="mt-8 flex flex-wrap gap-3"><Link href="/docs/api" className="s-btn">Read the API reference</Link><a href="/api/rpc/educom.proto" className="s-btn-quiet">Download educom.proto</a></div>
         </div>
-        <pre className="code overflow-x-auto rounded-xl bg-[var(--s-ink)] p-5 text-[#d7e4dc]"><code>{`curl -X POST https://educom.alfinega.com/api/v1/attendance \\
+        <pre className="code overflow-x-auto rounded-xl bg-[var(--s-ink)] p-5 text-[#d7e4dc]"><code>{`curl https://educom.alfinega.com/api/rpc/\\
+educom.v1.AttendanceService/MarkAttendance \\
   -H "Authorization: Bearer $EDUCOM_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{ "classId": "…", "date": "2026-12-14",
-        "records": [{ "studentId": "…", "status": "present" }] }'`}</code></pre>
+        "marks": [{ "studentId": "…", "status": "present" }] }'`}</code></pre>
       </div>
 
       <section className="mt-20">
