@@ -3,7 +3,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { isHere } from "@/lib/nav";
-import { NavDropdown } from "./nav-dropdown";
 
 type Groups = { label: string; items: { href: string; label: string }[] }[];
 
@@ -42,26 +41,6 @@ export function SideNav({ groups }: { groups: Groups }) {
           </div>
         );
       })}
-    </nav>
-  );
-}
-
-/** The sticky top bar on wide screens: one drop-down menu per category. */
-export function TopNav({ groups }: { groups: Groups }) {
-  const path = usePathname();
-  return (
-    <nav aria-label="Categories" className="flex items-center gap-0.5" data-testid="top-nav">
-      {groups.map((g, n) => (
-        <NavDropdown key={g.label} label={g.label} items={g.items} align={n >= groups.length - 2 ? "right" : "left"}
-          active={g.items.some((i) => isHere(path, i.href))}
-          classes={{
-            button: "flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-medium text-stone-600 hover:bg-stone-100 hover:text-ink aria-expanded:bg-stone-100 aria-expanded:text-ink",
-            buttonActive: "text-brand-700",
-            panel: "absolute top-full z-50 mt-1.5 min-w-52 rounded-xl border border-stone-200 bg-white p-1.5 shadow-lg",
-            item: "block rounded-lg px-3 py-2 text-sm text-stone-700 hover:bg-stone-100 focus-visible:bg-stone-100",
-            itemActive: "bg-brand-50 font-medium text-brand-700 hover:bg-brand-50",
-          }} />
-      ))}
     </nav>
   );
 }

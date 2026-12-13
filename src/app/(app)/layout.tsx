@@ -4,7 +4,7 @@ import { requireCtx } from "@/lib/auth";
 import { ROLE_LABEL } from "@/lib/rbac";
 import { logout, switchSchool } from "../login/actions";
 import { cookies } from "next/headers";
-import { SideNav, TopNav } from "@/components/app-nav";
+import { SideNav } from "@/components/app-nav";
 import { navFor } from "@/lib/nav";
 import { Shell } from "@/components/shell";
 import { ThemePicker } from "@/components/theme-picker";
@@ -32,6 +32,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <div className="font-medium">{ctx.user.name}</div>
         <div className="text-xs capitalize text-stone-500">{roleText}</div>
         <div className="mt-2 flex gap-3 text-xs text-stone-500"><Link href="/account" className="hover:text-ink">My account</Link><form action={logout}><button className="hover:text-ink">Sign out</button></form></div>
+        <p className="mt-3 text-[11px] text-stone-500">Designed and built by Alffy (Alfinega)</p>
       </div>
     </div>
   </>);
@@ -57,5 +58,5 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     </div>
   ) : null;
   const support = ctx.impersonation && <SupportBanner imp={ctx.impersonation} userName={ctx.user.name} />;
-  return <Shell sidebar={sidebar} top={top} menus={<TopNav groups={groups} />} banner={<>{support}{banner}</>} collapsed={jar.get(SIDEBAR_COOKIE)?.value === "hidden"}>{children}</Shell>;
+  return <Shell sidebar={sidebar} top={top} banner={<>{support}{banner}</>} collapsed={jar.get(SIDEBAR_COOKIE)?.value === "hidden"}>{children}</Shell>;
 }
