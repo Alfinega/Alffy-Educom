@@ -1,19 +1,39 @@
-/* Public website. Fixed light palette, independent of the in-app theme picker. */
+/* Public website palette. Follows the same Light / Dark / Device setting as the app. */
 .site {
-  --s-ink: #13201a;
-  --s-ink-2: #46544c;
-  --s-green: #136542;
-  --s-green-deep: #0c3f2a;
-  --s-wash: #e9f2ec;
+  --s-ink: #13201a;        /* body text, strong rules */
+  --s-ink-2: #46544c;      /* secondary text */
+  --s-green: #136542;      /* brand fill behind white text */
+  --s-green-deep: #0c3f2a; /* deep sections behind white text */
+  --s-link: #136542;       /* green text on the page */
+  --s-wash: #e9f2ec;       /* soft green panels */
   --s-line: #d5ded8;
   --s-sun: #f2b705;
-  --s-rule: #b9cbe6; /* exercise-book ruling */
-  --s-paper: #ffffff;
+  --s-rule: #b9cbe6;       /* exercise-book ruling */
+  --s-paper: #ffffff;      /* page */
+  --s-card: #ffffff;       /* cards on the page */
+  --s-code: #13201a;       /* code blocks, light text on top */
+  --s-warn-bg: #fdf0c4; --s-warn-ink: #6b4f00;
   color-scheme: light;
   background: var(--s-paper);
   color: var(--s-ink);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
+[data-theme="dark"] .site {
+  --s-ink: #e4ece7;
+  --s-ink-2: #a7b6ae;
+  --s-green: #1b7a50;
+  --s-green-deep: #0d2e20;
+  --s-link: #74d3a2;
+  --s-wash: #142219;
+  --s-line: #2a3830;
+  --s-rule: #2d3e53;
+  --s-paper: #0f1512;
+  --s-card: #172019;
+  --s-code: #08100c;
+  --s-warn-bg: #3b2d12; --s-warn-ink: #f3cf86;
+  color-scheme: dark;
+}
+[data-theme="dark"] .site pre { border: 1px solid var(--s-line); }
 .site .display { font-family: var(--font-display), var(--font-geist-sans), sans-serif; font-optical-sizing: auto; letter-spacing: -0.02em; }
 .site a:focus-visible, .site button:focus-visible, .site input:focus-visible, .site select:focus-visible, .site textarea:focus-visible { outline: 3px solid var(--s-sun); outline-offset: 2px; }
 .site .s-btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; border-radius: 999px; background: var(--s-green); color: #fff; padding: .7rem 1.25rem; font-weight: 600; font-size: .95rem; }
@@ -21,7 +41,7 @@
 .site .s-btn-quiet { display: inline-flex; align-items: center; border-radius: 999px; border: 1.5px solid var(--s-ink); padding: .62rem 1.15rem; font-weight: 600; font-size: .95rem; color: var(--s-ink); background: transparent; }
 .site .s-btn-quiet:hover { background: var(--s-wash); }
 .site .s-muted { color: var(--s-ink-2); }
-.site .s-field { width: 100%; border: 1.5px solid var(--s-line); border-radius: .6rem; padding: .65rem .8rem; font-size: 1rem; background: #fff; color: var(--s-ink); }
+.site .s-field { width: 100%; border: 1.5px solid var(--s-line); border-radius: .6rem; padding: .65rem .8rem; font-size: 1rem; background: var(--s-card); color: var(--s-ink); }
 .site .s-field:focus { border-color: var(--s-green); outline: none; }
 /* The report card in the hero is written on ruled exercise-book paper. */
 .site .ruled { background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 27px, var(--s-rule) 27px, var(--s-rule) 28px); }

@@ -26,7 +26,7 @@ export default function Developers() {
           <p className="s-muted mt-5 max-w-xl text-lg leading-8">A ConnectRPC API for students, published results, attendance, fees, timetables and announcements. Call it with plain JSON over HTTPS, or generate typed clients for web, Android and iOS from one .proto file. Keys are made by the school, scoped to what they need, and can be revoked in one click.</p>
           <div className="mt-8 flex flex-wrap gap-3"><Link href="/docs/api" className="s-btn">Read the API reference</Link><a href="/api/rpc/educom.proto" className="s-btn-quiet">Download educom.proto</a></div>
         </div>
-        <pre className="code overflow-x-auto rounded-xl bg-[var(--s-ink)] p-5 text-[#d7e4dc]"><code>{`curl https://educom.alfinega.com/api/rpc/\\
+        <pre className="code overflow-x-auto rounded-xl bg-[var(--s-code)] p-5 text-[#d7e4dc]"><code>{`curl https://educom.alfinega.com/api/rpc/\\
 educom.v1.AttendanceService/MarkAttendance \\
   -H "Authorization: Bearer $EDUCOM_KEY" \\
   -H "Content-Type: application/json" \\

@@ -46,11 +46,11 @@ export default function Home() {
             <Link href="/contact" className="s-btn">Book a demo</Link>
             <Link href="#term" className="s-btn-quiet">See how a term runs</Link>
           </div>
-          <p className="s-muted mt-6 text-sm">Already using EDUCOM? <Link href="/login" className="font-semibold text-[var(--s-green)] underline-offset-4 hover:underline">Sign in</Link></p>
+          <p className="s-muted mt-6 text-sm">Already using EDUCOM? <Link href="/login" className="font-semibold text-[var(--s-link)] underline-offset-4 hover:underline">Sign in</Link></p>
         </div>
 
         <div className="relative mx-auto w-full max-w-[30rem] sm:pb-40" aria-label="Example of what parents receive">
-          <article className="arrive ruled rounded-md border border-[var(--s-line)] bg-white px-6 pb-6 pt-5 shadow-[0_18px_40px_-18px_rgba(19,32,26,.35)]" style={{ ["--r" as string]: "-1.5deg", transform: "rotate(-1.5deg)" }}>
+          <article className="arrive ruled rounded-md border border-[var(--s-line)] bg-[var(--s-card)] px-6 pb-6 pt-5 shadow-[0_18px_40px_-18px_rgba(19,32,26,.35)]" style={{ ["--r" as string]: "-1.5deg", transform: "rotate(-1.5deg)" }}>
             <div className="flex items-baseline justify-between border-b-2 border-[var(--s-ink)] pb-2">
               <p className="display text-lg font-bold">Report card, Term 3</p>
               <p className="text-xs s-muted">Example</p>
@@ -88,7 +88,7 @@ export default function Home() {
           <ol className="mt-12 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {TERM.map((t, i) => (
               <li key={t.title} className="flex gap-4">
-                <span className="display mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 border-[var(--s-green)] text-lg font-bold text-[var(--s-green)]">{i + 1}</span>
+                <span className="display mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 border-[var(--s-green)] text-lg font-bold text-[var(--s-link)]">{i + 1}</span>
                 <div><h3 className="display text-xl font-bold">{t.title}</h3><p className="s-muted mt-1 leading-7">{t.text}</p></div>
               </li>
             ))}
@@ -101,7 +101,7 @@ export default function Home() {
         <p className="s-muted mt-3 max-w-2xl text-lg">One account works across every school a person belongs to, and each person only sees what their role allows.</p>
         <div className="mt-12 grid gap-px overflow-hidden rounded-2xl border border-[var(--s-line)] bg-[var(--s-line)] sm:grid-cols-2 lg:grid-cols-4">
           {PEOPLE.map((p) => (
-            <div key={p.who} className="bg-white p-6">
+            <div key={p.who} className="bg-[var(--s-card)] p-6">
               <h3 className="display text-lg font-bold">{p.who}</h3>
               <ul className="mt-4 space-y-2.5 text-[0.95rem] leading-6">
                 {p.does.map((d) => <li key={d} className="flex gap-2"><span aria-hidden className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--s-green)]" />{d}</li>)}
@@ -148,7 +148,7 @@ export default function Home() {
             <p className="s-muted mt-3 text-lg leading-8">A gate scanner that marks registers, an accounting package that reads fee payments, a school website that shows announcements. Your admin makes a key, picks what it may do, and revokes it any time.</p>
             <div className="mt-6 flex flex-wrap gap-3"><Link href="/developers" className="s-btn">Developer API</Link><Link href="/docs/api" className="s-btn-quiet">Read the API reference</Link></div>
           </div>
-          <pre className="code overflow-x-auto rounded-xl bg-[var(--s-ink)] p-5 text-[#d7e4dc]"><code>{`const res = await students.listStudents({ classId: "…" });
+          <pre className="code overflow-x-auto rounded-xl bg-[var(--s-code)] p-5 text-[#d7e4dc]"><code>{`const res = await students.listStudents({ classId: "…" });
 
 {
   "students": [

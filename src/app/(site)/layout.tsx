@@ -1,6 +1,9 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { Bricolage_Grotesque } from "next/font/google";
 import { getCtx } from "@/lib/auth";
+import { MODE_COOKIE, parseMode } from "@/lib/theme";
+import { ModeSwitch } from "./mode-switch";
 import { MobileMenu } from "./mobile-menu";
 import "./site.css";
 
@@ -15,23 +18,25 @@ const NAV = [
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const signedIn = !!(await getCtx().catch(() => null));
+  const mode = parseMode((await cookies()).get(MODE_COOKIE)?.value);
   return (
-    <div className={`site ${display.variable} min-h-screen`} data-theme="light">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2">Skip to content</a>
+    <div className={`site ${display.variable} min-h-screen`}>
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-[var(--s-paper)] focus:px-3 focus:py-2">Skip to content</a>
       <header className="relative border-b border-[var(--s-line)]">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3.5 md:py-4">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3.5 lg:py-4">
           <Link href="/" className="flex items-center gap-2.5" aria-label="EDUCOM home">
             <span className="display grid h-9 w-9 place-items-center rounded-lg bg-[var(--s-green)] text-lg font-extrabold text-white">E</span>
             <span className="display text-lg font-extrabold sm:text-xl">EDUCOM</span>
           </Link>
-          <nav aria-label="Main" className="hidden items-center gap-6 text-[0.95rem] font-medium md:flex">
-            {NAV.map((n) => <Link key={n.href} href={n.href} className="hover:text-[var(--s-green)]">{n.label}</Link>)}
+          <nav aria-label="Main" className="hidden items-center gap-6 text-[0.95rem] font-medium lg:flex">
+            {NAV.map((n) => <Link key={n.href} href={n.href} className="hover:text-[var(--s-link)]">{n.label}</Link>)}
           </nav>
           <div className="flex items-center gap-2">
+            <div className="hidden lg:block"><ModeSwitch mode={mode} /></div>
             {signedIn
               ? <Link href="/start" className="s-btn whitespace-nowrap max-[380px]:px-3.5 max-[380px]:text-sm">Open EDUCOM</Link>
-              : <><Link href="/login" className="hidden px-3 py-2 font-medium hover:text-[var(--s-green)] md:inline">Sign in</Link><Link href="/contact" className="s-btn whitespace-nowrap max-[380px]:px-3.5 max-[380px]:text-sm">Book a demo</Link></>}
-            <MobileMenu links={signedIn ? NAV : [...NAV, { href: "/login", label: "Sign in" }]} />
+              : <><Link href="/login" className="hidden px-3 py-2 font-medium hover:text-[var(--s-link)] lg:inline">Sign in</Link><Link href="/contact" className="s-btn whitespace-nowrap max-[380px]:px-3.5 max-[380px]:text-sm">Book a demo</Link></>}
+            <MobileMenu mode={mode} links={signedIn ? NAV : [...NAV, { href: "/login", label: "Sign in" }]} />
           </div>
         </div>
       </header>

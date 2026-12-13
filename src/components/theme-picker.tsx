@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { ACCENTS, ACCENT_COOKIE, MODES, MODE_COOKIE, type Accent, type Mode } from "@/lib/theme";
+import { ACCENTS, ACCENT_COOKIE, MODES, type Accent, type Mode } from "@/lib/theme";
+import { applyMode } from "@/lib/theme-client";
 
 const year = 60 * 60 * 24 * 365;
 const setCookie = (k: string, v: string) => { document.cookie = `${k}=${v}; path=/; max-age=${year}; samesite=lax`; };
@@ -10,10 +11,7 @@ const LABEL: Record<Mode, string> = { light: "Light", dark: "Dark", system: "Dev
 export function ThemePicker({ mode: m0, accent: a0 }: { mode: Mode; accent: Accent }) {
   const [mode, setMode] = useState(m0), [accent, setAccent] = useState(a0);
   const pickMode = (m: Mode) => {
-    setMode(m); setCookie(MODE_COOKIE, m);
-    const root = document.documentElement;
-    root.setAttribute("data-mode", m);
-    root.setAttribute("data-theme", m === "system" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : m);
+    setMode(m); applyMode(m);
   };
   const pickAccent = (a: Accent) => { setAccent(a); setCookie(ACCENT_COOKIE, a); document.documentElement.setAttribute("data-accent", a); };
   return (
