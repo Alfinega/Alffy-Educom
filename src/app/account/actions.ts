@@ -11,6 +11,7 @@ import { audit } from "@/lib/audit";
 import { auth } from "@/lib/better-auth";
 import { endSessions, refuseInSupportSession, requireCtx } from "@/lib/auth";
 import { UserError } from "@/lib/errors";
+import { ensurePendingTwoFactor } from "@/lib/two-factor";
 import type { FormState } from "@/components/action-form";
 
 /** Runs a Better Auth call and turns its errors into messages people can act on. */
@@ -50,12 +51,13 @@ export async function changePassword(_: FormState, fd: FormData): Promise<FormSt
 
 const pw = (fd: FormData) => z.string().min(1, "Enter your password").parse(fd.get("password"));
 
-export async function startMfa(_: FormState, fd: FormData): Promise<FormState> {
+/** Starts setup: the page then shows the QR code and the key at once. Nothing turns on until a code is confirmed. */
+export async function startMfa(): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requireCtx();
     refuseInSupportSession(ctx);
     if (ctx.user.mfaOn) throw new UserError("Two-step sign-in is already on.");
-    await ba(async () => auth.api.enableTwoFactor({ body: { password: pw(fd) }, headers: await headers() }));
+    await ensurePendingTwoFactor(ctx.user.id);
     revalidatePath("/account");
     return "Scan the code with your authenticator app, then type the 6-digit code to finish.";
   });
@@ -66,10 +68,14 @@ export async function confirmMfa(_: FormState, fd: FormData): Promise<FormState>
     const ctx = await requireCtx();
     refuseInSupportSession(ctx);
     const code = String(fd.get("code") ?? "").replace(/\s/g, "");
+    if (!/^\d{6}$/.test(code)) throw new UserError("Type the 6-digit code your authenticator app shows for EDUCOM.");
+    // Turning it on by choice also needs the password; when the role requires it right after sign-in, the code is enough.
+    if (!ctx.needsMfaSetup) await ba(async () => auth.api.verifyPassword({ body: { password: pw(fd) }, headers: await headers() }));
     await ba(async () => auth.api.verifyTOTP({ body: { code }, headers: await headers() }));
+    await db.update(s.users).set({ updatedAt: new Date() }).where(eq(s.users.id, ctx.user.id)); // starts the 10 minutes the backup codes show
     await audit(ctx, "account.mfa_on", "user", ctx.user.id);
     revalidatePath("/account"); // the page now shows the backup codes for the next 10 minutes
-    return "Two-step sign-in is on.";
+    return "Two-step sign-in is on. Save your backup codes below.";
   });
 }
 
