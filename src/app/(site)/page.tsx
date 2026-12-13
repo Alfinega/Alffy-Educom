@@ -148,15 +148,14 @@ export default function Home() {
             <p className="s-muted mt-3 text-lg leading-8">A gate scanner that marks registers, an accounting package that reads fee payments, a school website that shows announcements. Your admin makes a key, picks what it may do, and revokes it any time.</p>
             <div className="mt-6 flex flex-wrap gap-3"><Link href="/developers" className="s-btn">Developer API</Link><Link href="/docs/api" className="s-btn-quiet">Read the API reference</Link></div>
           </div>
-          <pre className="code overflow-x-auto rounded-xl bg-[var(--s-ink)] p-5 text-[#d7e4dc]"><code>{`curl https://educom.alfinega.com/api/v1/students?classId=… \\
-  -H "Authorization: Bearer edu_…"
+          <pre className="code overflow-x-auto rounded-xl bg-[var(--s-ink)] p-5 text-[#d7e4dc]"><code>{`const res = await students.listStudents({ classId: "…" });
 
 {
-  "data": [
+  "students": [
     { "firstName": "Aisha", "lastName": "Nansubuga",
       "class": { "name": "S2 East" }, "status": "active" }
   ],
-  "pagination": { "limit": 50, "offset": 0, "total": 412 }
+  "page": { "limit": 50, "offset": 0, "total": 412 }
 }`}</code></pre>
         </div>
       </section>

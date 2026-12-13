@@ -1,0 +1,113 @@
+import "server-only";
+import { Code, ConnectError, createContextKey, type HandlerContext, type Interceptor } from "@connectrpc/connect";
+import { ZodError } from "zod";
+import { auth } from "../better-auth";
+import { buildCtx, Forbidden, type Ctx } from "../auth";
+import { audit } from "../audit";
+import { UserError } from "../errors";
+import { API_SCOPES, toPermissions, type ApiScope } from "../api-scopes";
+
+/** The scope each method needs, keyed by "educom.v1.Service/Method". */
+export const METHOD_SCOPES: Record<string, ApiScope> = {
+  "educom.v1.SchoolService/GetSchool": "school:read",
+  "educom.v1.SchoolService/ListTerms": "school:read",
+  "educom.v1.SchoolService/ListClasses": "school:read",
+  "educom.v1.SchoolService/ListSubjects": "school:read",
+  "educom.v1.StudentService/ListStudents": "students:read",
+  "educom.v1.StudentService/GetStudent": "students:read",
+  "educom.v1.ResultService/ListResults": "results:read",
+  "educom.v1.AttendanceService/ListAttendance": "attendance:read",
+  "educom.v1.AttendanceService/MarkAttendance": "attendance:write",
+  "educom.v1.FeeService/ListInvoices": "fees:read",
+  "educom.v1.FeeService/ListPayments": "fees:read",
+  "educom.v1.TimetableService/ListLessons": "timetable:read",
+  "educom.v1.AnnouncementService/ListAnnouncements": "announcements:read",
+  "educom.v1.AnnouncementService/PostAnnouncement": "announcements:write",
+};
+
+export type KeyCall = { ctx: Ctx; keyId: string; scope: ApiScope };
+const kCall = createContextKey<KeyCall | null>(null);
+
+/** The checked key and EDUCOM context for this call. Set by keyInterceptor. */
+export function callOf(hc: HandlerContext): KeyCall {
+  const c = hc.values.get(kCall);
+  if (!c) throw new ConnectError("No API key on this call.", Code.Unauthenticated);
+  return c;
+}
+
+const err = (code: Code, reason: string, message: string) => new ConnectError(message, code, { "educom-error": reason });
+
+function keyFrom(h: Headers) {
+  const a = h.get("authorization");
+  if (a?.toLowerCase().startsWith("bearer ")) return a.slice(7).trim();
+  return h.get("x-api-key")?.trim() || null;
+}
+
+async function checkKey(h: Headers, scope: ApiScope): Promise<KeyCall> {
+  const key = keyFrom(h);
+  if (!key) throw err(Code.Unauthenticated, "missing_api_key", "Send your API key as 'Authorization: Bearer <key>'.");
+  const res = await auth.api.verifyApiKey({ body: { key, permissions: toPermissions([scope]) } }).catch(() => null);
+  if (!res) throw err(Code.Unauthenticated, "invalid_api_key", "That API key isn't valid.");
+  if (!res.valid || !res.key) {
+    const code = String(res.error?.code ?? "");
+    if (/RATE/i.test(code)) throw err(Code.ResourceExhausted, "rate_limited", "Too many requests for this key. The limit is 120 a minute.");
+    const noScope = () => err(Code.PermissionDenied, "missing_scope", `This key doesn't have the '${scope}' scope.`);
+    if (/PERMISSION|SCOPE|UNAUTHORIZED_TO/i.test(code) || /permission/i.test(String(res.error?.message))) throw noScope();
+    // Better Auth answers "not found" when a real key lacks the asked permission; check the key alone to tell the two apart.
+    if (code === "KEY_NOT_FOUND" && (await auth.api.verifyApiKey({ body: { key } }).catch(() => null))?.valid) throw noScope();
+    if (/EXPIRED/i.test(code)) throw err(Code.Unauthenticated, "expired_api_key", "This API key has expired.");
+    if (/DISABLED/i.test(code)) throw err(Code.Unauthenticated, "revoked_api_key", "This API key has been revoked.");
+    throw err(Code.Unauthenticated, "invalid_api_key", "That API key isn't valid.");
+  }
+  const schoolId = (res.key.metadata as { schoolId?: string } | null)?.schoolId;
+  if (!schoolId) throw err(Code.PermissionDenied, "no_school", "This key isn't tied to a school. Make keys in EDUCOM under Developer API.");
+  const ctx = await buildCtx(res.key.referenceId, schoolId, "");
+  if (!ctx || ctx.school.id !== schoolId) throw err(Code.PermissionDenied, "owner_no_access", "The person who made this key no longer has access to this school.");
+  const need = API_SCOPES[scope].perms;
+  if (need.length && !need.some((p) => ctx.perms.has(p))) throw err(Code.PermissionDenied, "owner_lacks_permission", "The person who made this key isn't allowed to do this (their role, a restriction or a switched-off feature).");
+  if (scope.endsWith(":write") && ctx.readOnly) throw err(Code.PermissionDenied, "read_only", ctx.readOnly);
+  return { ctx, keyId: res.key.id, scope };
+}
+
+/**
+ * Checks the API key with Better Auth (hash lookup, enabled, expiry, rate limit, scope), builds the same
+ * EDUCOM context a signed-in person gets (so roles, strikes and kill switches still apply), maps app
+ * errors to Connect codes, and audits writes.
+ */
+export const keyInterceptor: Interceptor = (next) => async (req) => {
+  const scope = METHOD_SCOPES[`${req.service.typeName}/${req.method.name}`];
+  if (!scope) throw err(Code.Unimplemented, "unknown_method", "No such method.");
+  const call = await checkKey(req.header, scope);
+  req.contextValues.set(kCall, call);
+  try {
+    const res = await next(req);
+    if (scope.endsWith(":write")) await audit(call.ctx, `api.${scope}`, "api_key", call.keyId, { method: req.method.name });
+    return res;
+  } catch (e) {
+    if (e instanceof ConnectError) throw e;
+    if (e instanceof ZodError) throw err(Code.InvalidArgument, "invalid_request", e.issues.map((i) => `${i.path.join(".") || "request"}: ${i.message}`).join("; "));
+    if (e instanceof Forbidden) throw err(Code.PermissionDenied, "forbidden", e.message);
+    if (e instanceof UserError) throw err(Code.FailedPrecondition, "rejected", e.message);
+    console.error(e);
+    throw err(Code.Internal, "server_error", "Something went wrong. It has been logged.");
+  }
+};
+
+export const invalid = (message: string) => err(Code.InvalidArgument, "invalid_request", message);
+export const notFound = (message: string) => err(Code.NotFound, "not_found", message);
+
+export function uuid(v: string | undefined, name: string, required = false) {
+  if (v == null || v === "") {
+    if (required) throw invalid(`${name} is required.`);
+    return undefined;
+  }
+  if (!/^[0-9a-f-]{36}$/i.test(v)) throw invalid(`${name} must be a UUID.`);
+  return v;
+}
+
+export function page(p?: { limit: number; offset: number }) {
+  return { limit: Math.min(100, Math.max(1, p?.limit || 50)), offset: Math.max(0, p?.offset || 0) };
+}
+
+export const pageInfo = (p: { limit: number; offset: number }, returned: number, total: number) =>
+  ({ limit: p.limit, offset: p.offset, total, hasMore: p.offset + returned < total });

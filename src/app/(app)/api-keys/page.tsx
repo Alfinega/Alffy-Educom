@@ -26,7 +26,7 @@ export default async function ApiKeys() {
           <h1 className="h1">Developer API</h1>
           <p className="muted max-w-2xl">Connect EDUCOM to your own systems: a gate scanner that marks attendance, an accounting package that reads fee payments, or a school website that shows announcements. A key works for this school only and can never do more than the person who made it.</p>
         </div>
-        <div className="flex gap-2"><Link href="/docs/api" className="btn-secondary btn-sm">API reference</Link><a href="/api/v1/openapi.json" className="btn-secondary btn-sm">OpenAPI file</a></div>
+        <div className="flex gap-2"><Link href="/docs/api" className="btn-secondary btn-sm">API reference</Link><a href="/api/rpc/educom.proto" className="btn-secondary btn-sm">educom.proto</a></div>
       </div>
 
       <ActionForm action={createKey} resetOnSuccess className="card space-y-4">
