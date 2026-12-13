@@ -1,11 +1,12 @@
 {
   "name": "@educom/desktop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "prepare-app": "npm run export:web -w @educom/mobile && node scripts/prepare-app.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.1"

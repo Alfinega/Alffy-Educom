@@ -1,0 +1,68 @@
+# Publishes an over-the-air update of the EDUCOM apps (Android and desktop) from mobile/.
+# Installed apps pick it up from educom.alfinega.com on their next launch (or "Check for updates").
+# Only JavaScript changes travel this way. If native code changed (a new native module, an Expo SDK upgrade),
+# bump APP_RUNTIME_VERSION in brain/src/app.ts and runtimeVersion in mobile/app.json, then run "Release apps".
+name: Publish app update
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [alffy]
+    paths: ["mobile/**", "brain/src/**"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-app-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    env:
+      CI: "1"
+      EXPO_PUBLIC_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci --workspace=@educom/mobile --workspace=@educom/brain --include-workspace-root
+
+      - name: Check the runtime versions agree
+        run: |
+          A=$(node -p "require('./mobile/app.json').expo.runtimeVersion")
+          B=$(grep -oP 'APP_RUNTIME_VERSION = "\K[^"]+' brain/src/app.ts)
+          test "$A" = "$B" || { echo "mobile/app.json runtimeVersion ($A) and brain APP_RUNTIME_VERSION ($B) differ"; exit 1; }
+          echo "RUNTIME=$A" >> "$GITHUB_ENV"
+
+      - name: Export the app
+        working-directory: mobile
+        run: |
+          rm -rf dist-ota
+          npx expo export --platform android --output-dir dist-ota/android
+          npx expo export --platform web --output-dir dist-ota/web
+          npx expo config --json --type public > dist-ota/expoConfig.json
+          node -e "require('fs').writeFileSync('dist-ota/info.json', JSON.stringify({ runtimeVersion: process.env.RUNTIME, commit: process.env.EXPO_PUBLIC_COMMIT, createdAt: new Date().toISOString() }))"
+          cd dist-ota && zip -qr ../ota.zip . && cd .. && ls -la ota.zip
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="ota-$(date -u +%Y%m%d-%H%M%S)"
+          gh release create "$TAG" mobile/ota.zip --prerelease --target "$GITHUB_SHA" --title "App update $TAG" \
+            --notes "Over-the-air update for the EDUCOM apps (runtime $RUNTIME), commit $GITHUB_SHA. Served from educom.alfinega.com; nothing to download here."
+
+      - name: Copy to educom.alfinega.com
+        run: |
+          for i in 1 2 3; do
+            out=$(curl -sS -X POST --max-time 320 https://educom.alfinega.com/api/updates/sync) && echo "$out" && echo "$out" | grep -qE '"status":"(synced|up-to-date)"' && exit 0
+            echo "Attempt $i didn't finish, retrying"; sleep 15
+          done
+          exit 1

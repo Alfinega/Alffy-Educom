@@ -3,11 +3,33 @@
     "name": "EDUCOM",
     "slug": "educom",
     "scheme": "educom",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "ios": { "bundleIdentifier": "com.alfinega.educom", "supportsTablet": true },
-    "android": { "package": "com.alfinega.educom" },
-    "extra": { "apiUrl": "https://educom.alfinega.com" }
+    "ios": {
+      "bundleIdentifier": "com.alfinega.educom",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.alfinega.educom",
+      "permissions": [
+        "INTERNET",
+        "ACCESS_NETWORK_STATE"
+      ]
+    },
+    "extra": {
+      "apiUrl": "https://educom.alfinega.com"
+    },
+    "runtimeVersion": "1",
+    "updates": {
+      "url": "https://educom.alfinega.com/api/updates/manifest",
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
+    "web": {
+      "output": "single",
+      "bundler": "metro"
+    }
   }
 }

@@ -1,100 +1,136 @@
-import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, useColorScheme } from "react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import { loginSchema } from "@educom/brain/schemas";
-import { ACCENTS } from "@educom/brain/theme";
-import { API_URL, authClient } from "./auth-client";
-
-const ACCENT = ACCENTS[0].swatch;
+import { StoreProvider, useStore } from "./store";
+import { useColors, clock, type Colors } from "./ui";
+import { useAppUpdate, markBooted } from "./updates";
+import { openWebWindow } from "./open-web";
+import type { Nav, Tab } from "./nav";
+import { SignIn } from "./screens/SignIn";
+import { Home } from "./screens/Home";
+import { Attendance } from "./screens/Attendance";
+import { Timetable } from "./screens/Timetable";
+import { News } from "./screens/News";
+import { More } from "./screens/More";
+import { Web } from "./screens/Web";
 
 export default function App() {
-  const dark = useColorScheme() === "dark";
-  const c = dark ? { bg: "#0f1412", fg: "#e8efe9", muted: "#9aa8a0", field: "#1a211e" } : { bg: "#f6f8f7", fg: "#13201a", muted: "#5b6b62", field: "#ffffff" };
-  const { data: session, isPending } = authClient.useSession();
-
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
-        <StatusBar style={dark ? "light" : "dark"} />
-        <Text style={[styles.brand, { color: ACCENT }]}>EDUCOM</Text>
-        {isPending ? <ActivityIndicator color={ACCENT} /> : session ? <SignedIn c={c} name={session.user.name} email={session.user.email} /> : <SignIn c={c} />}
-        <Text style={[styles.foot, { color: c.muted }]}>{API_URL}</Text>
-      </SafeAreaView>
+      <StoreProvider>
+        <Shell />
+      </StoreProvider>
     </SafeAreaProvider>
   );
 }
 
-type Colors = { bg: string; fg: string; muted: string; field: string };
+function Shell() {
+  const c = useColors();
+  const store = useStore();
+  const update = useAppUpdate(store.online);
+  useEffect(() => { if (store.ready) markBooted(); }, [store.ready]);
 
-function SignIn({ c }: { c: Colors }) {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [code, setCode] = useState("");
-  const [needsCode, setNeedsCode] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function submit() {
-    setError(null);
-    setBusy(true);
-    try {
-      if (needsCode) {
-        const r = await authClient.twoFactor.verifyTotp({ code: code.trim() });
-        if (r.error) setError(r.error.message ?? "That code didn't work.");
-        return;
-      }
-      const parsed = loginSchema.safeParse({ email, password });
-      if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? "Check your details."); return; }
-      const r = await authClient.signIn.email(parsed.data);
-      if (r.error) { setError(r.error.message ?? "Sign-in failed."); return; }
-      // Accounts with two-step sign-in get asked for the authenticator code next.
-      if (r.data && "twoFactorRedirect" in r.data && r.data.twoFactorRedirect) setNeedsCode(true);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const field = [styles.input, { backgroundColor: c.field, color: c.fg, borderColor: c.muted }];
   return (
-    <View style={styles.card}>
-      <Text style={[styles.title, { color: c.fg }]}>{needsCode ? "Enter your authenticator code" : "Sign in"}</Text>
-      {needsCode ? (
-        <TextInput style={field} value={code} onChangeText={setCode} placeholder="6-digit code" placeholderTextColor={c.muted} keyboardType="number-pad" autoFocus />
-      ) : (
-        <>
-          <TextInput style={field} value={email} onChangeText={setEmail} placeholder="Email" placeholderTextColor={c.muted} autoCapitalize="none" autoComplete="email" keyboardType="email-address" />
-          <TextInput style={field} value={password} onChangeText={setPassword} placeholder="Password" placeholderTextColor={c.muted} secureTextEntry autoComplete="password" />
-        </>
-      )}
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      <Pressable style={[styles.button, { backgroundColor: ACCENT, opacity: busy ? 0.6 : 1 }]} onPress={submit} disabled={busy}>
-        <Text style={styles.buttonText}>{busy ? "Please wait…" : needsCode ? "Verify" : "Sign in"}</Text>
-      </Pressable>
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["top", "left", "right", "bottom"]}>
+      <StatusBar style="auto" />
+      <Banner c={c} />
+      {update.status === "ready" ? (
+        <Pressable onPress={update.apply} accessibilityRole="button" style={{ backgroundColor: c.okBg, paddingVertical: 8, paddingHorizontal: 16 }}>
+          <Text style={{ color: c.okFg, fontWeight: "600" }}>A new version of EDUCOM is ready. Tap to restart.</Text>
+        </Pressable>
+      ) : null}
+      {!store.ready ? <View style={{ flex: 1, justifyContent: "center" }}><ActivityIndicator color={c.accent} /></View>
+        : store.signedIn && store.snap ? <Main c={c} update={update} />
+        : <SignIn c={c} />}
+      <Toast c={c} />
+    </SafeAreaView>
+  );
+}
+
+/** Always tells the person whether they're offline and what that means. */
+function Banner({ c }: { c: Colors }) {
+  const { online, snap, outbox, syncing, signedIn } = useStore();
+  if (online && !syncing) return outbox.length && signedIn ? <Line c={c} tone="warn" text={`${outbox.length} change${outbox.length === 1 ? "" : "s"} waiting to sync.`} /> : null;
+  if (online && syncing) return <Line c={c} tone="plain" text={outbox.length ? `Syncing ${outbox.length} change${outbox.length === 1 ? "" : "s"}…` : "Updating…"} />;
+  return (
+    <Line c={c} tone="warn" text={`You're offline.${snap ? ` Showing what was saved at ${clock(snap.at)}.` : ""}${outbox.length ? ` ${outbox.length} change${outbox.length === 1 ? "" : "s"} will sync when you're back online.` : " Pages that need internet are greyed out."}`} />
+  );
+}
+
+function Line({ c, text, tone }: { c: Colors; text: string; tone: "warn" | "plain" }) {
+  return (
+    <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ backgroundColor: tone === "warn" ? c.warnBg : c.card, paddingVertical: 8, paddingHorizontal: 16, borderBottomWidth: 1, borderColor: c.line }}>
+      <Text style={{ color: tone === "warn" ? c.warnFg : c.muted, fontWeight: "600" }}>{text}</Text>
     </View>
   );
 }
 
-function SignedIn({ c, name, email }: { c: Colors; name: string; email: string }) {
+function Toast({ c }: { c: Colors }) {
+  const { notice, dismissNotice } = useStore();
+  if (!notice) return null;
+  const [bg, fg] = notice.tone === "ok" ? [c.okBg, c.okFg] : notice.tone === "warn" ? [c.warnBg, c.warnFg] : [c.errBg, c.errFg];
   return (
-    <View style={styles.card}>
-      <Text style={[styles.title, { color: c.fg }]}>Welcome, {name}</Text>
-      <Text style={{ color: c.muted }}>{email}</Text>
-      <Pressable style={[styles.button, { backgroundColor: ACCENT }]} onPress={() => authClient.signOut()}>
-        <Text style={styles.buttonText}>Sign out</Text>
-      </Pressable>
-    </View>
+    <Pressable onPress={dismissNotice} accessibilityRole="alert" accessibilityLiveRegion="assertive" accessibilityHint="Tap to dismiss"
+      style={{ position: "absolute", left: 16, right: 16, bottom: 84, backgroundColor: bg, borderRadius: 14, padding: 14, maxWidth: 560, alignSelf: "center", shadowColor: "#000", shadowOpacity: 0.2, shadowRadius: 12, elevation: 6 }}>
+      <Text style={{ color: fg, fontWeight: "600" }}>{notice.text}</Text>
+    </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, padding: 24, justifyContent: "center", gap: 24 },
-  brand: { fontSize: 28, fontWeight: "800", letterSpacing: 2, textAlign: "center" },
-  card: { gap: 12 },
-  title: { fontSize: 20, fontWeight: "700" },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16 },
-  error: { color: "#b3261e" },
-  button: { borderRadius: 10, paddingVertical: 14, alignItems: "center" },
-  buttonText: { color: "#fff", fontWeight: "700", fontSize: 16 },
-  foot: { textAlign: "center", fontSize: 12 },
-});
+const TABS: { id: Tab; label: string; icon: string }[] = [
+  { id: "home", label: "Home", icon: "⌂" },
+  { id: "attendance", label: "Attendance", icon: "✓" },
+  { id: "timetable", label: "Timetable", icon: "▦" },
+  { id: "news", label: "News", icon: "✉" },
+  { id: "more", label: "More", icon: "≡" },
+];
+
+function Main({ c, update }: { c: Colors; update: ReturnType<typeof useAppUpdate> }) {
+  const store = useStore();
+  const snap = store.snap!;
+  const [tab, setTab] = useState<Tab>("home");
+  const [web, setWeb] = useState<{ url: string; title: string } | null>(null);
+  const tabs = TABS.filter((t) => t.id !== "attendance" || snap.registers.length || snap.can.markAttendance)
+    .filter((t) => t.id !== "timetable" || snap.timetable.length || snap.children.length);
+
+  const nav: Nav = {
+    tab: (t) => { setWeb(null); setTab(t); },
+    async web(path, title) {
+      if (!store.online) return;
+      try {
+        const url = await store.webLink(path);
+        if (!openWebWindow(url, title)) setWeb({ url, title });
+      } catch { /* the store shows the error */ }
+    },
+  };
+
+  return (
+    <View style={{ flex: 1 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderColor: c.line }}>
+        <Text style={{ color: c.accent, fontWeight: "800", letterSpacing: 1.5, fontSize: 18 }}>EDUCOM</Text>
+        <Text style={{ color: c.muted, flexShrink: 1, marginLeft: 12 }} numberOfLines={1}>{snap.school.name}</Text>
+      </View>
+      <View style={{ flex: 1, width: "100%", maxWidth: 900, alignSelf: "center" }}>
+        {web ? <Web c={c} url={web.url} title={web.title} onClose={() => setWeb(null)} />
+          : tab === "home" ? <Home c={c} nav={nav} />
+          : tab === "attendance" ? <Attendance c={c} />
+          : tab === "timetable" ? <Timetable c={c} />
+          : tab === "news" ? <News c={c} />
+          : <More c={c} nav={nav} update={update} />}
+      </View>
+      <View accessibilityRole="tablist" style={{ flexDirection: "row", borderTopWidth: 1, borderColor: c.line, backgroundColor: c.card }}>
+        {tabs.map((t) => {
+          const on = tab === t.id && !web;
+          return (
+            <Pressable key={t.id} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t.label} onPress={() => nav.tab(t.id)}
+              style={{ flex: 1, alignItems: "center", paddingVertical: 8, minHeight: 56, justifyContent: "center" }}>
+              <Text style={{ color: on ? c.accent : c.muted, fontSize: 18 }}>{t.icon}</Text>
+              <Text style={{ color: on ? c.accent : c.muted, fontSize: 12, fontWeight: on ? "700" : "500" }}>{t.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}

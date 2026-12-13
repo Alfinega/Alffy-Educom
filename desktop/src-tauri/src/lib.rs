@@ -1,8 +1,8 @@
-use tauri::{webview::PageLoadEvent, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
 
-/// The live EDUCOM web app. The desktop app is a native window around it, so it is always up to date.
-const APP_URL: &str = "https://educom.alfinega.com";
+/// The EDUCOM server. The app's own screens are bundled (desktop/app, the same app as Android) and work
+/// offline; pages that aren't built into the app open from here in their own window.
 const APP_HOST: &str = "educom.alfinega.com";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -11,29 +11,33 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let handle = app.handle().clone();
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::External(APP_URL.parse().unwrap()))
+            WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("EDUCOM")
-                .inner_size(1280.0, 820.0)
-                .min_inner_size(900.0, 600.0)
-                // Links that leave EDUCOM open in the user's own browser instead of inside the app.
+                .inner_size(1100.0, 820.0)
+                .min_inner_size(420.0, 600.0)
+                // The main window only shows the bundled app. Any link to another site opens in the user's browser.
                 .on_navigation(move |url| {
-                    let ours = url.host_str() == Some(APP_HOST) || url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost");
-                    if !ours {
+                    let ours = url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost");
+                    if !ours && (url.scheme() == "https" || url.scheme() == "http") {
                         let _ = handle.opener().open_url(url.as_str(), None::<&str>);
                     }
                     ours
-                })
-                .on_page_load(|window, payload| {
-                    // When the site can't be reached the webview shows an error page; swap in our offline screen.
-                    if payload.event() == PageLoadEvent::Finished && payload.url().scheme() == "chrome-error" {
-                        let _ = window.navigate("tauri://localhost/index.html".parse().unwrap());
-                    }
                 })
                 .build()?;
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.set_focus();
             }
             Ok(())
+        })
+        .on_page_load(|window, _payload| {
+            // Website windows (opened by the app for web-only pages) stay on EDUCOM.
+            if window.label() != "main" {
+                if let Ok(url) = window.url() {
+                    if url.host_str().is_some_and(|h| h != APP_HOST) {
+                        let _ = window.app_handle().opener().open_url(url.as_str(), None::<&str>);
+                    }
+                }
+            }
         })
         .run(tauri::generate_context!())
         .expect("error while running EDUCOM desktop");
