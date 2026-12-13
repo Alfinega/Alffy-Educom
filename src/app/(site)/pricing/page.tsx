@@ -25,14 +25,14 @@ export default function Pricing() {
       <p className="s-muted mt-5 max-w-2xl text-lg leading-8">Plans for Ugandan schools are being finalised with our first schools. Tell us your size and we&apos;ll quote you within two working days.</p>
 
       <div className="mt-12 grid gap-8 lg:grid-cols-[1.2fr_1fr]">
-        <section className="rounded-3xl bg-[var(--s-green-deep)] p-8 text-white sm:p-10">
+        <section className="rounded-3xl bg-[var(--s-green-deep)] p-6 text-white sm:p-10">
           <h2 className="display text-2xl font-bold">What every school gets</h2>
           <ul className="mt-6 space-y-3 leading-7">
             {INCLUDED.map((x) => <li key={x} className="flex gap-3"><span aria-hidden className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--s-sun)]" />{x}</li>)}
           </ul>
           <Link href="/contact" className="mt-8 inline-flex rounded-full bg-white px-5 py-3 font-semibold text-[var(--s-green-deep)] hover:bg-[var(--s-wash)]">Get a quote for your school</Link>
         </section>
-        <section className="rounded-3xl border border-[var(--s-line)] p-8 sm:p-10">
+        <section className="rounded-3xl border border-[var(--s-line)] p-6 sm:p-10">
           <h2 className="display text-2xl font-bold">How we price</h2>
           <dl className="mt-6 space-y-5">
             <div><dt className="font-semibold">Number of pupils</dt><dd className="s-muted mt-1 leading-7">The main driver. A 300-pupil primary school pays less than a 2,000-pupil secondary school.</dd></div>

@@ -41,7 +41,7 @@ educom.v1.AttendanceService/MarkAttendance \\
         </div>
       </section>
 
-      <section className="mt-20 rounded-3xl bg-[var(--s-wash)] p-8 sm:p-12">
+      <section className="mt-20 rounded-3xl bg-[var(--s-wash)] p-6 sm:p-12">
         <h2 className="display text-3xl font-bold">Getting a key</h2>
         <ol className="mt-8 grid gap-8 md:grid-cols-3">
           {STEPS.map((x, i) => (

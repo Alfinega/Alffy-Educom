@@ -15,7 +15,7 @@ export default function Contact() {
           <div><dt className="font-semibold">Bring your bursar</dt><dd className="s-muted mt-1">Fees and mobile money are where most schools save time first.</dd></div>
         </dl>
       </div>
-      <ActionForm action={requestDemo} resetOnSuccess className="space-y-4 rounded-3xl border border-[var(--s-line)] p-6 sm:p-8">
+      <ActionForm action={requestDemo} resetOnSuccess className="space-y-4 rounded-3xl border border-[var(--s-line)] p-5 sm:p-8">
         <div className="grid gap-4 sm:grid-cols-2">
           <div><label className="mb-1 block text-sm font-medium" htmlFor="name">Your name</label><input id="name" name="name" className="s-field" autoComplete="name" required /><FormFieldError name="name" /></div>
           <div><label className="mb-1 block text-sm font-medium" htmlFor="role">Your role</label>

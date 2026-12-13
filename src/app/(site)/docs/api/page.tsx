@@ -26,7 +26,7 @@ function FieldTable({ message, caption }: { message: string; caption: string }) 
   const rows = messageFields(message);
   return (
     <div className="mt-5 overflow-x-auto">
-      <table className="w-full min-w-[34rem] text-left text-sm">
+      <table className="s-fields w-full text-left text-sm sm:min-w-[34rem]">
         <caption className="mb-2 text-left font-semibold">{caption} <span className="code s-muted font-normal">{message}</span></caption>
         {rows.length ? (
           <>
@@ -60,11 +60,9 @@ const transport = createConnectTransport({
 const students = createClient(StudentService, transport);
 const { students: list, page } = await students.listStudents({ page: { limit: 20 } });`;
 
-export default function ApiReference() {
-  const shared = new Set<string>();
+function Toc() {
   return (
-    <div className="mx-auto grid max-w-6xl gap-10 px-5 pt-12 lg:grid-cols-[15rem_1fr]">
-      <nav aria-label="API sections" className="lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:self-start lg:overflow-y-auto">
+    <>
         <ul className="space-y-1 text-sm">
           <li><a href="#start" className="font-semibold hover:text-[var(--s-green)]">Getting started</a></li>
           <li><a href="#clients" className="hover:text-[var(--s-green)]">Generated clients</a></li>
@@ -79,10 +77,24 @@ export default function ApiReference() {
             </ul>
           </div>
         ))}
-      </nav>
+          </>
+  );
+}
+
+export default function ApiReference() {
+  const shared = new Set<string>();
+  return (
+    <div className="mx-auto grid max-w-6xl gap-8 px-5 pt-8 sm:pt-12 lg:grid-cols-[15rem_1fr] lg:gap-10">
+      <div className="lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:self-start lg:overflow-y-auto">
+        <details className="s-toc rounded-xl border border-[var(--s-line)] lg:hidden">
+          <summary className="cursor-pointer select-none px-4 py-3 font-semibold">On this page</summary>
+          <div className="border-t border-[var(--s-line)] px-4 pb-4 pt-3"><Toc /></div>
+        </details>
+        <nav aria-label="API sections" className="hidden lg:block"><Toc /></nav>
+      </div>
 
       <div className="min-w-0">
-        <h1 className="display text-4xl font-extrabold leading-tight">API reference</h1>
+        <h1 className="display text-[2.4rem] font-extrabold leading-tight sm:text-4xl">API reference</h1>
         <p className="s-muted mt-3 max-w-2xl text-lg leading-8">
           Version 1, built on <a href="https://connectrpc.com" className="font-medium text-[var(--s-green)] underline underline-offset-4">ConnectRPC</a>.
           Call it with plain HTTP and JSON, or generate a typed client from the <a href="/api/rpc/educom.proto" className="font-medium text-[var(--s-green)] underline underline-offset-4">educom.proto</a> file.

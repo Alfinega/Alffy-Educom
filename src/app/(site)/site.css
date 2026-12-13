@@ -32,3 +32,14 @@
   .site .arrive-3 { animation-delay: .7s; }
   @keyframes s-arrive { from { opacity: 0; transform: translateY(14px) rotate(var(--r, 0deg)); } to { opacity: 1; transform: translateY(0) rotate(var(--r, 0deg)); } }
 }
+/* API field tables: on phones each field becomes a small block instead of a sideways-scrolling row. */
+@media (max-width: 639px) {
+  .site .s-fields thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .site .s-fields tr { display: block; padding: .6rem 0; border-bottom: 1px solid var(--s-line); }
+  .site .s-fields td { display: inline; padding: 0 !important; border: 0; }
+  .site .s-fields td:nth-child(2)::before { content: " · "; color: var(--s-ink-2); }
+  .site .s-fields td:nth-child(3) { display: block; margin-top: .2rem; }
+  .site .s-fields td:nth-child(3):empty { display: none; }
+  .site pre { font-size: .76rem; }
+}
+.site .s-toc summary::marker { color: var(--s-green); }
