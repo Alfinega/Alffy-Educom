@@ -38,7 +38,7 @@ jobs:
             args: ""
     runs-on: ${{ matrix.os }}
     env:
-      CI: "1"
+      CI: "true"
       # Lets the app tell whether an over-the-air update is newer than itself.
       EXPO_PUBLIC_COMMIT: ${{ github.sha }}
     steps:
@@ -93,7 +93,7 @@ jobs:
     needs: desktop
     runs-on: ubuntu-latest
     env:
-      CI: "1"
+      CI: "true"
       EXPO_PUBLIC_COMMIT: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
