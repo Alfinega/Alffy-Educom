@@ -21,6 +21,8 @@ function fromQuery(url: URL, allowed: string[]) {
   const msg: Record<string, unknown> = {};
   const page: Record<string, number> = {};
   for (const [raw, value] of url.searchParams) {
+    // Names starting with "_" are left for proxies and tools (for example cache busters or Vercel share links).
+    if (raw.startsWith("_")) continue;
     const name = ALIASES[raw] ?? camel(raw);
     if (!allowed.includes(name)) {
       throw new RestError(400, "invalid_request", allowed.length ? `Unknown query parameter '${raw}'. This endpoint takes: ${allowed.join(", ")}.` : `This endpoint takes no query parameters.`);
