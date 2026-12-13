@@ -21,7 +21,7 @@ jobs:
   update:
     runs-on: ubuntu-latest
     env:
-      CI: "1"
+      CI: "true"
       EXPO_PUBLIC_COMMIT: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
@@ -61,8 +61,10 @@ jobs:
 
       - name: Copy to educom.alfinega.com
         run: |
-          for i in 1 2 3; do
-            out=$(curl -sS -X POST --max-time 320 https://educom.alfinega.com/api/updates/sync) && echo "$out" && echo "$out" | grep -qE '"status":"(synced|up-to-date)"' && exit 0
-            echo "Attempt $i didn't finish, retrying"; sleep 15
+          # The website deploys from the same push, so the sync endpoint can take a few minutes to appear.
+          for i in $(seq 1 20); do
+            out=$(curl -sS -X POST --max-time 320 https://educom.alfinega.com/api/updates/sync) || true
+            if echo "$out" | grep -qE '"status":"(synced|up-to-date)"'; then echo "$out"; exit 0; fi
+            echo "Attempt $i: the website isn't ready yet, retrying in 30 s"; sleep 30
           done
           exit 1
