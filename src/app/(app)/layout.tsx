@@ -44,6 +44,7 @@ const NAV: { href: string; label: string; perms: Perm[] }[] = [
   { href: "/switches", label: "Safety controls", perms: ["switches.manage", "settings.manage"] },
   { href: "/import", label: "Bulk import", perms: ["import.run"] },
   { href: "/settings", label: "Settings", perms: ["settings.manage"] },
+  { href: "/api-keys", label: "Developer API", perms: ["settings.manage"] },
   { href: "/audit", label: "Audit log", perms: ["audit.view"] },
 ];
 
