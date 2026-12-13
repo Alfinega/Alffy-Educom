@@ -49,7 +49,7 @@ export default function Home() {
           <p className="s-muted mt-6 text-sm">Already using EDUCOM? <Link href="/login" className="font-semibold text-[var(--s-green)] underline-offset-4 hover:underline">Sign in</Link></p>
         </div>
 
-        <div className="relative mx-auto w-full max-w-[30rem] pb-40 sm:pb-28" aria-label="Example of what parents receive">
+        <div className="relative mx-auto w-full max-w-[30rem] sm:pb-40" aria-label="Example of what parents receive">
           <article className="arrive ruled rounded-md border border-[var(--s-line)] bg-white px-6 pb-6 pt-5 shadow-[0_18px_40px_-18px_rgba(19,32,26,.35)]" style={{ ["--r" as string]: "-1.5deg", transform: "rotate(-1.5deg)" }}>
             <div className="flex items-baseline justify-between border-b-2 border-[var(--s-ink)] pb-2">
               <p className="display text-lg font-bold">Report card, Term 3</p>
@@ -67,13 +67,13 @@ export default function Home() {
             <p className="mt-3 text-sm"><span className="s-muted">Class teacher:</span> Steady progress. Keep reading every evening.</p>
           </article>
 
-          <div className="arrive arrive-2 absolute -right-2 bottom-28 w-56 sm:bottom-0 rounded-xl bg-[var(--s-green-deep)] p-4 text-white shadow-xl sm:-right-8" style={{ ["--r" as string]: "2deg", transform: "rotate(2deg)" }}>
+          <div className="arrive arrive-2 relative -mt-5 ml-auto mr-1 w-60 sm:absolute sm:mt-0 sm:mr-0 sm:bottom-0 rounded-xl bg-[var(--s-green-deep)] p-4 text-white shadow-xl sm:-right-8" style={{ ["--r" as string]: "2deg", transform: "rotate(2deg)" }}>
             <p className="text-xs text-[#a9cdb9]">Fee payment received</p>
             <p className="display mt-1 text-2xl font-bold tabular-nums">UGX 450,000</p>
             <p className="mt-1 text-xs text-[#d3e6da]">Paid with MTN MoMo. Balance for Term 3: UGX 0</p>
           </div>
 
-          <div className="arrive arrive-3 absolute bottom-0 -left-3 max-w-[14.5rem] sm:bottom-6 sm:-left-8 rounded-2xl rounded-bl-sm border border-[var(--s-line)] bg-[var(--s-wash)] px-4 py-3 text-sm shadow-lg">
+          <div className="arrive arrive-3 relative -mt-3 ml-1 max-w-[15.5rem] sm:absolute sm:mt-0 sm:ml-0 sm:bottom-6 sm:-left-8 rounded-2xl rounded-bl-sm border border-[var(--s-line)] bg-[var(--s-wash)] px-4 py-3 text-sm shadow-lg">
             <p className="text-xs s-muted">SMS</p>
             Mutundwe Hill School: Aisha was marked absent today. Please contact the school if this is unexpected.
           </div>
@@ -142,7 +142,7 @@ export default function Home() {
       </section>
 
       <section className="mx-auto max-w-6xl px-5">
-        <div className="grid items-center gap-10 rounded-3xl border border-[var(--s-line)] p-8 sm:p-12 lg:grid-cols-2">
+        <div className="grid items-center gap-10 rounded-3xl border border-[var(--s-line)] p-5 sm:p-12 lg:grid-cols-2">
           <div>
             <h2 className="display text-3xl font-bold leading-tight">Connect your own systems</h2>
             <p className="s-muted mt-3 text-lg leading-8">A gate scanner that marks registers, an accounting package that reads fee payments, a school website that shows announcements. Your admin makes a key, picks what it may do, and revokes it any time.</p>

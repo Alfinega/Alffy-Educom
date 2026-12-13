@@ -69,6 +69,33 @@ body { @apply bg-stone-50 text-ink font-sans; }
 [data-theme="dark"] .bg-red-50\/50 { background-color: rgb(44 21 21 / 0.5); }
 [data-theme="dark"] .card { box-shadow: none; }
 
+/* ───────── Always-light islands ─────────
+   The public website (data-theme="light" on its wrapper) stays light even when the
+   page's root is dark, from the device setting or the in-app picker. */
+[data-theme="dark"] [data-theme="light"] {
+  color-scheme: light;
+  --color-ink: #14201a;
+  --color-stone-50: oklch(98.5% 0.001 106.423); --color-stone-100: oklch(97% 0.001 106.424); --color-stone-200: oklch(92.3% 0.003 48.717);
+  --color-stone-300: oklch(86.9% 0.005 56.366); --color-stone-400: oklch(70.9% 0.01 56.259); --color-stone-500: oklch(55.3% 0.013 58.071);
+  --color-stone-600: oklch(44.4% 0.011 73.639); --color-stone-700: oklch(37.4% 0.01 67.558); --color-stone-800: oklch(26.8% 0.007 34.298); --color-stone-900: oklch(21.6% 0.006 56.043);
+  --color-amber-50: oklch(98.7% 0.022 95.277); --color-amber-100: oklch(96.2% 0.059 95.617); --color-amber-200: oklch(92.4% 0.12 95.746);
+  --color-amber-300: oklch(87.9% 0.169 91.605); --color-amber-400: oklch(82.8% 0.189 84.429);
+  --color-red-50: oklch(97.1% 0.013 17.38); --color-red-100: oklch(93.6% 0.032 17.717); --color-red-200: oklch(88.5% 0.062 18.334); --color-red-400: oklch(70.4% 0.191 22.216);
+  --color-green-100: oklch(96.2% 0.044 156.743); --color-yellow-100: oklch(97.3% 0.071 103.193); --color-sky-100: oklch(95.1% 0.026 236.824);
+  --color-brand-50: #eef7f2; --color-brand-100: #d5ecdf; --color-brand-500: #1f8a5b; --color-brand-600: #17724a; --color-brand-700: #115a3a; --color-brand-800: #0c4429;
+}
+[data-theme="dark"] [data-theme="light"] :is(.bg-white, .card, .input, .btn-secondary) { background-color: #fff; }
+[data-theme="dark"] [data-theme="light"] .bg-white\/95 { background-color: rgb(255 255 255 / 0.95); }
+[data-theme="dark"] [data-theme="light"] .btn-secondary:hover { background-color: var(--color-stone-100); }
+[data-theme="dark"] [data-theme="light"] .card { box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+[data-theme="dark"] [data-theme="light"] :is(.text-brand-700) { color: var(--color-brand-700); }
+[data-theme="dark"] [data-theme="light"] :is(.text-brand-800) { color: var(--color-brand-800); }
+[data-theme="dark"] [data-theme="light"] :is(.text-brand-100) { color: var(--color-brand-100); }
+[data-theme="dark"] [data-theme="light"] :is(.text-red-600) { color: var(--color-red-600); }
+[data-theme="dark"] [data-theme="light"] :is(.text-red-700) { color: var(--color-red-700); }
+[data-theme="dark"] [data-theme="light"] :is(.text-green-700) { color: var(--color-green-700); }
+[data-theme="dark"] [data-theme="light"] :is(.text-amber-800) { color: var(--color-amber-800); }
+
 /* ───────── Small screens ───────── */
 @media (max-width: 640px) {
   /* Wide tables scroll sideways inside their card instead of stretching the page. */
