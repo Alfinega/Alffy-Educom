@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { API_SCOPES } from "@/lib/api-scopes";
 import { EXAMPLES, PACKAGE, SERVICES, messageFields, nestedMessages, type RefMethod } from "@/lib/rpc/reference";
+import { REST_BASE, REST_ENDPOINTS, restFor } from "@/lib/rest/endpoints";
 
-export const metadata: Metadata = { title: "API reference", description: "EDUCOM ConnectRPC API reference: authentication, errors, paging, generated clients and every method." };
+export const metadata: Metadata = { title: "API reference", description: "EDUCOM API reference: ConnectRPC (recommended) and REST, with authentication, errors, paging, generated clients and every method." };
 
-const BASE = "https://educom.alfinega.com/api/rpc";
+const ORIGIN = "https://educom.alfinega.com";
+const BASE = `${ORIGIN}/api/rpc`;
 const LABELS: Record<string, string> = { StudentService: "Students", ResultService: "Results", FeeService: "Fees", AnnouncementService: "Announcements" };
 const label = (svc: string) => LABELS[svc] ?? svc.replace(/Service$/, "");
 const anchor = (svc: string, m: string) => `${label(svc)}-${m}`.toLowerCase();
@@ -20,6 +22,26 @@ function curl(m: RefMethod) {
     `  -H "Content-Type: application/json" \\`,
     `  -d '${body}'`,
   ].join("\n");
+}
+
+function restCurl(m: RefMethod) {
+  const e = restFor(m.name);
+  if (!e) return "";
+  const ex = (EXAMPLES[m.name] ?? {}) as Record<string, unknown>;
+  const path = e.path.replace(/\{(\w+)\}/g, (_, k: string) => String(ex[k] ?? "…"));
+  if (e.verb === "POST") return [
+    `curl -X POST "${ORIGIN}${REST_BASE}${path}" \\`,
+    `  -H "Authorization: Bearer $EDUCOM_KEY" \\`,
+    `  -H "Content-Type: application/json" \\`,
+    `  -d '${JSON.stringify(ex)}'`,
+  ].join("\n");
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(ex)) {
+    if (k === "page" && v && typeof v === "object") for (const [pk, pv] of Object.entries(v)) qs.set(pk, String(pv));
+    else if (!(e.params ?? []).includes(k) && typeof v === "string") qs.set(k, v);
+  }
+  const q = qs.toString().replaceAll("%E2%80%A6", "…");
+  return [`curl "${ORIGIN}${REST_BASE}${path}${q ? `?${q}` : ""}" \\`, `  -H "Authorization: Bearer $EDUCOM_KEY"`].join("\n");
 }
 
 function FieldTable({ message, caption }: { message: string; caption: string }) {
@@ -68,6 +90,7 @@ function Toc() {
           <li><a href="#clients" className="hover:text-[var(--s-link)]">Generated clients</a></li>
           <li><a href="#errors" className="hover:text-[var(--s-link)]">Errors and limits</a></li>
           <li><a href="#types" className="hover:text-[var(--s-link)]">Paging, money and dates</a></li>
+          <li><a href="#rest" className="hover:text-[var(--s-link)]">REST API</a></li>
         </ul>
         {SERVICES.map((s) => (
           <div key={s.name} className="mt-5">
@@ -99,6 +122,18 @@ export default function ApiReference() {
           Version 1, built on <a href="https://connectrpc.com" className="font-medium text-[var(--s-link)] underline underline-offset-4">ConnectRPC</a>.
           Call it with plain HTTP and JSON, or generate a typed client from the <a href="/api/rpc/educom.proto" className="font-medium text-[var(--s-link)] underline underline-offset-4">educom.proto</a> file.
         </p>
+        <div className="mt-6 grid max-w-3xl gap-3 sm:grid-cols-2">
+          <a href="#start" className="rounded-xl border-2 border-[var(--s-link)] p-4 hover:bg-[var(--s-wash)]">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--s-link)]">Recommended</p>
+            <p className="mt-1 font-bold">ConnectRPC <span className="code s-muted text-sm font-normal">/api/rpc</span></p>
+            <p className="s-muted mt-1 text-sm leading-6">Typed clients for web, Android, iOS and servers from one .proto file. New features land here first.</p>
+          </a>
+          <a href="#rest" className="rounded-xl border border-[var(--s-line)] p-4 hover:bg-[var(--s-wash)]">
+            <p className="s-muted text-xs font-semibold uppercase tracking-wide">Also available</p>
+            <p className="mt-1 font-bold">REST <span className="code s-muted text-sm font-normal">/api/v1</span></p>
+            <p className="s-muted mt-1 text-sm leading-6">Plain GET and POST on resource URLs, with an OpenAPI file. Same keys, same data, same fields.</p>
+          </a>
+        </div>
 
         <section id="start" className="mt-12 scroll-mt-24">
           <h2 className="display text-2xl font-bold">Getting started</h2>
@@ -149,6 +184,39 @@ educom-error: missing_scope
           </ul>
         </section>
 
+        <section id="rest" className="mt-12 scroll-mt-24">
+          <h2 className="display text-2xl font-bold">REST API</h2>
+          <p className="mt-3 max-w-2xl leading-7">
+            If your tools expect REST, use <C>{`${ORIGIN}${REST_BASE}`}</C>. Each REST endpoint runs the ConnectRPC method beside it, so the keys, scopes, limits and
+            JSON fields are the same, and the field tables below apply to both. We recommend ConnectRPC for new work, because it gives you typed clients and new methods arrive there first.
+          </p>
+          <ul className="mt-3 max-w-2xl list-disc space-y-2 pl-5 leading-7">
+            <li>Send the key the same way: <C>Authorization: Bearer $EDUCOM_KEY</C> (or <C>x-api-key</C>).</li>
+            <li>GET endpoints take the request fields as query parameters, for example <C>?classId=…&amp;limit=20&amp;offset=40</C>. POST endpoints take the request message as a JSON body.</li>
+            <li>The answer is the ConnectRPC response message, with HTTP 200 (201 when something is created).</li>
+            <li>Errors use plain HTTP statuses, with the <C>educom-error</C> reason as the code: <C>{`{ "error": { "code": "missing_scope", "message": "…" } }`}</C>. Invalid input is 400, a school rule saying no is 422, and the rest match the table above.</li>
+            <li>An OpenAPI 3.1 file for code generators and tools like Postman is at <a href={`${REST_BASE}/openapi.json`} className="code text-[var(--s-link)] underline underline-offset-4">{`${REST_BASE}/openapi.json`}</a>.</li>
+          </ul>
+          <Pre>{`curl "${ORIGIN}${REST_BASE}/students?status=active&limit=20" \\
+  -H "Authorization: Bearer $EDUCOM_KEY"`}</Pre>
+          <div className="mt-5 overflow-x-auto">
+            <table className="w-full text-left text-sm sm:min-w-[34rem]">
+              <thead><tr className="border-b border-[var(--s-ink)]"><th className="py-1.5 pr-3 font-medium">REST endpoint</th><th className="py-1.5 pr-3 font-medium">Runs ConnectRPC method</th><th className="py-1.5 font-medium">Scope</th></tr></thead>
+              <tbody>{REST_ENDPOINTS.map((e) => {
+                const [svc, m] = e.rpc.split("/");
+                const ref = SERVICES.find((x) => x.name === svc)?.methods.find((x) => x.name === m);
+                return (
+                  <tr key={`${e.verb} ${e.path}`} className="border-b border-[var(--s-line)]">
+                    <td className="code py-2 pr-4"><span className="font-semibold">{e.verb}</span> {REST_BASE}{e.path}</td>
+                    <td className="py-2 pr-4"><a href={`#${anchor(svc, m)}`} className="code text-[var(--s-link)] underline underline-offset-4">{m}</a></td>
+                    <td className="code s-muted py-2">{ref?.scope}</td>
+                  </tr>
+                );
+              })}</tbody>
+            </table>
+          </div>
+        </section>
+
         {SERVICES.map((s) => (
           <section key={s.name} className="mt-16">
             <h2 className="display border-b-2 border-[var(--s-ink)] pb-2 text-3xl font-bold">{label(s.name)}</h2>
@@ -163,12 +231,25 @@ educom-error: missing_scope
                     <span className={`code rounded px-1.5 py-0.5 text-xs font-semibold ${m.readOnly ? "bg-[var(--s-wash)] text-[var(--s-link)]" : "bg-[var(--s-warn-bg)] text-[var(--s-warn-ink)]"}`}>{m.readOnly ? "POST or GET" : "POST"}</span>
                     <code className="code break-all">/api/rpc{m.path}</code>
                   </p>
+                  {restFor(m.name) && (
+                    <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                      <span className="s-muted">REST:</span>
+                      <span className="code rounded bg-[var(--s-line)] px-1.5 py-0.5 text-xs font-semibold">{restFor(m.name)!.verb}</span>
+                      <code className="code break-all">{REST_BASE}{restFor(m.name)!.path}</code>
+                    </p>
+                  )}
                   <p className="mt-3 max-w-2xl leading-7">{m.doc}</p>
                   <p className="s-muted mt-2 text-sm">Scope: <code className="code text-[var(--s-ink)]">{m.scope}</code> ({API_SCOPES[m.scope].label.toLowerCase()})</p>
                   <FieldTable message={m.input} caption="Request" />
                   <FieldTable message={m.output} caption="Response" />
                   {extra.map((x) => <FieldTable key={x} message={x} caption="Where" />)}
                   <Pre>{curl(m)}</Pre>
+                  {restFor(m.name) && (
+                    <details className="mt-3">
+                      <summary className="s-muted cursor-pointer text-sm">Same call with REST</summary>
+                      <Pre>{restCurl(m)}</Pre>
+                    </details>
+                  )}
                 </article>
               );
             })}
