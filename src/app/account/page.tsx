@@ -4,7 +4,8 @@ import QRCode from "qrcode";
 import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requireCtx } from "@/lib/auth";
-import { twoFactorState } from "@/lib/two-factor";
+import { ensurePendingTwoFactor, twoFactorState } from "@/lib/two-factor";
+import { CopyButton } from "@/components/copy-button";
 import { ActionForm, Submit } from "@/components/action-form";
 import { RowAction } from "@/components/quick-form";
 import { STRIKES } from "@/lib/rbac";
@@ -22,6 +23,9 @@ const withinTenMinutes = (d: Date) => Date.now() - d.getTime() < 10 * 60_000;
 
 export default async function Account() {
   const ctx = await requireCtx();
+  const forced = !ctx.impersonation && (ctx.mustChangePassword || ctx.needsMfaSetup);
+  // Required for this role and not set up yet: start setup now so the QR code and key show straight away.
+  if (!ctx.impersonation && !ctx.mustChangePassword && ctx.needsMfaSetup) await ensurePendingTwoFactor(ctx.user.id);
   const [u, sessions, sanctions, tf] = await Promise.all([
     db.query.users.findFirst({ where: eq(s.users.id, ctx.user.id) }),
     db.select().from(s.sessions).where(and(eq(s.sessions.userId, ctx.user.id), isNull(s.sessions.impersonatedBy))).orderBy(desc(s.sessions.lastSeenAt)),
@@ -31,8 +35,7 @@ export default async function Account() {
   const pending = tf && !u?.twoFactorEnabled ? tf.key : null;
   // Better Auth stamps updatedAt when two-step turns on; show the backup codes for the first 10 minutes only.
   const justOn = !!u?.twoFactorEnabled && withinTenMinutes(u.updatedAt);
-  const qr = pending ? await QRCode.toString(tf!.uri, { type: "svg", margin: 1, width: 180 }) : null;
-  const forced = !ctx.impersonation && (ctx.mustChangePassword || ctx.needsMfaSetup);
+  const qr = pending ? await QRCode.toString(tf!.uri, { type: "svg", margin: 1, width: 200 }) : null;
   // Support sign-ins the user has been told about (not those held back for a legal hold or child-safety case).
   const support = await db.select({ r: s.impersonations, by: s.users.name }).from(s.impersonations).innerJoin(s.users, eq(s.users.id, s.impersonations.requestedBy))
     .where(and(eq(s.impersonations.targetUserId, ctx.user.id), isNotNull(s.impersonations.userNotifiedAt), isNull(s.impersonations.silentReason)))
@@ -60,7 +63,7 @@ export default async function Account() {
         </div>
       )}
 
-      <ActionForm action={changePassword} resetOnSuccess className="card space-y-3">
+      {!(forced && !ctx.mustChangePassword) && <ActionForm action={changePassword} resetOnSuccess className="card space-y-3">
         <h2 className="font-semibold">Password</h2>
         <div className="grid gap-3 sm:grid-cols-3">
           <div><label className="label" htmlFor="current">Current password</label><input className="input" id="current" name="current" type="password" autoComplete="current-password" required /></div>
@@ -68,7 +71,7 @@ export default async function Account() {
           <div><label className="label" htmlFor="confirm">New password again</label><input className="input" id="confirm" name="confirm" type="password" autoComplete="new-password" required /></div>
         </div>
         <Submit>Change password</Submit>
-      </ActionForm>
+      </ActionForm>}
 
       {!ctx.mustChangePassword && (
         <section className="card space-y-3">
@@ -78,7 +81,8 @@ export default async function Account() {
             {justOn && tf && (
               <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
                 <p className="font-medium">Save these one-time backup codes somewhere safe. Each opens your account once if you lose your phone. They stop showing here 10 minutes after setup.</p>
-                <p className="mt-2 font-mono text-xs leading-6">{tf.codes.join("  ")}</p>
+                <p data-testid="backup-codes" className="mt-2 font-mono text-sm leading-7">{tf.codes.join("  ")}</p>
+                <div className="mt-2 flex gap-2"><CopyButton text={tf.codes.join("\n")} label="Copy backup codes" /><a href="/start" className="btn btn-sm">I&apos;ve saved them, continue</a></div>
               </div>
             )}
             <div className="flex flex-wrap items-start gap-4">
@@ -92,24 +96,39 @@ export default async function Account() {
               </ActionForm>
             </div>
           </>) : pending ? (
-            <div className="grid gap-4 sm:grid-cols-[180px_1fr]">
-              <div className="rounded-lg border border-stone-200 bg-white" dangerouslySetInnerHTML={{ __html: qr! }} />
-              <div className="space-y-2 text-sm">
-                <p>1. In Google Authenticator, Microsoft Authenticator or Authy, add an account and scan this code.</p>
-                <p className="muted">Can&apos;t scan? Type this key: <code className="break-all font-mono">{pending.match(/.{1,4}/g)!.join(" ")}</code></p>
-                <ActionForm action={confirmMfa} className="space-y-2">
-                  <label className="label" htmlFor="mfa-code">2. Type the 6-digit code it shows</label>
-                  <div className="flex gap-2"><input className="input w-36 tracking-widest" id="mfa-code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} required /><Submit>Turn on</Submit></div>
-                </ActionForm>
-                <ActionForm action={cancelMfaSetup}><Submit className="btn-secondary btn-sm">Cancel setup</Submit></ActionForm>
-              </div>
+            <div className="space-y-4">
+              <ol className="space-y-4 text-sm">
+                <li>
+                  <p className="font-medium">1. Add EDUCOM to your authenticator app</p>
+                  <p className="muted">Open Google Authenticator, Microsoft Authenticator or Authy, tap add (+), and scan this QR code.</p>
+                  <div className="mt-2 flex flex-wrap items-start gap-4">
+                    <div className="w-[200px] rounded-lg border border-stone-200 bg-white p-1" aria-label="QR code for your authenticator app" dangerouslySetInnerHTML={{ __html: qr! }} />
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <p className="muted">Can&apos;t scan it? Choose &quot;enter a setup key&quot; in the app and type this key, with time-based codes:</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <code data-testid="totp-key" className="select-all break-all rounded bg-stone-100 px-2 py-1 font-mono text-base tracking-wider">{pending.match(/.{1,4}/g)!.join(" ")}</code>
+                        <CopyButton text={pending} label="Copy key" />
+                      </div>
+                      <p className="muted text-xs">Account: {ctx.user.email} · Issuer: EDUCOM</p>
+                      <a href={tf!.uri} className="text-xs underline sm:hidden">On this phone? Open it in your authenticator app</a>
+                    </div>
+                  </div>
+                </li>
+                <li>
+                  <p className="font-medium">2. Type the 6-digit code the app now shows for EDUCOM</p>
+                  <ActionForm action={confirmMfa} className="mt-2 flex flex-wrap items-end gap-2">
+                    <div><label className="label" htmlFor="mfa-code">Code</label><input className="input w-36 text-center tracking-widest" id="mfa-code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} required /></div>
+                    {!ctx.needsMfaSetup && <div><label className="label" htmlFor="mfa-pw">Your password</label><input className="input w-44" id="mfa-pw" name="password" type="password" autoComplete="current-password" required /></div>}
+                    <Submit>Confirm and turn on</Submit>
+                  </ActionForm>
+                </li>
+                <li className="muted">3. You&apos;ll then get 10 backup codes to keep somewhere safe.</li>
+              </ol>
+              {!ctx.needsMfaSetup && <ActionForm action={cancelMfaSetup}><Submit className="btn-secondary btn-sm">Cancel setup</Submit></ActionForm>}
             </div>
           ) : (<>
             <p className="text-sm">Use a code from an authenticator app (Google Authenticator, Microsoft Authenticator or Authy) each time you sign in, so a stolen password alone can&apos;t open your account. EDUCOM never sends sign-in codes by SMS or email.</p>
-            <ActionForm action={startMfa} className="flex flex-wrap items-end gap-2">
-              <div><label className="label" htmlFor="mfa-pw">Confirm your password</label><input className="input w-48" id="mfa-pw" name="password" type="password" autoComplete="current-password" required /></div>
-              <Submit>Set up two-step sign-in</Submit>
-            </ActionForm>
+            <ActionForm action={startMfa}><Submit>Set up two-step sign-in</Submit></ActionForm>
           </>)}
         </section>
       )}
