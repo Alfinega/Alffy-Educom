@@ -2,17 +2,27 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Mode } from "@/lib/theme";
+import type { DropItem } from "@/components/nav-dropdown";
 import { ModeSwitch } from "./mode-switch";
 
-/** The site menu on phones: one button that opens the links as a full-width panel. */
-export function MobileMenu({ links, mode }: { links: { href: string; label: string }[]; mode: Mode }) {
+export type SiteNav = ({ label: string; href: string } | { label: string; items: DropItem[] })[];
+
+const Chevron = ({ open }: { open: boolean }) => (
+  <svg width="16" height="16" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"
+    className={`transition-transform duration-150 motion-reduce:transition-none ${open ? "rotate-180" : ""}`}><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
+);
+
+/** The site menu on phones and tablets: one button that opens a panel; categories drop down inside it. */
+export function MobileMenu({ nav, mode }: { nav: SiteNav; mode: Mode }) {
   const [open, setOpen] = useState(false);
+  const [section, setSection] = useState<string | null>(null);
   useEffect(() => {
     if (!open) return;
     const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [open]);
+  const close = () => setOpen(false);
   return (
     <div className="lg:hidden">
       <button type="button" aria-expanded={open} aria-controls="site-menu" onClick={() => setOpen((o) => !o)}
@@ -23,11 +33,27 @@ export function MobileMenu({ links, mode }: { links: { href: string; label: stri
         </svg>
       </button>
       {open && (
-        <nav id="site-menu" aria-label="Main" className="absolute inset-x-0 top-full z-40 border-b border-[var(--s-line)] bg-[var(--s-paper)] px-5 pb-6 pt-2 shadow-[0_16px_30px_-20px_rgba(19,32,26,.45)]">
+        <nav id="site-menu" aria-label="Main" className="absolute inset-x-0 top-full z-40 max-h-[calc(100dvh-4.5rem)] overflow-y-auto border-b border-[var(--s-line)] bg-[var(--s-paper)] px-5 pb-6 pt-2 shadow-[0_16px_30px_-20px_rgba(19,32,26,.45)]">
           <ul>
-            {links.map((l) => (
-              <li key={l.href} className="border-b border-[var(--s-line)] last:border-0">
-                <Link href={l.href} onClick={() => setOpen(false)} className="display block py-3.5 text-lg font-bold">{l.label}</Link>
+            {nav.map((n) => (
+              <li key={n.label} className="border-b border-[var(--s-line)] last:border-0">
+                {"items" in n ? (
+                  <>
+                    <button type="button" aria-expanded={section === n.label} aria-controls={`m-${n.label}`} onClick={() => setSection(section === n.label ? null : n.label)}
+                      className="display flex w-full items-center justify-between py-3.5 text-left text-lg font-bold">
+                      {n.label}<Chevron open={section === n.label} />
+                    </button>
+                    <ul id={`m-${n.label}`} hidden={section !== n.label} className="mb-3 space-y-1 border-l-2 border-[var(--s-green)] pl-4">
+                      {n.items.map((i) => (
+                        <li key={i.href}>
+                          {i.href.startsWith("/api/")
+                            ? <a href={i.href} className="block py-2 font-semibold">{i.label}</a>
+                            : <Link href={i.href} onClick={close} className="block py-2 font-semibold">{i.label}{i.hint && <span className="block text-sm font-normal text-[var(--s-ink-2)]">{i.hint}</span>}</Link>}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : <Link href={n.href} onClick={close} className="display block py-3.5 text-lg font-bold">{n.label}</Link>}
               </li>
             ))}
           </ul>

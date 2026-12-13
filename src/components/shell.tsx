@@ -8,8 +8,10 @@ const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" className="h-5 w
 /**
  * App frame. Desktop: a sidebar that can be hidden and shown (remembered on this device).
  * Phones and tablets: the sidebar becomes a drawer behind a menu button and closes after you pick a page.
+ * The top bar stays pinned while you scroll and, on wide screens, carries the category drop-down menus
+ * (from 1024px when the sidebar is hidden, from 1280px when it is shown, so they always fit).
  */
-export function Shell({ sidebar, top, banner, children, collapsed: c0 }: { sidebar: ReactNode; top: ReactNode; banner?: ReactNode; children: ReactNode; collapsed: boolean }) {
+export function Shell({ sidebar, top, menus, banner, children, collapsed: c0 }: { sidebar: ReactNode; top: ReactNode; menus?: ReactNode; banner?: ReactNode; children: ReactNode; collapsed: boolean }) {
   const [collapsed, setCollapsed] = useState(c0);
   const path = usePathname();
   const [drawerAt, setDrawerAt] = useState<string | null>(null);
@@ -35,6 +37,7 @@ export function Shell({ sidebar, top, banner, children, collapsed: c0 }: { sideb
           <button type="button" className="btn-secondary btn-sm hidden lg:inline-flex" aria-label={collapsed ? "Show sidebar" : "Hide sidebar"} aria-controls="sidebar" aria-expanded={!collapsed} onClick={toggle} data-testid="sidebar-toggle" title={collapsed ? "Show sidebar" : "Hide sidebar"}>
             <Icon d={collapsed ? "M4 6h16M4 12h16M4 18h16" : "M15 18l-6-6 6-6"} />
           </button>
+          {menus && <div className={`hidden shrink-0 ${collapsed ? "lg:block" : "xl:block"}`}>{menus}</div>}
           <div className="flex min-w-0 flex-1 items-center justify-between gap-3">{top}</div>
         </header>
         {banner}
