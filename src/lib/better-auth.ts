@@ -52,6 +52,9 @@ const SIGN_IN = "/sign-in/email";
 
 export const auth = betterAuth({
   appName: "EDUCOM",
+  // Two-step sign-in is TOTP from an authenticator app (plus backup codes) only, for now (person's decision 2026-12-13).
+  // The two-factor plugin's code-by-message endpoints stay switched off: no SMS, phone or email codes.
+  disabledPaths: ["/two-factor/send-otp", "/two-factor/verify-otp"],
   baseURL: process.env.BETTER_AUTH_URL,
   secret: process.env.BETTER_AUTH_SECRET,
   trustedOrigins: [

@@ -105,7 +105,7 @@ export default async function Account() {
               </div>
             </div>
           ) : (<>
-            <p className="text-sm">Ask for a code from your phone each time you sign in, so a stolen password alone can&apos;t open your account.</p>
+            <p className="text-sm">Use a code from an authenticator app (Google Authenticator, Microsoft Authenticator or Authy) each time you sign in, so a stolen password alone can&apos;t open your account. EDUCOM never sends sign-in codes by SMS or email.</p>
             <ActionForm action={startMfa} className="flex flex-wrap items-end gap-2">
               <div><label className="label" htmlFor="mfa-pw">Confirm your password</label><input className="input w-48" id="mfa-pw" name="password" type="password" autoComplete="current-password" required /></div>
               <Submit>Set up two-step sign-in</Submit>
