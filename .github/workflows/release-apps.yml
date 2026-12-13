@@ -1,7 +1,7 @@
 # Builds the EDUCOM installers and publishes them on a GitHub release:
 #   desktop/ -> Windows (.exe, .msi), macOS (.dmg, Apple silicon + Intel), Linux (.AppImage, .deb, .rpm)
 #   mobile/  -> Android (.apk)
-# The website's /download page links to the newest release.
+# The website copies the newest release into its own storage and serves it from educom.alfinega.com/download.
 # Run it from the Actions tab ("Release apps" > Run workflow), or push a tag like apps-v0.1.1.
 # The release tag comes from the version in desktop/src-tauri/tauri.conf.json.
 name: Release apps
@@ -121,3 +121,19 @@ jobs:
           VERSION=$(node -p "require('./desktop/src-tauri/tauri.conf.json').version")
           cp mobile/android/app/build/outputs/apk/release/app-release.apk "EDUCOM_${VERSION}_android.apk"
           gh release upload "apps-v${VERSION}" "EDUCOM_${VERSION}_android.apk" --clobber
+
+  website:
+    name: Copy to the website
+    needs: [desktop, android]
+    if: ${{ !cancelled() && needs.desktop.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      # The site copies the newest release into its own storage, so /download serves every file from educom.alfinega.com.
+      # Files already copied are skipped, so a retry carries on where the last one stopped.
+      - name: Sync installers to educom.alfinega.com
+        run: |
+          for i in 1 2 3; do
+            out=$(curl -sS -X POST --max-time 320 https://educom.alfinega.com/api/downloads/sync) && echo "$out" && echo "$out" | grep -qE '"status":"(synced|up-to-date)"' && exit 0
+            echo "Attempt $i didn't finish, retrying"; sleep 10
+          done
+          exit 1

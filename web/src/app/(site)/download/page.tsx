@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { formatSize, latestRelease, RELEASES_URL, type Platform } from "@/lib/downloads";
+import { formatSize, latestRelease, type Platform } from "@/lib/downloads";
 
 export const metadata: Metadata = { title: "Download", description: "EDUCOM apps for Windows, Mac, Linux and Android. The same account as the website." };
 
@@ -33,7 +33,7 @@ export default async function DownloadPage() {
                   <ul className="mt-6 space-y-3">
                     {files.map((f) => (
                       <li key={f.name}>
-                        <a href={f.url} className={f.primary ? "s-btn" : "font-semibold text-[var(--s-link)] hover:underline"}>
+                        <a href={f.href} download className={f.primary ? "s-btn" : "font-semibold text-[var(--s-link)] hover:underline"}>
                           {f.primary ? `Download for ${p.name}` : f.label}
                         </a>
                         <span className="s-muted ml-3 text-sm">{f.primary ? `${f.label}, ` : ""}{formatSize(f.size)}</span>
@@ -48,15 +48,14 @@ export default async function DownloadPage() {
         </div>
       ) : (
         <p className="mt-12 rounded-3xl border border-[var(--s-line)] p-6 sm:p-8">
-          The installers are being built. Find them on our <a href={RELEASES_URL} className="font-semibold text-[var(--s-link)] hover:underline">releases page</a>, or use EDUCOM in your browser at <Link href="/login" className="font-semibold text-[var(--s-link)] hover:underline">educom.alfinega.com</Link>.
+          The installers are on their way and will appear here shortly. Until then, use EDUCOM in your browser at <Link href="/login" className="font-semibold text-[var(--s-link)] hover:underline">educom.alfinega.com</Link>.
         </p>
       )}
 
       <section className="mt-16 max-w-3xl">
         <h2 className="display text-2xl font-bold">Why the warning when I install?</h2>
         <p className="s-muted mt-3 leading-7">
-          Windows, Mac and Android warn about apps that aren&apos;t signed with a paid developer certificate yet. These files are built straight from our code on GitHub
-          {release && <> (<a href={release.url} className="text-[var(--s-link)] hover:underline">see this release</a>)</>}. Signed versions and the app stores come next.
+          Windows, Mac and Android warn about apps that aren&apos;t signed with a paid developer certificate yet. These files come straight from EDUCOM; signed versions and the app stores come next.
         </p>
       </section>
     </div>
