@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { and, desc, eq, gte, inArray, lte, or } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
 import { activeYear, currentTerm, streamsOf, streamLabel, todayUG } from "@/lib/queries";
@@ -73,6 +73,26 @@ export default async function Portal() {
                   <div className="text-xs text-stone-500">Pay by MTN MoMo or Airtel Money with invoice {inv.number}.</div>
                 </div>
               )}
+              {await (async () => {
+                // Latest published results, and (for the class) what's due: spec 12.1 and 12.2 dashboards.
+                const grades = term ? await db.select({ subject: s.subjects.name, total: s.assessments.total, grade: s.assessments.grade }).from(s.assessments)
+                  .innerJoin(s.subjects, eq(s.subjects.id, s.assessments.subjectId))
+                  .where(and(eq(s.assessments.studentId, st.id), eq(s.assessments.termId, term.id), eq(s.assessments.status, "published"))).orderBy(desc(s.assessments.updatedAt)).limit(4) : [];
+                const now = new Date();
+                const due = enrol ? await db.select({ id: s.assignments.id, title: s.assignments.title, dueAt: s.assignments.dueAt }).from(s.assignments)
+                  .leftJoin(s.submissions, and(eq(s.submissions.assignmentId, s.assignments.id), eq(s.submissions.studentId, st.id)))
+                  .where(and(eq(s.assignments.streamId, enrol.streamId), gte(s.assignments.dueAt, now), isNull(s.submissions.id))).orderBy(s.assignments.dueAt).limit(3) : [];
+                const exams = enrol ? await db.select({ id: s.exams.id, title: s.exams.title, opensAt: s.exams.opensAt }).from(s.exams)
+                  .where(and(eq(s.exams.streamId, enrol.streamId), eq(s.exams.status, "scheduled"), gte(s.exams.closesAt, now))).orderBy(s.exams.opensAt).limit(3) : [];
+                const d = (x: Date) => x.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" });
+                return (<>
+                  {grades.length > 0 && <div className="rounded-lg bg-stone-50 p-3 text-sm"><div className="mb-1">Latest results</div>
+                    {grades.map((g) => <div key={g.subject} className="flex justify-between text-xs"><span>{g.subject}</span><span className="font-medium">{g.total ?? "–"} {g.grade && `(${g.grade})`}</span></div>)}</div>}
+                  {(due.length > 0 || exams.length > 0) && <div className="rounded-lg bg-stone-50 p-3 text-sm"><div className="mb-1">Coming up</div>
+                    {due.map((a) => <div key={a.id} className="text-xs">Assignment: <Link href={`/assignments/${a.id}`} className="underline">{a.title}</Link> <span className="text-stone-500">due {d(a.dueAt)}</span></div>)}
+                    {exams.map((e) => <div key={e.id} className="text-xs">Exam: {e.title} <span className="text-stone-500">opens {d(e.opensAt)}</span></div>)}</div>}
+                </>);
+              })()}
               {term && <Link className="btn-secondary" href={`/reports/${st.id}?term=${term.id}`}>View report card</Link>}
             </div>
           );

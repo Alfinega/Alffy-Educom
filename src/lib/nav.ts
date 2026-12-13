@@ -1,12 +1,14 @@
 import type { Perm } from "@/lib/rbac";
 
-export type NavItem = { href: string; label: string; perms: Perm[]; systemOnly?: boolean };
+/** systemOnly: System Masters and Admins. platform: any EDUCOM staff (Masters, Admins, Operators), whatever their perms. */
+export type NavItem = { href: string; label: string; perms: Perm[]; systemOnly?: boolean; platform?: boolean };
 export type NavGroup = { label: string; items: NavItem[] };
 
 /** The app's pages, grouped the way schools think about them. The sidebar and the phone drawer read this. */
 export const NAV_GROUPS: NavGroup[] = [
   { label: "Overview", items: [
-    { href: "/dashboard", label: "Dashboard", perms: ["students.view", "fees.view", "audit.view", "settings.manage"] },
+    { href: "/platform", label: "Platform console", perms: [], platform: true },
+    { href: "/dashboard", label: "Dashboard", perms: ["students.view", "fees.view", "settings.manage", "hr.self"] },
     { href: "/analytics", label: "Analytics", perms: ["analytics.view"] },
     { href: "/portal", label: "Portal", perms: ["portal"] },
     { href: "/campus", label: "Campus 3D", perms: ["students.view", "portal"] },
@@ -59,9 +61,11 @@ export const NAV_GROUPS: NavGroup[] = [
 ];
 
 /** The groups and pages this person may open; empty groups are left out. */
-export function navFor(perms: Set<Perm>, systemStaff: boolean): { label: string; items: { href: string; label: string }[] }[] {
+export function navFor(perms: Set<Perm>, systemRole: string | null): { label: string; items: { href: string; label: string }[] }[] {
+  const systemStaff = systemRole === "system_master" || systemRole === "system_admin";
+  const show = (i: NavItem) => i.platform ? !!systemRole : i.perms.some((p) => perms.has(p)) && (!i.systemOnly || systemStaff);
   return NAV_GROUPS
-    .map((g) => ({ label: g.label, items: g.items.filter((i) => i.perms.some((p) => perms.has(p)) && (!i.systemOnly || systemStaff)).map(({ href, label }) => ({ href, label })) }))
+    .map((g) => ({ label: g.label, items: g.items.filter(show).map(({ href, label }) => ({ href, label })) }))
     .filter((g) => g.items.length > 0);
 }
 

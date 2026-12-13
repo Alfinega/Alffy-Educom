@@ -71,6 +71,13 @@
       "when": 1797151920250,
       "tag": "0009_impersonation",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797154050472,
+      "tag": "0010_role_chain",
+      "breakpoints": true
     }
   ]
 }

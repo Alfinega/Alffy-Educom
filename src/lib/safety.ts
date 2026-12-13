@@ -4,17 +4,20 @@ import { db, schema as s } from "@/db";
 import { FEATURES } from "./rbac";
 import { UserError } from "./errors";
 
-const live = () => isNull(s.killSwitches.liftedAt);
+const live = () => and(isNull(s.killSwitches.liftedAt), eq(s.killSwitches.status, "active"));
 
-/** Active kill switches that apply to a school: its own plus platform-wide ones. */
+/** Active kill switches that apply to a school: its own, its region's (level 1) and platform-wide ones (levels 0 and 3). */
 export async function activeSwitches(schoolId: string | null) {
-  return db.select().from(s.killSwitches).where(and(live(), schoolId ? or(isNull(s.killSwitches.schoolId), eq(s.killSwitches.schoolId, schoolId)) : isNull(s.killSwitches.schoolId)));
+  const wide = and(isNull(s.killSwitches.schoolId), schoolId
+    ? or(isNull(s.killSwitches.region), sql`${s.killSwitches.region} = (select country from schools where id = ${schoolId})`)
+    : isNull(s.killSwitches.region));
+  return db.select().from(s.killSwitches).where(and(live(), schoolId ? or(wide, eq(s.killSwitches.schoolId, schoolId)) : wide));
 }
 
 /** Throws a readable error if a feature is switched off for this school or the platform. Use where no user permission is involved (callbacks, automatic SMS). */
 export async function assertFeature(schoolId: string | null, feature: keyof typeof FEATURES) {
-  const hit = (await activeSwitches(schoolId)).find((k) => k.feature === feature || (k.feature === "*" && k.schoolId === schoolId));
-  if (hit) throw new UserError(`${FEATURES[feature]?.label ?? feature} is switched off${hit.schoolId ? " for this school" : " on EDUCOM"} right now: ${hit.reason}`);
+  const hit = (await activeSwitches(schoolId)).find((k) => k.feature === feature || k.feature === "*");
+  if (hit) throw new UserError(`${FEATURES[feature]?.label ?? feature} is switched off${hit.schoolId ? " for this school" : hit.region ? ` in ${hit.region}` : " on EDUCOM"} right now: ${hit.reason}`);
 }
 
 const liveSanction = () => and(isNull(s.userSanctions.liftedAt), or(isNull(s.userSanctions.expiresAt), gt(s.userSanctions.expiresAt, new Date())));

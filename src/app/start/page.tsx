@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
 import { getCtx } from "@/lib/auth";
 
-/** Where signed-in people land: the portal for parents and students, the dashboard for everyone else. */
+/** Where signed-in people land: EDUCOM staff on the platform console, parents and students on the portal, everyone else on their dashboard. */
 export default async function Start() {
   const ctx = await getCtx();
-  redirect(ctx ? (ctx.perms.has("portal") && !ctx.perms.has("students.view") ? "/portal" : "/dashboard") : "/login");
+  if (!ctx) redirect("/login");
+  if (ctx.user.systemRole && !ctx.impersonation) redirect("/platform");
+  redirect(ctx.perms.has("portal") && !ctx.perms.has("students.view") ? "/portal" : "/dashboard");
 }
