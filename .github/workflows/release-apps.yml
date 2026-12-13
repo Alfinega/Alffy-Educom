@@ -93,10 +93,13 @@ jobs:
           node-version: 22
           cache: npm
 
+      # React Native's Gradle plugins run on Java 21 and compile against a Java 17 toolchain, so install both (the last is the default).
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: |
+            17
+            21
 
       - name: Install
         run: npm ci --workspace=@educom/mobile --workspace=@educom/brain --include-workspace-root
