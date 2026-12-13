@@ -1,0 +1,67 @@
+import type { Perm } from "@/lib/rbac";
+
+export type NavItem = { href: string; label: string; perms: Perm[]; systemOnly?: boolean };
+export type NavGroup = { label: string; items: NavItem[] };
+
+/** The app's pages, grouped the way schools think about them. The sidebar and the top bar both read this. */
+export const NAV_GROUPS: NavGroup[] = [
+  { label: "Overview", items: [
+    { href: "/dashboard", label: "Dashboard", perms: ["students.view", "fees.view", "audit.view", "settings.manage"] },
+    { href: "/analytics", label: "Analytics", perms: ["analytics.view"] },
+    { href: "/portal", label: "Portal", perms: ["portal"] },
+    { href: "/campus", label: "Campus 3D", perms: ["students.view", "portal"] },
+  ] },
+  { label: "Students", items: [
+    { href: "/admissions", label: "Admissions", perms: ["admissions.manage"] },
+    { href: "/students", label: "Students", perms: ["students.view"] },
+    { href: "/attendance", label: "Attendance", perms: ["attendance.mark"] },
+    { href: "/promotion", label: "Promotion", perms: ["promotion.run"] },
+    { href: "/alumni", label: "Alumni", perms: ["alumni.manage"] },
+  ] },
+  { label: "Teaching", items: [
+    { href: "/timetable", label: "Timetable", perms: ["timetable.view", "timetable.manage"] },
+    { href: "/assignments", label: "Assignments", perms: ["learning.teach", "learning.study"] },
+    { href: "/exams", label: "Exams", perms: ["learning.teach", "learning.study"] },
+    { href: "/grading", label: "Grading", perms: ["grades.enter"] },
+    { href: "/reports", label: "Report cards", perms: ["students.view"] },
+  ] },
+  { label: "Money", items: [
+    { href: "/fees", label: "Fees", perms: ["fees.view", "fees.record"] },
+    { href: "/payroll", label: "Payroll", perms: ["payroll.manage", "payroll.approve"] },
+    { href: "/wallet", label: "Wallet", perms: ["wallet.use", "wallet.manage"] },
+    { href: "/market", label: "Marketplace", perms: ["market.use", "market.manage"] },
+  ] },
+  { label: "Community", items: [
+    { href: "/announcements", label: "Announcements", perms: ["announce.view", "announce.send"] },
+    { href: "/chat", label: "Chat", perms: ["chat.use", "safeguarding.manage"] },
+    { href: "/feed", label: "Community feed", perms: ["feed.use", "feed.manage"] },
+    { href: "/voting", label: "Voting", perms: ["polls.vote", "polls.manage"] },
+  ] },
+  { label: "Operations", items: [
+    { href: "/hr", label: "HR and leave", perms: ["hr.manage", "hr.self", "leave.approve"] },
+    { href: "/transport", label: "Transport", perms: ["transport.manage"] },
+    { href: "/hostel", label: "Hostel", perms: ["hostel.manage"] },
+    { href: "/library", label: "Library", perms: ["library.manage", "portal", "hr.self"] },
+    { href: "/inventory", label: "Inventory", perms: ["inventory.manage"] },
+  ] },
+  { label: "Admin", items: [
+    { href: "/safeguarding", label: "Safeguarding", perms: ["safeguarding.manage", "safeguarding.flag", "safeguarding.report"] },
+    { href: "/users", label: "Users", perms: ["members.manage", "users.discipline"] },
+    { href: "/roles", label: "Roles", perms: ["roles.manage"] },
+    { href: "/switches", label: "Safety controls", perms: ["switches.manage", "settings.manage"] },
+    { href: "/import", label: "Bulk import", perms: ["import.run"] },
+    { href: "/settings", label: "Settings", perms: ["settings.manage"] },
+    { href: "/api-keys", label: "Developer API", perms: ["settings.manage"] },
+    { href: "/audit", label: "Audit log", perms: ["audit.view"] },
+    { href: "/leads", label: "Demo requests", perms: ["switches.manage"], systemOnly: true },
+  ] },
+];
+
+/** The groups and pages this person may open; empty groups are left out. */
+export function navFor(perms: Set<Perm>, systemStaff: boolean): { label: string; items: { href: string; label: string }[] }[] {
+  return NAV_GROUPS
+    .map((g) => ({ label: g.label, items: g.items.filter((i) => i.perms.some((p) => perms.has(p)) && (!i.systemOnly || systemStaff)).map(({ href, label }) => ({ href, label })) }))
+    .filter((g) => g.items.length > 0);
+}
+
+export const isHere = (path: string, href: string) => path === href || path.startsWith(href + "/");
