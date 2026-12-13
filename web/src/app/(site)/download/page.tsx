@@ -1,0 +1,64 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { formatSize, latestRelease, RELEASES_URL, type Platform } from "@/lib/downloads";
+
+export const metadata: Metadata = { title: "Download", description: "EDUCOM apps for Windows, Mac, Linux and Android. The same account as the website." };
+
+const PLATFORMS: { id: Platform; name: string; note: string; help: string }[] = [
+  { id: "windows", name: "Windows", note: "Windows 10 and 11", help: "If Windows says it protected your PC, click More info, then Run anyway." },
+  { id: "mac", name: "Mac", note: "macOS 11 or newer", help: "The first time, right-click EDUCOM in Applications, choose Open, then Open again." },
+  { id: "linux", name: "Linux", note: "64-bit", help: "Make the AppImage executable (chmod +x), then run it." },
+  { id: "android", name: "Android", note: "Android 7 or newer", help: "Open the file on your phone and allow installs from your browser when asked." },
+];
+
+export default async function DownloadPage() {
+  const release = await latestRelease();
+  return (
+    <div className="mx-auto max-w-6xl px-5 pt-16">
+      <h1 className="display max-w-3xl text-[2.6rem] font-extrabold leading-[1.05] sm:text-5xl">EDUCOM on your computer and phone</h1>
+      <p className="s-muted mt-5 max-w-2xl text-lg leading-8">
+        Sign in with the same account you use on the website. Everything stays in step, because the apps work on the same school data.
+        {release && <> Version {release.version}, released {new Date(release.publishedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.</>}
+      </p>
+
+      {release && release.downloads.length > 0 ? (
+        <div className="mt-12 grid gap-6 sm:grid-cols-2">
+          {PLATFORMS.map((p) => {
+            const files = release.downloads.filter((d) => d.platform === p.id);
+            return (
+              <section key={p.id} className="rounded-3xl border border-[var(--s-line)] p-6 sm:p-8">
+                <h2 className="display text-2xl font-bold">{p.name}</h2>
+                <p className="s-muted mt-1">{p.note}</p>
+                {files.length === 0 ? <p className="s-muted mt-6">Coming soon.</p> : (
+                  <ul className="mt-6 space-y-3">
+                    {files.map((f) => (
+                      <li key={f.name}>
+                        <a href={f.url} className={f.primary ? "s-btn" : "font-semibold text-[var(--s-link)] hover:underline"}>
+                          {f.primary ? `Download for ${p.name}` : f.label}
+                        </a>
+                        <span className="s-muted ml-3 text-sm">{f.primary ? `${f.label}, ` : ""}{formatSize(f.size)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {files.length > 0 && <p className="s-muted mt-5 text-sm leading-6">{p.help}</p>}
+              </section>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="mt-12 rounded-3xl border border-[var(--s-line)] p-6 sm:p-8">
+          The installers are being built. Find them on our <a href={RELEASES_URL} className="font-semibold text-[var(--s-link)] hover:underline">releases page</a>, or use EDUCOM in your browser at <Link href="/login" className="font-semibold text-[var(--s-link)] hover:underline">educom.alfinega.com</Link>.
+        </p>
+      )}
+
+      <section className="mt-16 max-w-3xl">
+        <h2 className="display text-2xl font-bold">Why the warning when I install?</h2>
+        <p className="s-muted mt-3 leading-7">
+          Windows, Mac and Android warn about apps that aren&apos;t signed with a paid developer certificate yet. These files are built straight from our code on GitHub
+          {release && <> (<a href={release.url} className="text-[var(--s-link)] hover:underline">see this release</a>)</>}. Signed versions and the app stores come next.
+        </p>
+      </section>
+    </div>
+  );
+}

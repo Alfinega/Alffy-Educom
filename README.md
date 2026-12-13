@@ -24,8 +24,9 @@ npm run gen:api        # after editing brain/proto
 ## Deploying
 
 - **Web:** Vercel project `alffy-educom`, Root Directory `web`. Every push to `alffy` goes live; other branches get preview links.
-- **Mobile:** not published yet. Build with EAS (`npx eas build`) when store accounts are ready. The API address is `extra.apiUrl` in `mobile/app.json`.
-- **Desktop:** `npm run build -w @educom/desktop` makes installers for the machine it runs on (`.msi`/`.exe` on Windows, `.dmg` on macOS, `.deb`/`.AppImage` on Linux). Not signed yet.
+- **Installers (desktop + Android):** the "Release apps" GitHub Action (`.github/workflows/release-apps.yml`) builds Windows `.exe`/`.msi`, Mac `.dmg` (Apple silicon + Intel), Linux `.AppImage`/`.deb`/`.rpm` and an Android `.apk`, and publishes them on a release tagged `apps-v<version>`. Run it from the Actions tab, or push a tag. Bump `version` in `desktop/src-tauri/tauri.conf.json` (and `mobile/app.json`) first. The site's `/download` page always shows the newest release.
+- Builds are not code-signed yet, so Windows SmartScreen and Mac Gatekeeper warn on first open. The Android APK is signed with a throwaway key, so it can't later be updated in place by a Play Store build.
+- The API address of the mobile app is `extra.apiUrl` in `mobile/app.json`. Local desktop builds: `npm run build -w @educom/desktop`.
 
 ## How the pieces fit
 
