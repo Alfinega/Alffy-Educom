@@ -31,7 +31,7 @@ Stack: **Next.js 16 (App Router, server actions) · PostgreSQL · Drizzle ORM ·
 - **Content filter** (text layer): announcements go through it now, and chat, feed and marketplace will in batch 5. Swearing is hidden (or blocked if the school chooses), sexual content, hate, threats, bullying and grooming wording are blocked, phone numbers and emails are hidden in children's messages, and grooming or a child's mention of self-harm opens a safeguarding case. A school can add words but never loosen it.
 - **Custom roles** (`/roles`): build roles from permissions in the spec's 7 groups and give them to staff. Managing users, roles, settings and safety stays with the Institution Admin.
 - Assumptions: no CAPTCHA provider, so failed sign-ins lock instead; safeguarding access is admin + named leads (decision 18 still open); Uganda Child Helpline 116 and police 999 are shown to children. Payment callbacks still record money that already moved while payments are switched off; only new collections stop.
-- Not built here: image abuse detection and malware scanning (needs a provider such as PhotoDNA; uploads in batch 4 must wait for it), AI moderation, kill switch levels 0–1 (two System Masters), impossible-travel and new-device checks.
+- Not built here: image abuse detection and malware scanning (needs a provider such as PhotoDNA; uploads in batch 4 must wait for it), AI moderation, impossible-travel and new-device checks.
 - Support sign-in (impersonation, decision 18) at /impersonation: System Admin/Master only, a second approver (one of the two a System Master), written reason, 5–60 minutes, one use, red banner, passwords/2FA/sessions/email/API keys locked, every action logged with `impersonatedBy`, user told afterwards (email + My account) unless a legal hold or child-safety case is recorded. ASSUMPTIONS: 60-minute cap, requests lapse after 24 hours, EDUCOM staff accounts can't be signed in as. The audit log is the app's own table, not yet the external tamper-proof log the spec asks for.
 
 ## Batch 4: learning (added 2026-12-12)
@@ -79,6 +79,11 @@ Demo accounts (password `Educom-demo-2026`, or set `SEED_PASSWORD` before seedin
 | teacher@demo.educom.test | Staff, teaches English to S4 A |
 | parent@demo.educom.test | Parent of Esther Nakato (S4 A) |
 | sysadmin@educom.test | System Admin (platform) |
+| master@educom.test, master2@educom.test | System Masters (two, so level 0 and support sign-in can be approved) |
+| dba@, security@, support@, dataentry@educom.test | System Operators, one per job function |
+| hod.arts@, finance@, librarian@, transport@, matron@, stores@, hr@, counsellor@demo.educom.test | Arts HOD and every non-teaching office (the counsellor is the safeguarding officer) |
+
+The rows after sysadmin come from `scripts/seed-chain.sql` (run it after seeding; it copies the admin's password).
 
 Checks: `npm test` (grading, promotion, working-day and phone rules), `npm run typecheck`, `npm run lint`, `npm run build`.
 
@@ -87,6 +92,7 @@ Checks: `npm test` (grading, promotion, working-day and phone rules), `npm run t
 | Area | Where | Notes |
 |---|---|---|
 | Sign-in, one login for many schools | `src/lib/better-auth.ts`, `src/lib/auth.ts`, `src/app/login` | Better Auth: email + password (existing scrypt hashes kept), database sessions, two-factor and api-key plugins, rate limits in Postgres. EDUCOM rules (lockout, strikes, session limit, active school) are Better Auth hooks. School switcher (decision 22). |
+| Chain of authority and dashboards | `src/lib/chain-rules.ts`, `src/lib/approvals.ts`, `src/app/(app)/platform`, `src/app/(app)/dashboard` | All 8 levels of spec 3.1. EDUCOM staff land on the platform console (schools, chain, payouts, activity); school staff get one dashboard built from their roles (admin, bursar, HOD, teacher, library, transport, boarding, stores, HR) with a "Waiting for you" list of every approval step that is theirs. Kill switch levels 0 (two System Masters) and 1 (region: System Admin asks, Master approves) in Safety controls. Fee payouts are released from escrow by EDUCOM only (sandbox). ASSUMPTION: level 0 uses two-step codes instead of biometrics. |
 | Public website | `src/app/(site)` | Home, pricing, developers, API reference (`/docs/api`) and book-a-demo form (requests in the `leads` table, listed at `/leads` for System Admins). |
 | Developer API | `proto/educom/v1/educom.proto`, `src/lib/rpc`, `src/app/api/rpc` | ConnectRPC v1 (Connect protocol and gRPC-Web; JSON or binary) at `/api/rpc`, with Better Auth API keys made at `/api-keys` (Institution Admin). Scoped, per school, never more than the key's owner may do; 120 calls a minute. The .proto is served at `/api/rpc/educom.proto`; `/docs/api` is rendered from it. After editing the .proto run `npm run gen:api` (Buf) and commit `src/gen`. |
 | Roles and permissions | `src/lib/rbac.ts`, `src/lib/scope.ts` | Institution Admin, HOD, Staff, Student, Parent, plus System roles. Context rules: staff see only the classes they teach, HODs grade their department, parents see only linked children, past years are read-only (decision 13). Every server action checks permission again. |

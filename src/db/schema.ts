@@ -38,6 +38,8 @@ export const users = pgTable("users", {
   name: text().notNull(),
   phone: text(),
   systemRole: systemRole(),
+  /** For System Operators: their job function (spec 3.1): dba | security | support | data_entry. */
+  systemFunction: text(),
   createdAt: created(),
   deletedAt: ts(),
   /* Better Auth (2026-12-13): the password lives in accounts (provider "credential"), two-step secrets in two_factors. */
@@ -397,6 +399,8 @@ export const settlements = pgTable("settlements", {
   status: settlementStatus().notNull().default("scheduled"),
   scheduledFor: date().notNull(),
   paidAt: ts(),
+  /** The EDUCOM System Admin or Master who released the payout from escrow to the school. */
+  approvedBy: uuid().references(() => users.id),
   createdAt: created(),
 });
 
@@ -811,6 +815,15 @@ export const killSwitches = pgTable("kill_switches", {
   createdAt: created(),
   liftedAt: ts(),
   liftedBy: uuid().references(() => users.id),
+  /* Levels 0–1 (decision 8): 0 = whole platform, 1 = one region (a country code), 2 = one school frozen, 3 = one feature. */
+  level: integer().notNull().default(3),
+  region: text(),
+  /** pending until a System Master approves (levels 0–1); levels 2–3 are active at once. */
+  status: text().notNull().default("active"), // pending | active | rejected
+  approvedBy: uuid().references(() => users.id),
+  approvedAt: ts(),
+  /** Level 0 is lifted by both System Masters: the first asks, a second confirms. */
+  liftRequestedBy: uuid().references(() => users.id),
 });
 
 export const customRoles = pgTable("custom_roles", {

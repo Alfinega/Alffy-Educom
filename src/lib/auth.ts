@@ -29,7 +29,7 @@ export async function hasPendingTwoFactor() {
 
 export type Ctx = {
   sessionId: string;
-  user: { id: string; name: string; email: string; systemRole: (typeof s.users.$inferSelect)["systemRole"]; mfaOn: boolean };
+  user: { id: string; name: string; email: string; systemRole: (typeof s.users.$inferSelect)["systemRole"]; systemFunction: string | null; mfaOn: boolean };
   school: typeof s.schools.$inferSelect;
   memberships: (typeof s.memberships.$inferSelect)[];
   allSchools: { id: string; name: string }[];
@@ -39,7 +39,7 @@ export type Ctx = {
   /** Strike 3 or a frozen school: pages still open, but every change is refused. */
   readOnly: string | null;
   warnings: string[];
-  switchedOff: { feature: string; reason: string; platform: boolean }[];
+  switchedOff: { feature: string; reason: string; platform: boolean; region: string | null }[];
   mustChangePassword: boolean;
   needsMfaSetup: boolean;
   /** Set when EDUCOM staff are signed in as this user (support sign-in). Everything they do is logged with their id. */
@@ -93,7 +93,10 @@ export async function buildCtx(userId: string, activeSchoolId: string | null, se
     .from(s.memberships)
     .innerJoin(s.schools, eq(s.schools.id, s.memberships.schoolId))
     .where(eq(s.memberships.userId, row.user.id))).filter((r) => !lockedSchools.has(r.school.id));
-  const allSchools = [...new Map(all.map((r) => [r.school.id, { id: r.school.id, name: r.school.name }])).values()];
+  // EDUCOM staff (System roles) can open any school; everyone else only their own.
+  const allSchools = row.user.systemRole
+    ? await db.select({ id: s.schools.id, name: s.schools.name }).from(s.schools).orderBy(s.schools.name)
+    : [...new Map(all.map((r) => [r.school.id, { id: r.school.id, name: r.school.name }])).values()];
   const schoolId = activeSchoolId ?? allSchools[0]?.id;
   if (!schoolId) return null;
   const school =
@@ -115,16 +118,17 @@ export async function buildCtx(userId: string, activeSchoolId: string | null, se
   const off = switches.filter((k) => k.feature !== "*");
   for (const k of off) FEATURES[k.feature]?.perms.forEach((p) => perms.delete(p));
   for (const x of here.filter((x) => x.level === 2)) x.features.forEach((f) => FEATURES[f]?.perms.forEach((p) => perms.delete(p)));
-  const frozen = switches.find((k) => k.feature === "*" && k.schoolId === school.id);
+  // A frozen school, region (level 1) or platform (level 0) is read-only. EDUCOM staff stay able to act, so they can lift it.
+  const frozen = switches.find((k) => k.feature === "*");
   const suspended = here.find((x) => x.level === 3);
-  const readOnly = suspended ? `Your account is suspended (read-only): ${suspended.reason}` : frozen && !row.user.systemRole ? `This school is frozen (read-only): ${frozen.reason}` : null;
+  const readOnly = suspended ? `Your account is suspended (read-only): ${suspended.reason}` : frozen && !row.user.systemRole ? `${frozen.schoolId ? "This school" : frozen.region ? `EDUCOM in ${frozen.region}` : "EDUCOM"} is frozen (read-only): ${frozen.reason}` : null;
 
   const mfaRoles = school.settings.security?.mfaRoles ?? [];
   const needsMfaSetup = !row.user.twoFactorEnabled && (row.user.mfaRequired || row.user.systemRole === "system_master" || row.user.systemRole === "system_admin" || memberships.some((m) => (mfaRoles as string[]).includes(m.role)));
 
   return {
     sessionId,
-    user: { id: row.user.id, name: row.user.name, email: row.user.email, systemRole: row.user.systemRole, mfaOn: !!row.user.twoFactorEnabled },
+    user: { id: row.user.id, name: row.user.name, email: row.user.email, systemRole: row.user.systemRole, systemFunction: row.user.systemFunction, mfaOn: !!row.user.twoFactorEnabled },
     school,
     memberships,
     allSchools,
@@ -133,7 +137,7 @@ export async function buildCtx(userId: string, activeSchoolId: string | null, se
     rank: rankOf(memberships, row.user.systemRole),
     readOnly,
     warnings: [...here.filter((x) => x.level === 1).map((x) => `Warning: ${x.reason}`), ...here.filter((x) => x.level === 2).map((x) => `Restricted until ${x.expiresAt?.toLocaleDateString("en-GB") ?? "further notice"}: ${x.features.map((f) => FEATURES[f]?.label ?? f).join(", ")}. ${x.reason}`)],
-    switchedOff: off.map((k) => ({ feature: FEATURES[k.feature]?.label ?? k.feature, reason: k.reason, platform: !k.schoolId })),
+    switchedOff: off.map((k) => ({ feature: FEATURES[k.feature]?.label ?? k.feature, reason: k.reason, platform: !k.schoolId, region: k.region })),
     mustChangePassword: row.user.mustChangePassword,
     needsMfaSetup,
     impersonation: null,
