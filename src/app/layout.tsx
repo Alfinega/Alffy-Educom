@@ -14,7 +14,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: [{ media: "(prefers-color-scheme: dark)", color: "#0f1311" }, { color: "#fafaf9" }] };
 
 // "System" follows the device; this runs before paint so there's no flash of the wrong theme.
-const SYSTEM_THEME = `(function(){try{var d=document.documentElement;if(d.dataset.mode!=='system')return;var m=matchMedia('(prefers-color-scheme: dark)');var f=function(){d.dataset.theme=m.matches?'dark':'light'};f();m.addEventListener('change',f)}catch(e){}})()`;
+// The listener checks the mode each time, so switching to Device later (without a reload) also follows the device.
+const SYSTEM_THEME = `(function(){try{var d=document.documentElement;var m=matchMedia('(prefers-color-scheme: dark)');var f=function(){if(d.dataset.mode==='system')d.dataset.theme=m.matches?'dark':'light'};f();m.addEventListener('change',f)}catch(e){}})()`;
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const jar = await cookies();

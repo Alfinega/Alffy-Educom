@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import type { Mode } from "@/lib/theme";
+import { ModeSwitch } from "./mode-switch";
 
 /** The site menu on phones: one button that opens the links as a full-width panel. */
-export function MobileMenu({ links }: { links: { href: string; label: string }[] }) {
+export function MobileMenu({ links, mode }: { links: { href: string; label: string }[]; mode: Mode }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -12,7 +14,7 @@ export function MobileMenu({ links }: { links: { href: string; label: string }[]
     return () => window.removeEventListener("keydown", esc);
   }, [open]);
   return (
-    <div className="md:hidden">
+    <div className="lg:hidden">
       <button type="button" aria-expanded={open} aria-controls="site-menu" onClick={() => setOpen((o) => !o)}
         className="grid h-11 w-11 place-items-center rounded-full border-[1.5px] border-[var(--s-ink)]">
         <span className="sr-only">{open ? "Close menu" : "Open menu"}</span>
@@ -21,7 +23,7 @@ export function MobileMenu({ links }: { links: { href: string; label: string }[]
         </svg>
       </button>
       {open && (
-        <nav id="site-menu" aria-label="Main" className="absolute inset-x-0 top-full z-40 border-b border-[var(--s-line)] bg-white px-5 pb-6 pt-2 shadow-[0_16px_30px_-20px_rgba(19,32,26,.45)]">
+        <nav id="site-menu" aria-label="Main" className="absolute inset-x-0 top-full z-40 border-b border-[var(--s-line)] bg-[var(--s-paper)] px-5 pb-6 pt-2 shadow-[0_16px_30px_-20px_rgba(19,32,26,.45)]">
           <ul>
             {links.map((l) => (
               <li key={l.href} className="border-b border-[var(--s-line)] last:border-0">
@@ -29,6 +31,7 @@ export function MobileMenu({ links }: { links: { href: string; label: string }[]
               </li>
             ))}
           </ul>
+          <div className="mt-4 flex items-center justify-between gap-3"><span className="text-sm font-medium text-[var(--s-ink-2)]">Theme</span><ModeSwitch mode={mode} labels /></div>
         </nav>
       )}
     </div>

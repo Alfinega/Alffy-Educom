@@ -30,7 +30,7 @@ export default function Pricing() {
           <ul className="mt-6 space-y-3 leading-7">
             {INCLUDED.map((x) => <li key={x} className="flex gap-3"><span aria-hidden className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--s-sun)]" />{x}</li>)}
           </ul>
-          <Link href="/contact" className="mt-8 inline-flex rounded-full bg-white px-5 py-3 font-semibold text-[var(--s-green-deep)] hover:bg-[var(--s-wash)]">Get a quote for your school</Link>
+          <Link href="/contact" className="mt-8 inline-flex rounded-full bg-[#fff] px-5 py-3 font-semibold text-[#0c3f2a] hover:bg-[#e9f2ec]">Get a quote for your school</Link>
         </section>
         <section className="rounded-3xl border border-[var(--s-line)] p-6 sm:p-10">
           <h2 className="display text-2xl font-bold">How we price</h2>
