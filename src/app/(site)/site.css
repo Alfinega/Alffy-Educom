@@ -1,0 +1,34 @@
+/* Public website. Fixed light palette, independent of the in-app theme picker. */
+.site {
+  --s-ink: #13201a;
+  --s-ink-2: #46544c;
+  --s-green: #136542;
+  --s-green-deep: #0c3f2a;
+  --s-wash: #e9f2ec;
+  --s-line: #d5ded8;
+  --s-sun: #f2b705;
+  --s-rule: #b9cbe6; /* exercise-book ruling */
+  --s-paper: #ffffff;
+  color-scheme: light;
+  background: var(--s-paper);
+  color: var(--s-ink);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+.site .display { font-family: var(--font-display), var(--font-geist-sans), sans-serif; font-optical-sizing: auto; letter-spacing: -0.02em; }
+.site a:focus-visible, .site button:focus-visible, .site input:focus-visible, .site select:focus-visible, .site textarea:focus-visible { outline: 3px solid var(--s-sun); outline-offset: 2px; }
+.site .s-btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; border-radius: 999px; background: var(--s-green); color: #fff; padding: .7rem 1.25rem; font-weight: 600; font-size: .95rem; }
+.site .s-btn:hover { background: var(--s-green-deep); }
+.site .s-btn-quiet { display: inline-flex; align-items: center; border-radius: 999px; border: 1.5px solid var(--s-ink); padding: .62rem 1.15rem; font-weight: 600; font-size: .95rem; color: var(--s-ink); background: transparent; }
+.site .s-btn-quiet:hover { background: var(--s-wash); }
+.site .s-muted { color: var(--s-ink-2); }
+.site .s-field { width: 100%; border: 1.5px solid var(--s-line); border-radius: .6rem; padding: .65rem .8rem; font-size: 1rem; background: #fff; color: var(--s-ink); }
+.site .s-field:focus { border-color: var(--s-green); outline: none; }
+/* The report card in the hero is written on ruled exercise-book paper. */
+.site .ruled { background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 27px, var(--s-rule) 27px, var(--s-rule) 28px); }
+.site .code { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: .82rem; line-height: 1.6; }
+@media (prefers-reduced-motion: no-preference) {
+  .site .arrive { animation: s-arrive .7s cubic-bezier(.2,.7,.2,1) both; }
+  .site .arrive-2 { animation-delay: .35s; }
+  .site .arrive-3 { animation-delay: .7s; }
+  @keyframes s-arrive { from { opacity: 0; transform: translateY(14px) rotate(var(--r, 0deg)); } to { opacity: 1; transform: translateY(0) rotate(var(--r, 0deg)); } }
+}

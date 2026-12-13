@@ -17,6 +17,8 @@ export const metadata: Metadata = { title: "My account" };
 const when = (d: Date | null) => d ? d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" }) : "—";
 const device = (ua: string | null) => !ua ? "Unknown device" : /iPhone|Android|Mobile/i.test(ua) ? "Phone" : /Windows/.test(ua) ? "Windows computer" : /Mac OS/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux computer" : "Browser";
 
+const withinTenMinutes = (d: Date) => Date.now() - d.getTime() < 10 * 60_000;
+
 export default async function Account() {
   const ctx = await requireCtx();
   const [u, sessions, sanctions, tf] = await Promise.all([
@@ -27,7 +29,7 @@ export default async function Account() {
   ]);
   const pending = tf && !u?.twoFactorEnabled ? tf.key : null;
   // Better Auth stamps updatedAt when two-step turns on; show the backup codes for the first 10 minutes only.
-  const justOn = !!u?.twoFactorEnabled && Date.now() - u.updatedAt.getTime() < 10 * 60_000;
+  const justOn = !!u?.twoFactorEnabled && withinTenMinutes(u.updatedAt);
   const qr = pending ? await QRCode.toString(tf!.uri, { type: "svg", margin: 1, width: 180 }) : null;
   const forced = ctx.mustChangePassword || ctx.needsMfaSetup;
 
