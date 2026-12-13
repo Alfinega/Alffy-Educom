@@ -4,6 +4,8 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins";
 import { apiKey } from "@better-auth/api-key";
+import { expo } from "@better-auth/expo";
+import { AUTH_COOKIE_PREFIX, MOBILE_SCHEME } from "@educom/brain/auth";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { hashPassword, verifyPassword } from "./password";
@@ -62,13 +64,17 @@ export const auth = betterAuth({
     ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
     ...(process.env.VERCEL_BRANCH_URL ? [`https://${process.env.VERCEL_BRANCH_URL}`] : []),
     ...(process.env.NODE_ENV !== "production" ? ["http://localhost:3000"] : []),
+    // The mobile app (see mobile/). exp:// is Expo Go while the app is in development.
+    `${MOBILE_SCHEME}://`,
+    "exp://",
+    // The desktop app (see desktop/) loads this site itself, so it needs no entry here.
   ],
   database: drizzleAdapter(db, {
     provider: "pg",
     schema: { users: s.users, sessions: s.sessions, accounts: s.accounts, verifications: s.verifications, twoFactors: s.twoFactors, apiKeys: s.apiKeys, rateLimits: s.rateLimits },
   }),
   advanced: {
-    cookiePrefix: "educom",
+    cookiePrefix: AUTH_COOKIE_PREFIX,
     database: { generateId: () => crypto.randomUUID() }, // users.id is a uuid column
     ipAddress: { ipAddressHeaders: ["x-forwarded-for", "x-real-ip"] },
   },
@@ -158,6 +164,8 @@ export const auth = betterAuth({
     }),
   },
   plugins: [
+    // Lets the mobile app sign in: reads its origin header and hands the session cookie back to it.
+    expo(),
     twoFactor({
       issuer: "EDUCOM",
       schema: { twoFactor: { modelName: "twoFactors" }, user: { fields: { twoFactorEnabled: "twoFactorEnabled" } } },

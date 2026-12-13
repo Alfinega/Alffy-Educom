@@ -1,6 +1,6 @@
 import { createConnectRouter } from "@connectrpc/connect";
 import { createFetchHandler } from "@connectrpc/connect/protocol";
-import { EDUCOM_PROTO } from "@/gen/educom-proto";
+import { EDUCOM_PROTO } from "@educom/brain/gen/educom-proto";
 import { keyInterceptor } from "@/lib/rpc/auth";
 import { routes } from "@/lib/rpc/services";
 

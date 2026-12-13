@@ -1,4 +1,4 @@
-import image from "@/gen/educom.image.json";
+import image from "@educom/brain/gen/educom.image.json";
 import type { ApiScope } from "../api-scopes";
 import { METHOD_SCOPES } from "./auth";
 
