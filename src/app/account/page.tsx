@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import QRCode from "qrcode";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requireCtx } from "@/lib/auth";
 import { twoFactorState } from "@/lib/two-factor";
@@ -11,6 +11,7 @@ import { STRIKES } from "@/lib/rbac";
 import { activeSanctions } from "@/lib/safety";
 import { cancelMfaSetup, changePassword, confirmMfa, disableMfa, endSession, newRecoveryCodes, startMfa } from "./actions";
 import { logout } from "../login/actions";
+import { SupportBanner } from "@/components/support-banner";
 
 export const metadata: Metadata = { title: "My account" };
 
@@ -23,7 +24,7 @@ export default async function Account() {
   const ctx = await requireCtx();
   const [u, sessions, sanctions, tf] = await Promise.all([
     db.query.users.findFirst({ where: eq(s.users.id, ctx.user.id) }),
-    db.select().from(s.sessions).where(eq(s.sessions.userId, ctx.user.id)).orderBy(desc(s.sessions.lastSeenAt)),
+    db.select().from(s.sessions).where(and(eq(s.sessions.userId, ctx.user.id), isNull(s.sessions.impersonatedBy))).orderBy(desc(s.sessions.lastSeenAt)),
     activeSanctions(ctx.user.id),
     twoFactorState(ctx.user.id, ctx.user.email).catch(() => null),
   ]);
@@ -31,9 +32,14 @@ export default async function Account() {
   // Better Auth stamps updatedAt when two-step turns on; show the backup codes for the first 10 minutes only.
   const justOn = !!u?.twoFactorEnabled && withinTenMinutes(u.updatedAt);
   const qr = pending ? await QRCode.toString(tf!.uri, { type: "svg", margin: 1, width: 180 }) : null;
-  const forced = ctx.mustChangePassword || ctx.needsMfaSetup;
+  const forced = !ctx.impersonation && (ctx.mustChangePassword || ctx.needsMfaSetup);
+  // Support sign-ins the user has been told about (not those held back for a legal hold or child-safety case).
+  const support = await db.select({ r: s.impersonations, by: s.users.name }).from(s.impersonations).innerJoin(s.users, eq(s.users.id, s.impersonations.requestedBy))
+    .where(and(eq(s.impersonations.targetUserId, ctx.user.id), isNotNull(s.impersonations.userNotifiedAt), isNull(s.impersonations.silentReason)))
+    .orderBy(desc(s.impersonations.startedAt)).limit(20);
 
   return (
+    <>{ctx.impersonation && <SupportBanner imp={ctx.impersonation} userName={ctx.user.name} />}
     <main className="mx-auto max-w-3xl space-y-6 p-6">
       <div className="flex items-center justify-between">
         <div><h1 className="h1">My account</h1><p className="muted">{ctx.user.name} · {ctx.user.email}</p></div>
@@ -108,6 +114,14 @@ export default async function Account() {
         </section>
       )}
 
+      {support.length > 0 && (
+        <section className="card space-y-2 text-sm" data-testid="support-history">
+          <h2 className="font-semibold">EDUCOM support access to your account</h2>
+          <p className="muted text-xs">Each time was approved by two EDUCOM staff and logged.</p>
+          {support.map(({ r, by }) => <p key={r.id}>{when(r.startedAt)} to {when(r.endedAt)} · {by} · {r.reason}</p>)}
+        </section>
+      )}
+
       {!forced && (
         <section className="card space-y-3">
           <div className="flex items-center justify-between"><h2 className="font-semibold">Where you&apos;re signed in</h2>
@@ -119,6 +133,6 @@ export default async function Account() {
             ))}</tbody></table>
         </section>
       )}
-    </main>
+    </main></>
   );
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { desc, eq, isNull, or } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
@@ -20,7 +21,8 @@ export default async function Switches() {
   const name = (f: string) => f === "*" ? "Whole school (read-only)" : FEATURES[f]?.label ?? f;
   return (
     <div className="space-y-6">
-      <div><h1 className="h1">Safety controls</h1><p className="muted">Switch a feature off at once if something goes wrong, for example payments during a suspected fraud or SMS during a leak. Everyone affected sees the reason. Every change is logged.</p></div>
+      <div><h1 className="h1">Safety controls</h1><p className="muted">Switch a feature off at once if something goes wrong, for example payments during a suspected fraud or SMS during a leak. Everyone affected sees the reason. Every change is logged.</p>
+        {isSys && <p className="mt-2 text-sm"><Link href="/impersonation" className="underline">Support sign-in (sign in as a user, with two approvals)</Link></p>}</div>
 
       <section className="card space-y-3">
         <h2 className="font-semibold">Switched off now</h2>

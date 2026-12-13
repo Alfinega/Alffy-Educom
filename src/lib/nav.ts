@@ -49,6 +49,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { href: "/users", label: "Users", perms: ["members.manage", "users.discipline"] },
     { href: "/roles", label: "Roles", perms: ["roles.manage"] },
     { href: "/switches", label: "Safety controls", perms: ["switches.manage", "settings.manage"] },
+    { href: "/impersonation", label: "Support sign-in", perms: ["switches.manage"], systemOnly: true },
     { href: "/import", label: "Bulk import", perms: ["import.run"] },
     { href: "/settings", label: "Settings", perms: ["settings.manage"] },
     { href: "/api-keys", label: "Developer API", perms: ["settings.manage"] },

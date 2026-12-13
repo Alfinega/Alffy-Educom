@@ -1,5 +1,5 @@
 import { betterAuth } from "better-auth";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins";
@@ -9,6 +9,8 @@ import { db, schema as s } from "@/db";
 import { hashPassword, verifyPassword } from "./password";
 import { API_KEY_PREFIX } from "./api-scopes";
 import { activeSanctions, loginBlock } from "./safety";
+import { supportSignIn } from "./impersonation-plugin";
+import { blockedWhileImpersonating, SUPPORT_SESSION_REFUSAL } from "./impersonation-rules";
 
 /**
  * All sign-in runs through Better Auth (spec update 2026-12-13): email + password, sessions, TOTP two-step
@@ -103,16 +105,22 @@ export const auth = betterAuth({
         before: async (session) => {
           const u = await db.query.users.findFirst({ where: eq(s.users.id, session.userId) });
           if (!u) return false;
+          // A support session arrives with the school of the approved request already set.
+          const preset = (session as { activeSchoolId?: string | null }).activeSchoolId;
+          if (preset) return { data: { ...session, lastSeenAt: new Date() } };
           const schoolId = await defaultSchool(u.id, u.systemRole);
           if (!schoolId) throw new APIError("FORBIDDEN", { message: "Your account isn't linked to a school yet." });
           return { data: { ...session, activeSchoolId: schoolId, lastSeenAt: new Date() } };
         },
         after: async (session) => {
+          // A support session is not the user signing in: it doesn't count toward their device limit or
+          // reset their lockout, and is logged as impersonation.started by the plugin.
+          if ((session as { impersonatedBy?: string | null }).impersonatedBy) return;
           const u = await db.query.users.findFirst({ where: eq(s.users.id, session.userId) });
           const sid = (session as { activeSchoolId?: string }).activeSchoolId ?? null;
           const school = sid ? await db.query.schools.findFirst({ where: eq(s.schools.id, sid) }) : null;
           // Session limit: keep the newest N, end the rest.
-          const mine = await db.select({ id: s.sessions.id }).from(s.sessions).where(eq(s.sessions.userId, session.userId)).orderBy(desc(s.sessions.createdAt));
+          const mine = await db.select({ id: s.sessions.id }).from(s.sessions).where(and(eq(s.sessions.userId, session.userId), isNull(s.sessions.impersonatedBy))).orderBy(desc(s.sessions.createdAt));
           const max = school?.settings.security?.maxSessions ?? 5;
           if (mine.length > max) await db.delete(s.sessions).where(inArray(s.sessions.id, mine.slice(max).map((x) => x.id)));
           await db.update(s.users).set({ failedLogins: 0, firstFailedAt: null, lockedUntil: null, lastLoginAt: new Date() }).where(eq(s.users.id, session.userId));
@@ -123,6 +131,10 @@ export const auth = betterAuth({
   },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      if (blockedWhileImpersonating(ctx.path)) {
+        const found = await getSessionFromCtx(ctx).catch(() => null);
+        if ((found?.session as { impersonatedBy?: string | null } | undefined)?.impersonatedBy) throw new APIError("FORBIDDEN", { message: SUPPORT_SESSION_REFUSAL });
+      }
       if (ctx.path !== SIGN_IN) return;
       const email = String((ctx.body as { email?: string } | undefined)?.email ?? "");
       const u = email ? await findUser(email) : undefined;
@@ -161,6 +173,7 @@ export const auth = betterAuth({
       rateLimit: { enabled: true, timeWindow: 60_000, maxRequests: 120 },
       keyExpiration: { defaultExpiresIn: null },
     }),
+    supportSignIn(), // impersonation under decision 18 (two approvals, reason, time limit, audit)
     nextCookies(), // must stay last
   ],
 });

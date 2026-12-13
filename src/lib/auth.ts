@@ -7,6 +7,8 @@ import { db, schema as s } from "@/db";
 import { auth } from "./better-auth";
 import { FEATURES, permsFor, rankOf, type Perm, type Role } from "./rbac";
 import { activeSanctions, activeSwitches } from "./safety";
+import { effectiveStatus, SUPPORT_SESSION_REFUSAL } from "./impersonation-rules";
+import { endImpersonation } from "./impersonation";
 
 /* Sign-in, sessions and two-step codes are Better Auth's (see better-auth.ts). This file turns a Better Auth
    session (or a developer API key) into EDUCOM's context: active school, roles, permissions, strikes, kill switches. */
@@ -40,6 +42,8 @@ export type Ctx = {
   switchedOff: { feature: string; reason: string; platform: boolean }[];
   mustChangePassword: boolean;
   needsMfaSetup: boolean;
+  /** Set when EDUCOM staff are signed in as this user (support sign-in). Everything they do is logged with their id. */
+  impersonation: { id: string; by: { id: string; name: string }; endsAt: Date; reason: string } | null;
 };
 
 /** The signed-in user in their active school, or null. Cached per request. */
@@ -52,7 +56,20 @@ export const getCtx = cache(async (): Promise<Ctx | null> => {
   if (!found) return null;
   const session = await db.query.sessions.findFirst({ where: eq(s.sessions.id, found.session.id) });
   if (!session) return null;
-  const ctx = await buildCtx(session.userId, session.activeSchoolId, session.id);
+  let impersonation: Ctx["impersonation"] = null;
+  if (session.impersonationId) {
+    // A support session lives only as long as its approved request: time up or ended by an admin ends it here.
+    const r = await db.query.impersonations.findFirst({ where: eq(s.impersonations.id, session.impersonationId) });
+    if (!r || effectiveStatus(r) !== "active" || !session.impersonatedBy) {
+      if (r?.status === "active") await endImpersonation(r.id, "time_up", null);
+      await db.delete(s.sessions).where(eq(s.sessions.id, session.id));
+      return null;
+    }
+    const by = await db.query.users.findFirst({ where: eq(s.users.id, session.impersonatedBy) });
+    impersonation = { id: r.id, by: { id: session.impersonatedBy, name: by?.name ?? "EDUCOM staff" }, endsAt: r.endsAt!, reason: r.reason };
+  }
+  const built = await buildCtx(session.userId, session.activeSchoolId, session.id);
+  const ctx = built && { ...built, impersonation };
   if (ctx && (!session.lastSeenAt || Date.now() - session.lastSeenAt.getTime() > 5 * 60_000)) {
     await db.update(s.sessions).set({ lastSeenAt: new Date() }).where(eq(s.sessions.id, session.id));
   }
@@ -119,6 +136,7 @@ export async function buildCtx(userId: string, activeSchoolId: string | null, se
     switchedOff: off.map((k) => ({ feature: FEATURES[k.feature]?.label ?? k.feature, reason: k.reason, platform: !k.schoolId })),
     mustChangePassword: row.user.mustChangePassword,
     needsMfaSetup,
+    impersonation: null,
   };
 }
 
@@ -152,6 +170,11 @@ export async function requirePage(...perms: Perm[]): Promise<Ctx> {
   const ctx = await requireCtx();
   if (!perms.some((p) => ctx.perms.has(p))) redirect("/denied");
   return ctx;
+}
+
+/** Refuses changes to passwords, two-step sign-in, sessions, email and API keys while EDUCOM staff are signed in as someone. */
+export function refuseInSupportSession(ctx: Ctx) {
+  if (ctx.impersonation) throw new Forbidden(SUPPORT_SESSION_REFUSAL);
 }
 
 /** For actions any signed-in user may take (no specific permission), still refused while read-only. */

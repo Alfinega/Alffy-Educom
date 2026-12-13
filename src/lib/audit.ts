@@ -11,7 +11,7 @@ async function ipOf(): Promise<string | null> {
 }
 
 export async function audit(
-  ctx: { user: { id: string }; school: { id: string } | null } | null,
+  ctx: { user: { id: string }; school: { id: string } | null; impersonation?: { id: string; by: { id: string } } | null } | null,
   action: string,
   entity: string,
   entityId?: string | null,
@@ -24,7 +24,8 @@ export async function audit(
     action,
     entity,
     entityId: entityId ?? null,
-    meta,
+    // In a support session the row stays under the user's id, and names the EDUCOM staff member who really acted.
+    meta: ctx?.impersonation ? { ...meta, impersonatedBy: ctx.impersonation.by.id, impersonationId: ctx.impersonation.id } : meta,
     ip: await ipOf(),
   });
 }

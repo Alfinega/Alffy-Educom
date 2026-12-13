@@ -1,7 +1,8 @@
 import {
   pgTable, pgEnum, uuid, text, timestamp, boolean, integer, bigint, numeric, date, jsonb,
-  uniqueIndex, index, primaryKey,
+  uniqueIndex, index, primaryKey, check,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 /* ───────────── Enums ───────────── */
 
@@ -65,6 +66,9 @@ export const sessions = pgTable("sessions", {
   ip: text(),
   userAgent: text(),
   lastSeenAt: ts(),
+  /** Set on a support (impersonation) session: who is really signed in, and the approved request it runs under. */
+  impersonatedBy: uuid().references(() => users.id, { onDelete: "cascade" }),
+  impersonationId: uuid(),
 }, (t) => [index().on(t.userId)]);
 
 /** Better Auth sign-in methods. Email + password is providerId "credential" with accountId = user id. */
@@ -1161,3 +1165,43 @@ export const pollVoters = pgTable("poll_voters", {
   userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
   votedAt: created(),
 }, (t) => [primaryKey({ columns: [t.pollId, t.userId] })]);
+
+/* ───────────── Support sign-in (impersonation), decision 18 ───────────── */
+
+export const impersonationStatus = pgEnum("impersonation_status", ["pending", "approved", "rejected", "cancelled", "active", "ended", "expired"]);
+
+/**
+ * One request to sign in as another user. Two people approve it (the requester and a second System Admin or
+ * System Master, at least one of them a System Master), it carries a written reason and a time limit, can be used
+ * once, and every step is written to the audit log. The user is told afterwards unless a legal hold or
+ * child-safety case is recorded as the reason not to.
+ */
+export const impersonations = pgTable("impersonations", {
+  id: uuid().primaryKey().defaultRandom(),
+  requestedBy: uuid().notNull().references(() => users.id),
+  targetUserId: uuid().notNull().references(() => users.id),
+  schoolId: uuid().notNull().references(() => schools.id),
+  reason: text().notNull(),
+  minutes: integer().notNull(),
+  /** Set when the user must not be told: the legal hold or safeguarding case reference. */
+  silentReason: text(),
+  status: impersonationStatus().notNull().default("pending"),
+  decidedBy: uuid().references(() => users.id),
+  decidedAt: ts(),
+  decisionNote: text(),
+  createdAt: created(),
+  /** Pending or approved requests that aren't used by then lapse. */
+  validUntil: ts().notNull(),
+  startedAt: ts(),
+  endsAt: ts(),
+  endedAt: ts(),
+  endedBy: uuid().references(() => users.id),
+  endReason: text(), // stopped | time_up | ended_by_admin
+  userNotifiedAt: ts(),
+}, (t) => [
+  index().on(t.status), index().on(t.targetUserId),
+  // The database refuses one person approving their own request, signing in as themselves, or an over-long session.
+  check("impersonation_two_people", sql`${t.decidedBy} IS NULL OR ${t.decidedBy} <> ${t.requestedBy}`),
+  check("impersonation_not_self", sql`${t.targetUserId} <> ${t.requestedBy}`),
+  check("impersonation_minutes", sql`${t.minutes} BETWEEN 5 AND 60`),
+]);
