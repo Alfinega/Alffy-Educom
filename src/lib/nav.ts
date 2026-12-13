@@ -3,7 +3,7 @@ import type { Perm } from "@/lib/rbac";
 export type NavItem = { href: string; label: string; perms: Perm[]; systemOnly?: boolean };
 export type NavGroup = { label: string; items: NavItem[] };
 
-/** The app's pages, grouped the way schools think about them. The sidebar and the top bar both read this. */
+/** The app's pages, grouped the way schools think about them. The sidebar and the phone drawer read this. */
 export const NAV_GROUPS: NavGroup[] = [
   { label: "Overview", items: [
     { href: "/dashboard", label: "Dashboard", perms: ["students.view", "fees.view", "audit.view", "settings.manage"] },

@@ -78,7 +78,10 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
             <a href="/api/rpc/educom.proto" className="block hover:text-white">educom.proto</a>
           </div>
         </div>
-        <p className="mx-auto max-w-6xl px-5 pb-8 text-xs text-[#9fb8aa]">© {new Date().getFullYear()} Alfinega.</p>
+        <div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-x-6 gap-y-1 px-5 pb-8 text-xs text-[#9fb8aa]">
+          <p>© {new Date().getFullYear()} Alfinega.</p>
+          <p>Designed and built by Alffy (Alfinega)</p>
+        </div>
       </footer>
     </div>
   );
