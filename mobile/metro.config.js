@@ -9,7 +9,7 @@ const config = getDefaultConfig(__dirname);
 const ownReact = path.dirname(require.resolve("react/package.json", { paths: [__dirname] }));
 const upstream = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (context, moduleName, platform) => {
-  if (moduleName === "react" || moduleName.startsWith("react/")) {
+  if (moduleName === "react" || moduleName.startsWith("react/") || moduleName === "react-dom" || moduleName.startsWith("react-dom/")) {
     return context.resolveRequest({ ...context, originModulePath: path.join(ownReact, "..", "..", "package.json") }, moduleName, platform);
   }
   return (upstream ?? context.resolveRequest)(context, moduleName, platform);

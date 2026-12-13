@@ -7,10 +7,18 @@ const nextConfig: NextConfig = {
   cacheComponents: false,
   // App installers are stored in Vercel Blob but always downloaded from this domain (see src/lib/downloads.ts).
   async rewrites() {
-    return [{ source: "/download/files/:version/:name", destination: "https://jf3sx2gdhifezmuz.public.blob.vercel-storage.com/apps/:version/:name" }];
+    return [
+      { source: "/download/files/:version/:name", destination: "https://jf3sx2gdhifezmuz.public.blob.vercel-storage.com/apps/:version/:name" },
+      // Over-the-air app updates (src/lib/app-updates.ts).
+      { source: "/updates/files/:path*", destination: "https://jf3sx2gdhifezmuz.public.blob.vercel-storage.com/ota/:path*" },
+    ];
   },
   async headers() {
-    return [{ source: "/download/files/:version/:name", headers: [{ key: "Content-Disposition", value: "attachment; filename=\":name\"" }] }];
+    return [
+      { source: "/download/files/:version/:name", headers: [{ key: "Content-Disposition", value: "attachment; filename=\":name\"" }] },
+      // The desktop app fetches update scripts from its own origin.
+      { source: "/updates/files/:path*", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] },
+    ];
   },
   turbopack: {
     rules: {

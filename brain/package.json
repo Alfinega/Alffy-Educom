@@ -12,7 +12,8 @@
     "./theme": "./src/theme.ts",
     "./auth": "./src/auth.ts",
     "./gen/educom-proto": "./src/gen/educom-proto.ts",
-    "./gen/educom.image.json": "./src/gen/educom.image.json"
+    "./gen/educom.image.json": "./src/gen/educom.image.json",
+    "./app": "./src/app.ts"
   },
   "scripts": {
     "gen:api": "node scripts/gen-api.mjs",

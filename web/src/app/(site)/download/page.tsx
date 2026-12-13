@@ -17,7 +17,7 @@ export default async function DownloadPage() {
     <div className="mx-auto max-w-6xl px-5 pt-16">
       <h1 className="display max-w-3xl text-[2.6rem] font-extrabold leading-[1.05] sm:text-5xl">EDUCOM on your computer and phone</h1>
       <p className="s-muted mt-5 max-w-2xl text-lg leading-8">
-        Sign in with the same account you use on the website. Everything stays in step, because the apps work on the same school data.
+        Sign in with the same account you use on the website. The apps keep working without internet: registers, timetables and news are saved on the device, and your changes sync as soon as you are back online. They update themselves, too.
         {release && <> Version {release.version}, released {new Date(release.publishedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.</>}
       </p>
 

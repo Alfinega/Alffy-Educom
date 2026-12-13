@@ -25,6 +25,7 @@
     "@vercel/blob": "^2.9.0",
     "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
+    "fflate": "^0.8.4",
     "next": "16.5.1",
     "pg": "^8.23.1",
     "qrcode": "^1.5.4",

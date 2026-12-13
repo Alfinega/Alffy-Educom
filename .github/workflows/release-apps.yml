@@ -4,6 +4,8 @@
 # The website copies the newest release into its own storage and serves it from educom.alfinega.com/download.
 # Run it from the Actions tab ("Release apps" > Run workflow), or push a tag like apps-v0.1.1.
 # The release tag comes from the version in desktop/src-tauri/tauri.conf.json.
+# Both apps are the same code (mobile/): Android natively, desktop as its web export inside Tauri.
+# Day-to-day changes to the app reach installed apps over the air instead (publish-app-update.yml).
 name: Release apps
 
 on:
@@ -35,6 +37,10 @@ jobs:
             os: ubuntu-22.04
             args: ""
     runs-on: ${{ matrix.os }}
+    env:
+      CI: "1"
+      # Lets the app tell whether an over-the-air update is newer than itself.
+      EXPO_PUBLIC_COMMIT: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
 
@@ -57,8 +63,9 @@ jobs:
         with:
           workspaces: desktop/src-tauri -> target
 
+      # The desktop app bundles the mobile app's web export (tauri.conf.json beforeBuildCommand).
       - name: Install
-        run: npm ci --workspace=@educom/desktop --include-workspace-root
+        run: npm ci --workspace=@educom/desktop --workspace=@educom/mobile --workspace=@educom/brain --include-workspace-root
 
       - name: Build and publish
         uses: tauri-apps/tauri-action@v0
@@ -85,6 +92,9 @@ jobs:
     name: Android (APK)
     needs: desktop
     runs-on: ubuntu-latest
+    env:
+      CI: "1"
+      EXPO_PUBLIC_COMMIT: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
 
@@ -107,8 +117,6 @@ jobs:
       - name: Generate the Android project
         working-directory: mobile
         run: npx expo prebuild --platform android --no-install
-        env:
-          CI: "1"
 
       - name: Build the APK
         working-directory: mobile/android
