@@ -18,7 +18,7 @@ dump() {
 explain() {
   echo "--- app log"; adb logcat -d -s ReactNativeJS:V ReactNative:W AndroidRuntime:E | tail -40
   echo "--- crashes"; adb logcat -d -b crash | tail -80
-  echo "--- errors"; adb logcat -d '*:E' | grep -v "chatty\|GoogleApiManager\|Finsky\|gms" | tail -60
+  echo "--- what happened to the app"; adb logcat -d -b all | grep -iE "alfinega|chromium|AwBrowser|render process|lowmemory|lmkd|am_kill|am_proc_died|Killing|ANR" | grep -v "gms\|Finsky" | tail -80
   echo "--- screen (base64 PNG)"; adb exec-out screencap -p > "$out/fail.png"; python3 -c "import sys" && base64 -w0 "$out/fail.png" | head -c 400000; echo
   echo "--- ui dump"; head -c 3000 "$out/ui.xml"; echo
 }
@@ -41,9 +41,14 @@ sleep 2; shot menu-open
 # The drawer must be on screen: its "Account and app" item is only there when it slid in.
 if find '^Account and app$' >/dev/null; then echo "OK: the menu opened"; else echo "FAIL: the menu button did nothing"; exit 1; fi
 adb shell input keyevent 4; sleep 2; shot menu-closed  # Back closes the menu
-if find '^Account and app$' >/dev/null; then echo "FAIL: the menu didn't close"; exit 1; fi
-tap '^Open menu$'; sleep 2
-tap '^Notifications' && sleep 3 && shot notifications
-tap '^Open menu$'; sleep 2; shot menu-again
-tap '^Timetable$|^News$|^Attendance$' && sleep 4 && shot tab
+if find '^Account and app$' >/dev/null; then echo "FAIL: Back didn't close the menu"; exit 1; fi
+find '^Open menu$' >/dev/null || { echo "FAIL: Back closed the app instead of the menu"; explain; exit 1; }
+echo "OK: Back closed the menu"
+tap '^Open menu$' || exit 1; sleep 2
+tap '^Notifications' || exit 1; sleep 3; shot notifications
+tap '^Open menu$' || exit 1; sleep 2; shot menu-again
+tap '^Timetable$|^News$|^Attendance$' || exit 1; sleep 4; shot tab
+# Stay a while: the app saves pages for offline use in the background after sign-in; it must keep running.
+sleep 60
+find '^Open menu$' >/dev/null || { echo "FAIL: the app stopped while saving pages in the background"; explain; exit 1; }
 echo "Android test passed"
