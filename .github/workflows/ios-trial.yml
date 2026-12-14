@@ -4,8 +4,12 @@ on:
     branches: [e2e-trial/app-test]
 jobs:
   ios:
-    name: iOS (IPA)
-    runs-on: macos-latest
+    name: iOS (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-14, macos-15]
     continue-on-error: true
     env:
       CI: "true"
