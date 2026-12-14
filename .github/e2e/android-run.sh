@@ -28,7 +28,7 @@ explain() {
 find() {
   dump
   if grep -q "isn&apos;t responding\|isn't responding" "$out/ui.xml"; then
-    if xy=$(python3 .github/e2e/ui.py "$out/ui.xml" '^Wait$'); then echo "note: dismissed a system 'isn't responding' dialog"; adb shell input tap $xy; sleep 2; dump; fi
+    if xy=$(python3 .github/e2e/ui.py "$out/ui.xml" '^Wait$'); then echo "note: dismissed a system 'isn't responding' dialog" >&2; adb shell input tap $xy; sleep 2; dump; fi
   fi
   python3 .github/e2e/ui.py "$out/ui.xml" "$1"
 }
