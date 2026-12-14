@@ -42,8 +42,20 @@ tap() {
 sleep 15; shot start
 front0() { find '^Email$|^Open menu$' >/dev/null || { adb shell monkey -p com.alfinega.educom -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 5; }; }
 front0
-tap '^Email$' && adb shell input text "$E2E_EMAIL"
-tap '^Password$' && adb shell input text "$E2E_PASSWORD"
+# Types into a field and checks it took (the emulator sometimes drops keystrokes while it is busy).
+fill() { # label value shown
+  for t in 1 2 3 4; do
+    tap "$1" >/dev/null || return 1; sleep 1
+    adb shell input keyevent KEYCODE_MOVE_END; for k in $(seq 1 40); do adb shell input keyevent KEYCODE_DEL; done 2>/dev/null
+    adb shell input text "$2"; sleep 1; dump
+    if grep -q "text=\"$3\"" "$out/ui.xml"; then echo "typed into $1"; return 0; fi
+    echo "note: $1 didn't take the text, typing again"
+  done
+  echo "FAIL: couldn't type into $1"; return 1
+}
+dots=$(printf '%*s' ${#E2E_PASSWORD} '' | sed 's/ /•/g')
+fill '^Email$' "$E2E_EMAIL" "$E2E_EMAIL" || exit 1
+fill '^Password$' "$E2E_PASSWORD" "$dots" || exit 1
 adb shell input keyevent 66
 sleep 25; shot signed-in
 front() {
@@ -54,7 +66,7 @@ front() {
   else echo "FAIL: the app stopped"; explain; exit 1; fi
 }
 front
-find '^Open menu$' >/dev/null || tap '^Sign in$'
+find '^Open menu$' >/dev/null || adb shell input keyevent 66
 front; tap '^Open menu$' || exit 1; sleep 2
 tap '^Account and app$' || exit 1; sleep 3
 adb logcat -c
