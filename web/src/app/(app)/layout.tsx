@@ -13,6 +13,7 @@ import { SupportBanner } from "@/components/support-banner";
 import { OfflineKit } from "@/components/offline-kit";
 import { ACCENT_COOKIE, MODE_COOKIE, SIDEBAR_COOKIE, parseAccent, parseMode } from "@/lib/theme";
 import { BrandLogo } from "@/components/brand-logo";
+import { NotificationBell } from "@/components/notification-bell";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const ctx = await requireCtx();
@@ -52,6 +53,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <button className="btn-secondary btn-sm">Switch</button>
       </form>
     )}
+    <div className="ml-auto">{!ctx.impersonation && <NotificationBell />}</div>
   </>);
   const banner = (ctx.readOnly || ctx.warnings.length > 0 || ctx.switchedOff.length > 0) ? (
     <div className="space-y-1 border-b border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 sm:px-6" role="status">

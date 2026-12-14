@@ -17,6 +17,7 @@ import { Web } from "./screens/Web";
 import { BackgroundSave } from "./background-save";
 import { API_URL } from "./config";
 import { TwoStep } from "./screens/TwoStep";
+import { Notifications, PromptModal } from "./screens/Notifications";
 import { BrandLogo } from "./brand";
 
 export default function App() {
@@ -91,19 +92,35 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "more", label: "More", icon: "≡" },
 ];
 
+/** The bell: unread count; opens Notifications. */
+function Bell({ c, onPress }: { c: Colors; onPress(): void }) {
+  const { feed } = useStore();
+  const n = feed?.unread ?? 0;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={n ? `Notifications, ${n} unread` : "Notifications"} hitSlop={8}
+      style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: c.line, alignItems: "center", justifyContent: "center" }}>
+      <Text style={{ color: c.fg, fontSize: 18 }}>🔔</Text>
+      {n ? <View style={{ position: "absolute", top: -4, right: -4, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: "#dc2626", alignItems: "center", justifyContent: "center", paddingHorizontal: 4 }}><Text style={{ color: "#fff", fontSize: 11, fontWeight: "800" }}>{n > 99 ? "99+" : n}</Text></View> : null}
+    </Pressable>
+  );
+}
+
 function Main({ c, update }: { c: Colors; update: ReturnType<typeof useAppUpdate> }) {
   const store = useStore();
   const snap = store.snap!;
   const [tab, setTab] = useState<Tab>("home");
   const [web, setWeb] = useState<{ url: string; title: string } | null>(null);
   const [twoStep, setTwoStep] = useState(false);
+  const [inbox, setInbox] = useState(false);
   const tabs = TABS.filter((t) => t.id !== "attendance" || snap.registers.length || snap.can.markAttendance)
     .filter((t) => t.id !== "timetable" || snap.timetable.length || snap.children.length);
 
   const nav: Nav = {
-    tab: (t) => { setWeb(null); setTwoStep(false); setTab(t); },
-    twoStep: () => { setWeb(null); setTwoStep(true); },
+    tab: (t) => { setWeb(null); setTwoStep(false); setInbox(false); setTab(t); },
+    twoStep: () => { setWeb(null); setInbox(false); setTwoStep(true); },
+    notifications: () => { setWeb(null); setTwoStep(false); setInbox(true); },
     async web(path, title) {
+      setInbox(false);
       // Online: sign the page in with a one-time link. Offline: open the copy saved on this device.
       let url = `${API_URL}${path}`;
       if (store.online) {
@@ -117,10 +134,14 @@ function Main({ c, update }: { c: Colors; update: ReturnType<typeof useAppUpdate
     <View style={{ flex: 1 }}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderColor: c.line }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><BrandLogo size={28} /><Text style={{ color: c.accent, fontWeight: "800", letterSpacing: 1.5, fontSize: 18 }}>EDUCOM</Text></View>
-        <Text style={{ color: c.muted, flexShrink: 1, marginLeft: 12 }} numberOfLines={1}>{snap.school.name}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 1, gap: 10 }}>
+          <Text style={{ color: c.muted, flexShrink: 1, marginLeft: 12 }} numberOfLines={1}>{snap.school.name}</Text>
+          <Bell c={c} onPress={nav.notifications} />
+        </View>
       </View>
       <View style={{ flex: 1, width: "100%", maxWidth: 900, alignSelf: "center" }}>
-        {twoStep ? <TwoStep c={c} onClose={() => setTwoStep(false)} />
+        {inbox ? <Notifications c={c} nav={nav} onClose={() => setInbox(false)} />
+          : twoStep ? <TwoStep c={c} onClose={() => setTwoStep(false)} />
           : web ? <Web c={c} url={web.url} title={web.title} onClose={() => setWeb(null)} />
           : tab === "home" ? <Home c={c} nav={nav} />
           : tab === "attendance" ? <Attendance c={c} />
@@ -130,7 +151,7 @@ function Main({ c, update }: { c: Colors; update: ReturnType<typeof useAppUpdate
       </View>
       <View accessibilityRole="tablist" style={{ flexDirection: "row", borderTopWidth: 1, borderColor: c.line, backgroundColor: c.card }}>
         {tabs.map((t) => {
-          const on = tab === t.id && !web && !twoStep;
+          const on = tab === t.id && !web && !twoStep && !inbox;
           return (
             <Pressable key={t.id} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t.label} onPress={() => nav.tab(t.id)}
               style={{ flex: 1, alignItems: "center", paddingVertical: 8, minHeight: 56, justifyContent: "center" }}>
@@ -140,6 +161,7 @@ function Main({ c, update }: { c: Colors; update: ReturnType<typeof useAppUpdate
           );
         })}
       </View>
+      <PromptModal c={c} />
     </View>
   );
 }

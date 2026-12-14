@@ -78,6 +78,13 @@
       "when": 1797154050472,
       "tag": "0010_role_chain",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797224396102,
+      "tag": "0011_notifications_and_prompts",
+      "breakpoints": true
     }
   ]
 }

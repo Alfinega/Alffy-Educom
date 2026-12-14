@@ -12,6 +12,8 @@ import { audit } from "@/lib/audit";
 import { Forbidden, refuseInSupportSession } from "@/lib/auth";
 import { confirmSetup, explainSignInCode, restartSetup, setupDetails } from "@/lib/two-factor";
 import { UserError } from "@/lib/errors";
+import { feed, markRead } from "@/lib/notifications";
+import { decidePrompt } from "@/lib/sign-in-prompt";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +71,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ path: st
     return res;
   }
   if (!originAllowed(req)) return fail(req, 403, "Not allowed from this site.");
+  if (route === "notifications") {
+    const ctx = await appCtx(req);
+    if (!ctx) return fail(req, 401, "Please sign in again.", { signedOut: true });
+    return json(req, await feed(ctx.user.id));
+  }
   if (route === "snapshot") {
     const ctx = await appCtx(req);
     if (!ctx) return fail(req, 401, "Please sign in again.", { signedOut: true });
@@ -113,6 +120,20 @@ export async function POST(req: Request, { params }: { params: Promise<{ path: s
     return json(req, { step: "done", session: sessionCookies([], session).split("; ").filter((p) => !p.includes("two_factor")).join("; ") });
   }
 
+  // Second step by prompt: "Is it you?" on the person's other signed-in devices (see lib/sign-in-prompt-plugin.ts).
+  if (route === "prompt/start" || route === "prompt/status" || route === "prompt/finish") {
+    if (!hasTwoFactorCookie(cookie)) return fail(req, 400, "Start again with your email and password.");
+    const headers = clientHeaders(req, cookie);
+    const res = route === "prompt/start" ? await auth.api.startSignInPrompt({ headers, asResponse: true })
+      : route === "prompt/status" ? await auth.api.signInPromptStatus({ headers, asResponse: true })
+      : await auth.api.finishSignInPrompt({ headers, asResponse: true });
+    if (!res.ok) return fail(req, res.status === 429 ? 429 : 400, await betterAuthError(res));
+    if (route !== "prompt/finish") return json(req, await res.json());
+    const session = sessionCookies(res.headers.getSetCookie(), cookie);
+    if (!hasSessionToken(session)) return fail(req, 400, "We couldn't sign you in. Try again.");
+    return json(req, { step: "done", session: sessionCookies([], session).split("; ").filter((p) => !p.includes("two_factor")).join("; ") });
+  }
+
   if (route === "sign-out") {
     if (hasSessionToken(cookie)) await auth.api.signOut({ headers: clientHeaders(req, cookie) }).catch(() => null);
     return json(req, { ok: true });
@@ -153,6 +174,22 @@ export async function POST(req: Request, { params }: { params: Promise<{ path: s
       const codes = await confirmSetup(ctx.user.id, v.data.code);
       await audit(ctx, "account.mfa_on", "user", ctx.user.id, { via: "app" });
       return json(req, { ok: true, backupCodes: codes });
+    } catch (e) {
+      return fail(req, 400, errorMessage(e));
+    }
+  }
+
+  if (route === "notifications/read") {
+    const v = z.object({ read: z.union([z.literal("all"), z.array(z.uuid()).max(100)]) }).safeParse(body);
+    if (!v.success) return fail(req, 400, "Nothing to mark.");
+    await markRead(ctx.user.id, v.data.read);
+    return json(req, { ok: true });
+  }
+  if (route === "prompt/decide") {
+    const v = z.object({ prompt: z.uuid(), answer: z.union([z.number().int().min(10).max(99), z.literal("deny")]) }).safeParse(body);
+    if (!v.success) return fail(req, 400, "Tap a number or \"No, it's not me\".");
+    try {
+      return json(req, await decidePrompt(ctx, v.data.prompt, v.data.answer, "app"));
     } catch (e) {
       return fail(req, 400, errorMessage(e));
     }

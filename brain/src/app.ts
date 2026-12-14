@@ -72,3 +72,17 @@ export type AppTwoStepSetup = {
 };
 /** POST two-step/confirm { code, password? } */
 export type AppTwoStepDone = { ok: true; backupCodes: string[] };
+
+/* ---------- Notifications and sign-in prompts ---------- */
+
+export type AppNotification = { id: string; kind: "sign_in_prompt" | "new_sign_in" | "security" | "system"; title: string; body: string; href: string | null; read: boolean; createdAt: string };
+/** Someone passed the password and asks this person's signed-in devices "Is it you?". Tap the number on their screen. */
+export type AppSignInPrompt = { id: string; choices: number[]; device: string; ip: string | null; createdAt: string; expiresAt: string };
+/** GET notifications */
+export type AppNotificationFeed = { items: AppNotification[]; unread: number; prompt: AppSignInPrompt | null };
+/** POST prompt/decide { prompt, answer: number | "deny" } */
+export type AppPromptDecision = { ok: boolean; message: string };
+/** POST prompt/start (with the two-step session from sign-in): the number to show on the signing-in screen. */
+export type AppPromptStarted = { id: string; number: number; expiresAt: string; devices: number };
+/** POST prompt/status */
+export type AppPromptStatus = { status: "none" | "pending" | "approved" | "denied" | "used" | "expired" };

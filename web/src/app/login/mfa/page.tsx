@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ActionForm, Submit } from "@/components/action-form";
 import { hasPendingTwoFactor } from "@/lib/auth";
 import { logout, verifyMfa } from "../actions";
+import { SignInPrompt } from "@/components/sign-in-prompt";
 
 export const metadata: Metadata = { title: "Two-step sign-in" };
 
@@ -23,6 +24,8 @@ export default async function MfaPage() {
           </div>
           <Submit className="btn w-full">Verify</Submit>
         </ActionForm>
+        <div className="my-4 flex items-center gap-3 text-xs text-stone-500"><span className="h-px flex-1 bg-stone-200" />or<span className="h-px flex-1 bg-stone-200" /></div>
+        <SignInPrompt />
         <form action={logout} className="mt-4 text-center"><button className="text-xs text-stone-500">Cancel and sign out</button></form>
       </div>
     </main>
