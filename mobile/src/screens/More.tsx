@@ -4,10 +4,8 @@ import { useStore } from "../store";
 import { APP_VERSION, API_URL } from "../config";
 import type { UpdateState } from "../updates";
 import { Button, Card, H1, H2, Muted, Pill, Row, type Colors } from "../ui";
-import type { Nav, Tab } from "../nav";
+import type { Nav } from "../nav";
 import { requestSave, useWebSaved } from "../web-saved";
-
-const NATIVE_TAB: Record<string, Tab> = { home: "home", attendance: "attendance", timetable: "timetable", announcements: "news" };
 
 export function More({ c, nav, update }: { c: Colors; nav: Nav; update: UpdateState }) {
   const store = useStore();
@@ -25,26 +23,9 @@ export function More({ c, nav, update }: { c: Colors; nav: Nav; update: UpdateSt
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }}>
-      <H1 c={c}>Everything</H1>
-      <Muted c={c}>Everything here works offline. Changes you make offline are kept on this device and sent as soon as you're back online.</Muted>
+      <H1 c={c}>Account and app</H1>
+      <Muted c={c}>Every part of EDUCOM is in the menu and works offline. Changes you make offline are kept on this device and sent as soon as you're back online.</Muted>
       <SaveStatus c={c} online={online} saved={saved} />
-      {snap.modules.map((g) => (
-        <Card key={g.label} c={c} style={{ gap: 2 }}>
-          <H2 c={c}>{g.label}</H2>
-          {g.items.map((i) => {
-            const native = i.native ? NATIVE_TAB[i.native] : null;
-            return (
-              <Pressable key={i.href} accessibilityRole="button"
-                onPress={() => native ? nav.tab(native) : nav.web(i.href, i.label)}
-                style={({ pressed }) => ({ paddingVertical: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between", opacity: pressed ? 0.6 : 1, borderTopWidth: 1, borderColor: c.line })}>
-                <Text style={{ color: c.fg, fontSize: 16 }}>{i.label}</Text>
-                {native || saved.savedAt ? <Pill c={c} tone="ok" text="Works offline" /> : saved.progress ? <Pill c={c} text="Saving…" /> : null}
-              </Pressable>
-            );
-          })}
-        </Card>
-      ))}
-
       {snap.switchedOff.length ? <Card c={c}><Muted c={c}>Switched off at your school right now: {snap.switchedOff.join(", ")}.</Muted></Card> : null}
 
       <Card c={c}>
