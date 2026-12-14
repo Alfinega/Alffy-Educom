@@ -45,3 +45,4 @@ desktop/src-tauri/gen/
 desktop/app/
 dist-web/
 dist-ota/
+e2e-out/

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 
 type Measurable = { measureInWindow(cb: (x: number, y: number, width: number, height: number) => void): void };
@@ -13,6 +13,7 @@ export function PageHost({ c, url, title, covered, onClose, onFail }: { c: Color
   const box = useRef<Measurable | null>(null);
   const shownUrl = useRef<string | null>(null);
   const rect = useRef<Rect | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   function measure(then: (r: Rect) => void) {
     box.current?.measureInWindow((x: number, y: number, width: number, height: number) => {
@@ -28,7 +29,13 @@ export function PageHost({ c, url, title, covered, onClose, onFail }: { c: Color
     measure(async (r) => {
       if (shownUrl.current === url) return placePage(r);
       shownUrl.current = url;
-      if (!(await showPage(url, r))) { shownUrl.current = null; onFail(); }
+      setError(null);
+      const res = await showPage(url, r);
+      if (res === "ok") return;
+      shownUrl.current = null;
+      // Only an installer older than 0.3.4 opens a window; a newer one says what went wrong, here.
+      if (res === "missing") onFail();
+      else setError(res.error);
     });
   }
 
@@ -43,7 +50,15 @@ export function PageHost({ c, url, title, covered, onClose, onFail }: { c: Color
         <Text style={{ color: c.fg, fontWeight: "700", flex: 1, textAlign: "center" }} numberOfLines={1}>{title}</Text>
         <View style={{ width: 50 }} />
       </Row>
-      <View ref={box as never} onLayout={sync} style={{ flex: 1, backgroundColor: c.bg }} />
+      <View ref={box as never} onLayout={sync} style={{ flex: 1, backgroundColor: c.bg }}>
+        {error ? (
+          <View style={{ padding: 24, gap: 12 }}>
+            <Text style={{ color: c.fg, fontWeight: "700", fontSize: 16 }}>This page couldn't open.</Text>
+            <Text style={{ color: c.muted }} selectable>{error}</Text>
+            <Text style={{ color: c.accent, fontWeight: "700" }} onPress={sync} accessibilityRole="button">Try again</Text>
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }

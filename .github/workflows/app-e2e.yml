@@ -1,0 +1,156 @@
+name: App end-to-end test
+
+# Runs the real desktop (Linux) and Android apps against a local EDUCOM server with the demo school
+# (.github/e2e/server): signs in, opens the menu and opens features. Desktop fails if a feature opens its own
+# window; Android fails if the menu button doesn't open the menu. Started by hand with a "base" commit, it also
+# runs that commit ("before", for comparison only: it never fails the run).
+on:
+  pull_request:
+    paths: ["mobile/**", "desktop/**", "brain/src/**", ".github/e2e/**", ".github/workflows/app-e2e.yml"]
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Commit to compare against ("before"); empty runs only the current code
+        default: ""
+
+concurrency:
+  group: app-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BASE: ${{ inputs.base }}
+  E2E_PASSWORD: Educom-demo-2026 # the demo school's password in a fresh seed (web/README.md)
+
+jobs:
+  desktop:
+    name: Desktop ${{ matrix.os }} (${{ matrix.which }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [Linux, Windows, macOS]
+        which: ${{ fromJSON(inputs.base && '["before","after"]' || '["after"]') }}
+    runs-on: ${{ matrix.os == 'Linux' && 'ubuntu-22.04' || matrix.os == 'Windows' && 'windows-latest' || 'macos-latest' }}
+    timeout-minutes: 75
+    continue-on-error: ${{ matrix.which == 'before' }}
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the base branch's app code
+        if: matrix.which == 'before' && env.BASE != ''
+        run: |
+          git fetch --depth=1 origin ${{ env.BASE }}
+          git checkout ${{ env.BASE }} -- mobile desktop brain package.json package-lock.json
+      - name: Linux packages
+        if: matrix.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xvfb x11-utils imagemagick dbus-x11
+      - name: PostgreSQL tools (macOS)
+        if: matrix.os == 'macOS'
+        run: |
+          brew install postgresql@16
+          echo "$(brew --prefix postgresql@16)/bin" >> "$GITHUB_PATH"
+      - uses: ikalnytskyi/action-setup-postgres@v6
+        with: { password: pg }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - name: Install
+        run: npm ci
+      - uses: ./.github/e2e/server
+      - name: Point the app at the local server
+        run: |
+          sed -i.bak 's#"https://educom.alfinega.com"#"http://localhost:3000"#' brain/src/client.ts
+          node -e "const f='mobile/app.json';const j=require('./'+f);j.expo.extra={...j.expo.extra,apiUrl:'http://localhost:3000'};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          grep -n localhost brain/src/client.ts mobile/app.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: desktop/src-tauri -> target }
+      - name: Build the app's screens
+        env: { EXPO_PUBLIC_COMMIT: "${{ github.sha }}" }
+        run: npm run export:web -w @educom/mobile && node desktop/scripts/prepare-app.mjs
+      - name: Sign in and add the test script
+        run: |
+          r=$(curl -sS -X POST http://localhost:3000/api/app/sign-in -H 'content-type: application/json' \
+            -d "{\"email\":\"teacher@demo.educom.test\",\"password\":\"$E2E_PASSWORD\"}")
+          echo "sign-in: $(echo "$r" | jq -c '{step, error}')"
+          node .github/e2e/desktop-inject.mjs "$(echo "$r" | jq -r .session)" ${{ matrix.which == 'after' && '1' || '0' }}
+      - name: Build the desktop app
+        working-directory: desktop
+        run: |
+          # Pages come from the local server in this test.
+          sed -i.bak 's/const APP_HOST: &str = "educom.alfinega.com"/const APP_HOST: \&str = "localhost"/' src-tauri/src/lib.rs
+          grep -n 'const APP_HOST' src-tauri/src/lib.rs
+          npx tauri build --no-bundle --config '{"build":{"beforeBuildCommand":""}}'
+      - name: Run it
+        run: |
+          if [ "${{ matrix.os }}" = Linux ]; then xvfb-run -a -s "-screen 0 1400x900x24" dbus-run-session -- node .github/e2e/desktop-run.mjs
+          else node .github/e2e/desktop-run.mjs; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "desktop-${{ matrix.os }}-${{ matrix.which }}", path: e2e-out }
+
+  android:
+    name: Android (${{ matrix.which }})
+    strategy:
+      fail-fast: false
+      matrix:
+        which: ${{ fromJSON(inputs.base && '["before","after"]' || '["after"]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    continue-on-error: ${{ matrix.which == 'before' }}
+    env:
+      E2E_EMAIL: parent@demo.educom.test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the base branch's app code
+        if: matrix.which == 'before' && env.BASE != ''
+        run: |
+          git fetch --depth=1 origin ${{ env.BASE }}
+          git checkout ${{ env.BASE }} -- mobile brain package.json package-lock.json
+      - uses: ikalnytskyi/action-setup-postgres@v6
+        with: { password: pg }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - name: Install
+        run: npm ci
+      - uses: ./.github/e2e/server
+      - name: Point the app at the local server
+        run: |
+          sed -i.bak 's#"https://educom.alfinega.com"#"http://localhost:3000"#' brain/src/client.ts
+          node -e "const f='mobile/app.json';const j=require('./'+f);j.expo.extra={...j.expo.extra,apiUrl:'http://localhost:3000'};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          grep -n localhost brain/src/client.ts mobile/app.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            21
+      # The test runs the code built into this APK, not an over-the-air update from the live site.
+      - name: Turn off app updates for the test build
+        working-directory: mobile
+        run: node -e "const f='app.json';const j=require('./'+f);j.expo.updates={...j.expo.updates,enabled:false};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+      - name: Build the APK
+        working-directory: mobile
+        run: |
+          npx expo prebuild --platform android --no-install
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml
+          cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Run on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: false
+          profile: pixel_6
+          # A hardware keyboard keeps the on-screen keyboard away, so typed text goes to the app's fields.
+          enable-hw-keyboard: true
+          script: .github/e2e/android-run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "android-${{ matrix.which }}", path: e2e-out }

@@ -93,22 +93,25 @@ function Item({ c, label, icon, active, badge, onPress }: { c: Colors; label: st
 
 /** Phone drawer: slides in from the left over the content; tap outside or Back to close. */
 export function Drawer({ c, open, onClose, children }: { c: Colors; open: boolean; onClose(): void; children: React.ReactNode }) {
-  const x = useRef(new Animated.Value(-320)).current;
-  const [shown, setShown] = useState(open);
+  // The drawer stays mounted, so its slide always runs on a view that already exists. Starting a native-driver
+  // animation on a view that mounts in the same moment left it off screen on Android (the menu button did nothing).
+  const t = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (open) setShown(true);
-    Animated.timing(x, { toValue: open ? 0 : -320, duration: 200, useNativeDriver: true }).start(() => { if (!open) setShown(false); });
-  }, [open, x]);
+    Animated.timing(t, { toValue: open ? 1 : 0, duration: 200, useNativeDriver: true }).start();
+  }, [open, t]);
   useEffect(() => {
     if (!open) return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => { onClose(); return true; });
     return () => sub.remove();
   }, [open, onClose]);
-  if (!shown) return null;
+  const x = useRef(t.interpolate({ inputRange: [0, 1], outputRange: [-320, 0] })).current;
   return (
-    <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, zIndex: 20 }}>
-      <Pressable accessibilityLabel="Close menu" onPress={onClose} style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: "rgba(0,0,0,0.4)" }} />
-      <Animated.View style={{ position: "absolute", top: 0, bottom: 0, left: 0, width: 300, maxWidth: "85%", backgroundColor: c.card, borderRightWidth: 1, borderColor: c.line, transform: [{ translateX: x }] }}>
+    <View pointerEvents={open ? "auto" : "none"} accessibilityElementsHidden={!open} importantForAccessibility={open ? "auto" : "no-hide-descendants"}
+      style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, zIndex: 20, elevation: 20 }}>
+      <Animated.View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: "rgba(0,0,0,0.4)", opacity: t }}>
+        <Pressable accessibilityLabel="Close menu" onPress={onClose} style={{ flex: 1 }} />
+      </Animated.View>
+      <Animated.View style={{ position: "absolute", top: 0, bottom: 0, left: 0, width: 300, maxWidth: "85%", backgroundColor: c.card, borderRightWidth: 1, borderColor: c.line, elevation: 24, transform: [{ translateX: x }] }}>
         {children}
       </Animated.View>
     </View>

@@ -1,0 +1,29 @@
+name: Local EDUCOM server
+description: Runs the website and app API on http://localhost:3000 with the demo school, for the app tests.
+runs:
+  using: composite
+  steps:
+    - name: Install, migrate and seed
+      shell: bash
+      run: |
+        cd web
+        {
+          echo "DATABASE_URL=postgres://postgres:pg@localhost:5432/postgres"
+          echo "BETTER_AUTH_URL=http://localhost:3000"
+          echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)"
+          echo "MFA_ENCRYPTION_KEY=$(openssl rand -base64 32)"
+          echo "PAYMENTS_WEBHOOK_SECRET=$(openssl rand -hex 16)"
+        } > .env.local
+        set -a; . ./.env.local; set +a
+        npx drizzle-kit migrate
+        # The seed shares code with the server ("server-only" modules), so it runs with the server's import conditions.
+        NODE_OPTIONS=--conditions=react-server npm run db:seed
+    - name: Build and start
+      shell: bash
+      run: |
+        cd web
+        set -a; . ./.env.local; set +a
+        npm run build > ../web-build.log 2>&1 || { tail -50 ../web-build.log; exit 1; }
+        nohup npm run start > ../web-server.log 2>&1 &
+        for i in $(seq 60); do curl -fs http://localhost:3000/login >/dev/null && echo "server up" && exit 0; sleep 2; done
+        tail -50 ../web-server.log; exit 1
