@@ -10,6 +10,7 @@ import { navFor } from "@/lib/nav";
 import { Shell } from "@/components/shell";
 import { ThemePicker } from "@/components/theme-picker";
 import { SupportBanner } from "@/components/support-banner";
+import { OfflineKit } from "@/components/offline-kit";
 import { ACCENT_COOKIE, MODE_COOKIE, SIDEBAR_COOKIE, parseAccent, parseMode } from "@/lib/theme";
 import { BrandLogo } from "@/components/brand-logo";
 
@@ -33,7 +34,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <div>
         <div className="font-medium">{ctx.user.name}</div>
         <div className="text-xs text-stone-500">{roleText}</div>
-        <div className="mt-2 flex gap-3 text-xs text-stone-500"><Link href="/account" className="hover:text-ink">My account</Link><form action={logout}><button className="hover:text-ink">Sign out</button></form></div>
+        <div className="mt-2 flex gap-3 text-xs text-stone-500"><Link href="/account" className="hover:text-ink">My account</Link><Link href="/offline" className="hover:text-ink">Offline</Link><form action={logout} data-offline="signout"><button className="hover:text-ink">Sign out</button></form></div>
         <p className="mt-3 text-[11px] text-stone-500">Designed and built by Alffy (Alfinega)</p>
       </div>
     </div>
@@ -60,5 +61,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     </div>
   ) : null;
   const support = ctx.impersonation && <SupportBanner imp={ctx.impersonation} userName={ctx.user.name} />;
-  return <Shell sidebar={sidebar} top={top} banner={<>{support}{banner}</>} collapsed={jar.get(SIDEBAR_COOKIE)?.value === "hidden"}>{children}</Shell>;
+  // Every page this person can open is kept on the device for offline use (not during support sign-in).
+  const offline = <OfflineKit owner={`${ctx.user.id}:${ctx.school.id}`} pages={["/offline", ...groups.flatMap((g) => g.items.map((i) => i.href))]} enabled={!ctx.impersonation} />;
+  return <Shell sidebar={sidebar} top={top} banner={<>{offline}{support}{banner}</>} collapsed={jar.get(SIDEBAR_COOKIE)?.value === "hidden"}>{children}</Shell>;
 }

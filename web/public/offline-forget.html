@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>EDUCOM</title>
+<!-- Opened by the EDUCOM app when you sign out: forget the pages and unsent changes saved on this device. -->
+<script>
+if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistration("/").then(function (r) {
+  var sw = r && (r.active || r.waiting || r.installing);
+  if (!sw) { document.title = "educom:forgot"; return; }
+  var ch = new MessageChannel();
+  ch.port1.onmessage = function () { document.title = "educom:forgot"; if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage("educom:forgot"); };
+  sw.postMessage({ type: "wipe" }, [ch.port2]);
+}); else document.title = "educom:forgot";
+</script>

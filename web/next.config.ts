@@ -18,6 +18,8 @@ const nextConfig: NextConfig = {
       { source: "/download/files/:version/:name", headers: [{ key: "Content-Disposition", value: "attachment; filename=\":name\"" }] },
       // The desktop app fetches update scripts from its own origin.
       { source: "/updates/files/:path*", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] },
+      // Offline support (public/sw.js): always check for a newer worker.
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }, { key: "Service-Worker-Allowed", value: "/" }] },
     ];
   },
   turbopack: {

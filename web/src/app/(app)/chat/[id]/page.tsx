@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { headers } from "next/headers";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
@@ -22,7 +23,11 @@ export default async function Conversation({ params }: PageProps<"/chat/[id]">) 
   const me = mem.find((m) => m.userId === ctx.user.id);
   const reviewing = !me && ctx.perms.has("safeguarding.manage") && c.involvesMinor;
   if (!me && !reviewing) notFound();
-  if (reviewing) await audit(ctx, "chat.safeguarding_view", "conversation", c.id);
+  // Saving pages for offline use (public/sw.js) must not count as reading: no audit entry, no read marker.
+  const background = (await headers()).get("x-educom-prefetch") === "1";
+  if (background && reviewing) notFound(); // a safeguarding review is never saved on a device
+  if (background) { /* leave unread markers alone */ }
+  else if (reviewing) await audit(ctx, "chat.safeguarding_view", "conversation", c.id);
   // Support sign-in can read chats (decision 18): log every chat opened, and leave the user's unread markers alone.
   else if (ctx.impersonation) await audit(ctx, "chat.support_view", "conversation", c.id);
   else await db.update(s.conversationMembers).set({ lastReadAt: new Date() }).where(and(eq(s.conversationMembers.conversationId, c.id), eq(s.conversationMembers.userId, ctx.user.id)));
