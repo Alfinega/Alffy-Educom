@@ -44,7 +44,7 @@ jobs:
           ws=$(ls -d *.xcworkspace | head -1); scheme=${ws%.xcworkspace}
           xcodebuild -workspace "$ws" -scheme "$scheme" -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" > build.log 2>&1 || { grep -n -A12 "Could not resolve package" build.log | head -40; grep -n -A50 "^PhaseScriptExecution.*ExpoModulesJSI" build.log | grep -v "note:" | head -120; exit 1; }
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" > build.log 2>&1 || { grep -nE "error:|fatal|failed with exit" build.log | grep -v "^.*note:" | head -60; grep -n -A8 "following build commands failed" build.log; exit 1; }
 
       - name: Package
         run: |
