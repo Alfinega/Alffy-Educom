@@ -5,12 +5,10 @@ import { WebView as RNWebView, type WebViewProps } from "react-native-webview";
 // react-native-webview's class types don't line up with React 19's; the component itself is fine.
 const WebView = RNWebView as unknown as ComponentType<WebViewProps>;
 import { API_URL } from "../config";
-import { useStore } from "../store";
-import { Button, Muted, Row, type Colors } from "../ui";
+import { Row, type Colors } from "../ui";
 
-/** A website page inside the app, for modules that aren't built into the app. Needs a connection. */
+/** A website page inside the app, for modules that aren't built into the app. Offline, the website shows the copy saved on the phone. */
 export function Web({ c, url, title, onClose }: { c: Colors; url: string; title: string; onClose(): void }) {
-  const { online } = useStore();
   const [loading, setLoading] = useState(true);
   const host = new URL(API_URL).host;
   return (
@@ -20,8 +18,7 @@ export function Web({ c, url, title, onClose }: { c: Colors; url: string; title:
         <Text style={{ color: c.fg, fontWeight: "700", flex: 1, textAlign: "center" }} numberOfLines={1}>{title}</Text>
         {loading ? <ActivityIndicator color={c.accent} /> : <View style={{ width: 20 }} />}
       </Row>
-      {online ? (
-        <WebView
+      <WebView
           source={{ uri: url }}
           onLoadEnd={() => setLoading(false)}
           sharedCookiesEnabled
@@ -36,12 +33,6 @@ export function Web({ c, url, title, onClose }: { c: Colors; url: string; title:
           }}
           style={{ flex: 1, backgroundColor: c.bg }}
         />
-      ) : (
-        <View style={{ padding: 24, gap: 12 }}>
-          <Muted c={c}>This page needs an internet connection. It will open again once you're back online.</Muted>
-          <Button c={c} kind="secondary" label="Back" onPress={onClose} />
-        </View>
-      )}
     </View>
   );
 }

@@ -39,6 +39,14 @@ pub fn run() {
                 }
             }
         })
+        // Closing the main window quits EDUCOM, even while a hidden website window is saving pages for offline use.
+        .on_window_event(|window, event| {
+            if window.label() == "main" {
+                if let tauri::WindowEvent::Destroyed = event {
+                    window.app_handle().exit(0);
+                }
+            }
+        })
         .run(tauri::generate_context!())
         .expect("error while running EDUCOM desktop");
 }

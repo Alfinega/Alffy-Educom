@@ -14,6 +14,8 @@ import { Timetable } from "./screens/Timetable";
 import { News } from "./screens/News";
 import { More } from "./screens/More";
 import { Web } from "./screens/Web";
+import { BackgroundSave } from "./background-save";
+import { API_URL } from "./config";
 
 export default function App() {
   return (
@@ -44,6 +46,7 @@ function Shell() {
         : store.signedIn && store.snap ? <Main c={c} update={update} />
         : <SignIn c={c} />}
       <Toast c={c} />
+      <BackgroundSave />
     </SafeAreaView>
   );
 }
@@ -54,7 +57,7 @@ function Banner({ c }: { c: Colors }) {
   if (online && !syncing) return outbox.length && signedIn ? <Line c={c} tone="warn" text={`${outbox.length} change${outbox.length === 1 ? "" : "s"} waiting to sync.`} /> : null;
   if (online && syncing) return <Line c={c} tone="plain" text={outbox.length ? `Syncing ${outbox.length} change${outbox.length === 1 ? "" : "s"}…` : "Updating…"} />;
   return (
-    <Line c={c} tone="warn" text={`You're offline.${snap ? ` Showing what was saved at ${clock(snap.at)}.` : ""}${outbox.length ? ` ${outbox.length} change${outbox.length === 1 ? "" : "s"} will sync when you're back online.` : " Pages that need internet are greyed out."}`} />
+    <Line c={c} tone="warn" text={`You're offline.${snap ? ` Showing what was saved at ${clock(snap.at)}.` : ""}${outbox.length ? ` ${outbox.length} change${outbox.length === 1 ? "" : "s"} will sync when you're back online.` : " Saved pages still open; changes are kept until you're back online."}`} />
   );
 }
 
@@ -97,11 +100,12 @@ function Main({ c, update }: { c: Colors; update: ReturnType<typeof useAppUpdate
   const nav: Nav = {
     tab: (t) => { setWeb(null); setTab(t); },
     async web(path, title) {
-      if (!store.online) return;
-      try {
-        const url = await store.webLink(path);
-        if (!openWebWindow(url, title)) setWeb({ url, title });
-      } catch { /* the store shows the error */ }
+      // Online: sign the page in with a one-time link. Offline: open the copy saved on this device.
+      let url = `${API_URL}${path}`;
+      if (store.online) {
+        try { url = await store.webLink(path); } catch { /* use the saved copy */ }
+      }
+      if (!openWebWindow(url, title)) setWeb({ url, title });
     },
   };
 
