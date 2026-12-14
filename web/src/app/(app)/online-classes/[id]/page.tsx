@@ -5,8 +5,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
 import { idParam } from "@/lib/ids";
-import { studentsIn } from "@/lib/notify-events";
-import { attendedEnough, canStartNow, findClass, kampalaTime, seatFor } from "@/lib/online-classes";
+import { attendedEnough, audienceLabels, audienceStudents, canStartNow, findClass, kampalaTime, seatFor } from "@/lib/online-classes";
 import { realtimeReady } from "@/lib/realtime";
 import { ActionForm, Submit } from "@/components/action-form";
 import { LiveRefresh } from "../../chat/[id]/live";
@@ -22,9 +21,8 @@ export default async function OnlineClass({ params }: PageProps<"/online-classes
   const seat = await seatFor(ctx, c);
   if (seat.role === "none") notFound();
   const host = seat.role === "host";
-  const [stream, subject, teacher] = await Promise.all([
-    db.select({ name: s.streams.name, level: s.levels.name }).from(s.streams).innerJoin(s.levels, eq(s.levels.id, s.streams.levelId)).where(eq(s.streams.id, c.streamId)).then((r) => r[0]),
-    db.query.subjects.findFirst({ where: eq(s.subjects.id, c.subjectId) }),
+  const [labels, teacher] = await Promise.all([
+    audienceLabels(ctx.school.id, [c.id]),
     db.query.users.findFirst({ where: eq(s.users.id, c.hostId), columns: { name: true } }),
   ]);
 
@@ -32,7 +30,7 @@ export default async function OnlineClass({ params }: PageProps<"/online-classes
     <div className="space-y-1">
       <Link href="/online-classes" className="text-sm text-stone-500">← Online classes</Link>
       <h1 className="h1">{c.title}</h1>
-      <p className="muted">{stream ? `${stream.level} ${stream.name}` : ""} · {subject?.name} · {teacher?.name} · {kampalaTime(c.startsAt)}, {c.minutes} min</p>
+      <p className="muted">{labels.audience(c)} · {labels.subject(c.subjectId)} · {teacher?.name} · {kampalaTime(c.startsAt)}, {c.minutes} min</p>
       {c.agenda && <p className="whitespace-pre-wrap text-sm">{c.agenda}</p>}
     </div>
   );
@@ -82,7 +80,7 @@ export default async function OnlineClass({ params }: PageProps<"/online-classes
     const mineSecs = visits.filter((v) => seat.role === "student" && v.studentId === seat.studentId).reduce((t, v) => t + v.secondsIn, 0);
     return <div className="space-y-4">{header}<p className="card">This lesson has ended. Time in the lesson: <b>{mins(mineSecs)}</b> of {c.minutes} min.</p></div>;
   }
-  const kids = await studentsIn(c.streamId);
+  const kids = (await audienceStudents(c)).map((k) => k.studentId);
   const students = kids.length ? await db.select({ id: s.students.id, first: s.students.firstName, last: s.students.lastName }).from(s.students).where(inArray(s.students.id, kids)) : [];
   students.sort((a, b) => a.last.localeCompare(b.last) || a.first.localeCompare(b.first));
   const secsOf = (id: string) => visits.filter((v) => v.studentId === id).reduce((t, v) => t + v.secondsIn, 0);

@@ -1262,12 +1262,19 @@ export const signInPrompts = pgTable("sign_in_prompts", {
 
 export const onlineClassStatus = pgEnum("online_class_status", ["scheduled", "live", "ended", "cancelled"]);
 
-/** A live lesson for one class and subject, run by a teacher. Video goes through Cloudflare Realtime; everything else is ours. */
+/**
+ * A live lesson run by a teacher, for one or more streams (online_class_streams) or the whole school.
+ * Video goes through Cloudflare Realtime; everything else is ours.
+ */
 export const onlineClasses = pgTable("online_classes", {
   id: uuid().primaryKey().defaultRandom(),
   schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
-  streamId: uuid().notNull().references(() => streams.id, { onDelete: "cascade" }),
-  subjectId: uuid().notNull().references(() => subjects.id, { onDelete: "cascade" }),
+  /** streams: the streams in online_class_streams. school: every student and staff member of the school. */
+  audience: text().$type<"streams" | "school">().notNull().default("streams"),
+  /** No longer used (see online_class_streams); kept for lessons made before audiences. */
+  streamId: uuid().references(() => streams.id, { onDelete: "cascade" }),
+  /** Empty for an assembly or meeting with no subject. */
+  subjectId: uuid().references(() => subjects.id, { onDelete: "cascade" }),
   /** The teacher who runs it (users.id). */
   hostId: uuid().notNull().references(() => users.id),
   title: text().notNull(),
@@ -1284,6 +1291,12 @@ export const onlineClasses = pgTable("online_classes", {
   createdBy: uuid().references(() => users.id),
   createdAt: created(),
 }, (t) => [index().on(t.schoolId, t.startsAt), index().on(t.streamId, t.startsAt)]);
+
+/** The streams a lesson is for. */
+export const onlineClassStreams = pgTable("online_class_streams", {
+  classId: uuid().notNull().references(() => onlineClasses.id, { onDelete: "cascade" }),
+  streamId: uuid().notNull().references(() => streams.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.classId, t.streamId] }), index().on(t.streamId)]);
 
 /**
  * Who joined, for how long, and their live media state. One row per person per lesson; secondsIn grows with
