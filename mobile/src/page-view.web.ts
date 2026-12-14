@@ -10,16 +10,17 @@ const invoke = () => (globalThis as { __TAURI__?: { core?: { invoke?: Invoke } }
 let missing = false;
 export const pageViewAvailable = () => !!invoke() && !missing;
 
-export async function showPage(url: string, r: Rect): Promise<boolean> {
+/** "ok"; "missing" on an installer older than 0.3.4 (it can only open windows); otherwise the error. */
+export async function showPage(url: string, r: Rect): Promise<"ok" | "missing" | { error: string }> {
   const call = invoke();
-  if (!call || missing) return false;
+  if (!call || missing) return "missing";
   try {
     await call("show_page", { url, ...r });
-    return true;
+    return "ok";
   } catch (e) {
-    // An older installer without the command: fall back to windows.
-    if (String(e).includes("not found") || String(e).includes("not allowed")) missing = true;
-    return false;
+    const msg = String(e);
+    if (/command show_page not found|not allowed/i.test(msg)) { missing = true; return "missing"; }
+    return { error: msg };
   }
 }
 

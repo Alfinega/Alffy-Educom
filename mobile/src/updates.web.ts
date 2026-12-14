@@ -21,16 +21,16 @@ export function useAppUpdate(online: boolean): UpdateState {
     try {
       setStatus("checking");
       const m = (await (await fetch(`${API_URL}/api/updates/web?runtime=${APP_RUNTIME_VERSION}`, { cache: "no-store" })).json()) as { id: string | null; commit: string | null; scripts?: string[] };
-      const stored = JSON.parse(globalThis.localStorage?.getItem(KEY) ?? "null") as { id: string } | null;
+      const stored = JSON.parse(globalThis.localStorage?.getItem(KEY) ?? "null") as { id: string; build?: string } | null;
       if (!m.id || !m.scripts?.length || m.commit === currentCommit() || m.id === running()?.id) { setStatus("none"); return; }
-      if (stored?.id === m.id) { setStatus("ready"); return; }
+      if (stored?.id === m.id && stored.build === (globalThis as { __EDUCOM_BUILD__?: string }).__EDUCOM_BUILD__) { setStatus("ready"); return; }
       setStatus("downloading");
       const scripts = await Promise.all(m.scripts.map(async (u) => {
         const r = await fetch(u, { cache: "no-store" });
         if (!r.ok) throw new Error(`update file ${r.status}`);
         return r.text();
       }));
-      globalThis.localStorage.setItem(KEY, JSON.stringify({ id: m.id, commit: m.commit, runtime: APP_RUNTIME_VERSION, scripts }));
+      globalThis.localStorage.setItem(KEY, JSON.stringify({ id: m.id, commit: m.commit, runtime: APP_RUNTIME_VERSION, build: (globalThis as { __EDUCOM_BUILD__?: string }).__EDUCOM_BUILD__, scripts }));
       setStatus("ready");
     } catch {
       setStatus("error");
