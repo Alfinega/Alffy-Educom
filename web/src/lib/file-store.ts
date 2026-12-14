@@ -8,7 +8,7 @@ import { R2_PUBLIC_URL } from "./files-host";
  * Storage for the installers and app updates: Cloudflare R2 (free downloads) once R2_PUBLIC_URL is set
  * in files-host.ts and the R2_* keys are in Vercel, otherwise the old Vercel Blob store.
  */
-const BUCKET = process.env.R2_BUCKET || "educom-downloads";
+const BUCKET = process.env.R2_BUCKET || "educom";
 
 let client: S3Client | null = null;
 function r2(): S3Client | null {
