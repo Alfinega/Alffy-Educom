@@ -386,7 +386,7 @@ function People({ state, hands, host, post, onError }: { state: State | null; ha
       {people.map((p) => (
         <div key={p.userId} className="flex items-center gap-2">
           <span className="flex-1 truncate">{p.handUp ? "✋ " : ""}{p.name}{p.role === "host" ? " (teacher)" : ""}{p.tracks.some((t) => t.kind === "audio") && p.role !== "host" ? " 🎙" : ""}</span>
-          {host && p.role === "student" && (
+          {host && p.role !== "host" && (
             <>
               <button type="button" className="btn-secondary btn-sm" onClick={() => act({ op: "allow", userId: p.userId, on: !p.canSpeak })}>{p.canSpeak ? "Mute" : "Let speak"}</button>
               {p.handUp && <button type="button" className="btn-secondary btn-sm" onClick={() => act({ op: "lower", userId: p.userId })} aria-label={`Lower ${p.name}'s hand`}>↓</button>}

@@ -10,6 +10,7 @@ import { paidByInvoice } from "./fees";
 import { navFor } from "./nav";
 import { ROLE_LABEL } from "./rbac";
 import { UserError } from "./errors";
+import { upcomingFor } from "./online-classes";
 import { hasSessionToken } from "./app-session";
 export { hasSessionToken, hasTwoFactorCookie, openHandoff, safePath, sealHandoff, sessionCookies } from "./app-session";
 import { APP_SESSION_HEADER, type AppChild, type AppSnapshot } from "@educom/brain/app";
@@ -185,6 +186,7 @@ export async function snapshot(ctx: Ctx): Promise<AppSnapshot> {
     registers,
     timetable,
     children,
+    onlineClasses: await upcomingFor(ctx).catch(() => []),
   };
 }
 

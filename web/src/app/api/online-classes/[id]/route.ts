@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { getCtx, type Ctx } from "@/lib/auth";
@@ -130,7 +130,7 @@ async function handle(ctx: Ctx, c: OnlineClass, seat: Exclude<Seat, { role: "non
     case "allow": {
       needLive(); needHost();
       const target = await db.query.onlineClassParticipants.findFirst({ where: and(eq(P.classId, c.id), eq(P.userId, o.userId)) });
-      if (!target || target.role !== "student") throw new UserError("That person isn't a student in this lesson.");
+      if (!target || target.role === "host") throw new UserError("That person isn't a student in this lesson.");
       await db.update(P).set(o.on ? { canSpeak: true, handUpAt: null } : { canSpeak: false, tracks: target.tracks.filter((t) => t.kind !== "audio") })
         .where(and(eq(P.classId, c.id), eq(P.userId, o.userId)));
       return { ok: true };
@@ -142,7 +142,7 @@ async function handle(ctx: Ctx, c: OnlineClass, seat: Exclude<Seat, { role: "non
     case "remove": {
       needHost();
       if (o.userId === ctx.user.id) throw new UserError("You can't remove yourself.");
-      await db.update(P).set({ removedAt: new Date(), tracks: [], canSpeak: false, handUpAt: null }).where(and(eq(P.classId, c.id), eq(P.userId, o.userId), eq(P.role, "student")));
+      await db.update(P).set({ removedAt: new Date(), tracks: [], canSpeak: false, handUpAt: null }).where(and(eq(P.classId, c.id), eq(P.userId, o.userId), ne(P.role, "host")));
       await audit(ctx, "online_class.remove", "online_class", c.id, { userId: o.userId });
       return { ok: true };
     }
@@ -154,7 +154,7 @@ async function handle(ctx: Ctx, c: OnlineClass, seat: Exclude<Seat, { role: "non
       if (Object.keys(set).length) await db.update(s.onlineClasses).set(set).where(eq(s.onlineClasses.id, c.id));
       if (o.openMic === false) {
         // Microphones that were only on because of open mic go off again.
-        const open = await db.select().from(P).where(and(eq(P.classId, c.id), eq(P.role, "student"), eq(P.canSpeak, false)));
+        const open = await db.select().from(P).where(and(eq(P.classId, c.id), ne(P.role, "host"), eq(P.canSpeak, false)));
         for (const p of open) if (p.tracks.some((t) => t.kind === "audio")) await db.update(P).set({ tracks: p.tracks.filter((t) => t.kind !== "audio") }).where(and(eq(P.classId, c.id), eq(P.userId, p.userId)));
       }
       return { ok: true };
@@ -234,7 +234,7 @@ async function state(ctx: Ctx, c0: OnlineClass, host: boolean, msgAfter: number,
     r.kidFirst && r.kidUser !== r.p.userId ? `${r.kidFirst} ${r.kidLast} (with ${r.name.split(" ")[0]})` : r.name;
   const people = rows.filter((r) => isPresent(r.p, now)).map((r) => {
     // Student microphones count only while allowed, so a muted student can't keep sending sound.
-    const speaking = r.p.role !== "student" || r.p.canSpeak || c.openMic;
+    const speaking = r.p.role === "host" || r.p.canSpeak || c.openMic;
     return {
       userId: r.p.userId, name: label(r), role: r.p.role, handUp: r.p.handUpAt?.toISOString() ?? null, canSpeak: r.p.canSpeak,
       sessionId: r.p.rtcSessionId, tracks: r.p.tracks.filter((t) => speaking || t.kind !== "audio"),

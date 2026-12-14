@@ -8,6 +8,7 @@ import { attendancePct, type Mark } from "@/lib/attendance";
 import { defaultTimetable, periodTime, schoolDay } from "@/lib/timetable";
 import { paidByInvoice } from "@/lib/fees";
 import { formatUGX } from "@/lib/money";
+import { UpcomingOnlineClasses } from "../online-classes/upcoming-card";
 
 export const metadata: Metadata = { title: "Portal" };
 
@@ -32,6 +33,7 @@ export default async function Portal() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3"><div><h1 className="h1">{isStudent ? "My school" : "My children"}</h1><p className="muted">{term ? `${term.name}, ${term.year}` : ""}</p></div>
         <Link href="/safeguarding" className="btn-secondary btn-sm">Report a concern</Link></div>
+      <UpcomingOnlineClasses ctx={ctx} />
       {news.length > 0 && (
         <div className="card space-y-2">
           <div className="flex justify-between"><h2 className="font-semibold">Latest from school</h2><Link href="/announcements" className="text-sm text-brand-700">All announcements</Link></div>
