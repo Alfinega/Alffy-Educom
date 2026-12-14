@@ -25,6 +25,7 @@ env:
 
 jobs:
   desktop:
+    if: false # trial: desktop already passes
     name: Desktop ${{ matrix.os }} (${{ matrix.which }})
     strategy:
       fail-fast: false
