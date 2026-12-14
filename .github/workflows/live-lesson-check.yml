@@ -1,0 +1,35 @@
+name: Live lesson check
+
+# Two real browsers (teacher with a fake camera, then a student) in a live lesson on the live site's demo school,
+# through Cloudflare Realtime: camera, screen share and back. Never fails the run (no failure emails):
+# read the log and screenshots in the "live-lesson" artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      target: { description: "Site to check", default: "https://educom.alfinega.com" }
+  push:
+    branches: ["claude/**"]
+    paths: [".github/live-check/**", ".github/workflows/live-lesson-check.yml"]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Browser
+        run: |
+          cd .github/live-check
+          npm init -y >/dev/null && npm i playwright@1 >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+      - name: Run
+        continue-on-error: true
+        env:
+          TARGET: ${{ inputs.target || 'https://educom.alfinega.com' }}
+          E2E_PASSWORD: Educom-demo-2026 # the demo school's public password (web/README.md)
+        run: cd .github/live-check && xvfb-run -a node lesson.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: live-lesson, path: .github/live-check/live-out }
