@@ -7,7 +7,9 @@ appId: com.alfinega.educom
 - inputText: ${EMAIL}
 - tapOn: "Password"
 - inputText: ${PASSWORD}
-- tapOn: "Sign in"
+# The heading also reads "Sign in"; submit from the keyboard, then tap the last "Sign in" if still there.
+- pressKey: Enter
+- tapOn: { text: "Sign in", index: 1, optional: true }
 - extendedWaitUntil: { visible: "Account and app|Open menu", timeout: 60000 }
 - takeScreenshot: ${OUT}/signed-in
 - tapOn: { text: "Open menu", optional: true }

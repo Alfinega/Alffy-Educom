@@ -24,7 +24,7 @@ for kind in iPad iPhone; do
       echo "FAIL: $kind ($who)"; tail -30 "$out/maestro.txt"; fail=1
       echo "--- on screen"; maestro --device "$udid" hierarchy 2>/dev/null | grep -oE '"(text|accessibilityText|hintText|title|value)" *: *"[^"]+"' | sort -u | head -40
       xcrun simctl io "$udid" screenshot "$out/fail.png" >/dev/null 2>&1 && sips -Z 500 "$out/fail.png" --out "$out/fail-small.png" >/dev/null && { echo "--- screen (base64 PNG)"; base64 -i "$out/fail-small.png" | tr -d '\n'; echo; }
-      echo "--- app log"; xcrun simctl spawn "$udid" log show --last 8m --style compact --predicate 'process == "EDUCOM"' 2>/dev/null | grep -iE "ReactNative|javascript|JS|keychain|SecItem|34018|error|fault|exception|crash|terminat|unhandled|warn" | grep -v automationmode | tail -60
+      echo "--- app log"; xcrun simctl spawn "$udid" log show --last 8m --style compact --predicate 'process == "EDUCOM"' 2>/dev/null | grep -iE "ReactNative|javascript|JS|keychain|SecItem|34018|error|fault|exception|crash|terminat|unhandled|warn" | grep -v "automationmode\|xctest" | tail -60
     fi
     maestro --device "$udid" hierarchy 2>/dev/null | grep -oE '"(text|accessibilityText)" *: *"gum:[^"]*"' | head -2
     xcrun simctl spawn "$udid" launchctl list | grep -i educom || echo "app process: not running"
