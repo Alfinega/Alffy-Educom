@@ -16,8 +16,8 @@ export type LinkHealth = {
   rttMs: number | null;
   /** The browser's estimate of how fast it can send, kbps. */
   upKbps: number | null;
-  /** Everything this device sent and received since it joined, MB. */
-  usedMB: number;
+  /** What this device sent and received since it joined, MB, and the two together. */
+  sentMB: number; gotMB: number; usedMB: number;
   /** Receiving right now, kbps, and packet loss %, across all tracks. */
   inKbps: number; inLossPct: number;
   /** Sending right now, kbps. */
@@ -32,6 +32,9 @@ type Seen = { bytes: number; lost: number; got: number; at: number };
 
 export class LessonLink {
   private seen = new Map<string, Seen>();
+  private past = { sent: 0, got: 0 };
+  /** Data used by earlier connections in this lesson (before a reconnect), MB. */
+  carried = 0;
   private pc: RTCPeerConnection;
   private chain: Promise<unknown> = Promise.resolve();
   private session: Promise<string> | null = null;
@@ -197,20 +200,25 @@ export class LessonLink {
       const o = into[kind];
       into[kind] = o ? { kbps: o.kbps + f.kbps, fps: Math.max(o.fps ?? 0, f.fps ?? 0) || null, level: f.level ?? o.level, lossPct: Math.max(o.lossPct, f.lossPct), width: Math.max(o.width ?? 0, f.width ?? 0) || null } : f;
     };
-    const h: LinkHealth = { rttMs: null, upKbps: null, usedMB: 0, inKbps: 0, inLossPct: 0, outKbps: 0, micLevel: null, sending: {}, receiving: {} };
+    const h: LinkHealth = { rttMs: null, upKbps: null, sentMB: 0, gotMB: 0, usedMB: 0, inKbps: 0, inLossPct: 0, outKbps: 0, micLevel: null, sending: {}, receiving: {} };
     let pairId: string | undefined;
     let lostAll = 0, gotAll = 0;
+    // Bytes counted three ways (the connection, the network path, and each track); browsers fill in different
+    // ones, so the largest is used.
+    let tSent = 0, tGot = 0, rtpSent = 0, rtpGot = 0;
     stats.forEach((r) => {
       if (r.type === "transport") {
-        h.usedMB = ((r.bytesSent ?? 0) + (r.bytesReceived ?? 0)) / 1e6;
+        tSent += r.bytesSent ?? 0; tGot += r.bytesReceived ?? 0;
         pairId = r.selectedCandidatePairId;
       } else if (r.type === "outbound-rtp") {
+        rtpSent += (r.bytesSent ?? 0) + (r.headerBytesSent ?? 0);
         const kind = kindOfLocal(r.mid);
         if (!kind) return;
         const { kbps } = rate(`o:${r.id}`, r.bytesSent ?? 0);
         add(h.sending, kind, { kbps, fps: r.framesPerSecond ?? null, level: null, lossPct: 0, width: r.frameWidth ?? null });
         h.outKbps += kbps;
       } else if (r.type === "inbound-rtp") {
+        rtpGot += (r.bytesReceived ?? 0) + (r.headerBytesReceived ?? 0);
         const rem = remoteOf(r.mid);
         if (!rem) return;
         const kind = rem.kind;
@@ -225,6 +233,10 @@ export class LessonLink {
       }
     });
     const pair = pairId ? stats.get(pairId) : [...stats.values()].find((r) => r.type === "candidate-pair" && r.nominated && r.state === "succeeded");
+    h.sentMB = Math.max(tSent, pair?.bytesSent ?? 0, rtpSent, this.past.sent) / 1e6;
+    h.gotMB = Math.max(tGot, pair?.bytesReceived ?? 0, rtpGot, this.past.got) / 1e6;
+    this.past = { sent: h.sentMB * 1e6, got: h.gotMB * 1e6 }; // never goes down when a track is closed
+    h.usedMB = h.sentMB + h.gotMB + this.carried;
     if (pair) {
       h.rttMs = pair.currentRoundTripTime != null ? Math.round(pair.currentRoundTripTime * 1000) : null;
       h.upKbps = pair.availableOutgoingBitrate != null ? Math.round(pair.availableOutgoingBitrate / 1000) : null;
