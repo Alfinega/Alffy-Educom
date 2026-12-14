@@ -37,7 +37,7 @@ const op = z.discriminatedUnion("op", [
   z.object({ op: z.literal("leave") }),
   z.object({ op: z.literal("hand"), up: z.boolean() }),
   z.object({ op: z.literal("chat"), text: z.string().trim().min(1).max(500) }),
-  z.object({ op: z.literal("stroke"), color: z.enum(COLORS), width: z.number().min(1).max(16), points: z.array(z.number().min(0).max(1)).min(2).max(4000) }),
+  z.object({ op: z.literal("stroke"), color: z.enum(COLORS), width: z.number().min(0.05).max(64), points: z.array(z.number().min(-200).max(200)).min(2).max(4000) }),
   z.object({ op: z.literal("clear") }),
   z.object({ op: z.literal("allow"), userId: z.uuid(), on: z.boolean() }),
   z.object({ op: z.literal("lower"), userId: z.uuid().optional() }),

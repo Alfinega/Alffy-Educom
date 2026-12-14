@@ -145,6 +145,7 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
     try {
       if (!linkRef.current) return; // left meanwhile
       const l = newLink();
+      l.carried = healthRef.current?.usedMB ?? 0;
       setLink(l);
       const send: [Kind, MediaStreamTrack | undefined][] = [["audio", local.current.audio], ["video", local.current.video], ["screen", local.current.screen]];
       for (const [kind, t] of send) if (t && t.readyState === "live" && (host || kind === "audio")) await l.publish(kind, t);
@@ -373,16 +374,17 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
           <span className="ml-auto text-xs text-stone-500">{others} in the lesson{link && link.state !== "connected" && link.state !== "new" ? ` · video ${link.state === "connecting" ? "connecting…" : "reconnecting…"}` : ""}</span>
         </div>
 
-        <div className="relative overflow-hidden rounded-xl bg-stone-900" style={{ aspectRatio: "16 / 9" }}>
-          {stage === "board"
-            ? <Whiteboard strokes={strokes} canDraw={host} onStroke={(st) => { setStrokes((x) => [...x, st]); setBoardAt((n) => n + 1); void post({ op: "stroke", color: st.color, width: st.width, points: st.points }).catch((e) => setNote(e.message)); }} onClear={() => { setStrokes([]); void post({ op: "clear" }).catch(() => undefined); }} />
-            : screenTrack ? <VideoOut track={screenTrack} contain />
-            : camTrack && (host || mode !== "audio") ? <VideoOut track={camTrack} mirror={host} />
-            : <div className="flex h-full items-center justify-center p-6 text-center text-sm text-stone-300">{mode === "audio" && !host ? "Sound only, to save data. Switch to video above to see the teacher." : teacher ? `${teacher.name} has no camera on.` : "Waiting for the teacher…"}</div>}
-          {stage === "board" && camTrack && mode !== "audio" && (
-            <div className="absolute bottom-2 right-2 w-40 overflow-hidden rounded-lg border border-white/40 shadow-lg"><VideoOut track={camTrack} mirror={host} /></div>
-          )}
-        </div>
+        {stage === "board" ? (
+          <Whiteboard strokes={strokes} canDraw={host} onStroke={(st) => { setStrokes((x) => [...x, st]); setBoardAt((n) => n + 1); void post({ op: "stroke", color: st.color, width: st.width, points: st.points }).catch((e) => setNote(e.message)); }} onClear={() => { setStrokes([]); void post({ op: "clear" }).catch(() => undefined); }}>
+            {camTrack && (host || mode !== "audio") && <FloatingCam track={camTrack} mirror={host} />}
+          </Whiteboard>
+        ) : (
+          <div className="relative overflow-hidden rounded-xl" style={{ aspectRatio: "16 / 9", background: "#1c1917" }}>
+            {screenTrack ? <VideoOut track={screenTrack} contain />
+              : camTrack && (host || mode !== "audio") ? <VideoOut track={camTrack} mirror={host} />
+              : <div className="flex h-full items-center justify-center p-6 text-center text-sm" style={{ color: "#d6d3d1" }}>{mode === "audio" && !host ? "Sound only, to save data. Switch to video above to see the teacher." : teacher ? `${teacher.name} has no camera on.` : "Waiting for the teacher…"}</div>}
+          </div>
+        )}
 
         <div className="flex flex-wrap gap-2">
           {(host || state?.me.canSpeak) && link && (
@@ -519,14 +521,14 @@ function quality(rtt: number | null, loss: number) {
   if (rtt < 600 && loss < 8) return { text: "fair", cls: "text-amber-700" };
   return { text: "weak", cls: "text-red-700" };
 }
-const mb = (x: number) => (x < 10 ? x.toFixed(1) : Math.round(x).toString());
+const mb = (x: number) => (x < 1 ? x.toFixed(2) : x < 10 ? x.toFixed(1) : Math.round(x).toString());
 
 /** Live health of the lesson: what this device sends or receives, connection quality and data used. */
 function HealthBar({ h, host, micOn, camOn, sharing, board, mode, people }: { h: LinkHealth | null; host: boolean; micOn: boolean; camOn: boolean; sharing: boolean; board: boolean; mode: Mode; people: Person[] }) {
   if (!h) return <p className="text-xs text-stone-500" data-testid="lesson-health">Checking the connection…</p>;
   const q = quality(h.rttMs, h.inLossPct);
   const conn = <span>Connection <b className={q.cls}>{q.text}</b>{h.rttMs != null ? ` · ${h.rttMs} ms` : ""}{h.inLossPct >= 1 ? ` · ${h.inLossPct.toFixed(1)}% lost` : ""}</span>;
-  const used = <span>Data used <b>{mb(h.usedMB)} MB</b></span>;
+  const used = <span title="Since you joined this lesson">Data <b>↑ {mb(h.sentMB)} MB</b> sent · <b>↓ {mb(h.gotMB)} MB</b> received · <b>{mb(h.usedMB)} MB</b> in all</span>;
   if (host) {
     const students = people.filter((p) => p.role !== "host");
     const fresh = students.filter((p) => p.health);
@@ -587,5 +589,49 @@ function Reach({ r, sharing }: { r: Reported | null; sharing: boolean }) {
       <span>{r.kbps} kbps{r.loss >= 1 ? `, ${r.loss}% lost` : ""}</span>
       <span>{mb(r.mb)} MB</span>
     </span>
+  );
+}
+
+type Corner = "tl" | "tr" | "bl" | "br";
+const CORNER: Record<Corner, React.CSSProperties> = { tl: { left: 8, top: 8 }, tr: { right: 8, top: 8 }, bl: { left: 8, bottom: 8 }, br: { right: 8, bottom: 8 } };
+
+/**
+ * The teacher's camera over the whiteboard: 28% of the board's width at 16:9, so about 8% of the board on every
+ * screen (phone or desktop, any camera shape). Drag it to another corner, or hide it.
+ */
+function FloatingCam({ track, mirror }: { track: MediaStreamTrack; mirror?: boolean }) {
+  const [corner, setCorner] = useState<Corner>("br");
+  const [hidden, setHidden] = useState(false);
+  const [drag, setDrag] = useState<{ dx: number; dy: number; x: number; y: number } | null>(null);
+  const el = useRef<HTMLDivElement>(null);
+  if (hidden) {
+    return <button type="button" onClick={() => setHidden(false)} className="absolute bottom-2 right-2 rounded-full bg-stone-900/70 px-2.5 py-1 text-xs text-white" data-testid="board-cam-show">📷 Show camera</button>;
+  }
+  const down = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest("button")) return;
+    const r = el.current!.getBoundingClientRect(), pr = el.current!.parentElement!.getBoundingClientRect();
+    el.current!.setPointerCapture(e.pointerId);
+    setDrag({ dx: e.clientX - r.left, dy: e.clientY - r.top, x: r.left - pr.left, y: r.top - pr.top });
+  };
+  const move = (e: React.PointerEvent) => {
+    if (!drag) return;
+    const pr = el.current!.parentElement!.getBoundingClientRect();
+    setDrag({ ...drag, x: e.clientX - pr.left - drag.dx, y: e.clientY - pr.top - drag.dy });
+  };
+  const up = () => {
+    if (!drag) return;
+    const pr = el.current!.parentElement!.getBoundingClientRect(), r = el.current!.getBoundingClientRect();
+    const right = drag.x + r.width / 2 > pr.width / 2, bottom = drag.y + r.height / 2 > pr.height / 2;
+    setCorner(`${bottom ? "b" : "t"}${right ? "r" : "l"}` as Corner);
+    setDrag(null);
+  };
+  return (
+    <div ref={el} data-testid="board-cam"
+      className={`absolute z-10 w-[28%] touch-none overflow-hidden rounded-lg border-2 border-white shadow-lg ${drag ? "cursor-grabbing" : "cursor-grab"}`}
+      style={{ aspectRatio: "16 / 9", ...(drag ? { left: drag.x, top: drag.y } : CORNER[corner]) }}
+      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+      <div className="h-full w-full" style={{ background: "#000" }}><VideoOut track={track} mirror={mirror} /></div>
+      <button type="button" onClick={() => setHidden(true)} className="absolute right-1 top-1 rounded bg-black/60 px-1.5 text-xs leading-5 text-white" aria-label="Hide the camera">−</button>
+    </div>
   );
 }
