@@ -26,9 +26,13 @@ export default async function DownloadPage() {
         <div className="mt-12 grid gap-6 sm:grid-cols-2">
           {PLATFORMS.map((p) => {
             const files = release.downloads.filter((d) => d.platform === p.id);
+            const versionOf = (name: string) => name.match(/\d+\.\d+\.\d+/)?.[0] ?? release.version;
             return (
               <section key={p.id} className="rounded-3xl border border-[var(--s-line)] p-6 sm:p-8">
-                <h2 className="display text-2xl font-bold">{p.name}</h2>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 className="display text-2xl font-bold">{p.name}</h2>
+                  {files.length > 0 && <span className="rounded-full border border-[var(--s-line)] px-3 py-0.5 text-sm font-semibold">Version {versionOf(files[0].name)}</span>}
+                </div>
                 <p className="s-muted mt-1">{p.note}</p>
                 {files.length === 0 ? <p className="s-muted mt-6">Coming soon.</p> : (
                   <ul className="mt-6 space-y-3">
@@ -37,7 +41,7 @@ export default async function DownloadPage() {
                         <a href={f.href} download className={f.primary ? "s-btn" : "font-semibold text-[var(--s-link)] hover:underline"}>
                           {f.primary ? `Download for ${p.name}` : f.label}
                         </a>
-                        <span className="s-muted ml-3 text-sm">{f.primary ? `${f.label}, ` : ""}{formatSize(f.size)}</span>
+                        <span className="s-muted ml-3 text-sm">{f.primary ? `${f.label}, ` : ""}v{versionOf(f.name)}, {formatSize(f.size)}</span>
                       </li>
                     ))}
                   </ul>
