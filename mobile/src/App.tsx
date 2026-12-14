@@ -19,6 +19,7 @@ import { API_URL } from "./config";
 import { TwoStep } from "./screens/TwoStep";
 import { Notifications, PromptModal } from "./screens/Notifications";
 import { BrandLogo } from "./brand";
+import { Drawer, SidebarList, useWide, type Here } from "./sidebar";
 
 export default function App() {
   return (
@@ -80,7 +81,7 @@ function Toast({ c }: { c: Colors }) {
   const [bg, fg] = notice.tone === "ok" ? [c.okBg, c.okFg] : notice.tone === "warn" ? [c.warnBg, c.warnFg] : [c.errBg, c.errFg];
   return (
     <Pressable onPress={dismissNotice} accessibilityRole="alert" accessibilityLiveRegion="assertive" accessibilityHint="Tap to dismiss"
-      style={{ position: "absolute", left: 16, right: 16, bottom: 84, backgroundColor: bg, borderRadius: 14, padding: 14, maxWidth: 560, alignSelf: "center", shadowColor: "#000", shadowOpacity: 0.2, shadowRadius: 12, elevation: 6 }}>
+      style={{ position: "absolute", left: 16, right: 16, bottom: 24, backgroundColor: bg, borderRadius: 14, padding: 14, maxWidth: 560, alignSelf: "center", shadowColor: "#000", shadowOpacity: 0.2, shadowRadius: 12, elevation: 6 }}>
       <Text style={{ color: fg, fontWeight: "600" }}>{notice.text}</Text>
     </Pressable>
   );
@@ -91,13 +92,17 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "attendance", label: "Attendance", icon: "✓" },
   { id: "timetable", label: "Timetable", icon: "▦" },
   { id: "news", label: "News", icon: "✉" },
-  { id: "more", label: "More", icon: "≡" },
+  { id: "more", label: "Account and app", icon: "⚙" },
 ];
 
 /** The bell: unread count; opens Notifications. */
-function Bell({ c, onPress, seenAt }: { c: Colors; onPress(): void; seenAt: number }) {
+function useUnread(seenAt: number) {
   const { feed, deviceNotices } = useStore();
-  const n = (feed?.unread ?? 0) + deviceNotices.filter((x) => new Date(x.at).getTime() > seenAt).length;
+  return (feed?.unread ?? 0) + deviceNotices.filter((x) => new Date(x.at).getTime() > seenAt).length;
+}
+
+function Bell({ c, onPress, seenAt }: { c: Colors; onPress(): void; seenAt: number }) {
+  const n = useUnread(seenAt);
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={n ? `Notifications, ${n} unread` : "Notifications"} hitSlop={8}
       style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: c.line, alignItems: "center", justifyContent: "center" }}>
@@ -110,60 +115,74 @@ function Bell({ c, onPress, seenAt }: { c: Colors; onPress(): void; seenAt: numb
 function Main({ c, update }: { c: Colors; update: ReturnType<typeof useAppUpdate> }) {
   const store = useStore();
   const snap = store.snap!;
+  const wide = useWide();
   const [tab, setTab] = useState<Tab>("home");
-  const [web, setWeb] = useState<{ url: string; title: string } | null>(null);
+  const [web, setWeb] = useState<{ url: string; title: string; href: string } | null>(null);
   const [twoStep, setTwoStep] = useState(false);
   const [inbox, setInbox] = useState(false);
   const [seenAt, setSeenAt] = useState(() => Date.now());
+  const [lastPage, setLastPage] = useState<string | null>(null);
+  const [drawer, setDrawer] = useState(false);
+  const [sidebar, setSidebar] = useState(true);
+  const unread = useUnread(seenAt);
   const tabs = TABS.filter((t) => t.id !== "attendance" || snap.registers.length || snap.can.markAttendance)
     .filter((t) => t.id !== "timetable" || snap.timetable.length || snap.children.length);
 
+  const here: Here = inbox ? { kind: "inbox" } : twoStep ? { kind: "twoStep" } : web ? { kind: "web", href: web.href }
+    : lastPage ? { kind: "web", href: lastPage } : { kind: "tab", tab };
+
   const nav: Nav = {
-    tab: (t) => { setWeb(null); setTwoStep(false); setInbox(false); setTab(t); },
-    twoStep: () => { setWeb(null); setInbox(false); setTwoStep(true); },
-    notifications: () => { setWeb(null); setTwoStep(false); setInbox(true); setSeenAt(Date.now()); },
+    tab: (t) => { setDrawer(false); setWeb(null); setTwoStep(false); setInbox(false); setLastPage(null); setTab(t); },
+    twoStep: () => { setDrawer(false); setWeb(null); setInbox(false); setTwoStep(true); },
+    notifications: () => { setDrawer(false); setWeb(null); setTwoStep(false); setInbox(true); setSeenAt(Date.now()); },
     async web(path, title) {
+      setDrawer(false);
       setInbox(false);
+      setTwoStep(false);
       // Online: sign the page in with a one-time link. Offline: open the copy saved on this device.
       let url = `${API_URL}${path}`;
       if (store.online) {
         try { url = await store.webLink(path); } catch { /* use the saved copy */ }
       }
-      if (!openWebWindow(url, title)) setWeb({ url, title });
+      if (openWebWindow(url, title)) setLastPage(path);
+      else setWeb({ url, title, href: path });
     },
   };
 
+  const list = <SidebarList c={c} here={here} tabs={tabs} unread={unread} go={nav} />;
+
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderColor: c.line }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><BrandLogo size={28} /><Text style={{ color: c.accent, fontWeight: "800", letterSpacing: 1.5, fontSize: 18 }}>EDUCOM</Text></View>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: 1, borderColor: c.line }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Pressable onPress={() => (wide ? setSidebar((v) => !v) : setDrawer(true))} accessibilityRole="button"
+            accessibilityLabel={wide ? (sidebar ? "Hide menu" : "Show menu") : "Open menu"} hitSlop={8}
+            style={{ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" }}>
+            <Text style={{ color: c.fg, fontSize: 20 }}>☰</Text>
+          </Pressable>
+          <BrandLogo size={28} /><Text style={{ color: c.accent, fontWeight: "800", letterSpacing: 1.5, fontSize: 18 }}>EDUCOM</Text>
+        </View>
         <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 1, gap: 10 }}>
           <Text style={{ color: c.muted, flexShrink: 1, marginLeft: 12 }} numberOfLines={1}>{snap.school.name}</Text>
           <Bell c={c} onPress={nav.notifications} seenAt={seenAt} />
         </View>
       </View>
-      <View style={{ flex: 1, width: "100%", maxWidth: 900, alignSelf: "center" }}>
-        {inbox ? <Notifications c={c} nav={nav} onClose={() => setInbox(false)} />
-          : twoStep ? <TwoStep c={c} onClose={() => setTwoStep(false)} />
-          : web ? <Web c={c} url={web.url} title={web.title} onClose={() => setWeb(null)} />
-          : tab === "home" ? <Home c={c} nav={nav} />
-          : tab === "attendance" ? <Attendance c={c} />
-          : tab === "timetable" ? <Timetable c={c} />
-          : tab === "news" ? <News c={c} />
-          : <More c={c} nav={nav} update={update} />}
+      <View style={{ flex: 1, flexDirection: "row" }}>
+        {wide && sidebar ? <View accessibilityRole="navigation" style={{ width: 264, borderRightWidth: 1, borderColor: c.line, backgroundColor: c.card }}>{list}</View> : null}
+        <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, width: "100%", maxWidth: web ? undefined : 900, alignSelf: "center" }}>
+            {inbox ? <Notifications c={c} nav={nav} onClose={() => setInbox(false)} />
+              : twoStep ? <TwoStep c={c} onClose={() => setTwoStep(false)} />
+              : web ? <Web c={c} url={web.url} title={web.title} onClose={() => setWeb(null)} />
+              : tab === "home" ? <Home c={c} nav={nav} />
+              : tab === "attendance" ? <Attendance c={c} />
+              : tab === "timetable" ? <Timetable c={c} />
+              : tab === "news" ? <News c={c} />
+              : <More c={c} nav={nav} update={update} />}
+          </View>
+        </View>
       </View>
-      <View accessibilityRole="tablist" style={{ flexDirection: "row", borderTopWidth: 1, borderColor: c.line, backgroundColor: c.card }}>
-        {tabs.map((t) => {
-          const on = tab === t.id && !web && !twoStep && !inbox;
-          return (
-            <Pressable key={t.id} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t.label} onPress={() => nav.tab(t.id)}
-              style={{ flex: 1, alignItems: "center", paddingVertical: 8, minHeight: 56, justifyContent: "center" }}>
-              <Text style={{ color: on ? c.accent : c.muted, fontSize: 18 }}>{t.icon}</Text>
-              <Text style={{ color: on ? c.accent : c.muted, fontSize: 12, fontWeight: on ? "700" : "500" }}>{t.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      {!wide ? <Drawer c={c} open={drawer} onClose={() => setDrawer(false)}>{list}</Drawer> : null}
       <PromptModal c={c} />
     </View>
   );

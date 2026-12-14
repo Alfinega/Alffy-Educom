@@ -1,0 +1,104 @@
+import { useEffect, useRef, useState } from "react";
+import { Animated, BackHandler, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { useStore } from "./store";
+import type { Colors } from "./ui";
+import type { Tab } from "./nav";
+
+/** Where the person is now, so the sidebar can mark it. */
+export type Here = { kind: "tab"; tab: Tab } | { kind: "web"; href: string } | { kind: "inbox" } | { kind: "twoStep" };
+
+const NATIVE_TAB: Record<string, Tab> = { home: "home", attendance: "attendance", timetable: "timetable", announcements: "news" };
+
+/** Wide screens (desktop, tablets) keep the sidebar open beside the content; phones use a drawer. */
+export const useWide = () => useWindowDimensions().width >= 820;
+
+type Props = {
+  c: Colors;
+  here: Here;
+  tabs: { id: Tab; label: string; icon: string }[];
+  unread: number;
+  go: { tab(t: Tab): void; web(href: string, label: string): void; notifications(): void };
+};
+
+/** Every part of EDUCOM, grouped like the website's sidebar. */
+export function SidebarList({ c, here, tabs, unread, go }: Props) {
+  const { snap } = useStore();
+  const [closed, setClosed] = useState<Record<string, boolean>>({});
+  if (!snap) return null;
+  const mainTabs = new Set<Tab>(tabs.map((t) => t.id));
+  const on = (k: Here) => JSON.stringify(k) === JSON.stringify(here);
+
+  return (
+    <ScrollView contentContainerStyle={{ paddingVertical: 10, paddingHorizontal: 10 }} accessibilityRole="menu">
+      {tabs.filter((t) => t.id !== "more").map((t) => (
+        <Item key={t.id} c={c} icon={t.icon} label={t.label} active={on({ kind: "tab", tab: t.id })} onPress={() => go.tab(t.id)} />
+      ))}
+      <Item c={c} icon="🔔" label="Notifications" badge={unread} active={on({ kind: "inbox" })} onPress={go.notifications} />
+
+      {snap.modules.map((g) => {
+        const items = g.items.filter((i) => !(i.native && mainTabs.has(NATIVE_TAB[i.native])));
+        if (!items.length) return null;
+        const shut = closed[g.label] ?? false;
+        return (
+          <View key={g.label} style={{ marginTop: 14 }}>
+            <Pressable onPress={() => setClosed((s) => ({ ...s, [g.label]: !shut }))} accessibilityRole="button" accessibilityState={{ expanded: !shut }}
+              style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 10, paddingVertical: 6 }}>
+              <Text style={{ color: c.muted, fontSize: 12, fontWeight: "800", letterSpacing: 0.8, textTransform: "uppercase" }}>{g.label}</Text>
+              <Text style={{ color: c.muted, fontSize: 12 }}>{shut ? "▸" : "▾"}</Text>
+            </Pressable>
+            {shut ? null : items.map((i) => {
+              const native = i.native ? NATIVE_TAB[i.native] : null;
+              return (
+                <Item key={i.href} c={c} label={i.label}
+                  active={native ? on({ kind: "tab", tab: native }) : on({ kind: "web", href: i.href })}
+                  onPress={() => (native ? go.tab(native) : go.web(i.href, i.label))} />
+              );
+            })}
+          </View>
+        );
+      })}
+
+      <View style={{ marginTop: 14, borderTopWidth: 1, borderColor: c.line, paddingTop: 10 }}>
+        <Item c={c} icon="⚙" label="Account and app" active={on({ kind: "tab", tab: "more" })} onPress={() => go.tab("more")} />
+      </View>
+    </ScrollView>
+  );
+}
+
+function Item({ c, label, icon, active, badge, onPress }: { c: Colors; label: string; icon?: string; active: boolean; badge?: number; onPress(): void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="menuitem" accessibilityState={{ selected: active }} accessibilityLabel={badge ? `${label}, ${badge} unread` : label}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
+        flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44, paddingHorizontal: 10, borderRadius: 10,
+        backgroundColor: active ? c.okBg : hovered || pressed ? c.line : "transparent",
+      })}>
+      {icon ? <Text style={{ width: 20, textAlign: "center", color: active ? c.okFg : c.muted, fontSize: 16 }}>{icon}</Text> : <View style={{ width: 20 }} />}
+      <Text style={{ flex: 1, color: active ? c.okFg : c.fg, fontWeight: active ? "700" : "500", fontSize: 15 }} numberOfLines={1}>{label}</Text>
+      {badge ? <View style={{ minWidth: 20, height: 20, borderRadius: 10, backgroundColor: "#dc2626", alignItems: "center", justifyContent: "center", paddingHorizontal: 5 }}><Text style={{ color: "#fff", fontSize: 11, fontWeight: "800" }}>{badge > 99 ? "99+" : badge}</Text></View> : null}
+    </Pressable>
+  );
+}
+
+/** Phone drawer: slides in from the left over the content; tap outside or Back to close. */
+export function Drawer({ c, open, onClose, children }: { c: Colors; open: boolean; onClose(): void; children: React.ReactNode }) {
+  const x = useRef(new Animated.Value(-320)).current;
+  const [shown, setShown] = useState(open);
+  useEffect(() => {
+    if (open) setShown(true);
+    Animated.timing(x, { toValue: open ? 0 : -320, duration: 200, useNativeDriver: true }).start(() => { if (!open) setShown(false); });
+  }, [open, x]);
+  useEffect(() => {
+    if (!open) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => { onClose(); return true; });
+    return () => sub.remove();
+  }, [open, onClose]);
+  if (!shown) return null;
+  return (
+    <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, zIndex: 20 }}>
+      <Pressable accessibilityLabel="Close menu" onPress={onClose} style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: "rgba(0,0,0,0.4)" }} />
+      <Animated.View style={{ position: "absolute", top: 0, bottom: 0, left: 0, width: 300, maxWidth: "85%", backgroundColor: c.card, borderRightWidth: 1, borderColor: c.line, transform: [{ translateX: x }] }}>
+        {children}
+      </Animated.View>
+    </View>
+  );
+}
