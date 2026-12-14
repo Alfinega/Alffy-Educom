@@ -26,7 +26,8 @@ async function person(browser, email, who) {
   await p.fill("input[type=email]", email);
   await p.fill("input[type=password]", PW);
   await p.click("button[type=submit]");
-  await p.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 60000 });
+  try { await p.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 45000 }); }
+  catch (e) { await p.screenshot({ path: `${out}/signin-${who}.png` }); log(who, "sign-in page says:", (await p.locator("main, body").first().innerText()).replace(/\s+/g, " ").slice(0, 400)); throw e; }
   log(who, "signed in at", p.url());
   return p;
 }
