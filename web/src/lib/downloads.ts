@@ -12,7 +12,7 @@ const LATEST_API = "https://api.github.com/repos/Alfinega/Alffy-Educom/releases/
 export const BLOB_HOST = FILES_HOST;
 const MANIFEST = "apps/latest.json";
 
-export type Platform = "windows" | "mac" | "linux" | "android";
+export type Platform = "windows" | "mac" | "linux" | "android" | "ios";
 export type Download = { platform: Platform; label: string; name: string; size: number; primary: boolean; href: string };
 export type Release = { version: string; publishedAt: string; downloads: Download[] };
 
@@ -25,6 +25,7 @@ const KINDS: { test: RegExp; platform: Platform; label: string }[] = [
   { test: /\.deb$/i, platform: "linux", label: "Ubuntu, Debian (.deb)" },
   { test: /\.rpm$/i, platform: "linux", label: "Fedora, openSUSE (.rpm)" },
   { test: /\.apk$/i, platform: "android", label: "Android phones and tablets (.apk)" },
+  { test: /\.ipa$/i, platform: "ios", label: "iPhone and iPad, unsigned (.ipa)" },
 ];
 
 type GhAsset = { name: string; browser_download_url: string; size: number };
