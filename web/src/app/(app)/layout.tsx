@@ -11,6 +11,7 @@ import { Shell } from "@/components/shell";
 import { ThemePicker } from "@/components/theme-picker";
 import { SupportBanner } from "@/components/support-banner";
 import { ACCENT_COOKIE, MODE_COOKIE, SIDEBAR_COOKIE, parseAccent, parseMode } from "@/lib/theme";
+import { BrandLogo } from "@/components/brand-logo";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const ctx = await requireCtx();
@@ -23,7 +24,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const jar = await cookies();
   const sidebar = (<>
     <Link href="/start" className="mb-6 flex items-center gap-2">
-      <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-600 font-bold text-white">E</span>
+      <BrandLogo size={32} className="rounded-lg" />
       <span className="font-semibold">EDUCOM</span>
     </Link>
     <SideNav groups={groups} />

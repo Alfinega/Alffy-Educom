@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getCtx } from "@/lib/auth";
 import { login } from "./actions";
+import { BrandLogo } from "@/components/brand-logo";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -13,7 +14,7 @@ export default async function LoginPage() {
     <main className="grid min-h-screen place-items-center bg-gradient-to-br from-brand-50 to-stone-100 p-6">
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center">
-          <Link href="/" className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-xl bg-brand-600 text-xl font-bold text-white" aria-label="EDUCOM home">E</Link>
+          <Link href="/" className="mx-auto mb-3 block w-fit" aria-label="EDUCOM home"><BrandLogo size={56} className="rounded-xl" /></Link>
           <h1 className="h1">Sign in to EDUCOM</h1>
           <p className="muted mt-1">One account for every school you belong to.</p>
         </div>

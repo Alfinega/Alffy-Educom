@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-na
 import { loginSchema } from "@educom/brain/schemas";
 import { useStore } from "../store";
 import { Button, Field, H1, Muted, type Colors } from "../ui";
+import { BrandLogo } from "../brand";
 
 export function SignIn({ c }: { c: Colors }) {
   const store = useStore();
@@ -29,7 +30,7 @@ export function SignIn({ c }: { c: Colors }) {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 24, gap: 14, maxWidth: 460, width: "100%", alignSelf: "center" }} keyboardShouldPersistTaps="handled">
-        <Text style={{ color: c.accent, fontSize: 30, fontWeight: "800", letterSpacing: 2, textAlign: "center", marginBottom: 12 }}>EDUCOM</Text>
+        <View style={{ alignItems: "center", gap: 10, marginBottom: 12 }}><BrandLogo size={72} /><Text style={{ color: c.accent, fontSize: 30, fontWeight: "800", letterSpacing: 2, textAlign: "center" }}>EDUCOM</Text></View>
         <H1 c={c}>{store.needsCode ? "Enter your authenticator code" : "Sign in"}</H1>
         <Muted c={c}>{store.needsCode ? "Open your authenticator app, or use one of your backup codes." : "Use the same email and password as the EDUCOM website."}</Muted>
         {store.needsCode ? (
