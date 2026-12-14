@@ -92,7 +92,7 @@ export function Drawer({ c, open, onClose, children }: { c: Colors; open: boolea
     const sub = BackHandler.addEventListener("hardwareBackPress", () => { onClose(); return true; });
     return () => sub.remove();
   }, [open, onClose]);
-  const x = t.interpolate({ inputRange: [0, 1], outputRange: [-320, 0] });
+  const x = useRef(t.interpolate({ inputRange: [0, 1], outputRange: [-320, 0] })).current;
   return (
     <View pointerEvents={open ? "auto" : "none"} accessibilityElementsHidden={!open} importantForAccessibility={open ? "auto" : "no-hide-descendants"}
       style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, zIndex: 20, elevation: 20 }}>
