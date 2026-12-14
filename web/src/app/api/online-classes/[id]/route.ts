@@ -37,8 +37,10 @@ const op = z.discriminatedUnion("op", [
   z.object({ op: z.literal("leave") }),
   z.object({ op: z.literal("hand"), up: z.boolean() }),
   z.object({ op: z.literal("chat"), text: z.string().trim().min(1).max(500) }),
-  z.object({ op: z.literal("stroke"), color: z.enum(COLORS), width: z.number().min(0.05).max(64), points: z.array(z.number().min(-200).max(200)).min(2).max(4000) }),
+  z.object({ op: z.literal("stroke"), color: z.enum(COLORS), width: z.number().positive().max(1e6), points: z.array(z.number().min(-1e6).max(1e6)).min(2).max(4000) }),
   z.object({ op: z.literal("clear") }),
+  z.object({ op: z.literal("undo") }),
+  z.object({ op: z.literal("redo") }),
   z.object({ op: z.literal("allow"), userId: z.uuid(), on: z.boolean() }),
   z.object({ op: z.literal("lower"), userId: z.uuid().optional() }),
   z.object({ op: z.literal("remove"), userId: z.uuid() }),
@@ -136,12 +138,14 @@ async function handle(ctx: Ctx, c: OnlineClass, seat: Exclude<Seat, { role: "non
     }
     case "stroke":
       needLive(); needHost(); needRow();
-      await db.insert(s.onlineClassStrokes).values({ classId: c.id, data: { kind: "pen", color: o.color, width: o.width, points: o.points.map((n) => Math.round(n * 10000) / 10000) } });
-      return { ok: true };
+      // The page already trims decimals to what its zoom needs; this only caps them.
+      return { ok: true, id: await addStroke(c.id, { kind: "pen", color: o.color, width: o.width, points: o.points.map((n) => Math.round(n * 1e12) / 1e12) }) };
     case "clear":
+    case "undo":
+    case "redo":
+      // Undo and redo are kept in the board's log like strokes, so everyone replays them the same way.
       needLive(); needHost();
-      await db.insert(s.onlineClassStrokes).values({ classId: c.id, data: { kind: "clear" } });
-      return { ok: true };
+      return { ok: true, id: await addStroke(c.id, { kind: o.op }) };
     case "allow": {
       needLive(); needHost();
       const target = await db.query.onlineClassParticipants.findFirst({ where: and(eq(P.classId, c.id), eq(P.userId, o.userId)) });
@@ -237,6 +241,11 @@ async function handle(ctx: Ctx, c: OnlineClass, seat: Exclude<Seat, { role: "non
   }
 }
 
+async function addStroke(classId: string, data: typeof s.onlineClassStrokes.$inferInsert.data) {
+  const [row] = await db.insert(s.onlineClassStrokes).values({ classId, data }).returning({ id: s.onlineClassStrokes.id });
+  return row.id;
+}
+
 /** Everything the room needs to draw itself; chat and strokes only after the ids the page already has. */
 async function state(ctx: Ctx, c0: OnlineClass, host: boolean, msgAfter: number, strokeAfter: number) {
   const c = (await db.query.onlineClasses.findFirst({ where: eq(s.onlineClasses.id, c0.id) }))!;
@@ -261,10 +270,11 @@ async function state(ctx: Ctx, c0: OnlineClass, host: boolean, msgAfter: number,
     .from(s.onlineClassMessages).innerJoin(s.users, eq(s.users.id, s.onlineClassMessages.userId))
     .where(and(eq(s.onlineClassMessages.classId, c.id), gt(s.onlineClassMessages.id, msgAfter))).orderBy(asc(s.onlineClassMessages.id)).limit(200);
   let strokes = await db.select({ id: s.onlineClassStrokes.id, data: s.onlineClassStrokes.data }).from(s.onlineClassStrokes)
-    .where(and(eq(s.onlineClassStrokes.classId, c.id), gt(s.onlineClassStrokes.id, strokeAfter))).orderBy(asc(s.onlineClassStrokes.id)).limit(2000);
-  // A newcomer only needs what is on the board since it was last cleared.
+    .where(and(eq(s.onlineClassStrokes.classId, c.id), gt(s.onlineClassStrokes.id, strokeAfter))).orderBy(asc(s.onlineClassStrokes.id)).limit(3000);
+  // A newcomer gets the whole log, since a Clear can be undone; a log with no undo since the last Clear
+  // can safely start at that Clear.
   const lastClear = strokes.map((x) => x.data.kind).lastIndexOf("clear");
-  if (strokeAfter === 0 && lastClear >= 0) strokes = strokes.slice(lastClear);
+  if (strokeAfter === 0 && lastClear >= 0 && !strokes.slice(lastClear).some((x) => x.data.kind === "undo")) strokes = strokes.slice(lastClear);
   // Hidden messages are taken out for everyone, including those who already have them.
   const hidden = host ? [] : (await db.select({ id: s.onlineClassMessages.id }).from(s.onlineClassMessages)
     .where(and(eq(s.onlineClassMessages.classId, c.id), sql`${s.onlineClassMessages.hiddenAt} > now() - interval '2 minutes'`))).map((r) => r.id);

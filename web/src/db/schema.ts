@@ -1340,10 +1340,10 @@ export const onlineClassMessages = pgTable("online_class_messages", {
   createdAt: created(),
 }, (t) => [index().on(t.classId, t.id)]);
 
-/** Whiteboard pen strokes, in 0..1 board coordinates, drawn by the teacher. A "clear" is a stroke with kind clear. */
+/** Whiteboard pen strokes, in 0..1 board coordinates, drawn by the teacher. A "clear" is a stroke with kind clear; undo and redo are rows too, replayed in order. */
 export const onlineClassStrokes = pgTable("online_class_strokes", {
   id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
   classId: uuid().notNull().references(() => onlineClasses.id, { onDelete: "cascade" }),
-  data: jsonb().$type<{ kind: "pen" | "clear"; color?: string; width?: number; points?: number[] }>().notNull(),
+  data: jsonb().$type<{ kind: "pen" | "clear" | "undo" | "redo"; color?: string; width?: number; points?: number[] }>().notNull(),
   createdAt: created(),
 }, (t) => [index().on(t.classId, t.id)]);
