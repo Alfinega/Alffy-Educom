@@ -54,7 +54,8 @@
           "backgroundColor": "#0B0C12"
         }
       ],
-      "./plugins/no-gms-fonts"
+      "./plugins/no-gms-fonts",
+      "./plugins/android-min-sdk"
     ]
   }
 }
