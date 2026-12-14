@@ -7,6 +7,7 @@ import { ModeSwitch } from "./mode-switch";
 import { MobileMenu, type SiteNav } from "./mobile-menu";
 import { NavDropdown } from "@/components/nav-dropdown";
 import "./site.css";
+import { BrandLogo } from "@/components/brand-logo";
 
 const display = Bricolage_Grotesque({ variable: "--font-display", subsets: ["latin"], weight: ["500", "700", "800"] });
 
@@ -35,7 +36,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <header className="s-header border-b border-[var(--s-line)]">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3.5 lg:py-4">
           <Link href="/" className="flex items-center gap-2.5" aria-label="EDUCOM home">
-            <span className="display grid h-9 w-9 place-items-center rounded-lg bg-[var(--s-green)] text-lg font-extrabold text-white">E</span>
+            <BrandLogo size={36} className="rounded-lg" />
             <span className="display text-lg font-extrabold sm:text-xl">EDUCOM</span>
           </Link>
           <nav aria-label="Main" className="hidden items-center gap-1 text-[0.95rem] font-medium lg:flex">
@@ -62,7 +63,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <footer className="mt-24 bg-[var(--s-green-deep)] text-[#dbe8e0]">
         <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 sm:grid-cols-2 lg:grid-cols-4">
           <div className="lg:col-span-2">
-            <p className="display text-2xl font-extrabold text-white">EDUCOM</p>
+            <p className="display flex items-center gap-3 text-2xl font-extrabold text-white"><BrandLogo size={40} className="rounded-lg" />EDUCOM</p>
             <p className="mt-2 max-w-sm text-sm leading-6">School management for Ugandan schools, from admission to report card, with fees paid by mobile money. An Alffy Innovation &amp; Initiative by Alfinega.</p>
           </div>
           <div className="text-sm leading-7">

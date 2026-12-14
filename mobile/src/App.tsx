@@ -14,6 +14,7 @@ import { Timetable } from "./screens/Timetable";
 import { News } from "./screens/News";
 import { More } from "./screens/More";
 import { Web } from "./screens/Web";
+import { BrandLogo } from "./brand";
 
 export default function App() {
   return (
@@ -108,7 +109,7 @@ function Main({ c, update }: { c: Colors; update: ReturnType<typeof useAppUpdate
   return (
     <View style={{ flex: 1 }}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderColor: c.line }}>
-        <Text style={{ color: c.accent, fontWeight: "800", letterSpacing: 1.5, fontSize: 18 }}>EDUCOM</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><BrandLogo size={28} /><Text style={{ color: c.accent, fontWeight: "800", letterSpacing: 1.5, fontSize: 18 }}>EDUCOM</Text></View>
         <Text style={{ color: c.muted, flexShrink: 1, marginLeft: 12 }} numberOfLines={1}>{snap.school.name}</Text>
       </View>
       <View style={{ flex: 1, width: "100%", maxWidth: 900, alignSelf: "center" }}>

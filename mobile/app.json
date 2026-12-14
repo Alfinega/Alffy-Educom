@@ -6,6 +6,7 @@
     "version": "0.2.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
     "ios": {
       "bundleIdentifier": "com.alfinega.educom",
       "supportsTablet": true
@@ -15,7 +16,11 @@
       "permissions": [
         "INTERNET",
         "ACCESS_NETWORK_STATE"
-      ]
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0B0C12"
+      }
     },
     "extra": {
       "apiUrl": "https://educom.alfinega.com"
@@ -29,7 +34,19 @@
     },
     "web": {
       "output": "single",
-      "bundler": "metro"
-    }
+      "bundler": "metro",
+      "favicon": "./assets/logo.png"
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#0B0C12"
+        }
+      ]
+    ]
   }
 }
