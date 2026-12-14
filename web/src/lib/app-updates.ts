@@ -1,7 +1,7 @@
 import "server-only";
-import { put } from "@vercel/blob";
 import { unzipSync } from "fflate";
-import { BLOB_HOST, pruneBlob } from "./downloads";
+import { BLOB_HOST } from "./downloads";
+import { pruneFiles, putFile } from "./file-store";
 import { buildExpoManifest, buildWebManifest, manifestKey, mime, type Info } from "./app-updates-manifest";
 export { manifestKey, type ExpoManifest, type WebManifest } from "./app-updates-manifest";
 
@@ -41,7 +41,7 @@ export async function syncUpdates(): Promise<{ status: "up-to-date" | "synced" |
   if (current?.tag === rel.tag_name) return { status: "up-to-date", tag: rel.tag_name };
 
   // Keep only the update apps are on now and the new one; older ones are never asked for again.
-  await pruneBlob("ota/", [current?.tag ?? "", rel.tag_name]);
+  await pruneFiles("ota/", [current?.tag ?? "", rel.tag_name]);
   const zip = await fetch(rel.assets.find((a) => a.name === "ota.zip")!.browser_download_url, { redirect: "follow", cache: "no-store" });
   if (!zip.ok) throw new Error(`Couldn't fetch ota.zip (${zip.status})`);
   const files = unzipSync(new Uint8Array(await zip.arrayBuffer()));
@@ -57,13 +57,11 @@ export async function syncUpdates(): Promise<{ status: "up-to-date" | "synced" |
   // Files first, then manifests: an app never sees a manifest whose files aren't there yet.
   const paths = Object.keys(files).filter((p) => (p.startsWith("android/") || p.startsWith("web/")) && files[p].length > 0);
   for (let i = 0; i < paths.length; i += 8) {
-    await Promise.all(paths.slice(i, i + 8).map((p) => put(`ota/${rel.tag_name}/${p}`, Buffer.from(files[p]), {
-      access: "public", addRandomSuffix: false, allowOverwrite: true, contentType: mime(p), cacheControlMaxAge: 60 * 60 * 24 * 365,
-    })));
+    await Promise.all(paths.slice(i, i + 8).map((p) => putFile(`ota/${rel.tag_name}/${p}`, Buffer.from(files[p]), { contentType: mime(p), maxAge: 60 * 60 * 24 * 365 })));
   }
-  const small = { access: "public" as const, addRandomSuffix: false, allowOverwrite: true, contentType: "application/json", cacheControlMaxAge: 30 };
-  if (android) await put(manifestKey("android", info.runtimeVersion), JSON.stringify(android), small);
-  if (web) await put(manifestKey("web", info.runtimeVersion), JSON.stringify(web), small);
-  await put(CHANNEL, JSON.stringify({ tag: rel.tag_name, runtimeVersion: info.runtimeVersion, at: new Date().toISOString() }), small);
+  const small = { contentType: "application/json", maxAge: 30 };
+  if (android) await putFile(manifestKey("android", info.runtimeVersion), JSON.stringify(android), small);
+  if (web) await putFile(manifestKey("web", info.runtimeVersion), JSON.stringify(web), small);
+  await putFile(CHANNEL, JSON.stringify({ tag: rel.tag_name, runtimeVersion: info.runtimeVersion, at: new Date().toISOString() }), small);
   return { status: "synced", tag: rel.tag_name, runtimeVersion: info.runtimeVersion, platforms: [android && "android", web && "desktop"].filter(Boolean) as string[] };
 }
