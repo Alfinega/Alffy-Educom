@@ -9,7 +9,7 @@ const PLATFORMS: { id: Platform; name: string; note: string; help: string }[] = 
   { id: "mac", name: "Mac", note: "macOS 11 or newer", help: "The first time, right-click EDUCOM in Applications, choose Open, then Open again." },
   { id: "linux", name: "Linux", note: "64-bit", help: "Make the AppImage executable (chmod +x), then run it. It has everything built in, so it works on any computer without internet. The .deb and .rpm use the web components most Linux desktops already have." },
   { id: "android", name: "Android", note: "Android 7 or newer", help: "Open the file on your phone and allow installs from your browser when asked." },
-  { id: "ios", name: "iPhone (unsigned)", note: "iOS 15.1 or newer", help: "This file isn't signed yet, so an iPhone won't install it straight from the browser. Sign and install it from a computer, for example with Sideloadly or AltStore." },
+  { id: "ios", name: "iPhone (unsigned)", note: "iOS 16.4 or newer", help: "This file isn't signed yet, so an iPhone won't install it straight from the browser. Sign and install it from a computer, for example with Sideloadly or AltStore." },
 ];
 
 export default async function DownloadPage() {
