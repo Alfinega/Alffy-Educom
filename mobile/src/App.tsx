@@ -16,6 +16,7 @@ import { More } from "./screens/More";
 import { Web } from "./screens/Web";
 import { BackgroundSave } from "./background-save";
 import { API_URL } from "./config";
+import { TwoStep } from "./screens/TwoStep";
 import { BrandLogo } from "./brand";
 
 export default function App() {
@@ -95,11 +96,13 @@ function Main({ c, update }: { c: Colors; update: ReturnType<typeof useAppUpdate
   const snap = store.snap!;
   const [tab, setTab] = useState<Tab>("home");
   const [web, setWeb] = useState<{ url: string; title: string } | null>(null);
+  const [twoStep, setTwoStep] = useState(false);
   const tabs = TABS.filter((t) => t.id !== "attendance" || snap.registers.length || snap.can.markAttendance)
     .filter((t) => t.id !== "timetable" || snap.timetable.length || snap.children.length);
 
   const nav: Nav = {
-    tab: (t) => { setWeb(null); setTab(t); },
+    tab: (t) => { setWeb(null); setTwoStep(false); setTab(t); },
+    twoStep: () => { setWeb(null); setTwoStep(true); },
     async web(path, title) {
       // Online: sign the page in with a one-time link. Offline: open the copy saved on this device.
       let url = `${API_URL}${path}`;
@@ -117,7 +120,8 @@ function Main({ c, update }: { c: Colors; update: ReturnType<typeof useAppUpdate
         <Text style={{ color: c.muted, flexShrink: 1, marginLeft: 12 }} numberOfLines={1}>{snap.school.name}</Text>
       </View>
       <View style={{ flex: 1, width: "100%", maxWidth: 900, alignSelf: "center" }}>
-        {web ? <Web c={c} url={web.url} title={web.title} onClose={() => setWeb(null)} />
+        {twoStep ? <TwoStep c={c} onClose={() => setTwoStep(false)} />
+          : web ? <Web c={c} url={web.url} title={web.title} onClose={() => setWeb(null)} />
           : tab === "home" ? <Home c={c} nav={nav} />
           : tab === "attendance" ? <Attendance c={c} />
           : tab === "timetable" ? <Timetable c={c} />
@@ -126,7 +130,7 @@ function Main({ c, update }: { c: Colors; update: ReturnType<typeof useAppUpdate
       </View>
       <View accessibilityRole="tablist" style={{ flexDirection: "row", borderTopWidth: 1, borderColor: c.line, backgroundColor: c.card }}>
         {tabs.map((t) => {
-          const on = tab === t.id && !web;
+          const on = tab === t.id && !web && !twoStep;
           return (
             <Pressable key={t.id} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t.label} onPress={() => nav.tab(t.id)}
               style={{ flex: 1, alignItems: "center", paddingVertical: 8, minHeight: 56, justifyContent: "center" }}>

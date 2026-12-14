@@ -11,7 +11,7 @@ import { audit } from "@/lib/audit";
 import { auth } from "@/lib/better-auth";
 import { endSessions, refuseInSupportSession, requireCtx } from "@/lib/auth";
 import { UserError } from "@/lib/errors";
-import { ensurePendingTwoFactor } from "@/lib/two-factor";
+import { confirmSetup, ensurePendingTwoFactor, restartSetup } from "@/lib/two-factor";
 import type { FormState } from "@/components/action-form";
 
 /** Runs a Better Auth call and turns its errors into messages people can act on. */
@@ -71,11 +71,22 @@ export async function confirmMfa(_: FormState, fd: FormData): Promise<FormState>
     if (!/^\d{6}$/.test(code)) throw new UserError("Type the 6-digit code your authenticator app shows for EDUCOM.");
     // Turning it on by choice also needs the password; when the role requires it right after sign-in, the code is enough.
     if (!ctx.needsMfaSetup) await ba(async () => auth.api.verifyPassword({ body: { password: pw(fd) }, headers: await headers() }));
-    await ba(async () => auth.api.verifyTOTP({ body: { code }, headers: await headers() }));
-    await db.update(s.users).set({ updatedAt: new Date() }).where(eq(s.users.id, ctx.user.id)); // starts the 10 minutes the backup codes show
+    await confirmSetup(ctx.user.id, code); // also sets users.updated_at, which starts the 10 minutes the backup codes show
     await audit(ctx, "account.mfa_on", "user", ctx.user.id);
     revalidatePath("/account"); // the page now shows the backup codes for the next 10 minutes
     return "Two-step sign-in is on. Save your backup codes below.";
+  });
+}
+
+/** Throws away the key shown and makes a new one (when codes never match, e.g. an old EDUCOM entry in the app). */
+export async function newMfaKey(): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requireCtx();
+    refuseInSupportSession(ctx);
+    await restartSetup(ctx.user.id, ctx.user.email);
+    await audit(ctx, "account.mfa_new_key", "user", ctx.user.id);
+    revalidatePath("/account");
+    return "New key made. Delete any older EDUCOM entry in your authenticator app, then add this one.";
   });
 }
 

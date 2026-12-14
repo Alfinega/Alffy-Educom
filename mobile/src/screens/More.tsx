@@ -62,6 +62,12 @@ export function More({ c, nav, update }: { c: Colors; nav: Nav; update: UpdateSt
             {!online ? <Muted c={c}>Switching schools needs internet.</Muted> : null}
           </View>
         ) : null}
+        {snap.twoStep ? (
+          <Row style={{ marginTop: 8, justifyContent: "space-between" }}>
+            <Text style={{ color: c.fg }}>Two-step sign-in</Text>
+            {snap.twoStep.on ? <Pill c={c} tone="ok" text="On" /> : <Button c={c} small label={online ? "Set up" : "Needs internet"} disabled={!online} onPress={nav.twoStep} />}
+          </Row>
+        ) : null}
         <Row style={{ marginTop: 8 }}>
           <View style={{ flex: 1 }}><Button c={c} small kind="secondary" label={online ? "Account and security" : "Needs internet"} disabled={!online} onPress={() => nav.web("/account", "Account")} /></View>
         </Row>

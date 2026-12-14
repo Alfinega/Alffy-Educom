@@ -9,7 +9,9 @@ import {
 import { recordAttendance } from "@/lib/attendance-service";
 import { moderate } from "@/lib/moderation";
 import { audit } from "@/lib/audit";
-import { Forbidden } from "@/lib/auth";
+import { Forbidden, refuseInSupportSession } from "@/lib/auth";
+import { confirmSetup, explainSignInCode, restartSetup, setupDetails } from "@/lib/two-factor";
+import { UserError } from "@/lib/errors";
 
 export const dynamic = "force-dynamic";
 
@@ -102,7 +104,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ path: s
     const res = /^\d{6}$/.test(code)
       ? await auth.api.verifyTOTP({ body: { code }, headers, asResponse: true })
       : await auth.api.verifyBackupCode({ body: { code }, headers, asResponse: true });
-    if (!res.ok) return fail(req, 400, (await betterAuthError(res)).replace("We couldn't sign you in. Try again.", "That code didn't work."));
+    if (!res.ok) {
+      const clock = /^\d{6}$/.test(code) ? await explainSignInCode(cookie, code) : null;
+      return fail(req, 400, clock ?? (await betterAuthError(res)).replace("We couldn't sign you in. Try again.", "That code didn't work."));
+    }
     const session = sessionCookies(res.headers.getSetCookie(), cookie);
     if (!hasSessionToken(session)) return fail(req, 400, "That code didn't work.");
     return json(req, { step: "done", session: sessionCookies([], session).split("; ").filter((p) => !p.includes("two_factor")).join("; ") });
@@ -120,6 +125,37 @@ export async function POST(req: Request, { params }: { params: Promise<{ path: s
     const to = safePath((body as { to?: unknown }).to);
     const origin = new URL(req.url).origin;
     return json(req, { url: `${origin}/api/app/open?t=${sealHandoff(cookie, to)}` });
+  }
+
+  // First-time two-step sign-in setup, done inside the app (no trip to the website).
+  if (route === "two-step/start" || route === "two-step/new-key") {
+    if (ctx.user.mfaOn) return fail(req, 400, "Two-step sign-in is already on.");
+    try {
+      refuseInSupportSession(ctx);
+      const d = route === "two-step/start" ? await setupDetails(ctx.user.id, ctx.user.email) : await restartSetup(ctx.user.id, ctx.user.email);
+      if (route === "two-step/new-key") await audit(ctx, "account.mfa_new_key", "user", ctx.user.id, { via: "app" });
+      return json(req, { ...d, needsPassword: !ctx.needsMfaSetup });
+    } catch (e) {
+      return fail(req, 400, errorMessage(e));
+    }
+  }
+  if (route === "two-step/confirm") {
+    const v = z.object({ code: z.string().trim().min(6).max(12), password: z.string().max(200).optional() }).safeParse(body);
+    if (!v.success) return fail(req, 400, "Type the 6-digit code your authenticator app shows for EDUCOM.");
+    try {
+      refuseInSupportSession(ctx);
+      if (ctx.user.mfaOn) throw new UserError("Two-step sign-in is already on.");
+      // Turning it on by choice also needs the password; when the role requires it, the code is enough (same as the website).
+      if (!ctx.needsMfaSetup) {
+        const ok = await auth.api.verifyPassword({ body: { password: v.data.password ?? "" }, headers: clientHeaders(req, cookie) }).then(() => true, () => false);
+        if (!ok) throw new UserError("Your password isn't right.");
+      }
+      const codes = await confirmSetup(ctx.user.id, v.data.code);
+      await audit(ctx, "account.mfa_on", "user", ctx.user.id, { via: "app" });
+      return json(req, { ok: true, backupCodes: codes });
+    } catch (e) {
+      return fail(req, 400, errorMessage(e));
+    }
   }
 
   if (route === "school") {

@@ -10,7 +10,7 @@ import { ActionForm, Submit } from "@/components/action-form";
 import { RowAction } from "@/components/quick-form";
 import { STRIKES } from "@/lib/rbac";
 import { activeSanctions } from "@/lib/safety";
-import { cancelMfaSetup, changePassword, confirmMfa, disableMfa, endSession, newRecoveryCodes, startMfa } from "./actions";
+import { cancelMfaSetup, changePassword, confirmMfa, disableMfa, endSession, newMfaKey, newRecoveryCodes, startMfa } from "./actions";
 import { logout } from "../login/actions";
 import { SupportBanner } from "@/components/support-banner";
 
@@ -124,7 +124,10 @@ export default async function Account() {
                 </li>
                 <li className="muted">3. You&apos;ll then get 10 backup codes to keep somewhere safe.</li>
               </ol>
-              {!ctx.needsMfaSetup && <ActionForm action={cancelMfaSetup}><Submit className="btn-secondary btn-sm">Cancel setup</Submit></ActionForm>}
+              <div className="flex flex-wrap gap-2">
+                <ActionForm action={newMfaKey}><Submit className="btn-secondary btn-sm">Get a new key</Submit></ActionForm>
+                {!ctx.needsMfaSetup && <ActionForm action={cancelMfaSetup}><Submit className="btn-secondary btn-sm">Cancel setup</Submit></ActionForm>}
+              </div>
             </div>
           ) : (<>
             <p className="text-sm">Use a code from an authenticator app (Google Authenticator, Microsoft Authenticator or Authy) each time you sign in, so a stolen password alone can&apos;t open your account. EDUCOM never sends sign-in codes by SMS or email.</p>
