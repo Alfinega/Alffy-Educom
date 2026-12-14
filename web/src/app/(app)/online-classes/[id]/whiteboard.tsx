@@ -1,12 +1,31 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-export type Stroke = { kind: "pen" | "clear"; color?: string; width?: number; points?: number[] };
+export type Stroke = { kind: "pen" | "clear" | "undo" | "redo"; color?: string; width?: number; points?: number[] };
+
+/**
+ * The board is a log: pen strokes, clears, undos and redos, in order. Everyone replays the same log, so an undo
+ * by the teacher takes the same thing off every screen. Undo takes back the last stroke or clear; a new stroke
+ * or clear after an undo drops what could have been redone.
+ */
+export function replay(log: Stroke[]) {
+  const done: Stroke[] = [], undone: Stroke[] = [];
+  for (const s of log) {
+    if (s.kind === "undo") { const a = done.pop(); if (a) undone.push(a); }
+    else if (s.kind === "redo") { const a = undone.pop(); if (a) done.push(a); }
+    else { done.push(s); undone.length = 0; }
+  }
+  let from = 0;
+  for (let i = done.length - 1; i >= 0; i--) if (done[i].kind === "clear") { from = i + 1; break; }
+  return { strokes: done.slice(from).filter((x) => x.kind === "pen"), canUndo: done.length > 0, canRedo: undone.length > 0 };
+}
 
 const COLORS = ["#111827", "#dc2626", "#2563eb", "#16a34a", "#d97706"];
 const ERASER = "#ffffff";
-const MAX_ZOOM = 8;
-const SIZES = [{ w: 2, label: "Fine" }, { w: 3, label: "Normal" }, { w: 5, label: "Thick" }, { w: 8, label: "Marker" }];
+// Zoom goes as far as anyone will want either way: a hundred thousand times closer, or ten thousand times further.
+const MAX_ZOOM = 1e5;
+const MIN_ZOOM = 1e-4;
+const SIZES = [1, 2, 3, 5, 8, 12, 18, 24];
 
 /**
  * The board has no edges. Positions are in board units: the first screenful (16:9) runs from 0 to 1 across and
@@ -28,6 +47,8 @@ function extentOf(strokes: Stroke[]): Box {
   }
   return b;
 }
+/** Zoom as a short percentage: 0.05%, 250%, 1.2M%. */
+const pct = (z: number) => `${(z * 100).toLocaleString("en", { notation: "compact", maximumSignificantDigits: z * 100 < 1 ? 1 : 3 })}%`;
 const pad = (b: Box, m: number): Box => ({ x0: b.x0 - m, y0: b.y0 - m, x1: b.x1 + m, y1: b.y1 + m });
 /** The zoom at which the whole drawing fits on screen. */
 const fitZoom = (b: Box) => Math.min(1, 1 / (b.x1 - b.x0), 1 / (b.y1 - b.y0));
@@ -38,13 +59,17 @@ const fitZoom = (b: Box) => Math.min(1, 1 / (b.x1 - b.x0), 1 / (b.y1 - b.y0));
  * hand tool; students can drag with one finger). The board is always white, whatever the theme; the toolbar
  * follows the light or dark theme. Strokes are a few numbers each, so a whole lesson's drawing is small.
  */
-export function Whiteboard({ strokes, canDraw, onStroke, onClear, children }: { strokes: Stroke[]; canDraw: boolean; onStroke(s: Stroke): void; onClear(): void; children?: ReactNode }) {
+export function Whiteboard({ strokes, canDraw, onStroke, onClear, onUndo, onRedo, canUndo = false, canRedo = false, children }: {
+  strokes: Stroke[]; canDraw: boolean; onStroke(s: Stroke): void; onClear(): void;
+  onUndo?(): void; onRedo?(): void; canUndo?: boolean; canRedo?: boolean; children?: ReactNode;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const live = useRef<number[] | null>(null);
   const [color, setColor] = useState(COLORS[0]);
   const [width, setWidth] = useState(3);
   const [hand, setHand] = useState(!canDraw);
+  const [sizeOpen, setSizeOpen] = useState(false);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [view, setViewState] = useState<View>({ z: 1, x: 0, y: 0 });
   const viewRef = useRef(view);
@@ -55,7 +80,7 @@ export function Whiteboard({ strokes, canDraw, onStroke, onClear, children }: { 
 
   const drawn = useMemo(() => extentOf(strokes), [strokes]);
   const room = useMemo(() => pad(drawn, 0.5), [drawn]); // where the view may go: the drawing plus half a screen
-  const minZ = Math.max(0.05, fitZoom(pad(drawn, 0.05)) * 0.8);
+  const minZ = MIN_ZOOM;
 
   /** Every view change goes through here: zoom within range, and never wander off far from the drawing. */
   const setView = useCallback((next: View | ((v: View) => View)) => {
@@ -63,8 +88,8 @@ export function Whiteboard({ strokes, canDraw, onStroke, onClear, children }: { 
       const n = typeof next === "function" ? next(v) : next;
       const z = Math.min(MAX_ZOOM, Math.max(minZ, n.z));
       const span = 1 / z;
-      const x = Math.min(room.x1 - span / 2, Math.max(room.x0 - span / 2, n.x));
-      const y = Math.min(room.y1 - span / 2, Math.max(room.y0 - span / 2, n.y));
+      const x = Math.min(room.x1 + span / 2, Math.max(room.x0 - span * 1.5, n.x));
+      const y = Math.min(room.y1 + span / 2, Math.max(room.y0 - span * 1.5, n.y));
       const out = { z, x, y };
       viewRef.current = out;
       return out;
@@ -79,24 +104,28 @@ export function Whiteboard({ strokes, canDraw, onStroke, onClear, children }: { 
     return () => ro.disconnect();
   }, []);
 
-  /** Draws one stroke in board units; the canvas transform does zoom and position. */
-  const draw = (ctx: CanvasRenderingContext2D, s: Stroke, w: number, h: number) => {
-    const p = s.points ?? [];
+  /**
+   * Draws one stroke. Points are turned into screen pixels here, in full precision, rather than by a canvas
+   * transform, which would blur and shake lines when zoomed very far in.
+   */
+  const draw = (ctx: CanvasRenderingContext2D, st: Stroke, w: number, h: number, v: View) => {
+    const p = st.points ?? [];
     if (p.length < 2) return;
-    ctx.strokeStyle = s.color ?? "#111827";
-    ctx.lineWidth = ((s.width ?? 3) * w) / 800;
+    const X = (n: number) => (n - v.x) * w * v.z, Y = (n: number) => (n - v.y) * h * v.z;
+    ctx.strokeStyle = st.color ?? "#111827";
+    ctx.lineWidth = Math.max(0.5, ((st.width ?? 3) * w * v.z) / 800);
     ctx.lineCap = "round"; ctx.lineJoin = "round";
     ctx.beginPath();
-    ctx.moveTo(p[0] * w, p[1] * h);
-    if (p.length === 2) ctx.lineTo(p[0] * w + 0.1, p[1] * h);
-    for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i] * w, p[i + 1] * h);
+    ctx.moveTo(X(p[0]), Y(p[1]));
+    if (p.length === 2) ctx.lineTo(X(p[0]) + 0.1, Y(p[1]));
+    for (let i = 2; i < p.length; i += 2) ctx.lineTo(X(p[i]), Y(p[i + 1]));
     ctx.stroke();
   };
 
-  const setTransform = useCallback((ctx: CanvasRenderingContext2D, v: View) => {
+  const pixels = (ctx: CanvasRenderingContext2D) => {
     const dpr = window.devicePixelRatio || 1;
-    ctx.setTransform(dpr * v.z, 0, 0, dpr * v.z, -v.x * size.w * v.z * dpr, -v.y * size.h * v.z * dpr);
-  }, [size]);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
 
   useEffect(() => {
     const c = canvas.current;
@@ -106,15 +135,16 @@ export function Whiteboard({ strokes, canDraw, onStroke, onClear, children }: { 
     const ctx = c.getContext("2d")!;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, c.width, c.height);
-    setTransform(ctx, view);
-    // A faint dot grid, so moving around an empty part of the board still shows movement.
-    const step = view.z >= 2 ? 0.05 : view.z >= 0.5 ? 0.1 : 0.25;
+    pixels(ctx);
+    // A faint dot grid that keeps about ten dots across at any zoom, so moving around still shows movement.
+    const span = 1 / view.z;
+    const step = Math.pow(10, Math.floor(Math.log10(span / 4))) * (span / Math.pow(10, Math.floor(Math.log10(span / 4))) > 20 ? 2 : 1);
     ctx.fillStyle = "#e7e5e4";
-    const r = 1.2 / view.z;
-    for (let gx = Math.floor(view.x / step) * step; gx < view.x + 1 / view.z; gx += step)
-      for (let gy = Math.floor(view.y / step) * step; gy < view.y + 1 / view.z; gy += step) ctx.fillRect(gx * size.w - r, gy * size.h - r, 2 * r, 2 * r);
-    for (const s of strokes) if (s.kind === "pen") draw(ctx, s, size.w, size.h);
-  }, [strokes, size, view, setTransform]);
+    for (let gx = Math.floor(view.x / step) * step; gx < view.x + span; gx += step)
+      for (let gy = Math.floor(view.y / step) * step; gy < view.y + span; gy += step)
+        ctx.fillRect((gx - view.x) * size.w * view.z - 1.2, (gy - view.y) * size.h * view.z - 1.2, 2.4, 2.4);
+    for (const st of strokes) if (st.kind === "pen") draw(ctx, st, size.w, size.h, view);
+  }, [strokes, size, view]);
 
   /** Board point under a screen point. */
   const boardAt = (clientX: number, clientY: number, v = viewRef.current) => {
@@ -188,14 +218,14 @@ export function Whiteboard({ strokes, canDraw, onStroke, onClear, children }: { 
     if (Math.hypot(x - p[p.length - 2], y - p[p.length - 1]) < 0.003 / viewRef.current.z) return; // keep strokes small
     p.push(x, y);
     const ctx = canvas.current!.getContext("2d")!;
-    setTransform(ctx, viewRef.current);
-    draw(ctx, { kind: "pen", color, width: penWidth(), points: p.slice(-4) }, size.w, size.h);
+    pixels(ctx);
+    draw(ctx, { kind: "pen", color, width: penWidth(), points: p.slice(-4) }, size.w, size.h, viewRef.current);
   };
 
   // The pen looks the same thickness on screen at any zoom.
   const penWidth = () => {
-    const w = color === ERASER ? Math.min(16, width * 4) : width;
-    return Math.round((w / viewRef.current.z) * 1000) / 1000;
+    const w = color === ERASER ? Math.min(60, width * 4) : width;
+    return Number((w / viewRef.current.z).toPrecision(3));
   };
 
   const up = (e: React.PointerEvent) => {
@@ -213,7 +243,11 @@ export function Whiteboard({ strokes, canDraw, onStroke, onClear, children }: { 
     }
     const p = live.current;
     live.current = null;
-    if (p && p.length >= 2 && p.length <= 4000) onStroke({ kind: "pen", color, width: penWidth(), points: p.map((n) => Math.round(n * 1e5) / 1e5) });
+    if (p && p.length >= 2 && p.length <= 4000) {
+      // Keep only as many decimals as the zoom needs (about half a pixel), so strokes stay small to send.
+      const q = Math.pow(10, Math.min(12, Math.ceil(Math.log10(4000 * viewRef.current.z))));
+      onStroke({ kind: "pen", color, width: penWidth(), points: p.map((n) => Math.round(n * q) / q) });
+    }
   };
 
   // Mouse wheel and trackpad: Ctrl + scroll (or a trackpad pinch) zooms; scroll and Shift + scroll move.
@@ -230,6 +264,20 @@ export function Whiteboard({ strokes, canDraw, onStroke, onClear, children }: { 
     c.addEventListener("wheel", wheel, { passive: false });
     return () => c.removeEventListener("wheel", wheel);
   });
+
+  // Ctrl/⌘ + Z undoes; Ctrl/⌘ + Shift + Z or Ctrl + Y redoes. Not while typing in the chat.
+  useEffect(() => {
+    if (!canDraw) return;
+    const key = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || t?.closest("input, textarea, select, [contenteditable=true]")) return;
+      const k = e.key.toLowerCase();
+      if (k === "z" && !e.shiftKey) { if (canUndo) { e.preventDefault(); onUndo?.(); } }
+      else if ((k === "z" && e.shiftKey) || k === "y") { if (canRedo) { e.preventDefault(); onRedo?.(); } }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [canDraw, canUndo, canRedo, onUndo, onRedo]);
 
   // Scrollbars: the track is everything the view may reach, the thumb is the part on screen.
   const span = 1 / view.z;
@@ -260,7 +308,10 @@ export function Whiteboard({ strokes, canDraw, onStroke, onClear, children }: { 
   };
 
   // The slider runs from the whole drawing to close up, on a log scale.
-  const logMin = Math.log(minZ), logMax = Math.log(MAX_ZOOM);
+  // The slider covers the drawing's own range (from well beyond the whole drawing to very close up); the
+  // buttons, pinch and scroll keep going past both ends.
+  const sMin = Math.max(MIN_ZOOM, Math.min(view.z, fitZ / 20)), sMax = Math.min(MAX_ZOOM, Math.max(view.z, fitZ * 2000));
+  const logMin = Math.log(sMin), logMax = Math.log(sMax);
   const slider = Math.round(((Math.log(view.z) - logMin) / (logMax - logMin)) * 100);
   const tool = "inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-sm";
   return (
@@ -274,10 +325,33 @@ export function Whiteboard({ strokes, canDraw, onStroke, onClear, children }: { 
                 className={`h-7 w-7 rounded-full border-2 ${!hand && color === c ? "border-brand-500 ring-2 ring-brand-500/40" : "border-stone-300"}`} style={{ background: c }} />
             ))}
             <button type="button" aria-pressed={!hand && color === ERASER} onClick={() => { setColor(ERASER); setHand(false); }} className={`${tool} ${!hand && color === ERASER ? "bg-stone-200" : "hover:bg-stone-100"}`}>Eraser</button>
-            <select value={width} onChange={(e) => setWidth(Number(e.target.value))} className="input h-8 w-auto py-0 text-xs" aria-label="Pen size">
-              {SIZES.map((s) => <option key={s.w} value={s.w}>{s.label}</option>)}
-            </select>
+            <span className="relative">
+              <button type="button" onClick={() => setSizeOpen((o) => !o)} aria-expanded={sizeOpen} aria-label={`Pen size ${width}`} title="Pen size" data-testid="board-size"
+                className={`${tool} gap-1.5 ${sizeOpen ? "bg-stone-200" : "hover:bg-stone-100"}`}>
+                <span className="inline-block rounded-full" style={{ width: Math.min(18, width + 2), height: Math.min(18, width + 2), background: color === ERASER ? "#a8a29e" : color }} />
+                <span className="text-xs tabular-nums">{width}</span>
+              </button>
+              {sizeOpen && (
+                <span className="absolute left-0 top-9 z-20 flex w-56 flex-col gap-2 rounded-lg border border-stone-200 bg-white p-2 shadow-lg" data-testid="board-size-panel">
+                  <span className="flex flex-wrap items-center gap-1">
+                    {SIZES.map((w) => (
+                      <button key={w} type="button" aria-label={`Size ${w}`} aria-pressed={width === w} onClick={() => { setWidth(w); setSizeOpen(false); }}
+                        className={`flex h-8 w-8 items-center justify-center rounded-md ${width === w ? "bg-stone-200" : "hover:bg-stone-100"}`}>
+                        <span className="inline-block rounded-full" style={{ width: Math.min(24, w + 1), height: Math.min(24, w + 1), background: "currentColor" }} />
+                      </button>
+                    ))}
+                  </span>
+                  <label className="flex items-center gap-2 text-xs">
+                    Size
+                    <input type="range" min={1} max={40} value={width} onChange={(e) => setWidth(Number(e.target.value))} className="flex-1 accent-brand-600" aria-label="Pen size" />
+                    <span className="w-6 text-right tabular-nums">{width}</span>
+                  </label>
+                </span>
+              )}
+            </span>
             <button type="button" aria-pressed={hand} onClick={() => setHand((h) => !h)} className={`${tool} ${hand ? "bg-stone-200" : "hover:bg-stone-100"}`} title="Move around the board; double tap to zoom">✋ Move</button>
+            <button type="button" onClick={onUndo} disabled={!canUndo} className={`${tool} hover:bg-stone-100 disabled:opacity-40`} aria-label="Undo" title="Undo (Ctrl+Z)" data-testid="board-undo">↶</button>
+            <button type="button" onClick={onRedo} disabled={!canRedo} className={`${tool} hover:bg-stone-100 disabled:opacity-40`} aria-label="Redo" title="Redo (Ctrl+Shift+Z)" data-testid="board-redo">↷</button>
             <button type="button" onClick={onClear} className={`${tool} text-red-700 hover:bg-stone-100`}>Clear</button>
           </>
         )}
@@ -286,7 +360,7 @@ export function Whiteboard({ strokes, canDraw, onStroke, onClear, children }: { 
           <input type="range" min={0} max={100} value={slider} aria-label="Zoom" className="w-20 accent-brand-600 sm:w-28"
             onChange={(e) => zoomTo(Math.exp(logMin + (Number(e.target.value) / 100) * (logMax - logMin)))} />
           <button type="button" onClick={() => zoomTo(view.z * 1.25)} disabled={view.z >= MAX_ZOOM} className={`${tool} hover:bg-stone-100 disabled:opacity-40`} aria-label="Zoom in">+</button>
-          <span className="w-11 text-right text-xs tabular-nums" data-testid="board-zoom">{Math.round(view.z * 100)}%</span>
+          <span className="w-14 text-right text-xs tabular-nums" data-testid="board-zoom">{pct(view.z)}</span>
           <button type="button" onClick={fit} className={`${tool} text-xs hover:bg-stone-100`} title="Show the whole drawing">Fit</button>
         </span>
       </div>

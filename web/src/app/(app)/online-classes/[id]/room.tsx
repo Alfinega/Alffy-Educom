@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useOffline } from "@/components/offline-kit";
 import { LessonLink, type Kind, type LinkHealth, type Post } from "./rtc";
-import { Whiteboard, type Stroke } from "./whiteboard";
+import { Whiteboard, replay, type Stroke } from "./whiteboard";
 
 type Reported = { kbps: number; loss: number; rtt: number | null; sound: boolean; video: boolean; screen: boolean; mb: number; mode: string; mic?: number };
 type Person = { userId: string; name: string; role: string; handUp: string | null; canSpeak: boolean; sessionId: string | null; tracks: { name: string; kind: Kind }[]; health: Reported | null };
@@ -51,7 +51,12 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
   const [note, setNote] = useState<string | null>(null);
   const [state, setState] = useState<State | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [strokes, setStrokes] = useState<Stroke[]>([]);
+  // The board's log as the room sent it, plus the teacher's own steps not yet saved (negative ids).
+  const [log, setLog] = useState<{ id: number; data: Stroke }[]>([]);
+  const board_ = useMemo(() => replay(log.map((e) => e.data)), [log]);
+  const tempId = useRef(-1);
+  const pending = useRef(0);
+  const boardQueue = useRef<Promise<unknown>>(Promise.resolve());
   const [mode, setMode] = useState<Mode>("low");
   const [stage, setStage] = useState<"teacher" | "board">("teacher");
   const stagePicked = useRef(false);
@@ -94,11 +99,11 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
       setMessages((m) => [...m.filter((x) => !s.hidden.includes(x.id)), ...s.messages.filter((x) => !m.some((y) => y.id === x.id))].slice(-300));
       since.current.msg = Math.max(since.current.msg, ...s.messages.map((x) => x.id));
     }
-    if (s.strokes.length) {
-      setStrokes((old) => {
-        let next = [...old];
-        for (const st of s.strokes) next = st.data.kind === "clear" ? [] : [...next, st.data];
-        return next;
+    // While the teacher's own steps are still saving, their rows wait for the next check-in, so none is counted twice.
+    if (s.strokes.length && !(host && pending.current > 0)) {
+      setLog((old) => {
+        const have = new Set(old.map((e) => e.id));
+        return [...old, ...s.strokes.filter((x) => !have.has(x.id))];
       });
       since.current.stroke = Math.max(since.current.stroke, ...s.strokes.map((x) => x.id));
       setBoardAt((n) => n + 1);
@@ -157,6 +162,21 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
     }
   }
 
+  /**
+   * The teacher's board steps show at once and are saved one after another, so the room keeps them in the
+   * same order (a quick undo must never land before the stroke it takes back).
+   */
+  const boardStep = (data: Stroke, body: Record<string, unknown>) => {
+    const t = tempId.current--;
+    setLog((x) => [...x, { id: t, data }]);
+    setBoardAt((n) => n + 1);
+    pending.current++;
+    boardQueue.current = boardQueue.current.then(() => post<{ id: number }>(body)).finally(() => { pending.current--; }).then(
+      (j) => setLog((x) => (x.some((e) => e.id === j.id) ? x.filter((e) => e.id !== t) : x.map((e) => (e.id === t ? { ...e, id: j.id } : e)))),
+      (e: Error) => { setLog((x) => x.filter((e2) => e2.id !== t)); setNote(e.message); },
+    );
+  };
+
   /* ── Joining and leaving ── */
 
   const join = async () => {
@@ -164,7 +184,7 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
     try {
       const r = await post<State & { video: boolean; iceServers: RTCIceServer[] }>({ op: "join" });
       since.current = { msg: 0, stroke: 0 };
-      setMessages([]); setStrokes([]);
+      setMessages([]); setLog([]);
       take(r);
       setJoined(true);
       if (r.video && typeof RTCPeerConnection !== "undefined") {
@@ -375,7 +395,11 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
         </div>
 
         {stage === "board" ? (
-          <Whiteboard strokes={strokes} canDraw={host} onStroke={(st) => { setStrokes((x) => [...x, st]); setBoardAt((n) => n + 1); void post({ op: "stroke", color: st.color, width: st.width, points: st.points }).catch((e) => setNote(e.message)); }} onClear={() => { setStrokes([]); void post({ op: "clear" }).catch(() => undefined); }}>
+          <Whiteboard strokes={board_.strokes} canDraw={host} canUndo={board_.canUndo} canRedo={board_.canRedo}
+            onStroke={(st) => boardStep(st, { op: "stroke", color: st.color, width: st.width, points: st.points })}
+            onClear={() => boardStep({ kind: "clear" }, { op: "clear" })}
+            onUndo={() => boardStep({ kind: "undo" }, { op: "undo" })}
+            onRedo={() => boardStep({ kind: "redo" }, { op: "redo" })}>
             {camTrack && (host || mode !== "audio") && <FloatingCam track={camTrack} mirror={host} />}
           </Whiteboard>
         ) : (
