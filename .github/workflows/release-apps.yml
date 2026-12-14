@@ -177,8 +177,9 @@ jobs:
     name: iOS (IPA)
     needs: release
     if: contains(needs.release.outputs.platforms, ',ios,')
-    # Intel Macs: GitHub often has no Apple-silicon machine free, and the build is the same.
-    runs-on: macos-15-intel
+    # macOS 26 Intel: it has Xcode 26.4+, which Expo SDK 58's iOS code needs (older Xcode fails in
+    # ExpoModulesJSI), and Intel machines are free more often than Apple-silicon ones.
+    runs-on: macos-26-intel
     continue-on-error: true
     env:
       CI: "true"
@@ -193,6 +194,12 @@ jobs:
 
       - name: Install
         run: npm ci --workspace=@educom/mobile --workspace=@educom/brain --include-workspace-root
+
+      - name: Use the newest Xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$x" ]; then sudo xcode-select -s "$x"; fi
+          xcodebuild -version
 
       - name: Generate the iOS project
         working-directory: mobile
