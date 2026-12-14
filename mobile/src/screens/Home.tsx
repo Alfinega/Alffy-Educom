@@ -24,7 +24,7 @@ export function Home({ c, nav }: { c: Colors; nav: Nav }) {
       {snap.mustFinishOnWeb ? (
         <Card c={c} style={{ backgroundColor: c.warnBg }}>
           <Text style={{ color: c.warnFg, fontWeight: "700" }}>{snap.mustFinishOnWeb}</Text>
-          <Button c={c} small label={online ? "Open the website" : "Needs internet"} disabled={!online} onPress={() => nav.web("/account", "Account")} />
+          <Button c={c} small label={online ? "Open account settings" : "Needs internet"} disabled={!online} onPress={() => nav.web("/account", "Account")} />
         </Card>
       ) : null}
       {snap.twoStep?.mustSetUp ? (

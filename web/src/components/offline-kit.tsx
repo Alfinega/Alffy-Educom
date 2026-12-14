@@ -42,18 +42,24 @@ export async function askWorker<T = Record<string, unknown>>(msg: Record<string,
 }
 
 /** Save every page this person can open, and what those pages need, on this device. */
-export async function saveEverything(): Promise<{ saved: number; failed: number }> {
-  if (state.warming) return { saved: 0, failed: 0 };
+let saving: Promise<{ saved: number; failed: number }> | null = null;
+export function saveEverything(): Promise<{ saved: number; failed: number }> {
+  // A save already running (started by this page or the Offline page) is shared, not skipped.
+  if (saving) return saving;
   set({ warming: { saved: 0, total: pages.length } });
-  try {
-    const r = await askWorker<{ type: string; saved: number; failed: number }>({ type: "warm", pages }, (m) => set({ warming: { saved: Number(m.saved), total: Number(m.total) } }));
-    const now = Date.now();
-    localStorage.setItem(warmKey(), String(now));
-    set({ lastWarm: now, pagesSaved: r.saved ?? 0 });
-    return { saved: r.saved ?? 0, failed: r.failed ?? 0 };
-  } finally {
-    set({ warming: null });
-  }
+  saving = (async () => {
+    try {
+      const r = await askWorker<{ type: string; saved: number; failed: number }>({ type: "warm", pages }, (m) => set({ warming: { saved: Number(m.saved), total: Number(m.total) } }));
+      const now = Date.now();
+      localStorage.setItem(warmKey(), String(now));
+      set({ lastWarm: now, pagesSaved: r.saved ?? 0 });
+      return { saved: r.saved ?? 0, failed: r.failed ?? 0 };
+    } finally {
+      set({ warming: null });
+      saving = null;
+    }
+  })();
+  return saving;
 }
 
 async function ping(): Promise<boolean> {
@@ -76,7 +82,7 @@ const timeText = (iso: string) => {
 };
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-export function OfflineKit({ owner: who, pages: list, enabled }: { owner: string; pages: string[]; enabled: boolean }) {
+export function OfflineKit({ owner: who, pages: list, enabled, embedded = false }: { owner: string; pages: string[]; enabled: boolean; embedded?: boolean }) {
   const s = useOffline();
   const path = usePathname();
   const router = useRouter();
@@ -193,7 +199,7 @@ export function OfflineKit({ owner: who, pages: list, enabled }: { owner: string
   const offline = !s.online;
   return (
     <>
-      {offline && (
+      {offline && !embedded && (
         <div role="status" className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 sm:px-6" data-testid="offline-banner">
           <b>You&apos;re offline.</b>{" "}
           {s.savedAt ? `Showing what was saved ${timeText(s.savedAt)}. ` : "Showing what's saved on this device. "}

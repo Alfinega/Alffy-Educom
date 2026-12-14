@@ -2,20 +2,27 @@ import { useSyncExternalStore } from "react";
 import { data } from "./storage";
 
 /*
- * When the website pages were last saved on this device for offline use (by background-save).
- * The website keeps every page this person can open, with its data, so they open offline too.
+ * Offline copies of every EDUCOM screen this person can open (background-save keeps them up to date).
+ * savedAt: when everything was last saved. progress: while saving. A request asks for a save right now.
  */
-let savedAt: number | null = null;
+type State = { savedAt: number | null; progress: { saved: number; total: number } | null; failedAt: number | null; requested: number };
+let state: State = { savedAt: null, progress: null, failedAt: null, requested: 0 };
 const subs = new Set<() => void>();
-data.get<number>("webSavedAt").then((v) => { savedAt = v; subs.forEach((f) => f()); });
+const emit = (p: Partial<State>) => { state = { ...state, ...p }; subs.forEach((f) => f()); };
+data.get<number>("webSavedAt").then((v) => emit({ savedAt: v }));
 
 export function setWebSavedAt(v: number | null) {
-  savedAt = v;
   void data.set("webSavedAt", v);
-  subs.forEach((f) => f());
+  emit({ savedAt: v, progress: null, failedAt: null });
 }
-export const getWebSavedAt = () => savedAt;
-export const useWebSavedAt = () => useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => savedAt, () => savedAt);
+export const setSaveProgress = (p: State["progress"]) => emit({ progress: p });
+export const setSaveFailed = () => emit({ progress: null, failedAt: Date.now() });
+/** Save everything now (the More screen's button). */
+export const requestSave = () => emit({ requested: Date.now() });
+export const getWebSaved = () => state;
+export const getWebSavedAt = () => state.savedAt;
+export const useWebSaved = () => useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => state, () => state);
+export const useWebSavedAt = () => useWebSaved().savedAt;
 
-/** Save again after this long (the website also refreshes them whenever a page is open). */
+/** Save again after this long (the screens also refresh their saved copy whenever they're open). */
 export const SAVE_EVERY = 30 * 60 * 1000;

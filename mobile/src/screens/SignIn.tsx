@@ -60,7 +60,7 @@ export function SignIn({ c }: { c: Colors }) {
       <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 24, gap: 14, maxWidth: 460, width: "100%", alignSelf: "center" }} keyboardShouldPersistTaps="handled">
         <View style={{ alignItems: "center", gap: 10, marginBottom: 12 }}><BrandLogo size={72} /><Text style={{ color: c.accent, fontSize: 30, fontWeight: "800", letterSpacing: 2, textAlign: "center" }}>EDUCOM</Text></View>
         <H1 c={c}>{store.needsCode ? "Enter your authenticator code" : "Sign in"}</H1>
-        <Muted c={c}>{store.needsCode ? "Open your authenticator app, or use one of your backup codes." : "Use the same email and password as the EDUCOM website."}</Muted>
+        <Muted c={c}>{store.needsCode ? "Open your authenticator app, or use one of your backup codes." : "Use your EDUCOM email and password."}</Muted>
         {store.needsCode && promptNo !== null ? (
           <View style={{ alignItems: "center", gap: 10, paddingVertical: 12 }} accessibilityLiveRegion="polite">
             <Text style={{ color: c.fg, textAlign: "center" }}>Open EDUCOM on a phone or computer where you're already signed in, and tap this number:</Text>

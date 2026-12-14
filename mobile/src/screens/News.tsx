@@ -45,7 +45,7 @@ export function News({ c }: { c: Colors }) {
               </Pressable>
             ))}
           </Row>
-          <Muted c={c}>Shown in EDUCOM. To send it by SMS or email too, use the website.</Muted>
+          <Muted c={c}>Shown in EDUCOM to everyone you picked.</Muted>
           <Row>
             <View style={{ flex: 1 }}><Button c={c} kind="secondary" label="Cancel" onPress={() => setWriting(false)} /></View>
             <View style={{ flex: 1 }}><Button c={c} label={store.online ? "Post" : "Post when online"} onPress={post} busy={busy} disabled={!title.trim() || !body.trim()} /></View>

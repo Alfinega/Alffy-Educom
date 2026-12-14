@@ -10,6 +10,7 @@ import { recordAttendance } from "@/lib/attendance-service";
 import { moderate } from "@/lib/moderation";
 import { audit } from "@/lib/audit";
 import { Forbidden, refuseInSupportSession } from "@/lib/auth";
+import { APP_EMBED_COOKIE } from "@/lib/app-session";
 import { confirmSetup, explainSignInCode, restartSetup, setupDetails } from "@/lib/two-factor";
 import { UserError } from "@/lib/errors";
 import { feed, markRead, notify } from "@/lib/notifications";
@@ -69,6 +70,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ path: st
     for (const pair of v.cookie.split(/;\s*/).filter(Boolean)) {
       res.headers.append("set-cookie", `${pair}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=43200`);
     }
+    // Screens opened from the app show without the website's menus: the app has its own (see (app)/layout.tsx).
+    res.headers.append("set-cookie", `${APP_EMBED_COOKIE}=1; Path=/; Secure; SameSite=Lax; Max-Age=31536000`);
     return res;
   }
   if (!originAllowed(req)) return fail(req, 403, "Not allowed from this site.");

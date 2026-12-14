@@ -173,7 +173,7 @@ export async function snapshot(ctx: Ctx): Promise<AppSnapshot> {
     readOnly: ctx.readOnly,
     warnings: ctx.warnings,
     switchedOff: ctx.switchedOff.map((x) => x.feature),
-    mustFinishOnWeb: ctx.mustChangePassword ? "Change your password on the website first." : null,
+    mustFinishOnWeb: ctx.mustChangePassword ? "Please change your temporary password before you carry on." : null,
     twoStep: { on: ctx.user.mfaOn, mustSetUp: ctx.needsMfaSetup },
     can: {
       markAttendance: ctx.perms.has("attendance.mark") && !ctx.readOnly,
