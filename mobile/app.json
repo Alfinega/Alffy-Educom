@@ -9,13 +9,20 @@
     "icon": "./assets/icon.png",
     "ios": {
       "bundleIdentifier": "com.alfinega.educom",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "EDUCOM uses the camera when you teach a live online class.",
+        "NSMicrophoneUsageDescription": "EDUCOM uses the microphone when you speak in a live online class."
+      }
     },
     "android": {
       "package": "com.alfinega.educom",
       "permissions": [
         "INTERNET",
-        "ACCESS_NETWORK_STATE"
+        "ACCESS_NETWORK_STATE",
+        "CAMERA",
+        "RECORD_AUDIO",
+        "MODIFY_AUDIO_SETTINGS"
       ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",

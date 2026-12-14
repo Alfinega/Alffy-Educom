@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSCameraUsageDescription</key>
+  <string>EDUCOM uses the camera when you teach a live online class.</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>EDUCOM uses the microphone when you speak in a live online class.</string>
+</dict>
+</plist>

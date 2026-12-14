@@ -23,6 +23,10 @@ export function Web({ c, url, title, onClose }: { c: Colors; url: string; title:
           onLoadEnd={() => setLoading(false)}
           sharedCookiesEnabled
           setSupportMultipleWindows={false}
+          // Online classes: the page asks for the camera or microphone; the phone then asks the person once.
+          mediaCapturePermissionGrantType="grantIfSameHostElsePrompt"
+          allowsInlineMediaPlayback
+          mediaPlaybackRequiresUserAction={false}
           onShouldStartLoadWithRequest={(r) => {
             // Stay on EDUCOM; other sites open in the phone's browser.
             try {
