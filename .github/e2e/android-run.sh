@@ -23,7 +23,15 @@ explain() {
   echo "--- screen (base64 PNG)"; adb exec-out screencap -p > "$out/fail.png"; python3 -c "import sys" && base64 -w0 "$out/fail.png" | head -c 400000; echo
   echo "--- ui dump"; head -c 3000 "$out/ui.xml"; echo
 }
-find() { dump; python3 .github/e2e/ui.py "$out/ui.xml" "$1"; }
+# The emulator's own apps (often Pixel Launcher) sometimes hang and Android covers the screen with
+# "... isn't responding". That's not our app: press Wait and carry on.
+find() {
+  dump
+  if grep -q "isn&apos;t responding\|isn't responding" "$out/ui.xml"; then
+    if xy=$(python3 .github/e2e/ui.py "$out/ui.xml" '^Wait$'); then echo "note: dismissed a system 'isn't responding' dialog"; adb shell input tap $xy; sleep 2; dump; fi
+  fi
+  python3 .github/e2e/ui.py "$out/ui.xml" "$1"
+}
 tap() {
   for i in 1 2 3 4 5 6 7 8 9 10; do
     if xy=$(find "$1"); then adb shell input tap $xy; echo "tapped $1 at $xy"; return 0; fi
@@ -32,6 +40,8 @@ tap() {
   echo "FAIL: can't find $1. On screen:"; grep -o '\(text\|content-desc\)="[^"]\+"' "$out/ui.xml" | sort -u | head -40; shot "missing"; explain; return 1
 }
 sleep 15; shot start
+front0() { find '^Email$|^Open menu$' >/dev/null || { adb shell monkey -p com.alfinega.educom -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 5; }; }
+front0
 tap '^Email$' && adb shell input text "$E2E_EMAIL"
 tap '^Password$' && adb shell input text "$E2E_PASSWORD"
 adb shell input keyevent 66 # Enter signs in
