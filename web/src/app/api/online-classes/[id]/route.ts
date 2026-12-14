@@ -22,6 +22,12 @@ export const dynamic = "force-dynamic";
 const sdp = z.object({ type: z.enum(["offer", "answer"]), sdp: z.string().min(10).max(200_000) });
 const mid = z.string().min(1).max(10);
 const COLORS = ["#111827", "#dc2626", "#2563eb", "#16a34a", "#d97706", "#ffffff"];
+// Whiteboard shapes: an id the page makes up, a box on the board, and for graphs their ranges, functions and points.
+const oid = z.string().regex(/^[a-z0-9]{6,24}$/);
+const coord = z.number().min(-1e6).max(1e6);
+const box = z.tuple([coord, coord, coord, coord]);
+const range = z.tuple([z.number().min(-1e9).max(1e9), z.number().min(-1e9).max(1e9)]).refine(([a, b]) => b > a);
+const graph = z.object({ x: range, y: range, fns: z.array(z.string().trim().min(1).max(80)).max(6), pts: z.array(z.number().min(-1e9).max(1e9)).max(400) });
 
 const op = z.discriminatedUnion("op", [
   z.object({ op: z.literal("join") }),
@@ -40,6 +46,9 @@ const op = z.discriminatedUnion("op", [
   z.object({ op: z.literal("stroke"), color: z.enum(COLORS), width: z.number().positive().max(1e6), points: z.array(z.number().min(-1e6).max(1e6)).min(2).max(4000) }),
   z.object({ op: z.literal("clear") }),
   z.object({ op: z.literal("undo") }),
+  z.object({ op: z.literal("shape"), oid, shape: z.enum(["line", "arrow", "rect", "ellipse", "triangle", "graph"]), color: z.enum(COLORS), width: z.number().positive().max(1e6), box, graph: graph.optional() }),
+  z.object({ op: z.literal("edit"), oid, box: box.optional(), graph: graph.optional(), color: z.enum(COLORS).optional(), width: z.number().positive().max(1e6).optional(), z: z.number().int().min(-1e6).max(1e6).optional() }),
+  z.object({ op: z.literal("delete"), oid }),
   z.object({ op: z.literal("redo") }),
   z.object({ op: z.literal("allow"), userId: z.uuid(), on: z.boolean() }),
   z.object({ op: z.literal("lower"), userId: z.uuid().optional() }),
@@ -140,6 +149,13 @@ async function handle(ctx: Ctx, c: OnlineClass, seat: Exclude<Seat, { role: "non
       needLive(); needHost(); needRow();
       // The page already trims decimals to what its zoom needs; this only caps them.
       return { ok: true, id: await addStroke(c.id, { kind: "pen", color: o.color, width: o.width, points: o.points.map((n) => Math.round(n * 1e12) / 1e12) }) };
+    case "shape":
+    case "edit":
+    case "delete": {
+      needLive(); needHost();
+      const { op, ...rest } = o;
+      return { ok: true, id: await addStroke(c.id, { kind: op, ...rest }) };
+    }
     case "clear":
     case "undo":
     case "redo":

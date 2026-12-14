@@ -166,7 +166,9 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
    * The teacher's board steps show at once and are saved one after another, so the room keeps them in the
    * same order (a quick undo must never land before the stroke it takes back).
    */
-  const boardStep = (data: Stroke, body: Record<string, unknown>) => {
+  const boardStep = (data: Stroke) => {
+    const { kind, ...rest } = data;
+    const body = { op: kind === "pen" ? "stroke" : kind, ...rest };
     const t = tempId.current--;
     setLog((x) => [...x, { id: t, data }]);
     setBoardAt((n) => n + 1);
@@ -395,11 +397,7 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
         </div>
 
         {stage === "board" ? (
-          <Whiteboard strokes={board_.strokes} canDraw={host} canUndo={board_.canUndo} canRedo={board_.canRedo}
-            onStroke={(st) => boardStep(st, { op: "stroke", color: st.color, width: st.width, points: st.points })}
-            onClear={() => boardStep({ kind: "clear" }, { op: "clear" })}
-            onUndo={() => boardStep({ kind: "undo" }, { op: "undo" })}
-            onRedo={() => boardStep({ kind: "redo" }, { op: "redo" })}>
+          <Whiteboard items={board_.items} canDraw={host} canUndo={board_.canUndo} canRedo={board_.canRedo} onStep={boardStep}>
             {camTrack && (host || mode !== "audio") && <FloatingCam track={camTrack} mirror={host} />}
           </Whiteboard>
         ) : (

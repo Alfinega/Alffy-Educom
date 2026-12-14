@@ -1344,6 +1344,10 @@ export const onlineClassMessages = pgTable("online_class_messages", {
 export const onlineClassStrokes = pgTable("online_class_strokes", {
   id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
   classId: uuid().notNull().references(() => onlineClasses.id, { onDelete: "cascade" }),
-  data: jsonb().$type<{ kind: "pen" | "clear" | "undo" | "redo"; color?: string; width?: number; points?: number[] }>().notNull(),
+  data: jsonb().$type<{
+    kind: "pen" | "clear" | "undo" | "redo" | "shape" | "edit" | "delete"; color?: string; width?: number; points?: number[];
+    oid?: string; shape?: "line" | "arrow" | "rect" | "ellipse" | "triangle" | "graph"; box?: [number, number, number, number];
+    graph?: { x: [number, number]; y: [number, number]; fns: string[]; pts: number[] }; z?: number;
+  }>().notNull(),
   createdAt: created(),
 }, (t) => [index().on(t.classId, t.id)]);
