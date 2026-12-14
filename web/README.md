@@ -59,6 +59,13 @@ Stack: **Next.js 16 (App Router, server actions) · PostgreSQL · Drizzle ORM ·
 - Assumptions: an attendance rate is present or late out of all marks except excused; HODs see analytics for the whole school; only admins run votes by default.
 - Not built here: ranked-choice and multi-seat elections, voting by class, exporting analytics, date-range filters.
 
+## Error pages and maintenance (added 2026-12-14)
+- One look for every status screen: `src/components/errors/`. Not found (`not-found.tsx` at the root, in `(app)` and `(site)`), no access (`/denied`), session ended (`/login?ended=1`, sent by `requireCtx` when a stale session cookie is present), something went wrong (`error.tsx` per group and at the root, plus `global-error.tsx`), maintenance and offline (`public/sw.js`).
+- Error screens show only a reference (Next's digest), never the error message. `src/instrumentation.ts` logs every server error as one `[educom]` JSON line with that digest; `/api/errors` logs browser errors and "Report this problem" notes. Search the Vercel runtime logs for the reference.
+- Record ids in the address bar go through `idParam` (`src/lib/ids.ts`), so a bad id shows "We couldn't find that" instead of a database error.
+- Error screens carry `<meta name="educom-error">`, so the offline worker never saves them over a real page. During an outage (5xx) or maintenance the worker shows the saved copy where it has one.
+- Maintenance mode: set `MAINTENANCE_MODE=1` (optional `MAINTENANCE_MESSAGE`, `MAINTENANCE_UNTIL`) in Vercel and redeploy. Pages show the maintenance screen, the APIs answer 503 `unavailable`; installers, app updates and `/api/version` keep working. Remove the variable and redeploy to end it.
+
 ## Run it
 
 This is the `web/` app of the EDUCOM monorepo (see the root README). Install from the repo root, run the rest in `web/`:

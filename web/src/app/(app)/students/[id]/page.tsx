@@ -8,6 +8,7 @@ import { streamsOf, streamLabel, visibleStreamIds, termsOf } from "@/lib/queries
 import { paidByInvoice } from "@/lib/fees";
 import { formatUGX } from "@/lib/money";
 import { setStudentStatus } from "../actions";
+import { idParam } from "@/lib/ids";
 
 export const metadata: Metadata = { title: "Student record" };
 
@@ -16,7 +17,7 @@ const TAB_LABEL = { bio: "Bio & Admission", family: "Family", academics: "Academ
 
 export default async function StudentPage({ params, searchParams }: PageProps<"/students/[id]">) {
   const ctx = await requirePage("students.view");
-  const { id } = await params;
+  const id = idParam((await params).id);
   const sp = await searchParams;
   const tab = TABS.find((t) => t === sp.tab) ?? "bio";
   const st = await db.query.students.findFirst({ where: and(eq(s.students.id, id), eq(s.students.schoolId, ctx.school.id)) });

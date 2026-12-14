@@ -8,13 +8,14 @@ import { canTeach, myEnrolment } from "@/lib/learning";
 import { activeYear, roster } from "@/lib/queries";
 import { ActionForm, FormFieldError, Submit } from "@/components/action-form";
 import { markWork, submitWork } from "../actions";
+import { idParam } from "@/lib/ids";
 
 export const metadata: Metadata = { title: "Assignment" };
 const when = (d: Date) => d.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" });
 
 export default async function AssignmentPage({ params }: PageProps<"/assignments/[id]">) {
   const ctx = await requirePage("learning.teach", "learning.study");
-  const { id } = await params;
+  const id = idParam((await params).id);
   const a = await db.query.assignments.findFirst({ where: and(eq(s.assignments.id, id), eq(s.assignments.schoolId, ctx.school.id)) });
   if (!a) notFound();
   const subject = await db.query.subjects.findFirst({ where: eq(s.subjects.id, a.subjectId) });
