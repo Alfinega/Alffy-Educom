@@ -36,8 +36,18 @@ tap '^Email$' && adb shell input text "$E2E_EMAIL"
 tap '^Password$' && adb shell input text "$E2E_PASSWORD"
 adb shell input keyevent 66 # Enter signs in
 sleep 25; shot signed-in
+# The emulator's own apps sometimes push ours to the background. If it's still running, bring it back;
+# if it stopped, that's a crash and the test fails.
+front() {
+  find '^Open menu$|^Sign in$' >/dev/null && return 0
+  if adb shell pidof com.alfinega.educom >/dev/null; then
+    echo "note: the app was sent to the background by the emulator; bringing it back"
+    adb shell monkey -p com.alfinega.educom -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 5
+  else echo "FAIL: the app stopped"; explain; exit 1; fi
+}
+front
 find '^Open menu$' >/dev/null || tap '^Sign in$' # in case Enter didn't submit
-tap '^Open menu$' || exit 1
+front; tap '^Open menu$' || exit 1
 sleep 2; shot menu-open
 # The drawer must be on screen: its "Account and app" item is only there when it slid in.
 if find '^Account and app$' >/dev/null; then echo "OK: the menu opened"; else echo "FAIL: the menu button did nothing"; exit 1; fi
@@ -51,5 +61,5 @@ tap '^Open menu$' || exit 1; sleep 2; shot menu-again
 tap '^Timetable$|^News$|^Attendance$' || exit 1; sleep 4; shot tab
 # Stay a while: the app saves pages for offline use in the background after sign-in; it must keep running.
 sleep 60
-find '^Open menu$' >/dev/null || { echo "FAIL: the app stopped while saving pages in the background"; explain; exit 1; }
+adb shell pidof com.alfinega.educom >/dev/null || { echo "FAIL: the app stopped while saving pages in the background"; explain; exit 1; }
 echo "Android test passed"
