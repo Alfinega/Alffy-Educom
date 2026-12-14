@@ -17,6 +17,8 @@ dump() {
 }
 # On a failure: what the app logged, and a small picture of the screen in the log (artifacts aren't always readable).
 explain() {
+  echo "--- why Android says the app ended"; adb shell dumpsys activity exit-info com.alfinega.educom | head -60
+  echo "--- the app's own log lines"; p=$(cat "$out/pid" 2>/dev/null); grep -aE " ${p:-none} |alfinega|educom|ActivityTaskManager" "$out/logcat.txt" | grep -v "uiautomator\|Slow operation" | tail -120
   echo "--- app log"; adb logcat -d -s ReactNativeJS:V ReactNative:W AndroidRuntime:E | tail -40
   echo "--- crashes"; adb logcat -d -b crash | tail -80
   echo "--- what happened to the app"; grep -aiE "alfinega|educom|ActivityTaskManager|ActivityManager|AndroidRuntime|ReactNative|DEBUG|chromium|libc  |FATAL|backpress|KeyEvent" "$out/logcat.txt" | grep -v "gms\|Finsky\|TimedProcessReaper" | tail -150
@@ -40,6 +42,7 @@ tap() {
   echo "FAIL: can't find $1. On screen:"; grep -o '\(text\|content-desc\)="[^"]\+"' "$out/ui.xml" | sort -u | head -40; shot "missing"; explain; return 1
 }
 sleep 15; shot start
+adb shell pidof com.alfinega.educom > "$out/pid"
 front0() { find '^Email$|^Open menu$' >/dev/null || { adb shell monkey -p com.alfinega.educom -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 5; }; }
 front0
 # Types into a field and checks it took (the emulator sometimes drops keystrokes while it is busy).

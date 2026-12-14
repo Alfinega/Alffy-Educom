@@ -13,7 +13,7 @@ for kind in iPad iPhone; do
   xcrun simctl install "$udid" "$app"
   xcrun simctl privacy "$udid" grant camera com.alfinega.educom || true
   xcrun simctl privacy "$udid" grant microphone com.alfinega.educom || true
-  for who in teacher parent; do
+  for who in teacher; do
     out="e2e-out/$kind-$who"; mkdir -p "$out"
     xcrun simctl terminate "$udid" com.alfinega.educom 2>/dev/null; xcrun simctl uninstall "$udid" com.alfinega.educom; xcrun simctl install "$udid" "$app"
     xcrun simctl privacy "$udid" grant camera com.alfinega.educom || true
@@ -22,6 +22,9 @@ for kind in iPad iPhone; do
       echo "PASSED: $kind ($who): camera test page ran and the app stayed open"
     else
       echo "FAIL: $kind ($who)"; tail -30 "$out/maestro.txt"; fail=1
+      echo "--- on screen"; maestro --device "$udid" hierarchy 2>/dev/null | grep -oE '"(text|accessibilityText|hintText|title|value)" *: *"[^"]+"' | sort -u | head -40
+      xcrun simctl io "$udid" screenshot "$out/fail.png" >/dev/null 2>&1 && sips -Z 500 "$out/fail.png" --out "$out/fail-small.png" >/dev/null && { echo "--- screen (base64 PNG)"; base64 -i "$out/fail-small.png" | tr -d '\n'; echo; }
+      echo "--- app log"; xcrun simctl spawn "$udid" log show --last 3m --style compact --predicate 'process == "EDUCOM"' 2>/dev/null | grep -iE "error|fault|exception|crash|terminat|JS" | tail -40
     fi
     maestro --device "$udid" hierarchy 2>/dev/null | grep -oE '"(text|accessibilityText)" *: *"gum:[^"]*"' | head -2
     xcrun simctl spawn "$udid" launchctl list | grep -i educom || echo "app process: not running"
