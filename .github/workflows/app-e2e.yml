@@ -5,9 +5,11 @@ name: App end-to-end test
 # screenshots show the change. Desktop fails if a feature opens its own window; Android fails if the
 # menu button doesn't open the menu.
 on:
-  pull_request:
-    paths: ["mobile/**", "desktop/**", "brain/src/**", ".github/e2e/**", ".github/workflows/app-e2e.yml"]
   workflow_dispatch:
+    inputs:
+      base:
+        description: Commit to compare against ("before"); empty runs only the current code
+        default: ""
 
 concurrency:
   group: app-e2e-${{ github.ref }}
@@ -31,15 +33,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Use the base branch's app code
-        if: matrix.which == 'before' && github.event_name == 'pull_request'
+        if: matrix.which == 'before' && inputs.base != ''
         run: |
-          git fetch --depth=1 origin ${{ github.event.pull_request.base.sha }}
-          git checkout ${{ github.event.pull_request.base.sha }} -- mobile desktop brain package.json package-lock.json
+          git fetch --depth=1 origin ${{ inputs.base }}
+          git checkout ${{ inputs.base }} -- mobile desktop brain package.json package-lock.json
       - name: Linux packages
         if: matrix.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xvfb x11-utils imagemagick dbus-x11
+      - name: PostgreSQL tools (macOS)
+        if: matrix.os == 'macOS'
+        run: |
+          brew install postgresql@16
+          echo "$(brew --prefix postgresql@16)/bin" >> "$GITHUB_PATH"
       - uses: ikalnytskyi/action-setup-postgres@v6
         with: { password: pg }
       - uses: actions/setup-node@v4
@@ -48,7 +55,7 @@ jobs:
         run: npm ci
       - uses: ./.github/e2e/server
       - name: Point the app at the local server
-        run: node -e "const f='mobile/app.json';const j=require('./'+f);j.expo.extra={...j.expo.extra,apiUrl:'http://localhost:3000'};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+        run: sed -i.bak 's#DEFAULT_BASE_URL = "https://educom.alfinega.com"#DEFAULT_BASE_URL = "http://localhost:3000"#' brain/src/client.ts && grep -n DEFAULT_BASE_URL brain/src/client.ts
       - uses: dtolnay/rust-toolchain@stable
       - uses: swatinem/rust-cache@v2
         with: { workspaces: desktop/src-tauri -> target }
@@ -89,10 +96,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Use the base branch's app code
-        if: matrix.which == 'before' && github.event_name == 'pull_request'
+        if: matrix.which == 'before' && inputs.base != ''
         run: |
-          git fetch --depth=1 origin ${{ github.event.pull_request.base.sha }}
-          git checkout ${{ github.event.pull_request.base.sha }} -- mobile brain package.json package-lock.json
+          git fetch --depth=1 origin ${{ inputs.base }}
+          git checkout ${{ inputs.base }} -- mobile brain package.json package-lock.json
       - uses: ikalnytskyi/action-setup-postgres@v6
         with: { password: pg }
       - uses: actions/setup-node@v4
@@ -101,7 +108,7 @@ jobs:
         run: npm ci
       - uses: ./.github/e2e/server
       - name: Point the app at the local server
-        run: node -e "const f='mobile/app.json';const j=require('./'+f);j.expo.extra={...j.expo.extra,apiUrl:'http://localhost:3000'};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+        run: sed -i.bak 's#DEFAULT_BASE_URL = "https://educom.alfinega.com"#DEFAULT_BASE_URL = "http://localhost:3000"#' brain/src/client.ts && grep -n DEFAULT_BASE_URL brain/src/client.ts
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

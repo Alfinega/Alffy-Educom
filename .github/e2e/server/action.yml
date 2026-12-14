@@ -16,7 +16,8 @@ runs:
         } > .env.local
         set -a; . ./.env.local; set +a
         npx drizzle-kit migrate
-        npm run db:seed
+        # The seed shares code with the server ("server-only" modules), so it runs with the server's import conditions.
+        NODE_OPTIONS=--conditions=react-server npm run db:seed
     - name: Build and start
       shell: bash
       run: |
