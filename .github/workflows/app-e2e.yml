@@ -1,7 +1,7 @@
 name: App end-to-end test
 
-# Runs the real desktop (Linux) and Android apps against educom.alfinega.com with a demo account:
-# signs in, opens the menu and opens features. "before" is the PR's base, "after" is the PR, so the
+# Runs the real desktop (Linux) and Android apps against a local EDUCOM server with the demo school
+# (.github/e2e/server): signs in, opens the menu and opens features. "before" is the PR's base, "after" is the PR, so the
 # screenshots show the change. Desktop fails if a feature opens its own window; Android fails if the
 # menu button doesn't open the menu.
 on:
@@ -14,17 +14,20 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  E2E_PASSWORD: Educom-demo-2026 # the published demo school password (web/README.md)
+  E2E_PASSWORD: Educom-demo-2026 # the demo school's password in a fresh seed (web/README.md)
 
 jobs:
   desktop:
-    name: Desktop Linux (${{ matrix.which }})
+    name: Desktop ${{ matrix.os }} (${{ matrix.which }})
     strategy:
       fail-fast: false
       matrix:
+        os: [Linux, Windows, macOS]
         which: [before, after]
-    runs-on: ubuntu-22.04
-    timeout-minutes: 60
+    runs-on: ${{ matrix.os == 'Linux' && 'ubuntu-22.04' || matrix.os == 'Windows' && 'windows-latest' || 'macos-latest' }}
+    timeout-minutes: 75
+    defaults:
+      run: { shell: bash }
     steps:
       - uses: actions/checkout@v4
       - name: Use the base branch's app code
@@ -33,32 +36,45 @@ jobs:
           git fetch --depth=1 origin ${{ github.event.pull_request.base.sha }}
           git checkout ${{ github.event.pull_request.base.sha }} -- mobile desktop brain package.json package-lock.json
       - name: Linux packages
+        if: matrix.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xvfb x11-utils imagemagick dbus-x11
+      - uses: ikalnytskyi/action-setup-postgres@v6
+        with: { password: pg }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
+      - name: Install
+        run: npm ci
+      - uses: ./.github/e2e/server
+      - name: Point the app at the local server
+        run: node -e "const f='mobile/app.json';const j=require('./'+f);j.expo.extra={...j.expo.extra,apiUrl:'http://localhost:3000'};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
       - uses: dtolnay/rust-toolchain@stable
       - uses: swatinem/rust-cache@v2
         with: { workspaces: desktop/src-tauri -> target }
-      - run: npm ci --workspace=@educom/desktop --workspace=@educom/mobile --workspace=@educom/brain --include-workspace-root
       - name: Build the app's screens
         env: { EXPO_PUBLIC_COMMIT: "${{ github.sha }}" }
         run: npm run export:web -w @educom/mobile && node desktop/scripts/prepare-app.mjs
       - name: Sign in and add the test script
         run: |
-          r=$(curl -sS -X POST https://educom.alfinega.com/api/app/sign-in -H 'content-type: application/json' \
+          r=$(curl -sS -X POST http://localhost:3000/api/app/sign-in -H 'content-type: application/json' \
             -d "{\"email\":\"teacher@demo.educom.test\",\"password\":\"$E2E_PASSWORD\"}")
-          echo "sign-in: $(echo "$r" | jq -c '{step, error, message}')"
+          echo "sign-in: $(echo "$r" | jq -c '{step, error}')"
           node .github/e2e/desktop-inject.mjs "$(echo "$r" | jq -r .session)" ${{ matrix.which == 'after' && '1' || '0' }}
       - name: Build the desktop app
         working-directory: desktop
-        run: npx tauri build --no-bundle --config '{"build":{"beforeBuildCommand":""}}'
+        run: |
+          # Pages come from the local server in this test.
+          sed -i.bak 's/const APP_HOST: &str = "educom.alfinega.com"/const APP_HOST: \&str = "localhost"/' src-tauri/src/lib.rs
+          grep -n 'const APP_HOST' src-tauri/src/lib.rs
+          npx tauri build --no-bundle --config '{"build":{"beforeBuildCommand":""}}'
       - name: Run it
-        run: .github/e2e/desktop-run.sh
+        run: |
+          if [ "${{ matrix.os }}" = Linux ]; then xvfb-run -a -s "-screen 0 1400x900x24" dbus-run-session -- node .github/e2e/desktop-run.mjs
+          else node .github/e2e/desktop-run.mjs; fi
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "desktop-${{ matrix.which }}", path: e2e-out }
+        with: { name: "desktop-${{ matrix.os }}-${{ matrix.which }}", path: e2e-out }
 
   android:
     name: Android (${{ matrix.which }})
@@ -77,22 +93,31 @@ jobs:
         run: |
           git fetch --depth=1 origin ${{ github.event.pull_request.base.sha }}
           git checkout ${{ github.event.pull_request.base.sha }} -- mobile brain package.json package-lock.json
+      - uses: ikalnytskyi/action-setup-postgres@v6
+        with: { password: pg }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
+      - name: Install
+        run: npm ci
+      - uses: ./.github/e2e/server
+      - name: Point the app at the local server
+        run: node -e "const f='mobile/app.json';const j=require('./'+f);j.expo.extra={...j.expo.extra,apiUrl:'http://localhost:3000'};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: |
             17
             21
-      - run: npm ci --workspace=@educom/mobile --workspace=@educom/brain --include-workspace-root
       # The test runs the code built into this APK, not an over-the-air update from the live site.
       - name: Turn off app updates for the test build
         working-directory: mobile
         run: node -e "const f='app.json';const j=require('./'+f);j.expo.updates={...j.expo.updates,enabled:false};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
       - name: Build the APK
         working-directory: mobile
-        run: npx expo prebuild --platform android --no-install && cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+        run: |
+          npx expo prebuild --platform android --no-install
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml
+          cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

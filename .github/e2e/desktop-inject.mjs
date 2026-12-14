@@ -38,6 +38,11 @@ const script = `<script>
     log("click " + el.textContent);
     press(el);
     setTimeout(function () {
+      // Every open window, by label. Features must not add any (old installers opened "web-..." windows).
+      try {
+        var W = window.__TAURI__ && window.__TAURI__.window;
+        if (W && W.getAllWindows) Promise.resolve(W.getAllWindows()).then(function (ws) { log("windows " + ws.map(function (w) { return w.label; }).join(",")); }, function (e) { log("windows unknown " + e); });
+      } catch (e) { log("windows unknown " + e); }
       var err = document.body.innerText.indexOf("This page couldn't open.") >= 0;
       log((err ? "FAIL page error: " + document.body.innerText.slice(document.body.innerText.indexOf("This page couldn't open."), 400) : "shown") + " after " + el.textContent);
     }, 8000);

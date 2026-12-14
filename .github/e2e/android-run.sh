@@ -3,6 +3,7 @@
 set -u
 out=e2e-out; mkdir -p $out
 apk=mobile/android/app/build/outputs/apk/release/app-release.apk
+adb reverse tcp:3000 tcp:3000 # the local EDUCOM server
 adb install -r "$apk"
 adb shell monkey -p com.alfinega.educom -c android.intent.category.LAUNCHER 1 >/dev/null
 n=0
@@ -14,14 +15,14 @@ tap() {
     if xy=$(find "$1"); then adb shell input tap $xy; echo "tapped $1 at $xy"; return 0; fi
     sleep 3
   done
-  echo "FAIL: can't find $1"; shot "missing"; return 1
+  echo "FAIL: can't find $1. On screen:"; grep -o '\(text\|content-desc\)="[^"]\+"' "$out/ui.xml" | sort -u | head -40; shot "missing"; return 1
 }
 sleep 15; shot start
 tap '^Email$' && adb shell input text "$E2E_EMAIL"
 tap '^Password$' && adb shell input text "$E2E_PASSWORD"
-adb shell input keyevent 111 # close the keyboard
-tap '^Sign in$' || exit 1
+adb shell input keyevent 66 # Enter signs in
 sleep 25; shot signed-in
+find '^Open menu$' >/dev/null || tap '^Sign in$' # in case Enter didn't submit
 tap '^Open menu$' || exit 1
 sleep 2; shot menu-open
 # The drawer must be on screen: its "Account and app" item is only there when it slid in.
