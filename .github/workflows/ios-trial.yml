@@ -1,7 +1,6 @@
 name: iOS trial
 on:
-  push:
-    branches: [e2e-trial/app-test]
+  workflow_dispatch:
 jobs:
   ios:
     name: iOS (${{ matrix.os }})

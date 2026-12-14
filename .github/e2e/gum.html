@@ -1,0 +1,24 @@
+<!doctype html><html><head><meta name="viewport" content="width=device-width"><title>Camera test</title></head>
+<body style="font:20px sans-serif;padding:20px">
+<h1 id="s">gum: waiting</h1>
+<video id="v" autoplay playsinline muted style="width:200px;background:#000"></video>
+<script>
+// Does what a teacher's live lesson does at the start: camera + microphone, then a WebRTC connection that sends them.
+function say(t) { document.getElementById("s").textContent = t; console.log("[gum] " + t); }
+async function go() {
+  say("gum: asking");
+  try {
+    const m = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 20, max: 24 } },
+    });
+    document.getElementById("v").srcObject = m;
+    say("gum: ok " + m.getTracks().map((t) => t.kind).join("+"));
+    const pc = new RTCPeerConnection();
+    m.getTracks().forEach((t) => pc.addTransceiver(t, { direction: "sendonly" }));
+    await pc.setLocalDescription(await pc.createOffer());
+    say("gum: ok, sending " + m.getTracks().map((t) => t.kind).join("+"));
+  } catch (e) { say("gum: error " + e.name + ": " + e.message); }
+}
+setTimeout(go, 1500);
+</script></body></html>

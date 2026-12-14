@@ -1,0 +1,66 @@
+name: Android trial
+on:
+  push:
+    branches: [e2e-trial/app-test]
+env:
+  E2E_PASSWORD: Educom-demo-2026
+jobs:
+  android:
+    name: Android live lesson camera
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    continue-on-error: true
+    env:
+      E2E_EMAIL: teacher@demo.educom.test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ikalnytskyi/action-setup-postgres@v6
+        with: { password: pg }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - name: Install
+        run: npm ci
+      - name: A test page that starts the camera and microphone like a live lesson
+        run: cp .github/e2e/gum.html web/public/e2e-gum.html
+      - uses: ./.github/e2e/server
+      - name: Make "Account and security" open the test page
+        run: sed -i 's#nav.web("/account", "Account")#nav.web("/e2e-gum.html", "Camera test")#' mobile/src/screens/More.tsx && grep -n e2e-gum mobile/src/screens/More.tsx
+      - name: Point the app at the local server
+        run: |
+          sed -i.bak 's#"https://educom.alfinega.com"#"http://localhost:3000"#' brain/src/client.ts
+          node -e "const f='mobile/app.json';const j=require('./'+f);j.expo.extra={...j.expo.extra,apiUrl:'http://localhost:3000'};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          grep -n localhost brain/src/client.ts mobile/app.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            21
+      # The test runs the code built into this APK, not an over-the-air update from the live site.
+      - name: Turn off app updates for the test build
+        working-directory: mobile
+        run: node -e "const f='app.json';const j=require('./'+f);j.expo.updates={...j.expo.updates,enabled:false};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+      - name: Build the APK
+        working-directory: mobile
+        run: |
+          npx expo prebuild --platform android --no-install
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml
+          cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Run on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: false
+          profile: pixel_6
+          # A hardware keyboard keeps the on-screen keyboard away, so typed text goes to the app's fields.
+          enable-hw-keyboard: true
+          script: .github/e2e/android-gum.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android-gum, path: e2e-out }
