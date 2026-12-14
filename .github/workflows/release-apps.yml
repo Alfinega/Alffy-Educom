@@ -21,8 +21,31 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Make the release once, before the builds, so the three desktop builds all add to the same release
+  # (when each made its own, 0.3.2 ended up as two releases with the same tag).
+  release:
+    name: Create the release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create apps-v<version> if it doesn't exist
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./desktop/src-tauri/tauri.conf.json').version")
+          gh release view "apps-v${VERSION}" >/dev/null 2>&1 || gh release create "apps-v${VERSION}" --target "${GITHUB_SHA}" --title "EDUCOM apps v${VERSION}" --notes "Installers for EDUCOM. Pick the one for your device:
+          - Windows: the x64-setup.exe file (or the .msi for managed installs)
+          - Mac: the .dmg file (works on Apple silicon and Intel Macs)
+          - Linux: the .AppImage (any distribution), .deb (Ubuntu, Debian) or .rpm (Fedora)
+          - Android: the .apk file
+
+          Every installer works without internet: everything it needs is inside the file.
+
+          These builds are not code-signed yet. Windows may show \"Windows protected your PC\": click More info, then Run anyway. On a Mac, right-click the app, choose Open, then Open again. On Android, allow installs from your browser when asked."
+
   desktop:
     name: Desktop (${{ matrix.name }})
+    needs: release
     strategy:
       fail-fast: false
       matrix:
