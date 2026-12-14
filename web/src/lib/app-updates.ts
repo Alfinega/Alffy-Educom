@@ -1,7 +1,7 @@
 import "server-only";
 import { put } from "@vercel/blob";
 import { unzipSync } from "fflate";
-import { BLOB_HOST } from "./downloads";
+import { BLOB_HOST, pruneBlob } from "./downloads";
 import { buildExpoManifest, buildWebManifest, manifestKey, mime, type Info } from "./app-updates-manifest";
 export { manifestKey, type ExpoManifest, type WebManifest } from "./app-updates-manifest";
 
@@ -40,6 +40,8 @@ export async function syncUpdates(): Promise<{ status: "up-to-date" | "synced" |
   const current = await readJson<{ tag: string }>(CHANNEL, true);
   if (current?.tag === rel.tag_name) return { status: "up-to-date", tag: rel.tag_name };
 
+  // Keep only the update apps are on now and the new one; older ones are never asked for again.
+  await pruneBlob("ota/", [current?.tag ?? "", rel.tag_name]);
   const zip = await fetch(rel.assets.find((a) => a.name === "ota.zip")!.browser_download_url, { redirect: "follow", cache: "no-store" });
   if (!zip.ok) throw new Error(`Couldn't fetch ota.zip (${zip.status})`);
   const files = unzipSync(new Uint8Array(await zip.arrayBuffer()));

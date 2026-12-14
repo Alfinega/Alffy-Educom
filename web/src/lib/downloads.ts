@@ -1,5 +1,5 @@
 import "server-only";
-import { put } from "@vercel/blob";
+import { del, list, put } from "@vercel/blob";
 
 /**
  * The EDUCOM apps' installers. GitHub Actions (release-apps.yml) builds them onto a GitHub release;
@@ -29,6 +29,30 @@ const KINDS: { test: RegExp; platform: Platform; label: string }[] = [
 type GhAsset = { name: string; browser_download_url: string; size: number };
 type GhRelease = { tag_name: string; published_at: string; assets: GhAsset[] };
 type Manifest = { version: string; publishedAt: string; files: Omit<Download, "href">[] };
+
+/**
+ * Deletes everything under `prefix` except the folders named in `keep` (and files sitting right under
+ * `prefix`, like apps/latest.json). The Blob store has a size limit, so only the newest files are kept.
+ */
+export async function pruneBlob(prefix: string, keep: string[]): Promise<number> {
+  const keepSet = new Set(keep.filter(Boolean));
+  let cursor: string | undefined;
+  let removed = 0;
+  do {
+    const page = await list({ prefix, cursor, limit: 1000 });
+    const old = page.blobs
+      .map((b) => b.url)
+      .filter((url) => {
+        const rest = new URL(url).pathname.slice(1 + prefix.length);
+        const slash = rest.indexOf("/");
+        return slash > 0 && !keepSet.has(decodeURIComponent(rest.slice(0, slash)));
+      });
+    for (let i = 0; i < old.length; i += 100) await del(old.slice(i, i + 100));
+    removed += old.length;
+    cursor = page.hasMore ? page.cursor : undefined;
+  } while (cursor);
+  return removed;
+}
 
 const fileHref = (version: string, name: string) => `/download/files/${encodeURIComponent(version)}/${encodeURIComponent(name)}`;
 
@@ -74,6 +98,8 @@ export async function syncFromGitHub(): Promise<{ status: "up-to-date" | "synced
   const have = new Set(current?.version === version ? current.files.map((f) => `${f.name}:${f.size}`) : []);
   if (files.every((f) => have.has(`${f.name}:${f.size}`))) return { status: "up-to-date", version, files: files.map((f) => f.name) };
 
+  // Make room first: keep only the version the page links to now and the one being copied.
+  await pruneBlob("apps/", [current?.version ?? "", version]);
   for (const f of files) {
     if (have.has(`${f.name}:${f.size}`)) continue;
     const dl = await fetch(f.source, { redirect: "follow", cache: "no-store" });
@@ -85,6 +111,7 @@ export async function syncFromGitHub(): Promise<{ status: "up-to-date" | "synced
   }
   const manifest: Manifest = { version, publishedAt: rel.published_at, files: files.map((f) => ({ platform: f.platform, label: f.label, name: f.name, size: f.size, primary: f.primary })) };
   await put(MANIFEST, JSON.stringify(manifest), { access: "public", addRandomSuffix: false, allowOverwrite: true, contentType: "application/json", cacheControlMaxAge: 60 });
+  await pruneBlob("apps/", [version]);
   return { status: "synced", version, files: files.map((f) => f.name) };
 }
 
