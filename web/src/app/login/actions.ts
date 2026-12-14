@@ -7,6 +7,7 @@ import { db, schema as s } from "@/db";
 import { auth } from "@/lib/better-auth";
 import { destroySession, hasPendingTwoFactor, requireCtx } from "@/lib/auth";
 import { loginSchema } from "@/lib/validation";
+import { explainSignInCode } from "@/lib/two-factor";
 import type { FormState } from "@/components/action-form";
 
 /** Better Auth's messages for the cases people actually hit, in EDUCOM's words. */
@@ -43,7 +44,8 @@ export async function verifyMfa(_: FormState, fd: FormData): Promise<FormState> 
     if (/^\d{6}$/.test(code)) await auth.api.verifyTOTP({ body: { code }, headers: await headers() });
     else await auth.api.verifyBackupCode({ body: { code }, headers: await headers() });
   } catch (e) {
-    return { error: message(e, "That code didn't work.") };
+    const clock = /^\d{6}$/.test(code) ? await explainSignInCode((await headers()).get("cookie") ?? "", code) : null;
+    return { error: clock ?? message(e, "That code didn't work.") };
   }
   redirect("/start");
 }

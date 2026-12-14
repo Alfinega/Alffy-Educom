@@ -27,6 +27,12 @@ export function Home({ c, nav }: { c: Colors; nav: Nav }) {
           <Button c={c} small label={online ? "Open the website" : "Needs internet"} disabled={!online} onPress={() => nav.web("/account", "Account")} />
         </Card>
       ) : null}
+      {snap.twoStep?.mustSetUp ? (
+        <Card c={c} style={{ backgroundColor: c.warnBg }}>
+          <Text style={{ color: c.warnFg, fontWeight: "700" }}>Your role needs two-step sign-in. Set it up now with an authenticator app; it takes a minute.</Text>
+          <Button c={c} small label={online ? "Set up two-step sign-in" : "Needs internet"} disabled={!online} onPress={nav.twoStep} />
+        </Card>
+      ) : null}
       {snap.readOnly ? <Card c={c} style={{ backgroundColor: c.warnBg }}><Text style={{ color: c.warnFg }}>{snap.readOnly}</Text></Card> : null}
       {snap.warnings.map((w) => <Card key={w} c={c} style={{ backgroundColor: c.warnBg }}><Text style={{ color: c.warnFg }}>{w}</Text></Card>)}
 

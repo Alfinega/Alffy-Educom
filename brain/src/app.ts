@@ -35,6 +35,8 @@ export type AppSnapshot = {
   warnings: string[];
   switchedOff: string[];
   mustFinishOnWeb: string | null;
+  /** Two-step sign-in (authenticator app). mustSetUp: their role requires it and it isn't on yet. Optional for older servers. */
+  twoStep?: { on: boolean; mustSetUp: boolean };
   can: { markAttendance: boolean; sendAnnouncements: boolean };
   modules: { label: string; items: AppModule[] }[];
   summary: { label: string; value: string }[];
@@ -54,3 +56,19 @@ export type AppOp =
 export type AppOpResult = { id: string; ok: boolean; message: string };
 
 export type AppSignInResult = { step: "code" | "done"; session: string };
+
+/** First-time two-step sign-in setup in the app (POST two-step/start, two-step/new-key). */
+export type AppTwoStepSetup = {
+  /** otpauth:// link: opens the authenticator app on this phone. */
+  uri: string;
+  /** Setup key (Base32) to type or paste into the authenticator app. */
+  key: string;
+  account: string;
+  issuer: string;
+  /** QR code rows, "1" = dark module. */
+  qr: string[];
+  /** Turning it on by choice asks for the password; when the role requires it, the code is enough. */
+  needsPassword: boolean;
+};
+/** POST two-step/confirm { code, password? } */
+export type AppTwoStepDone = { ok: true; backupCodes: string[] };

@@ -37,6 +37,8 @@ type Store = {
   /** A one-time signed-in link to a website page, for modules the app shows as web pages. Needs a connection. */
   webLink(path: string): Promise<string>;
   switchSchool(id: string): Promise<void>;
+  /** A signed-in call to the app API that needs a connection (e.g. two-step setup). Throws ApiError. */
+  call<T>(path: string, body?: unknown): Promise<T>;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -241,6 +243,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       await api("school", { method: "POST", body: { schoolId: id }, session: sessionRef.current });
       await sync();
     },
+    call: <T,>(path: string, body: unknown = {}) => api<T>(path, { method: "POST", body, session: sessionRef.current }),
   }), [ready, session, pending2fa, snap, outbox, online, syncing, notice, finishSignIn, saveOutbox, saveSnap, sync]);
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
