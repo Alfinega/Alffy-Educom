@@ -8,14 +8,24 @@ adb install -r "$apk"
 adb shell monkey -p com.alfinega.educom -c android.intent.category.LAUNCHER 1 >/dev/null
 n=0
 shot() { n=$((n+1)); adb exec-out screencap -p > "$out/$n-$1.png"; }
-dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$out/ui.xml" >/dev/null 2>&1; cp "$out/ui.xml" "$out/ui-$n.xml"; }
+dump() {
+  adb shell rm -f /sdcard/ui.xml
+  r=$(adb shell uiautomator dump /sdcard/ui.xml 2>&1)
+  adb pull /sdcard/ui.xml "$out/ui.xml" >/dev/null 2>&1 || { echo "(ui dump failed: $r)"; : > "$out/ui.xml"; }
+  cp "$out/ui.xml" "$out/ui-$n.xml"
+}
+# On a failure: what the app logged, and a small picture of the screen in the log (artifacts aren't always readable).
+explain() {
+  echo "--- app log"; adb logcat -d -s ReactNativeJS:V ReactNative:W AndroidRuntime:E | tail -40
+  echo "--- screen (base64 PNG)"; adb exec-out screencap -p > "$out/fail.png"; convert "$out/fail.png" -resize 30% png:- | base64 -w0; echo
+}
 find() { dump; python3 .github/e2e/ui.py "$out/ui.xml" "$1"; }
 tap() {
   for i in 1 2 3 4 5 6 7 8 9 10; do
     if xy=$(find "$1"); then adb shell input tap $xy; echo "tapped $1 at $xy"; return 0; fi
     sleep 3
   done
-  echo "FAIL: can't find $1. On screen:"; grep -o '\(text\|content-desc\)="[^"]\+"' "$out/ui.xml" | sort -u | head -40; shot "missing"; return 1
+  echo "FAIL: can't find $1. On screen:"; grep -o '\(text\|content-desc\)="[^"]\+"' "$out/ui.xml" | sort -u | head -40; shot "missing"; explain; return 1
 }
 sleep 15; shot start
 tap '^Email$' && adb shell input text "$E2E_EMAIL"
