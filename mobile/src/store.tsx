@@ -107,7 +107,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // Load what's saved on the device.
   useEffect(() => {
     (async () => {
-      const [s, sn, ob, fd, dn] = await Promise.all([secret.get(), data.get<AppSnapshot>("snapshot"), data.get<Op[]>("outbox"), data.get<AppNotificationFeed>("notifications"), data.get<DeviceNotice[]>("device-notices")]);
+      // Whatever can't be read starts empty: the app must always open, even if the device's storage misbehaves.
+      const safe = <T,>(p: Promise<T | null>) => p.catch(() => null);
+      const [s, sn, ob, fd, dn] = await Promise.all([safe(secret.get()), safe(data.get<AppSnapshot>("snapshot")), safe(data.get<Op[]>("outbox")), safe(data.get<AppNotificationFeed>("notifications")), safe(data.get<DeviceNotice[]>("device-notices"))]);
       setDeviceNotices(dn ?? []);
       setFeed(fd ? { ...fd, prompt: null } : null);
       setSession(s);

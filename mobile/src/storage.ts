@@ -12,7 +12,10 @@ const SESSION_KEY = "educom.session";
 export const secret = {
   async get(): Promise<string | null> {
     if (Platform.OS === "web") return globalThis.localStorage?.getItem(SESSION_KEY) ?? null;
-    return SecureStore.getItemAsync(SESSION_KEY);
+    try { return await SecureStore.getItemAsync(SESSION_KEY); }
+    // The keychain can refuse (an unsigned or re-signed iPhone build has no keychain access). Never hang on it:
+    // fall back to the app's own storage so the person can still sign in.
+    catch { return AsyncStorage.getItem(SESSION_KEY).catch(() => null); }
   },
   async set(v: string | null) {
     if (Platform.OS === "web") {
@@ -20,14 +23,20 @@ export const secret = {
       else globalThis.localStorage?.removeItem(SESSION_KEY);
       return;
     }
-    if (v) await SecureStore.setItemAsync(SESSION_KEY, v);
-    else await SecureStore.deleteItemAsync(SESSION_KEY);
+    try {
+      if (v) await SecureStore.setItemAsync(SESSION_KEY, v);
+      else await SecureStore.deleteItemAsync(SESSION_KEY);
+      await AsyncStorage.removeItem(SESSION_KEY).catch(() => {});
+    } catch {
+      if (v) await AsyncStorage.setItem(SESSION_KEY, v);
+      else await AsyncStorage.removeItem(SESSION_KEY);
+    }
   },
 };
 
 export const data = {
   async get<T>(key: string): Promise<T | null> {
-    const raw = await AsyncStorage.getItem(`educom.${key}`);
+    const raw = await AsyncStorage.getItem(`educom.${key}`).catch(() => null);
     if (!raw) return null;
     try { return JSON.parse(raw) as T; } catch { return null; }
   },
