@@ -17,7 +17,9 @@ dump() {
 # On a failure: what the app logged, and a small picture of the screen in the log (artifacts aren't always readable).
 explain() {
   echo "--- app log"; adb logcat -d -s ReactNativeJS:V ReactNative:W AndroidRuntime:E | tail -40
-  echo "--- screen (base64 PNG)"; adb exec-out screencap -p > "$out/fail.png"; base64 -w0 "$out/fail.png"; echo
+  echo "--- crashes"; adb logcat -d -b crash | tail -80
+  echo "--- errors"; adb logcat -d '*:E' | grep -v "chatty\|GoogleApiManager\|Finsky\|gms" | tail -60
+  echo "--- screen (base64 PNG)"; adb exec-out screencap -p > "$out/fail.png"; python3 -c "import sys" && base64 -w0 "$out/fail.png" | head -c 400000; echo
   echo "--- ui dump"; head -c 3000 "$out/ui.xml"; echo
 }
 find() { dump; python3 .github/e2e/ui.py "$out/ui.xml" "$1"; }
