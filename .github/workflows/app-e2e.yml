@@ -5,8 +5,6 @@ name: App end-to-end test
 # window; Android fails if the menu button doesn't open the menu. Started by hand with a "base" commit, it also
 # runs that commit ("before", for comparison only: it never fails the run).
 on:
-  push:
-    branches: ["e2e-trial/**"]
   pull_request:
     paths: ["mobile/**", "desktop/**", "brain/src/**", ".github/e2e/**", ".github/workflows/app-e2e.yml"]
   workflow_dispatch:

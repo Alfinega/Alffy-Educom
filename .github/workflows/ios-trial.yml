@@ -1,0 +1,40 @@
+name: iOS trial
+on:
+  push:
+    branches: [e2e-trial/app-test]
+jobs:
+  ios:
+    name: iOS (IPA)
+    runs-on: macos-latest
+    continue-on-error: true
+    env:
+      CI: "true"
+      EXPO_PUBLIC_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci --workspace=@educom/mobile --workspace=@educom/brain --include-workspace-root
+
+      - name: Generate the iOS project
+        working-directory: mobile
+        run: npx expo prebuild --platform ios
+
+      - name: Build the app
+        working-directory: mobile/ios
+        run: |
+          set -o pipefail
+          ws=$(ls -d *.xcworkspace | head -1); scheme=${ws%.xcworkspace}
+          xcodebuild -workspace "$ws" -scheme "$scheme" -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -60
+
+      - name: Package
+        run: |
+          cd mobile/ios && mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/*.app Payload/
+          zip -qry "$GITHUB_WORKSPACE/EDUCOM_ios.ipa" Payload && ls -la "$GITHUB_WORKSPACE/EDUCOM_ios.ipa"
