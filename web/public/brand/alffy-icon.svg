@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="t"><title id="t">Alffy (Alfinega)</title><defs>
+    <linearGradient id="silver" gradientUnits="userSpaceOnUse" x1="56" y1="28" x2="456" y2="392">
+      <stop offset="0" stop-color="#F6F6F8"/>
+      <stop offset="0.45" stop-color="#C9CBD3"/>
+      <stop offset="0.55" stop-color="#E9EAEE"/>
+      <stop offset="1" stop-color="#8E919C"/>
+    </linearGradient>
+    <radialGradient id="bg" cx="0.5" cy="0.35" r="0.75">
+      <stop offset="0" stop-color="#1A1C24"/>
+      <stop offset="1" stop-color="#08090E"/>
+    </radialGradient>
+  </defs><rect width="512" height="512" rx="112" fill="url(#bg)"/><g transform="translate(56.32 86.20) scale(0.7800)"><g fill="url(#silver)"><path d="M164.00 28.00 L182.00 28.00 L64.00 392.00 L46.00 392.00 Z"/><path d="M164.00 28.00 L182.00 28.00 L182.00 392.00 L164.00 392.00 Z"/><path d="M247.00 28.00 L265.00 28.00 L265.00 392.00 L247.00 392.00 Z"/><path d="M330.00 28.00 L348.00 28.00 L348.00 392.00 L330.00 392.00 Z"/><path d="M330.00 28.00 L348.00 28.00 L466.00 392.00 L448.00 392.00 Z"/><path d="M56.00 211.00 L456.00 211.00 L456.00 229.00 L56.00 229.00 Z"/></g></g></svg>
