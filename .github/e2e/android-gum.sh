@@ -3,12 +3,22 @@
 set -u
 out=e2e-out; mkdir -p $out
 apk=mobile/android/app/build/outputs/apk/release/app-release.apk
+adb root >/dev/null 2>&1; sleep 3; adb wait-for-device # root first: it restarts adb, which would drop the port below
 adb reverse tcp:3000 tcp:3000 # the local EDUCOM server
 adb logcat -c; adb logcat -v time > "$out/logcat.txt" 2>&1 &
 adb install -r "$apk"
-echo "--- startup provider in the installed app"; adb shell dumpsys package com.alfinega.educom | grep -iE "startup|emoji|provider" | head -20
+echo "--- what in the APK mentions Play Services fonts"
+for f in $(unzip -Z1 "$apk" | grep -E '^classes[0-9]*\.dex$'); do unzip -p "$apk" "$f" | strings -n 6 | grep -iE "gms\.fonts|FontsContract|FontRequest|EmojiCompat|emoji2" | sort -u | head -20 | sed "s/^/$f: /"; done
+aapt2=$(ls $ANDROID_HOME/build-tools/*/aapt2 | tail -1); $aapt2 dump xmltree --file AndroidManifest.xml "$apk" | grep -iE "provider|startup|emoji|meta-data" -A3 | grep -E "name|authorities|value" | head -30
+$aapt2 dump resources "$apk" | grep -iE "font_certs|fontProvider|com_google_android_gms_fonts|preloaded_fonts" | head -10
 # Which content providers the app's process is tied to (a provider's process dying takes the app down with it).
-deps() { echo "--- providers the app depends on ($1)"; adb shell dumpsys activity processes com.alfinega.educom | grep -iE -A2 "provider|conProv|Connection" | head -30; adb shell dumpsys activity providers | grep -iE -B2 -A6 "FontsProvider" | grep -iE "Fonts|client|educom|pid" | head -20; }
+deps() { echo "--- providers the app depends on ($1)"; adb shell dumpsys activity processes com.alfinega.educom | grep -iE -A2 "provider|conProv|Connection" | head -30; adb shell dumpsys activity providers com.google.android.gms/.fonts.provider.FontsProvider | head -40; }
+# Play Services restarting (it updates itself, or crashes) must not take EDUCOM down with it.
+gms_restart() {
+  g=$(adb shell pidof com.google.android.gms.persistent); echo "restarting Play Services (pid $g) $1"
+  [ -n "$g" ] && adb shell kill -9 $g; sleep 8
+  if adb shell pidof com.alfinega.educom >/dev/null; then echo "app survived the Play Services restart $1"; else echo "FAIL: the app died with Play Services $1"; explain; exit 1; fi
+}
 adb shell monkey -p com.alfinega.educom -c android.intent.category.LAUNCHER 1 >/dev/null
 n=0
 shot() { n=$((n+1)); adb exec-out screencap -p > "$out/$n-$1.png"; }
@@ -66,6 +76,7 @@ fill '^Password$' "$E2E_PASSWORD" "$dots" || exit 1
 adb shell input keyevent 66
 sleep 25; shot signed-in
 deps "after sign-in"
+gms_restart "after sign-in"
 front() {
   find '^Open menu$|^Sign in$' >/dev/null && return 0
   if adb shell pidof com.alfinega.educom >/dev/null; then
@@ -94,6 +105,7 @@ for i in $(seq 1 20); do
   case "$st" in *"ok, sending"*|*error*) break;; esac
 done
 sleep 15
+gms_restart "during the lesson"
 adb shell pidof com.alfinega.educom >/dev/null || { echo "FAIL: the app closed after the camera started"; adb logcat -d -b crash | tail -120; explain; exit 1; }
 shot end
 echo "--- page"; grep -o 'gum: [^"]*' "$out/ui.xml" | head -2
