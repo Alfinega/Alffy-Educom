@@ -24,7 +24,9 @@ const shot = (t) => {
 };
 const wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
 let last = 0;
-for (const t of [30, 45, 50, 65, 70, 85, 90, 100]) { await wait(t - last); last = t; shot(t); }
+let exited = null;
+app.on("exit", (code, signal) => { exited = `code ${code} signal ${signal}`; console.log(`APP EXITED: ${exited}`); });
+for (const t of [30, 45, 50, 65, 70, 85, 90, 100, 110, 125, 135]) { await wait(t - last); last = t; shot(t); }
 app.kill();
 writeFileSync(`${out}/app.log`, lines.join("\n"));
 
@@ -33,5 +35,12 @@ const windows = lines.filter((l) => l.startsWith("windows "));
 if (windows.some((l) => /\bweb-/.test(l))) fails.push("a feature opened its own window: " + windows.join(" / "));
 if (!windows.length) fails.push("couldn't list the app's windows");
 if (!lines.some((l) => l.startsWith("shown"))) fails.push("no feature showed");
-console.log(fails.length ? `FAILED:\n- ${fails.join("\n- ")}` : "PASSED: features open inside the main window");
+// The camera step: the app must stay open, and the page must get past the permission check.
+// Test machines have no camera, so "no camera found" is fine; "not allowed" means the app refused it.
+if (exited) fails.push(`the app closed by itself (${exited})`);
+const gum = lines.filter((l) => l.startsWith("gum: ")).pop();
+console.log(`camera result: ${gum ?? "none"}`);
+if (!gum || gum === "gum: asking" || gum === "gum: waiting") fails.push("the camera page never answered");
+else if (/NotAllowedError|SecurityError/.test(gum)) fails.push(`the app refused the camera: ${gum}`);
+console.log(fails.length ? `FAILED:\n- ${fails.join("\n- ")}` : "PASSED: features open inside the main window, camera check passed");
 process.exit(fails.length ? 1 : 0);

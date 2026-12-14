@@ -4,7 +4,11 @@
 <video id="v" autoplay playsinline muted style="width:200px;background:#000"></video>
 <script>
 // Does what a teacher's live lesson does at the start: camera + microphone, then a WebRTC connection that sends them.
-function say(t) { document.getElementById("s").textContent = t; console.log("[gum] " + t); }
+function say(t) {
+  document.getElementById("s").textContent = t; console.log("[gum] " + t);
+  // The desktop test collects these through its local logger.
+  try { fetch("http://127.0.0.1:8765/log?m=" + encodeURIComponent(t), { mode: "no-cors" }).catch(function () {}); } catch (e) {}
+}
 async function go() {
   say("gum: asking");
   try {
