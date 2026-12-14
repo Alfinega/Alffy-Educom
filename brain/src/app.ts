@@ -75,7 +75,7 @@ export type AppTwoStepDone = { ok: true; backupCodes: string[] };
 
 /* ---------- Notifications and sign-in prompts ---------- */
 
-export type AppNotification = { id: string; kind: "sign_in_prompt" | "new_sign_in" | "security" | "system"; title: string; body: string; href: string | null; read: boolean; createdAt: string };
+export type AppNotification = { id: string; kind: "sign_in_prompt" | "new_sign_in" | "security" | "approval" | "school" | "system"; title: string; body: string; href: string | null; read: boolean; createdAt: string };
 /** Someone passed the password and asks this person's signed-in devices "Is it you?". Tap the number on their screen. */
 export type AppSignInPrompt = { id: string; choices: number[]; device: string; ip: string | null; createdAt: string; expiresAt: string };
 /** GET notifications */

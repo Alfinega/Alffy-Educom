@@ -11,6 +11,7 @@ import { audit } from "@/lib/audit";
 import { auth } from "@/lib/better-auth";
 import { endSessions, refuseInSupportSession, requireCtx } from "@/lib/auth";
 import { UserError } from "@/lib/errors";
+import { notify } from "@/lib/notifications";
 import { confirmSetup, ensurePendingTwoFactor, restartSetup } from "@/lib/two-factor";
 import type { FormState } from "@/components/action-form";
 
@@ -44,6 +45,7 @@ export async function changePassword(_: FormState, fd: FormData): Promise<FormSt
     await ba(async () => auth.api.changePassword({ body: { currentPassword: v.current, newPassword: v.next, revokeOtherSessions: true }, headers: await headers() }), "Your current password isn't right.");
     await db.update(s.users).set({ mustChangePassword: false }).where(eq(s.users.id, ctx.user.id));
     await audit(ctx, "account.password_changed", "user", ctx.user.id);
+    await notify(ctx.user.id, { kind: "security", title: "Your password was changed", body: "Other devices were signed out. If this wasn't you, contact your school now.", href: "/account" });
     revalidatePath("/", "layout");
     return "Password changed. Any other devices signed in as you have been signed out.";
   });
@@ -73,6 +75,7 @@ export async function confirmMfa(_: FormState, fd: FormData): Promise<FormState>
     if (!ctx.needsMfaSetup) await ba(async () => auth.api.verifyPassword({ body: { password: pw(fd) }, headers: await headers() }));
     await confirmSetup(ctx.user.id, code); // also sets users.updated_at, which starts the 10 minutes the backup codes show
     await audit(ctx, "account.mfa_on", "user", ctx.user.id);
+    await notify(ctx.user.id, { kind: "security", title: "Two-step sign-in is on", body: "Sign-ins now need a code from your authenticator app or a prompt on a signed-in device.", href: "/account" });
     revalidatePath("/account"); // the page now shows the backup codes for the next 10 minutes
     return "Two-step sign-in is on. Save your backup codes below.";
   });
@@ -112,6 +115,7 @@ export async function disableMfa(_: FormState, fd: FormData): Promise<FormState>
       throw new UserError("Your school or role requires two-step sign-in, so it can't be turned off.");
     await ba(async () => auth.api.disableTwoFactor({ body: { password: pw(fd) }, headers: await headers() }));
     await audit(ctx, "account.mfa_off", "user", u.id);
+    await notify(u.id, { kind: "security", title: "Two-step sign-in was turned off", body: "If this wasn't you, change your password now.", href: "/account" });
     revalidatePath("/account");
     return "Two-step sign-in is off.";
   });
@@ -124,6 +128,7 @@ export async function newRecoveryCodes(_: FormState, fd: FormData): Promise<Form
     if (!ctx.user.mfaOn) throw new UserError("Turn on two-step sign-in first.");
     const res = await ba(async () => auth.api.generateBackupCodes({ body: { password: pw(fd) }, headers: await headers() }));
     await audit(ctx, "account.recovery_codes", "user", ctx.user.id);
+    await notify(ctx.user.id, { kind: "security", title: "New backup codes made", body: "The old ones no longer work.", href: "/account" });
     return `New backup codes (the old ones no longer work): ${res.backupCodes.join("  ")}`;
   });
 }

@@ -9,6 +9,7 @@ import { activeYear, primaryContacts, roster, todayUG, visibleStreamIds } from "
 import { schoolDay } from "./timetable";
 import { send } from "./messaging";
 import { UserError } from "./errors";
+import { onAttendanceAlerts } from "./notify-events";
 
 /** Marks a register for one class and day. Shared by the Attendance screen and the developer API. */
 export async function recordAttendance(ctx: Ctx, v: z.infer<typeof attendanceSchema>) {
@@ -47,6 +48,7 @@ export async function recordAttendance(ctx: Ctx, v: z.infer<typeof attendanceSch
       } catch (e) {
         alertNote = ` Parent alerts were not sent: ${(e as Error).message}`;
       }
+      await onAttendanceAlerts(ctx, alertable);
     }
   return { count: rows.length, alertNote };
 }

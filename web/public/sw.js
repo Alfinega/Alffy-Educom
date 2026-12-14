@@ -320,3 +320,15 @@ function flush() {
 }
 
 self.addEventListener("sync", (e) => { if (e.tag === "educom-outbox") e.waitUntil(flush()); });
+
+// System notifications (see src/lib/device-notices.ts): tapping one opens or focuses EDUCOM at its page.
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = new URL(e.notification.data?.url || "/", self.location.origin).href;
+  e.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const same = all.find((c) => c.url.startsWith(self.location.origin));
+    if (same) { await same.focus(); if ("navigate" in same && same.url !== url) await same.navigate(url).catch(() => {}); return; }
+    await self.clients.openWindow(url);
+  })());
+});

@@ -13,6 +13,7 @@ import { canTeach, myEnrolment } from "@/lib/learning";
 import { moderate } from "@/lib/moderation";
 import { assertFeature } from "@/lib/safety";
 import type { FormState } from "@/components/action-form";
+import { onExamStatus } from "@/lib/notify-events";
 
 const kampala = (local: string) => new Date(`${local}:00+03:00`);
 const dt = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "Choose a date and time");
@@ -102,6 +103,7 @@ export async function setExamStatus(_: FormState, fd: FormData): Promise<FormSta
     }
     await db.update(s.exams).set({ status: to }).where(eq(s.exams.id, e.id));
     await audit(ctx, `exam.${to}`, "exam", e.id);
+    await onExamStatus(ctx, e.id, to);
     done(e.id);
     return { scheduled: "Scheduled. Students can start when the window opens.", draft: "Back to draft.", released: "Results released to students." }[to];
   });

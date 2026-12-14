@@ -7,7 +7,7 @@ import { db, schema as s } from "@/db";
  * Security notices (new sign-ins, sign-in prompts, two-step changes) land here; other modules can call notify().
  */
 
-export type NotificationKind = "sign_in_prompt" | "new_sign_in" | "security" | "system";
+export type NotificationKind = "sign_in_prompt" | "new_sign_in" | "security" | "approval" | "school" | "system";
 
 export type NotificationItem = {
   id: string; kind: NotificationKind; title: string; body: string; href: string | null; read: boolean; createdAt: string;

@@ -15,6 +15,7 @@ import { activeYear } from "@/lib/queries";
 import { assertFeature } from "@/lib/safety";
 import { studentOf } from "@/lib/wallet";
 import type { FormState } from "@/components/action-form";
+import { onChatMessage } from "@/lib/notify-events";
 
 export async function startChat(_: FormState, fd: FormData): Promise<FormState> {
   let id = "";
@@ -81,6 +82,7 @@ export async function sendMessage(_: FormState, fd: FormData): Promise<FormState
     const st = await studentOf(ctx.user.id, ctx.school.id);
     const clean = await moderate(ctx, "chat", body, { minor: c.involvesMinor, studentId: st?.id });
     await db.insert(s.messages).values({ conversationId: c.id, senderId: ctx.user.id, body: sealMessage(clean) });
+    await onChatMessage(ctx, c.id);
     await db.update(s.conversationMembers).set({ lastReadAt: new Date() }).where(and(eq(s.conversationMembers.conversationId, c.id), eq(s.conversationMembers.userId, ctx.user.id)));
     revalidatePath(`/chat/${c.id}`);
     return clean !== body ? "Sent. Some words or contact details were hidden." : "Sent.";

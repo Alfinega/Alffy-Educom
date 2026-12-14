@@ -4,6 +4,7 @@ import type { AppNotificationFeed, AppOp, AppOpResult, AppPromptDecision, AppPro
 import { api, ApiError } from "./api";
 import { data, secret } from "./storage";
 import { useOnline } from "./net";
+import { osNotify } from "./os-notify";
 
 /*
  * Offline-first, the way a messaging app works:
@@ -13,6 +14,8 @@ import { useOnline } from "./net";
  */
 
 export type Notice = { text: string; tone: "ok" | "warn" | "error" };
+/** Something that happened on this device (back online, synced, update ready), listed under "On this device". */
+export type DeviceNotice = { id: string; title: string; tone: "ok" | "warn" | "error"; at: string };
 type Op = AppOp;
 /** A change as a screen makes it; the store adds its id and time. */
 export type NewOp = Op extends infer T ? (T extends Op ? Omit<T, "id" | "at"> : never) : never;
@@ -37,6 +40,10 @@ type Store = {
   /** A one-time signed-in link to a website page, for modules the app shows as web pages. Needs a connection. */
   webLink(path: string): Promise<string>;
   switchSchool(id: string): Promise<void>;
+  /** Notices from this device, newest first (kept on the device). */
+  deviceNotices: DeviceNotice[];
+  addDeviceNotice(title: string, tone?: DeviceNotice["tone"], system?: boolean): void;
+  clearDeviceNotices(): void;
   /** Notifications and any sign-in waiting for an answer here (kept on the device for offline viewing). */
   feed: AppNotificationFeed | null;
   refreshFeed(): Promise<void>;
@@ -81,6 +88,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [syncing, setSyncing] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [feed, setFeed] = useState<AppNotificationFeed | null>(null);
+  const [deviceNotices, setDeviceNotices] = useState<DeviceNotice[]>([]);
+  const addDeviceNotice = useCallback((title: string, tone: DeviceNotice["tone"] = "ok", system = true) => {
+    setDeviceNotices((cur) => {
+      if (cur.some((x) => x.title === title && Date.now() - new Date(x.at).getTime() < 60_000)) return cur;
+      const next = [{ id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, title, tone, at: new Date().toISOString() }, ...cur].slice(0, 20);
+      data.set("device-notices", next);
+      if (system) osNotify("EDUCOM", title);
+      return next;
+    });
+  }, []);
   const online = deviceOnline && reachable;
 
   const sessionRef = useRef(session); sessionRef.current = session;
@@ -90,7 +107,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // Load what's saved on the device.
   useEffect(() => {
     (async () => {
-      const [s, sn, ob, fd] = await Promise.all([secret.get(), data.get<AppSnapshot>("snapshot"), data.get<Op[]>("outbox"), data.get<AppNotificationFeed>("notifications")]);
+      const [s, sn, ob, fd, dn] = await Promise.all([secret.get(), data.get<AppSnapshot>("snapshot"), data.get<Op[]>("outbox"), data.get<AppNotificationFeed>("notifications"), data.get<DeviceNotice[]>("device-notices")]);
+      setDeviceNotices(dn ?? []);
       setFeed(fd ? { ...fd, prompt: null } : null);
       setSession(s);
       setSnap(sn);
@@ -181,6 +199,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!s) return;
     try {
       const f = await api<AppNotificationFeed>("notifications", { session: s, timeoutMs: 15_000 });
+      const told = (await data.get<string[]>("notified")) ?? [];
+      const fresh = f.items.filter((i) => !i.read && !told.includes(i.id) && Date.now() - new Date(i.createdAt).getTime() < 15 * 60_000 && i.kind !== "sign_in_prompt");
+      if (f.prompt && !told.includes(f.prompt.id)) { osNotify("Are you trying to sign in?", `${f.prompt.device}. Open EDUCOM to answer.`); told.push(f.prompt.id); }
+      for (const i of fresh.slice(0, 3)) osNotify(i.title, i.body);
+      if (fresh.length || f.prompt) await data.set("notified", [...told, ...fresh.map((i) => i.id)].slice(-200));
       setFeed(f);
       await data.set("notifications", { ...f, prompt: null });
     } catch (e) {
@@ -196,6 +219,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const sub = AppState.addEventListener("change", (st) => { active = st === "active"; if (active) refreshFeed(); });
     return () => { clearInterval(t); sub.remove(); };
   }, [session, deviceOnline, promptWaiting, refreshFeed]);
+
+  // Back online, synced, refused: also listed under "On this device" (and a system notification where allowed).
+  useEffect(() => {
+    if (notice && /back online|synced|couldn't be saved|sign in again/i.test(notice.text)) addDeviceNotice(notice.text, notice.tone);
+  }, [notice, addDeviceNotice]);
+  useEffect(() => {
+    if (ready && !deviceOnline) addDeviceNotice("You're offline. The app keeps working; changes sync when you're back online.", "warn", false);
+  }, [ready, deviceOnline, addDeviceNotice]);
 
   // Notices fade after a few seconds (errors stay until dismissed).
   useEffect(() => {
@@ -280,6 +311,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     feed,
     refreshFeed,
+    deviceNotices,
+    addDeviceNotice,
+    clearDeviceNotices: () => { setDeviceNotices([]); data.set("device-notices", null); },
     async markRead(ids) {
       setFeed((f) => f && { ...f, unread: ids === "all" ? 0 : Math.max(0, f.unread - f.items.filter((i) => !i.read && ids.includes(i.id)).length), items: f.items.map((i) => ids === "all" || ids.includes(i.id) ? { ...i, read: true } : i) });
       await api("notifications/read", { method: "POST", body: { read: ids }, session: sessionRef.current }).catch(() => null);
@@ -296,7 +330,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       await finishSignIn(r.session);
     },
     call: <T,>(path: string, body: unknown = {}) => api<T>(path, { method: "POST", body, session: sessionRef.current }),
-  }), [ready, session, pending2fa, snap, outbox, online, syncing, notice, feed, refreshFeed, finishSignIn, saveOutbox, saveSnap, sync]);
+  }), [ready, session, pending2fa, snap, outbox, online, syncing, notice, feed, refreshFeed, deviceNotices, addDeviceNotice, finishSignIn, saveOutbox, saveSnap, sync]);
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
 }

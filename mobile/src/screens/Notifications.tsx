@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { osNotifyAsk, osNotifyPermission } from "../os-notify";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import type { AppNotification } from "@educom/brain/app";
 import { useStore } from "../store";
@@ -7,8 +8,10 @@ import type { Nav } from "../nav";
 
 /** Everything sent to this person: sign-ins, security changes and system notices. */
 export function Notifications({ c, nav, onClose }: { c: Colors; nav: Nav; onClose(): void }) {
-  const { feed, markRead, online } = useStore();
+  const { feed, markRead, online, deviceNotices, clearDeviceNotices } = useStore();
   const items = feed?.items ?? [];
+  const [perm, setPerm] = useState<string>("unsupported");
+  useEffect(() => { osNotifyPermission().then(setPerm); }, []);
   function open(i: AppNotification) {
     if (!i.read) markRead([i.id]);
     if (i.href && online) nav.web(i.href, i.title);
@@ -20,6 +23,26 @@ export function Notifications({ c, nav, onClose }: { c: Colors; nav: Nav; onClos
         <Button c={c} small kind="secondary" label="Close" onPress={onClose} />
       </Row>
       {feed?.unread ? <Row><Button c={c} small kind="secondary" label="Mark all read" disabled={!online} onPress={() => markRead("all")} /></Row> : null}
+      {perm === "default" ? (
+        <Card c={c}>
+          <Muted c={c}>Get these as system notifications on this computer, even when EDUCOM is minimised.</Muted>
+          <Row><Button c={c} small label="Turn on system notifications" onPress={async () => setPerm((await osNotifyAsk()) ? "granted" : "denied")} /></Row>
+        </Card>
+      ) : null}
+      {deviceNotices.length ? (
+        <Card c={c} style={{ gap: 6 }}>
+          <Row style={{ justifyContent: "space-between" }}>
+            <Text style={{ color: c.muted, fontSize: 12, fontWeight: "700", textTransform: "uppercase" }}>On this device</Text>
+            <Text style={{ color: c.accent, fontSize: 13 }} onPress={clearDeviceNotices} accessibilityRole="button">Clear</Text>
+          </Row>
+          {deviceNotices.slice(0, 6).map((d) => (
+            <View key={d.id}>
+              <Text style={{ color: d.tone === "ok" ? c.fg : d.tone === "warn" ? c.warnFg : c.errFg, fontWeight: "600" }}>{d.title}</Text>
+              <Muted c={c} style={{ fontSize: 12 }}>{timeAgo(d.at)}</Muted>
+            </View>
+          ))}
+        </Card>
+      ) : null}
       {!items.length ? <Muted c={c}>{online ? "Nothing yet." : "You're offline. Notifications will show when you're back online."}</Muted> : null}
       {items.map((i) => (
         <Pressable key={i.id} onPress={() => open(i)} accessibilityRole="button" accessibilityLabel={`${i.read ? "" : "Unread. "}${i.title}`}>

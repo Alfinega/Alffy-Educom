@@ -11,6 +11,7 @@ import { send, type OutMsg } from "@/lib/messaging";
 import { moderate } from "@/lib/moderation";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
+import { onAnnouncement } from "@/lib/notify-events";
 
 /** Who receives an announcement by SMS/email. Parents are reached through the primary fee payer contact. */
 async function recipients(schoolId: string, audience: string, streamId?: string) {
@@ -68,6 +69,7 @@ export async function postAnnouncement(_: FormState, fd: FormData): Promise<Form
       }
     }
     await audit(ctx, "announcement.post", "announcement", a.id, { audience: v.audience, channels });
+    await onAnnouncement(ctx, { title: v.title, body: v.body, audience: v.audience, streamId: v.streamId || null });
     revalidatePath("/announcements");
     return `Announcement posted.${note}`;
   });

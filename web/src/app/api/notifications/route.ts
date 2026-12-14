@@ -3,6 +3,7 @@ import { getCtx } from "@/lib/auth";
 import { feed, markRead } from "@/lib/notifications";
 import { decidePrompt } from "@/lib/sign-in-prompt";
 import { errorMessage } from "@/lib/app-api";
+import { syncWaiting } from "@/lib/notify-events";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const ctx = await getCtx();
   if (!ctx) return Response.json({ error: "Please sign in again." }, { status: 401 });
+  await syncWaiting(ctx);
   return Response.json(await feed(ctx.user.id), { headers: { "cache-control": "no-store" } });
 }
 

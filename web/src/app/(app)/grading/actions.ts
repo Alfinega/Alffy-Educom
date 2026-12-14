@@ -12,6 +12,7 @@ import { assertTermEditable } from "@/lib/queries";
 import { canEnterGrades, canApproveGrades } from "@/lib/scope";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
+import { onGradeCorrected, onResultsPublished } from "@/lib/notify-events";
 
 const num = (v: number | "") => (v === "" ? null : v);
 
@@ -74,8 +75,8 @@ export async function publishSheet(_: FormState, fd: FormData): Promise<FormStat
     )).returning({ id: s.assessments.id });
     if (!rows.length) throw new UserError("Nothing submitted to publish.");
     await audit(ctx, "grades.publish", "assessment_sheet", `${termId}:${streamId}:${subjectId}`, { count: rows.length });
-    // Parent notification hook: the notifications module (Release 1, later slice) will fan this out by SMS/email.
     await audit(ctx, "notify.results_published", "assessment_sheet", `${termId}:${streamId}:${subjectId}`, { count: rows.length });
+    await onResultsPublished(ctx, streamId, subjectId);
     revalidatePath("/grading");
     return `Published ${rows.length} results.`;
   });
@@ -101,6 +102,8 @@ export async function correctGrade(_: FormState, fd: FormData): Promise<FormStat
       await audit(ctx, "grades.correct", "assessment", a.id, { from: a.total, to: total, reason: v.reason }, tx);
       await audit(ctx, "notify.grade_corrected", "student", a.studentId, { assessmentId: a.id }, tx);
     });
+    const subj = await db.query.subjects.findFirst({ where: eq(s.subjects.id, a.subjectId), columns: { name: true } });
+    await onGradeCorrected(ctx, a.studentId, subj?.name ?? "a subject");
     revalidatePath("/grading");
     return `Corrected: ${a.total == null ? "–" : Number(a.total)} → ${total ?? "–"} (${grade ?? "–"}). Student and parent will be notified.`;
   });
