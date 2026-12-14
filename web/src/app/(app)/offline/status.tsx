@@ -30,6 +30,14 @@ export function OfflineStatus({ auto }: { auto: boolean }) {
     await refresh();
   }
 
+  // Tell the EDUCOM app how far saving has got (it shows the progress on its own screen).
+  useEffect(() => {
+    if (!auto || !s.warming) return;
+    const m = `educom:warm-progress:${s.warming.saved}:${s.warming.total}`;
+    document.title = m;
+    (window as { ReactNativeWebView?: { postMessage(m: string): void } }).ReactNativeWebView?.postMessage(m);
+  }, [auto, s.warming]);
+
   useEffect(() => {
     if (!s.ready) return;
     const t = setTimeout(() => {

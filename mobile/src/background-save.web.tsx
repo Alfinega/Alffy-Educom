@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { API_URL } from "./config";
 import { useStore } from "./store";
-import { getWebSavedAt, SAVE_EVERY, setWebSavedAt } from "./web-saved";
+import { getWebSaved, SAVE_EVERY, setSaveFailed, setSaveProgress, setWebSavedAt, useWebSaved } from "./web-saved";
 
 type Win = { title(): Promise<string>; close(): Promise<void>; once(e: string, cb: () => void): void };
 type Tauri = {
@@ -37,6 +37,8 @@ async function runHidden(url: string, done: string, maxMs: number): Promise<bool
     await new Promise((r) => setTimeout(r, 3000));
     const t = await w.title().catch(() => "");
     if (t === done) { ok = true; break; }
+    const p = /^educom:warm-progress:(\d+):(\d+)$/.exec(t);
+    if (p) setSaveProgress({ saved: Number(p[1]), total: Number(p[2]) });
   }
   await w.close().catch(() => {});
   return ok;
@@ -44,8 +46,10 @@ async function runHidden(url: string, done: string, maxMs: number): Promise<bool
 
 export function BackgroundSave() {
   const { online, signedIn, snap, webLink } = useStore();
+  const { requested } = useWebSaved();
   const busy = useRef(false);
-  const tried = useRef(0);
+  const lastTry = useRef(0);
+  const lastRequest = useRef(0);
   const wasSignedIn = useRef(signedIn);
 
   useEffect(() => {
@@ -56,19 +60,26 @@ export function BackgroundSave() {
     wasSignedIn.current = signedIn;
   }, [signedIn]);
 
+  const ready = online && signedIn && !!snap;
   useEffect(() => {
-    if (!online || !signedIn || !snap || busy.current) return;
-    const last = getWebSavedAt();
-    if (last && Date.now() - last < SAVE_EVERY) return;
-    if (Date.now() - tried.current < 10 * 60 * 1000) return; // a failed try waits a while
-    tried.current = Date.now();
+    if (!ready || busy.current) return;
+    const { savedAt } = getWebSaved();
+    const asked = requested > lastRequest.current;
+    const due = !savedAt || Date.now() - savedAt > SAVE_EVERY;
+    if (!asked && (!due || Date.now() - lastTry.current < 5 * 60 * 1000)) return; // a failed try waits a little
+    lastRequest.current = requested;
+    lastTry.current = Date.now();
     busy.current = true;
     supported()
-      .then((yes) => yes ? webLink("/offline?warm=1").then((url) => runHidden(url, "educom:warm-done", 8 * 60 * 1000)) : false)
-      .then((ok) => { if (ok) setWebSavedAt(Date.now()); })
-      .catch(() => {})
+      .then(async (yes) => {
+        if (!yes) return null; // desktop apps before 0.3.0 save screens whenever one is open instead
+        setSaveProgress({ saved: 0, total: 0 });
+        return runHidden(await webLink("/offline?warm=1"), "educom:warm-done", 10 * 60 * 1000);
+      })
+      .then((ok) => { if (ok) setWebSavedAt(Date.now()); else if (ok === false) setSaveFailed(); })
+      .catch(() => setSaveFailed())
       .finally(() => { busy.current = false; });
-  }, [online, signedIn, snap, webLink]);
+  }, [ready, requested, webLink]);
 
   return null;
 }

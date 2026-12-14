@@ -11,6 +11,7 @@ import { Shell } from "@/components/shell";
 import { ThemePicker } from "@/components/theme-picker";
 import { SupportBanner } from "@/components/support-banner";
 import { OfflineKit } from "@/components/offline-kit";
+import { APP_EMBED_COOKIE } from "@/lib/app-session";
 import { ACCENT_COOKIE, MODE_COOKIE, SIDEBAR_COOKIE, parseAccent, parseMode } from "@/lib/theme";
 import { BrandLogo } from "@/components/brand-logo";
 import { NotificationBell } from "@/components/notification-bell";
@@ -64,6 +65,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   ) : null;
   const support = ctx.impersonation && <SupportBanner imp={ctx.impersonation} userName={ctx.user.name} />;
   // Every page this person can open is kept on the device for offline use (not during support sign-in).
-  const offline = <OfflineKit owner={`${ctx.user.id}:${ctx.school.id}`} pages={["/offline", ...groups.flatMap((g) => g.items.map((i) => i.href))]} enabled={!ctx.impersonation} />;
+  // Inside the EDUCOM apps, screens show without the website's sidebar and top bar: the app has its own menus.
+  const embedded = jar.get(APP_EMBED_COOKIE)?.value === "1";
+  const offline = <OfflineKit owner={`${ctx.user.id}:${ctx.school.id}`} pages={["/offline", ...groups.flatMap((g) => g.items.map((i) => i.href))]} enabled={!ctx.impersonation} embedded={embedded} />;
+  if (embedded) return <div className="min-h-screen">{offline}{support}{banner}<main className="mx-auto w-full max-w-6xl p-3 sm:p-6">{children}</main></div>;
   return <Shell sidebar={sidebar} top={top} banner={<>{offline}{support}{banner}</>} collapsed={jar.get(SIDEBAR_COOKIE)?.value === "hidden"}>{children}</Shell>;
 }

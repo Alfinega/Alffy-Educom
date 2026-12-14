@@ -48,3 +48,6 @@ export function openHandoff(token: string): { cookie: string; to: string } | nul
 
 export const safePath = (to: unknown) => (typeof to === "string" && to.startsWith("/") && !to.startsWith("//") && !to.includes("\\") ? to : "/dashboard");
 
+
+/** Set when a screen is opened from the EDUCOM app: pages then show without the website's own menus. */
+export const APP_EMBED_COOKIE = "educom_app";

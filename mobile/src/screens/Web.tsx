@@ -7,7 +7,7 @@ const WebView = RNWebView as unknown as ComponentType<WebViewProps>;
 import { API_URL } from "../config";
 import { Row, type Colors } from "../ui";
 
-/** A website page inside the app, for modules that aren't built into the app. Offline, the website shows the copy saved on the phone. */
+/** An EDUCOM screen shown inside the app. Offline it shows the copy saved on this device; changes are kept and sent later. */
 export function Web({ c, url, title, onClose }: { c: Colors; url: string; title: string; onClose(): void }) {
   const [loading, setLoading] = useState(true);
   const host = new URL(API_URL).host;
