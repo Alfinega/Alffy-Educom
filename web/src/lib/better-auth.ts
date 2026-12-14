@@ -12,6 +12,8 @@ import { hashPassword, verifyPassword } from "./password";
 import { API_KEY_PREFIX } from "./api-scopes";
 import { activeSanctions, loginBlock } from "./safety";
 import { supportSignIn } from "./impersonation-plugin";
+import { signInPrompts } from "./sign-in-prompt-plugin";
+import { deviceName, notify } from "./notifications";
 import { blockedWhileImpersonating, SUPPORT_SESSION_REFUSAL } from "./impersonation-rules";
 
 /**
@@ -106,7 +108,7 @@ export const auth = betterAuth({
     modelName: "rateLimits",
     window: 60,
     max: 100,
-    customRules: { [SIGN_IN]: { window: 60, max: 10 }, "/two-factor/*": { window: 60, max: 10 } },
+    customRules: { [SIGN_IN]: { window: 60, max: 10 }, "/two-factor/*": { window: 60, max: 10 }, "/educom/prompt/*": { window: 60, max: 60 } },
   },
   databaseHooks: {
     session: {
@@ -134,6 +136,9 @@ export const auth = betterAuth({
           if (mine.length > max) await db.delete(s.sessions).where(inArray(s.sessions.id, mine.slice(max).map((x) => x.id)));
           await db.update(s.users).set({ failedLogins: 0, firstFailedAt: null, lockedUntil: null, lastLoginAt: new Date() }).where(eq(s.users.id, session.userId));
           await logAudit(session.userId, sid, "auth.login", { mfa: !!u?.twoFactorEnabled });
+          const ua = (session as { userAgent?: string | null }).userAgent;
+          const ip = (session as { ipAddress?: string | null; ip?: string | null }).ipAddress ?? (session as { ip?: string | null }).ip;
+          await notify(session.userId, { kind: "new_sign_in", title: `New sign-in: ${deviceName(ua)}`, body: `${ip ? `${ip} · ` : ""}If this wasn't you, change your password and end that session.`, href: "/account" });
         },
       },
     },
@@ -184,6 +189,7 @@ export const auth = betterAuth({
       rateLimit: { enabled: true, timeWindow: 60_000, maxRequests: 120 },
       keyExpiration: { defaultExpiresIn: null },
     }),
+    signInPrompts(), // "Is it you?" on the person's other signed-in devices, as a second step
     supportSignIn(), // impersonation under decision 18 (two approvals, reason, time limit, audit)
     nextCookies(), // must stay last
   ],

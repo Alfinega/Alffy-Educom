@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
-import type { AppOp, AppOpResult, AppSignInResult, AppSnapshot } from "@educom/brain/app";
+import type { AppNotificationFeed, AppOp, AppOpResult, AppPromptDecision, AppPromptStarted, AppPromptStatus, AppSignInResult, AppSnapshot } from "@educom/brain/app";
 import { api, ApiError } from "./api";
 import { data, secret } from "./storage";
 import { useOnline } from "./net";
@@ -37,6 +37,15 @@ type Store = {
   /** A one-time signed-in link to a website page, for modules the app shows as web pages. Needs a connection. */
   webLink(path: string): Promise<string>;
   switchSchool(id: string): Promise<void>;
+  /** Notifications and any sign-in waiting for an answer here (kept on the device for offline viewing). */
+  feed: AppNotificationFeed | null;
+  refreshFeed(): Promise<void>;
+  markRead(ids: string[] | "all"): Promise<void>;
+  decidePrompt(id: string, answer: number | "deny"): Promise<AppPromptDecision>;
+  /** Signing in: ask the person's other devices "Is it you?" instead of typing a code. */
+  startPrompt(): Promise<AppPromptStarted>;
+  promptStatus(): Promise<AppPromptStatus["status"]>;
+  finishPrompt(): Promise<void>;
   /** A signed-in call to the app API that needs a connection (e.g. two-step setup). Throws ApiError. */
   call<T>(path: string, body?: unknown): Promise<T>;
 };
@@ -71,6 +80,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [reachable, setReachable] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [feed, setFeed] = useState<AppNotificationFeed | null>(null);
   const online = deviceOnline && reachable;
 
   const sessionRef = useRef(session); sessionRef.current = session;
@@ -80,7 +90,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // Load what's saved on the device.
   useEffect(() => {
     (async () => {
-      const [s, sn, ob] = await Promise.all([secret.get(), data.get<AppSnapshot>("snapshot"), data.get<Op[]>("outbox")]);
+      const [s, sn, ob, fd] = await Promise.all([secret.get(), data.get<AppSnapshot>("snapshot"), data.get<Op[]>("outbox"), data.get<AppNotificationFeed>("notifications")]);
+      setFeed(fd ? { ...fd, prompt: null } : null);
       setSession(s);
       setSnap(sn);
       setOutbox(ob ?? []);
@@ -164,6 +175,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(t);
   }, [reachable, deviceOnline, session, sync]);
 
+  // Notifications: every 15 seconds while the app is open and online, every 4 while a sign-in waits for an answer.
+  const refreshFeed = useCallback(async () => {
+    const s = sessionRef.current;
+    if (!s) return;
+    try {
+      const f = await api<AppNotificationFeed>("notifications", { session: s, timeoutMs: 15_000 });
+      setFeed(f);
+      await data.set("notifications", { ...f, prompt: null });
+    } catch (e) {
+      if (e instanceof ApiError && e.signedOut) await signedOutByServer();
+    }
+  }, [signedOutByServer]);
+  const promptWaiting = !!feed?.prompt;
+  useEffect(() => {
+    if (!session || !deviceOnline) return;
+    refreshFeed();
+    let active = AppState.currentState !== "background";
+    const t = setInterval(() => { if (active) refreshFeed(); }, promptWaiting ? 4000 : 15_000);
+    const sub = AppState.addEventListener("change", (st) => { active = st === "active"; if (active) refreshFeed(); });
+    return () => { clearInterval(t); sub.remove(); };
+  }, [session, deviceOnline, promptWaiting, refreshFeed]);
+
   // Notices fade after a few seconds (errors stay until dismissed).
   useEffect(() => {
     if (!notice || notice.tone === "error") return;
@@ -218,6 +251,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       await secret.set(null);
       await saveOutbox([]);
       await saveSnap(null);
+      await data.set("notifications", null);
+      setFeed(null);
       setSession(null);
     },
     refresh: async () => { await sync(); },
@@ -243,8 +278,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       await api("school", { method: "POST", body: { schoolId: id }, session: sessionRef.current });
       await sync();
     },
+    feed,
+    refreshFeed,
+    async markRead(ids) {
+      setFeed((f) => f && { ...f, unread: ids === "all" ? 0 : Math.max(0, f.unread - f.items.filter((i) => !i.read && ids.includes(i.id)).length), items: f.items.map((i) => ids === "all" || ids.includes(i.id) ? { ...i, read: true } : i) });
+      await api("notifications/read", { method: "POST", body: { read: ids }, session: sessionRef.current }).catch(() => null);
+    },
+    async decidePrompt(id, answer) {
+      const r = await api<AppPromptDecision>("prompt/decide", { method: "POST", body: { prompt: id, answer }, session: sessionRef.current });
+      await refreshFeed();
+      return r;
+    },
+    startPrompt: () => api<AppPromptStarted>("prompt/start", { method: "POST", body: {}, session: pending2fa }),
+    promptStatus: async () => (await api<AppPromptStatus>("prompt/status", { method: "POST", body: {}, session: pending2fa })).status,
+    async finishPrompt() {
+      const r = await api<AppSignInResult>("prompt/finish", { method: "POST", body: {}, session: pending2fa });
+      await finishSignIn(r.session);
+    },
     call: <T,>(path: string, body: unknown = {}) => api<T>(path, { method: "POST", body, session: sessionRef.current }),
-  }), [ready, session, pending2fa, snap, outbox, online, syncing, notice, finishSignIn, saveOutbox, saveSnap, sync]);
+  }), [ready, session, pending2fa, snap, outbox, online, syncing, notice, feed, refreshFeed, finishSignIn, saveOutbox, saveSnap, sync]);
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
 }

@@ -1218,3 +1218,42 @@ export const impersonations = pgTable("impersonations", {
   check("impersonation_not_self", sql`${t.targetUserId} <> ${t.requestedBy}`),
   check("impersonation_minutes", sql`${t.minutes} BETWEEN 5 AND 60`),
 ]);
+
+/* ---------- Notifications and sign-in prompts (2026-12-14) ---------- */
+
+/** What a person sees in the bell (website) and the Notifications screen (apps). Newest first; kept 90 days. */
+export const notifications = pgTable("notifications", {
+  id: uuid().primaryKey().defaultRandom(),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  /** sign_in_prompt | new_sign_in | security | system */
+  kind: text().notNull(),
+  title: text().notNull(),
+  body: text().notNull().default(""),
+  /** A website page to open, if any. */
+  href: text(),
+  promptId: uuid(),
+  readAt: ts(),
+  createdAt: created(),
+}, (t) => [index().on(t.userId, t.createdAt)]);
+
+/**
+ * "Is it you trying to sign in?" A sign-in that has passed the password asks the person's other signed-in
+ * devices to confirm, instead of typing an authenticator code. Bound to that browser's two-step cookie
+ * (challenge = sha256 of Better Auth's verification identifier), with number matching, for 2 minutes.
+ */
+export const signInPrompts = pgTable("sign_in_prompts", {
+  id: uuid().primaryKey().defaultRandom(),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  challenge: text().notNull(),
+  /** Shown on the screen that is signing in; the person taps the same number on their other device. */
+  number: integer().notNull(),
+  choices: jsonb().$type<number[]>().notNull(),
+  /** pending | approved | denied | used | expired */
+  status: text().notNull().default("pending"),
+  device: text(),
+  ip: text(),
+  createdAt: created(),
+  expiresAt: ts().notNull(),
+  decidedAt: ts(),
+  decidedSessionId: text(),
+}, (t) => [index().on(t.userId, t.createdAt), index().on(t.challenge)]);
