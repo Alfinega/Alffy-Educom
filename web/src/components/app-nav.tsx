@@ -11,19 +11,24 @@ const Chevron = ({ open }: { open: boolean }) => (
     className={`transition-transform duration-150 motion-reduce:transition-none ${open ? "rotate-180" : ""}`}><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
 );
 
-/** Sidebar and phone drawer: one drop-down per category. The category holding the current page starts open. */
+/**
+ * Sidebar and phone drawer: one drop-down per category, and only one open at a time (opening a category folds
+ * the one that was open). The category holding the current page starts open, and opens again after each new page.
+ */
 export function SideNav({ groups }: { groups: Groups }) {
   const path = usePathname();
-  const [toggled, setToggled] = useState<Record<string, boolean>>({});
-  const current = groups.find((g) => g.items.some((i) => isHere(path, i.href)))?.label;
+  const current = groups.find((g) => g.items.some((i) => isHere(path, i.href)))?.label ?? null;
+  // The person's choice only counts on the page where they made it; a new page falls back to its own category.
+  const [chosen, setChosen] = useState<{ at: string; label: string | null } | null>(null);
+  const openLabel = chosen && chosen.at === path ? chosen.label : current;
   return (
     <nav aria-label="Main" className="-mx-1 flex flex-1 flex-col gap-1 overflow-y-auto px-1" data-testid="side-nav">
       {groups.map((g) => {
-        const open = toggled[g.label] ?? g.label === current;
+        const open = openLabel === g.label;
         const id = `side-${g.label.toLowerCase()}`;
         return (
           <div key={g.label}>
-            <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setToggled((t) => ({ ...t, [g.label]: !open }))}
+            <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setChosen({ at: path, label: open ? null : g.label })}
               className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-semibold hover:bg-stone-100 ${g.label === current ? "text-ink" : "text-stone-600"}`}>
               {g.label}<Chevron open={open} />
             </button>
