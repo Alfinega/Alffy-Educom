@@ -4,6 +4,7 @@ set -u
 out=e2e-out; mkdir -p $out
 apk=mobile/android/app/build/outputs/apk/release/app-release.apk
 adb reverse tcp:3000 tcp:3000 # the local EDUCOM server
+adb logcat -c; adb logcat -v time > "$out/logcat.txt" 2>&1 &
 adb install -r "$apk"
 adb shell monkey -p com.alfinega.educom -c android.intent.category.LAUNCHER 1 >/dev/null
 n=0
@@ -18,7 +19,7 @@ dump() {
 explain() {
   echo "--- app log"; adb logcat -d -s ReactNativeJS:V ReactNative:W AndroidRuntime:E | tail -40
   echo "--- crashes"; adb logcat -d -b crash | tail -80
-  echo "--- what happened to the app"; adb logcat -d -b all | grep -iE "alfinega|chromium|AwBrowser|render process|lowmemory|lmkd|am_kill|am_proc_died|Killing|ANR" | grep -v "gms\|Finsky" | tail -80
+  echo "--- what happened to the app"; grep -aiE "alfinega|educom|ActivityTaskManager|ActivityManager|AndroidRuntime|ReactNative|DEBUG|chromium|libc  |FATAL|backpress|KeyEvent" "$out/logcat.txt" | grep -v "gms\|Finsky\|TimedProcessReaper" | tail -150
   echo "--- screen (base64 PNG)"; adb exec-out screencap -p > "$out/fail.png"; python3 -c "import sys" && base64 -w0 "$out/fail.png" | head -c 400000; echo
   echo "--- ui dump"; head -c 3000 "$out/ui.xml"; echo
 }
