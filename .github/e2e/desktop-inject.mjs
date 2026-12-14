@@ -9,6 +9,8 @@ const script = `<script>
 (function () {
   var LOG = "http://127.0.0.1:8765/log?m=";
   function log(m) { try { fetch(LOG + encodeURIComponent(m)).catch(function () {}); } catch (e) {} }
+  // Test machines have no network manager, so WebKit reports "offline" though the local server is reachable.
+  try { Object.defineProperty(Navigator.prototype, "onLine", { get: function () { return true; } }); } catch (e) {}
   window.addEventListener("error", function (e) { log("error " + e.message); });
   if (!localStorage.getItem("e2e.started")) {
     localStorage.setItem("e2e.started", "1");
@@ -16,6 +18,12 @@ const script = `<script>
     // An update saved by an older installer. The loader must drop it and run this build's own app.
     if (${stale === "1"}) localStorage.setItem("educom.ota", JSON.stringify({ id: "stale-update", commit: "stale", runtime: ${JSON.stringify(runtime)}, build: "an-older-installer", scripts: ["window.__STALE__ = 1"] }));
   }
+  // What the app sees at start, for the log.
+  setTimeout(function () {
+    log("start: online=" + navigator.onLine + " session=" + !!localStorage.getItem("educom.session") + " stale=" + !!window.__STALE__);
+    fetch("http://localhost:3000/api/app/notifications", { headers: { "x-educom-session": localStorage.getItem("educom.session") || "" } })
+      .then(function (r) { log("server check: HTTP " + r.status); }, function (e) { log("server check failed: " + e); });
+  }, 8000);
   function items() { return [].slice.call(document.querySelectorAll("[role=menuitem]")); }
   function press(el) {
     var r = el.getBoundingClientRect();
