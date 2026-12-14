@@ -150,6 +150,9 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: false
+          profile: pixel_6
+          # A hardware keyboard keeps the on-screen keyboard away, so typed text goes to the app's fields.
+          enable-hw-keyboard: true
           script: .github/e2e/android-run.sh
       - uses: actions/upload-artifact@v4
         if: always()
