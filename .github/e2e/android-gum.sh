@@ -6,6 +6,9 @@ apk=mobile/android/app/build/outputs/apk/release/app-release.apk
 adb reverse tcp:3000 tcp:3000 # the local EDUCOM server
 adb logcat -c; adb logcat -v time > "$out/logcat.txt" 2>&1 &
 adb install -r "$apk"
+echo "--- startup provider in the installed app"; adb shell dumpsys package com.alfinega.educom | grep -iE "startup|emoji|provider" | head -20
+# Which content providers the app's process is tied to (a provider's process dying takes the app down with it).
+deps() { echo "--- providers the app depends on ($1)"; adb shell dumpsys activity processes com.alfinega.educom | grep -iE -A2 "provider|conProv|Connection" | head -30; adb shell dumpsys activity providers | grep -iE -B2 -A6 "FontsProvider" | grep -iE "Fonts|client|educom|pid" | head -20; }
 adb shell monkey -p com.alfinega.educom -c android.intent.category.LAUNCHER 1 >/dev/null
 n=0
 shot() { n=$((n+1)); adb exec-out screencap -p > "$out/$n-$1.png"; }
@@ -45,6 +48,7 @@ sleep 15; shot start
 adb shell pidof com.alfinega.educom > "$out/pid"
 front0() { find '^Email$|^Open menu$' >/dev/null || { adb shell monkey -p com.alfinega.educom -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 5; }; }
 front0
+deps "before sign-in"
 # Types into a field and checks it took (the emulator sometimes drops keystrokes while it is busy).
 fill() { # label value shown
   for t in 1 2 3 4; do
@@ -61,6 +65,7 @@ fill '^Email$' "$E2E_EMAIL" "$E2E_EMAIL" || exit 1
 fill '^Password$' "$E2E_PASSWORD" "$dots" || exit 1
 adb shell input keyevent 66
 sleep 25; shot signed-in
+deps "after sign-in"
 front() {
   find '^Open menu$|^Sign in$' >/dev/null && return 0
   if adb shell pidof com.alfinega.educom >/dev/null; then
