@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Download", description: "EDUCOM apps
 const PLATFORMS: { id: Platform; name: string; note: string; help: string }[] = [
   { id: "windows", name: "Windows", note: "Windows 10 and 11", help: "If Windows says it protected your PC, click More info, then Run anyway." },
   { id: "mac", name: "Mac", note: "macOS 11 or newer", help: "The first time, right-click EDUCOM in Applications, choose Open, then Open again." },
-  { id: "linux", name: "Linux", note: "64-bit", help: "Make the AppImage executable (chmod +x), then run it." },
+  { id: "linux", name: "Linux", note: "64-bit", help: "Make the AppImage executable (chmod +x), then run it. It has everything built in, so it works on any computer without internet. The .deb and .rpm use the web components most Linux desktops already have." },
   { id: "android", name: "Android", note: "Android 7 or newer", help: "Open the file on your phone and allow installs from your browser when asked." },
 ];
 
@@ -17,7 +17,7 @@ export default async function DownloadPage() {
     <div className="mx-auto max-w-6xl px-5 pt-16">
       <h1 className="display max-w-3xl text-[2.6rem] font-extrabold leading-[1.05] sm:text-5xl">EDUCOM on your computer and phone</h1>
       <p className="s-muted mt-5 max-w-2xl text-lg leading-8">
-        Sign in with the same account you use on the website. The apps keep working without internet: registers, timetables and news are saved on the device, and your changes sync as soon as you are back online. They update themselves, too.
+        Sign in with the same account you use on the website. The apps keep working without internet: registers, timetables and news are saved on the device, and your changes sync as soon as you are back online. They update themselves, too. Every installer works without internet: everything it needs is inside the file.
         {release && <> Version {release.version}, released {new Date(release.publishedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.</>}
       </p>
 
