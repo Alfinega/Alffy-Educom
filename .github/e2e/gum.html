@@ -22,7 +22,16 @@ async function go() {
     m.getTracks().forEach((t) => pc.addTransceiver(t, { direction: "sendonly" }));
     await pc.setLocalDescription(await pc.createOffer());
     say("gum: ok, sending " + m.getTracks().map((t) => t.kind).join("+"));
-  } catch (e) { say("gum: error " + e.name + ": " + e.message); }
+  } catch (e) {
+    // What the machine has, and whether plain requests work, to tell "no camera here" from a bad request.
+    let extra = "";
+    try { const d = await navigator.mediaDevices.enumerateDevices(); extra += " devices=" + d.map((x) => x.kind).join(",") || "none"; } catch (x) { extra += " devices=? " + x.name; }
+    for (const [n, c] of [["audio", { audio: true }], ["video", { video: true }]]) {
+      try { const m = await navigator.mediaDevices.getUserMedia(c); extra += " " + n + "=ok"; m.getTracks().forEach((t) => t.stop()); }
+      catch (x) { extra += " " + n + "=" + x.name; }
+    }
+    say("gum: error " + e.name + ": " + e.message + " |" + extra);
+  }
 }
 setTimeout(go, 1500);
 </script></body></html>
