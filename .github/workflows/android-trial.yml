@@ -1,7 +1,7 @@
 name: Android trial
 on:
   push:
-    branches: [e2e-trial/app-test]
+    branches: [e2e-trial/live-lesson]
 env:
   E2E_PASSWORD: Educom-demo-2026
 jobs:
