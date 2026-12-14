@@ -10,13 +10,14 @@ import { membersOf, openMessage } from "@/lib/chat";
 import { ActionForm, FormFieldError, Submit } from "@/components/action-form";
 import { sendMessage } from "../actions";
 import { LiveRefresh } from "./live";
+import { idParam } from "@/lib/ids";
 
 export const metadata: Metadata = { title: "Chat" };
 const when = (d: Date) => d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" });
 
 export default async function Conversation({ params }: PageProps<"/chat/[id]">) {
   const ctx = await requirePage("chat.use", "safeguarding.manage");
-  const { id } = await params;
+  const id = idParam((await params).id);
   const c = await db.query.conversations.findFirst({ where: and(eq(s.conversations.id, id), eq(s.conversations.schoolId, ctx.school.id)) });
   if (!c) notFound();
   const mem = await membersOf([c.id]);

@@ -1,5 +1,11 @@
 import type { NextConfig } from "next";
 import { FILES_HOST } from "./src/lib/files-host";
+import { maintenanceOn } from "./src/lib/maintenance";
+
+// Maintenance mode (src/lib/maintenance.ts) is read when the site is built, so turning it on or off needs a redeploy.
+const MAINTENANCE = maintenanceOn();
+// Still served during maintenance: build files, the logo, icons, the offline worker, installers, app updates and the version check.
+const KEEP = "_next/|brand/|updates/|download/files/|maintenance$|sw\\.js$|favicon\\.ico$|icon\\.svg$|apple-icon\\.png$|manifest\\.webmanifest$|offline-forget\\.html$|api/";
 
 const nextConfig: NextConfig = {
   // brain ships TypeScript source, so Next compiles it along with the app.
@@ -8,14 +14,21 @@ const nextConfig: NextConfig = {
   cacheComponents: false,
   // App installers are stored in Cloudflare R2 (or the old Blob store) but always downloaded from this domain (src/lib/files-host.ts).
   async rewrites() {
-    return [
+    const maintenance = MAINTENANCE ? [
+      { source: "/api/:path((?!version$|maintenance$).*)", destination: "/api/maintenance" },
+      { source: "/", destination: "/maintenance" },
+      { source: `/:path((?!${KEEP}).+)`, destination: "/maintenance" },
+    ] : [];
+    return { beforeFiles: maintenance, fallback: [], afterFiles: [
       { source: "/download/files/:version/:name", destination: `${FILES_HOST}/apps/:version/:name` },
       // Over-the-air app updates (src/lib/app-updates.ts).
       { source: "/updates/files/:path*", destination: `${FILES_HOST}/ota/:path*` },
-    ];
+    ] };
   },
   async headers() {
     return [
+      // Tells the offline worker to show saved copies instead of the maintenance screen where it has them.
+      ...(MAINTENANCE ? [{ source: "/:path*", headers: [{ key: "x-educom-maintenance", value: "1" }, { key: "Retry-After", value: "600" }] }] : []),
       { source: "/download/files/:version/:name", headers: [{ key: "Content-Disposition", value: "attachment; filename=\":name\"" }] },
       // The desktop app fetches update scripts from its own origin.
       { source: "/updates/files/:path*", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] },

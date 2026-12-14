@@ -8,13 +8,14 @@ import { FEATURES, rankOf, ROLE_LABEL, STRIKES } from "@/lib/rbac";
 import { ActionForm, FormFieldError, Submit } from "@/components/action-form";
 import { RowAction } from "@/components/quick-form";
 import { applySanction, changeEmail, liftSanction, resetPassword, setSafeguardingLead, userAction } from "../actions";
+import { idParam } from "@/lib/ids";
 
 export const metadata: Metadata = { title: "Manage user" };
 const when = (d: Date | null) => d ? d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" }) : "—";
 
 export default async function ManageUser({ params }: PageProps<"/users/[id]">) {
   const ctx = await requirePage("members.manage", "users.discipline");
-  const { id } = await params;
+  const id = idParam((await params).id);
   const u = await db.query.users.findFirst({ where: eq(s.users.id, id) });
   if (!u || u.deletedAt) notFound();
   const ms = await db.select().from(s.memberships).where(and(eq(s.memberships.userId, id), eq(s.memberships.schoolId, ctx.school.id)));

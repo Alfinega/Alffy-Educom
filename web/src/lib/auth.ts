@@ -151,7 +151,8 @@ export async function endSessions(userId: string, keep?: string) {
 
 export async function requireCtx(): Promise<Ctx> {
   const ctx = await getCtx();
-  if (!ctx) redirect("/login");
+  // Still holding a session cookie that no longer works: it ran out, was signed out elsewhere, or a support session ended.
+  if (!ctx) redirect((await cookies()).getAll().some((c) => c.name.endsWith("educom.session_token")) ? "/login?ended=1" : "/login");
   return ctx;
 }
 
