@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { deviceNotice } from "@/lib/device-notices";
 
 /*
  * Offline support for the signed-in pages (see public/sw.js for the service worker that does the work):
@@ -81,6 +82,11 @@ export function OfflineKit({ owner: who, pages: list, enabled }: { owner: string
   const router = useRouter();
   const [toast, setToast] = useState<{ text: string; tone: "ok" | "warn" } | null>(null);
 
+  // Back online, changes sent or refused: also into the bell and, if allowed, a system notification.
+  useEffect(() => {
+    if (toast) deviceNotice({ title: toast.text, tone: toast.tone });
+  }, [toast]);
+
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 6000);
@@ -120,6 +126,7 @@ export function OfflineKit({ owner: who, pages: list, enabled }: { owner: string
       if (!alive) return;
       const was = state.online;
       set({ online: ok });
+      if (!ok && was) deviceNotice({ title: "You're offline", body: "Saved pages still open. Changes are kept on this device and sent when you're back online.", tone: "warn" });
       if (ok && !was) {
         await askWorker({ type: "flush" }).catch(() => {});
         // This page came from the device; load the live one now.

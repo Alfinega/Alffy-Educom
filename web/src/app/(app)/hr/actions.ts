@@ -11,6 +11,7 @@ import { workingDays } from "@/lib/payroll";
 import { todayUG } from "@/lib/queries";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
+import { onLeaveDecided } from "@/lib/notify-events";
 
 export async function saveProfile(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
@@ -94,6 +95,7 @@ export async function decideLeave(_: FormState, fd: FormData): Promise<FormState
     else throw new Forbidden(row.r.status === "hod_approved" ? "This request now needs the Institution Admin." : "Only the staff member's HOD or the Institution Admin can decide this.");
     await db.update(s.leaveRequests).set({ status: next, note: note || row.r.note, ...(next === "hod_approved" ? { hodBy: ctx.user.id } : { adminBy: ctx.user.id }) }).where(eq(s.leaveRequests.id, id));
     await audit(ctx, `leave.${next}`, "leave", id);
+    await onLeaveDecided(id);
     revalidatePath("/hr");
     return next === "rejected" ? "Request rejected." : next === "approved" ? "Leave approved." : "Approved by HOD. It now goes to the Institution Admin.";
   });

@@ -13,6 +13,7 @@ import { setPassword } from "@/lib/credentials";
 import { primaryContacts } from "@/lib/queries";
 import { FEATURES, STRIKES } from "@/lib/rbac";
 import type { FormState } from "@/components/action-form";
+import { onSanction } from "@/lib/notify-events";
 
 const uid = () => z.uuid();
 const done = (id: string) => { revalidatePath("/users"); revalidatePath(`/users/${id}`); };
@@ -41,6 +42,7 @@ export async function applySanction(_: FormState, fd: FormData): Promise<FormSta
     }).returning();
     if (v.level >= 4 && (v.level === 5 || v.scope === "platform")) await endSessions(v.userId);
     await audit(ctx, "user.sanction", "user", v.userId, { level: v.level, reason: v.reason, expiresAt, features: v.features, sanctionId: row.id });
+    await onSanction(v.userId, v.level, v.reason);
     // Strike 3 and above on a child: the parent is told (spec 5.5).
     let note = "";
     if (v.level >= 3) {

@@ -9,6 +9,8 @@ const APP_HOST: &str = "educom.alfinega.com";
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        // System notifications (sign-in prompts, results, fees, messages, back online, updates).
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let handle = app.handle().clone();
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))

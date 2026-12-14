@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, eq, gte } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePerm } from "@/lib/auth";
 import { attempt } from "@/lib/action";
@@ -11,6 +11,7 @@ import { providerFor } from "@/lib/providers";
 import { assertTermEditable } from "@/lib/queries";
 import { formatUGX } from "@/lib/money";
 import type { FormState } from "@/components/action-form";
+import { onInvoicesGenerated } from "@/lib/notify-events";
 
 export async function addFeeItem(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
@@ -37,7 +38,9 @@ export async function generateTermInvoices(_: FormState, fd: FormData): Promise<
     const ctx = await requirePerm("fees.manage");
     const termId = String(fd.get("termId"));
     await assertTermEditable(termId, ctx.school.id);
+    const since = new Date();
     const n = await generateInvoices(ctx, termId, String(fd.get("dueOn") || new Date().toISOString().slice(0, 10)));
+    if (n) await onInvoicesGenerated((await db.select({ id: s.invoices.id }).from(s.invoices).where(and(eq(s.invoices.schoolId, ctx.school.id), eq(s.invoices.termId, termId), gte(s.invoices.createdAt, since)))).map((r) => r.id));
     revalidatePath("/fees");
     return n ? `Created ${n} invoices.` : "Every enrolled student already has an invoice for this term.";
   });

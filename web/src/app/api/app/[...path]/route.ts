@@ -12,8 +12,9 @@ import { audit } from "@/lib/audit";
 import { Forbidden, refuseInSupportSession } from "@/lib/auth";
 import { confirmSetup, explainSignInCode, restartSetup, setupDetails } from "@/lib/two-factor";
 import { UserError } from "@/lib/errors";
-import { feed, markRead } from "@/lib/notifications";
+import { feed, markRead, notify } from "@/lib/notifications";
 import { decidePrompt } from "@/lib/sign-in-prompt";
+import { onAnnouncement, syncWaiting } from "@/lib/notify-events";
 
 export const dynamic = "force-dynamic";
 
@@ -74,6 +75,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ path: st
   if (route === "notifications") {
     const ctx = await appCtx(req);
     if (!ctx) return fail(req, 401, "Please sign in again.", { signedOut: true });
+    await syncWaiting(ctx);
     return json(req, await feed(ctx.user.id));
   }
   if (route === "snapshot") {
@@ -173,6 +175,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ path: s
       }
       const codes = await confirmSetup(ctx.user.id, v.data.code);
       await audit(ctx, "account.mfa_on", "user", ctx.user.id, { via: "app" });
+      await notify(ctx.user.id, { kind: "security", title: "Two-step sign-in is on", body: "Sign-ins now need a code from your authenticator app or a prompt on a signed-in device.", href: "/account" });
       return json(req, { ok: true, backupCodes: codes });
     } catch (e) {
       return fail(req, 400, errorMessage(e));
@@ -226,6 +229,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ path: s
           if (!dup) {
             const [a] = await db.insert(s.announcements).values({ schoolId: ctx.school.id, title, body: text, audience: op.audience, channels: ["app"], createdBy: ctx.user.id }).returning();
             await audit(ctx, "announcement.post", "announcement", a.id, { via: "app", audience: op.audience });
+            await onAnnouncement(ctx, { title, body: text, audience: op.audience });
           }
           results.push({ id: op.id, ok: true, message: "Announcement posted." });
         }

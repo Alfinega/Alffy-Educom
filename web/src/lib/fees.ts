@@ -5,6 +5,7 @@ import { audit } from "./audit";
 import { addWorkingDays, isoDate } from "./money";
 
 import { UserError } from "./errors";
+import { onPaymentCleared, onPaymentFailed } from "./notify-events";
 type Ctx = { user: { id: string }; school: { id: string } };
 
 /**
@@ -73,7 +74,8 @@ export async function recordPayment(
 
 /** Marks a payment cleared, issues a receipt and posts escrow ← payer, school payable → school. Idempotent. */
 export async function clearPayment(ctx: Ctx | null, paymentId: string) {
-  return db.transaction(async (tx) => {
+  let newlyCleared = false;
+  const out = await db.transaction(async (tx) => {
     const p = await tx.query.payments.findFirst({ where: eq(s.payments.id, paymentId) });
     if (!p) throw new UserError("Payment not found");
     if (ctx && p.schoolId !== ctx.school.id) throw new UserError("Payment not found");
@@ -91,8 +93,11 @@ export async function clearPayment(ctx: Ctx | null, paymentId: string) {
     ]);
     await refreshInvoiceStatus(tx, p.invoiceId);
     await audit(ctx ?? { user: { id: "" }, school: { id: p.schoolId } }, "fees.payment.clear", "payment", p.id, { receiptNo }, tx);
+    newlyCleared = true;
     return updated;
   });
+  if (newlyCleared) await onPaymentCleared(paymentId);
+  return out;
 }
 
 export async function failPayment(ctx: Ctx | null, paymentId: string) {
@@ -101,6 +106,7 @@ export async function failPayment(ctx: Ctx | null, paymentId: string) {
   if (p.status !== "pending") return p;
   await db.update(s.payments).set({ status: "failed" }).where(eq(s.payments.id, p.id));
   await audit(ctx ?? { user: { id: "" }, school: { id: p.schoolId } }, "fees.payment.fail", "payment", p.id);
+  await onPaymentFailed(p.id);
 }
 
 async function refreshInvoiceStatus(tx: Tx, invoiceId: string) {
