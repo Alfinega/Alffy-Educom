@@ -85,6 +85,13 @@
       "when": 1797224396102,
       "tag": "0011_notifications_and_prompts",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797265539857,
+      "tag": "0012_online_classes",
+      "breakpoints": true
     }
   ]
 }

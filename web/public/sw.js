@@ -241,8 +241,8 @@ self.addEventListener("message", (event) => {
 // ---- Changes made offline ----
 
 // Pages whose changes must happen live: API keys are shown once, support sign-in and safety switches are
-// time-critical, and bulk import needs the file.
-const ONLINE_ONLY = [/^\/api-keys/, /^\/impersonation/, /^\/switches/, /^\/import/, /^\/login/, /^\/account/];
+// time-critical, bulk import needs the file, and starting or ending a live lesson only makes sense now.
+const ONLINE_ONLY = [/^\/online-classes\/[^/]+$/, /^\/api-keys/, /^\/impersonation/, /^\/switches/, /^\/import/, /^\/login/, /^\/account/];
 // The exam runner keeps answers on the device itself and sends them when it can; let it see the failure.
 const SELF_MANAGED = [/^\/exams\/[^/]+$/];
 const KEEP_HEADERS = ["next-action", "next-router-state-tree", "next-url", "content-type", "accept", "x-deployment-id"];

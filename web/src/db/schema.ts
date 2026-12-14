@@ -1257,3 +1257,72 @@ export const signInPrompts = pgTable("sign_in_prompts", {
   decidedAt: ts(),
   decidedSessionId: text(),
 }, (t) => [index().on(t.userId, t.createdAt), index().on(t.challenge)]);
+
+/* ───────────── Online classes (live lessons over Cloudflare Realtime) ───────────── */
+
+export const onlineClassStatus = pgEnum("online_class_status", ["scheduled", "live", "ended", "cancelled"]);
+
+/** A live lesson for one class and subject, run by a teacher. Video goes through Cloudflare Realtime; everything else is ours. */
+export const onlineClasses = pgTable("online_classes", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  streamId: uuid().notNull().references(() => streams.id, { onDelete: "cascade" }),
+  subjectId: uuid().notNull().references(() => subjects.id, { onDelete: "cascade" }),
+  /** The teacher who runs it (users.id). */
+  hostId: uuid().notNull().references(() => users.id),
+  title: text().notNull(),
+  agenda: text().notNull().default(""),
+  startsAt: ts().notNull(),
+  minutes: integer().notNull().default(40),
+  status: onlineClassStatus().notNull().default("scheduled"),
+  startedAt: ts(),
+  endedAt: ts(),
+  /** Students may switch their own microphone on without being given the floor. Off by default. */
+  openMic: boolean().notNull().default(false),
+  /** Chat on or off during the lesson. */
+  chatOn: boolean().notNull().default(true),
+  createdBy: uuid().references(() => users.id),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId, t.startsAt), index().on(t.streamId, t.startsAt)]);
+
+/**
+ * Who joined, for how long, and their live media state. One row per person per lesson; secondsIn grows with
+ * each heartbeat while they are in the room, so it doubles as attendance.
+ */
+export const onlineClassParticipants = pgTable("online_class_participants", {
+  classId: uuid().notNull().references(() => onlineClasses.id, { onDelete: "cascade" }),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  /** host | student | observer (HODs and admins who drop in) */
+  role: text().notNull(),
+  studentId: uuid().references(() => students.id, { onDelete: "set null" }),
+  /** The person's Cloudflare Realtime session for this visit. */
+  rtcSessionId: text(),
+  /** Tracks this person publishes now: { name, kind: "audio" | "video" | "screen" }. */
+  tracks: jsonb().$type<{ name: string; kind: "audio" | "video" | "screen" }[]>().notNull().default([]),
+  handUpAt: ts(),
+  /** The teacher has given this student the floor (their microphone may be on). */
+  canSpeak: boolean().notNull().default(false),
+  /** The teacher removed them from this lesson. */
+  removedAt: ts(),
+  firstJoinedAt: ts().notNull().defaultNow(),
+  lastSeenAt: ts().notNull().defaultNow(),
+  leftAt: ts(),
+  secondsIn: integer().notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.classId, t.userId] })]);
+
+export const onlineClassMessages = pgTable("online_class_messages", {
+  id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  classId: uuid().notNull().references(() => onlineClasses.id, { onDelete: "cascade" }),
+  userId: uuid().notNull().references(() => users.id),
+  body: text().notNull(),
+  hiddenAt: ts(),
+  createdAt: created(),
+}, (t) => [index().on(t.classId, t.id)]);
+
+/** Whiteboard pen strokes, in 0..1 board coordinates, drawn by the teacher. A "clear" is a stroke with kind clear. */
+export const onlineClassStrokes = pgTable("online_class_strokes", {
+  id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  classId: uuid().notNull().references(() => onlineClasses.id, { onDelete: "cascade" }),
+  data: jsonb().$type<{ kind: "pen" | "clear"; color?: string; width?: number; points?: number[] }>().notNull(),
+  createdAt: created(),
+}, (t) => [index().on(t.classId, t.id)]);
