@@ -153,9 +153,52 @@ jobs:
           cp mobile/android/app/build/outputs/apk/release/app-release.apk "EDUCOM_${VERSION}_android.apk"
           gh release upload "apps-v${VERSION}" "EDUCOM_${VERSION}_android.apk" --clobber
 
+  # iPhone/iPad, built without signing (the person signs and installs it themselves).
+  # It never holds up the rest of the release.
+  ios:
+    name: iOS (IPA)
+    needs: release
+    runs-on: macos-latest
+    continue-on-error: true
+    env:
+      CI: "true"
+      EXPO_PUBLIC_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci --workspace=@educom/mobile --workspace=@educom/brain --include-workspace-root
+
+      - name: Generate the iOS project
+        working-directory: mobile
+        run: npx expo prebuild --platform ios
+
+      - name: Build the app
+        working-directory: mobile/ios
+        run: |
+          set -o pipefail
+          ws=$(ls -d *.xcworkspace | head -1); scheme=${ws%.xcworkspace}
+          xcodebuild -workspace "$ws" -scheme "$scheme" -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -60
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./desktop/src-tauri/tauri.conf.json').version")
+          cd mobile/ios && mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/*.app Payload/
+          zip -qry "$GITHUB_WORKSPACE/EDUCOM_${VERSION}_ios.ipa" Payload
+          cd "$GITHUB_WORKSPACE" && gh release upload "apps-v${VERSION}" "EDUCOM_${VERSION}_ios.ipa" --clobber
+
   website:
     name: Copy to the website
-    needs: [desktop, android]
+    needs: [desktop, android, ios]
     if: ${{ !cancelled() && needs.desktop.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
