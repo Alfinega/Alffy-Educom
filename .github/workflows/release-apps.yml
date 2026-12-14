@@ -44,7 +44,7 @@ jobs:
             const want = process.env.PLATFORMS.split(",").map((s) => s.trim().toLowerCase());
             const all = [
               { name: "Windows", key: "windows", os: "windows-latest", args: "" },
-              { name: "macOS", key: "macos", os: "macos-latest", args: "--target universal-apple-darwin" },
+              { name: "macOS", key: "macos", os: "macos-15-intel", args: "--target universal-apple-darwin" },
               { name: "Linux", key: "linux", os: "ubuntu-22.04", args: "" },
             ];
             const out = `desktop=${JSON.stringify(all.filter((d) => want.includes(d.key)))}\nplatforms=,${want.join(",")},\n`;
@@ -96,7 +96,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ startsWith(matrix.os, 'macos') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - uses: swatinem/rust-cache@v2
         with:
@@ -177,7 +177,8 @@ jobs:
     name: iOS (IPA)
     needs: release
     if: contains(needs.release.outputs.platforms, ',ios,')
-    runs-on: macos-latest
+    # Intel Macs: GitHub often has no Apple-silicon machine free, and the build is the same.
+    runs-on: macos-15-intel
     continue-on-error: true
     env:
       CI: "true"
