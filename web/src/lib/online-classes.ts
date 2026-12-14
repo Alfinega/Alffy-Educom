@@ -121,8 +121,19 @@ export const PRESENCE_MS = 15_000;
 export const isPresent = (p: { lastSeenAt: Date; leftAt: Date | null; removedAt: Date | null }, now = Date.now()) =>
   !p.leftAt && !p.removedAt && now - p.lastSeenAt.getTime() < PRESENCE_MS;
 
-/** A student counts as having attended when they were in for at least half the lesson (or 20 minutes). */
-export const attendedEnough = (secondsIn: number, minutes: number) => secondsIn >= Math.min(minutes * 30, 20 * 60);
+/** How long the lesson actually ran, in minutes: the planned length, or less if the teacher ended it early. */
+export function heldMinutes(c: { minutes: number; startedAt: Date | null; endedAt: Date | null }) {
+  if (!c.startedAt) return c.minutes;
+  const ran = ((c.endedAt?.getTime() ?? Date.now()) - c.startedAt.getTime()) / 60_000;
+  return Math.max(1, Math.min(c.minutes, ran));
+}
+
+/**
+ * A student counts as having attended when they were in for at least half of the time the lesson actually ran
+ * (capped at 20 minutes), so a lesson the teacher ends early doesn't mark everyone missed.
+ */
+export const attendedEnough = (secondsIn: number, c: { minutes: number; startedAt: Date | null; endedAt: Date | null }) =>
+  secondsIn >= Math.min(heldMinutes(c) * 30, 20 * 60);
 
 /** Rough data use per hour on each setting, so families on bundles can choose. */
 export const DATA_MODES = {

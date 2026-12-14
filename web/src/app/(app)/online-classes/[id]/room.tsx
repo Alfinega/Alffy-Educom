@@ -2,10 +2,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useOffline } from "@/components/offline-kit";
-import { LessonLink, type Kind, type Post } from "./rtc";
+import { LessonLink, type Kind, type LinkHealth, type Post } from "./rtc";
 import { Whiteboard, type Stroke } from "./whiteboard";
 
-type Person = { userId: string; name: string; role: string; handUp: string | null; canSpeak: boolean; sessionId: string | null; tracks: { name: string; kind: Kind }[] };
+type Reported = { kbps: number; loss: number; rtt: number | null; sound: boolean; video: boolean; screen: boolean; mb: number; mode: string; mic?: number };
+type Person = { userId: string; name: string; role: string; handUp: string | null; canSpeak: boolean; sessionId: string | null; tracks: { name: string; kind: Kind }[]; health: Reported | null };
 type Message = { id: number; userId: string; name: string; body: string; at: string; hidden: boolean };
 type State = {
   lesson: { status: string; chatOn: boolean; openMic: boolean; startedAt: string | null; minutes: number };
@@ -24,8 +25,13 @@ const MODES: { id: Mode; label: string; hint: string }[] = [
   { id: "normal", label: "Normal video", hint: "about 250 MB an hour" },
 ];
 const BEAT_MS = 3000;
+const HEALTH_MS = 2000;
+/** Is this track's data arriving or leaving right now? Screens that don't change send very little. */
+const flowing = (f: { kbps: number; fps: number | null } | undefined, min = 4) => !!f && (f.kbps >= min || (f.fps ?? 0) > 0);
 
-class ApiError extends Error {}
+class ApiError extends Error {
+  constructor(message: string, readonly code?: string) { super(message); }
+}
 
 /** The live lesson: teacher's video or screen, the whiteboard, chat, people and hands up. */
 export function Room({ classId, host, videoReady, forChild }: { classId: string; host: boolean; videoReady: boolean; forChild: boolean }) {
@@ -35,7 +41,7 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
   const post: Post = useCallback(async (body) => {
     const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), cache: "no-store" });
     const j = await res.json().catch(() => ({ error: "No answer from EDUCOM." }));
-    if (!res.ok) throw new ApiError(j.error ?? "Something went wrong.");
+    if (!res.ok) throw new ApiError(j.error ?? "Something went wrong.", j.code);
     return j;
   }, [url]);
 
@@ -61,6 +67,18 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
   const local = useRef<{ audio?: MediaStreamTrack; video?: MediaStreamTrack; screen?: MediaStreamTrack }>({});
   const [mine, setMine] = useState<{ video?: MediaStreamTrack; screen?: MediaStreamTrack }>({});
   const since = useRef({ msg: 0, stroke: 0 });
+  const [health, setHealth] = useState<LinkHealth | null>(null);
+  const healthRef = useRef<LinkHealth | null>(null);
+  const [boardAt, setBoardAt] = useState(0);
+  // The whiteboard light blinks for a few seconds after new drawing arrives.
+  const [boardBusy, setBoardBusy] = useState(false);
+  useEffect(() => {
+    if (!boardAt) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a timed light, driven by new strokes
+    setBoardBusy(true);
+    const t = setTimeout(() => setBoardBusy(false), 4000);
+    return () => clearTimeout(t);
+  }, [boardAt]);
 
   useEffect(() => {
     const saved = localStorage.getItem("educom.lesson.mode") as Mode | null;
@@ -83,11 +101,60 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
         return next;
       });
       since.current.stroke = Math.max(since.current.stroke, ...s.strokes.map((x) => x.id));
+      setBoardAt((n) => n + 1);
       if (!stagePicked.current && !host) setStage("board"); // follow the teacher to the board until the student picks
 
     }
     if (s.lesson.status !== "live") router.refresh();
   }, [host, router]);
+
+  /** The short summary of this device's connection that goes to the room with each check-in. */
+  const modeRef = useRef(mode);
+  useEffect(() => { modeRef.current = mode; }, [mode]);
+  function report() {
+    const h = healthRef.current;
+    if (!h) return undefined;
+    const r = Math.round;
+    // A teacher reports what they send; a student what reaches them from the teacher.
+    const f = host ? h.sending : h.receiving;
+    return {
+      kbps: r(host ? h.outKbps : h.inKbps), loss: r(h.inLossPct * 10) / 10, rtt: h.rttMs, mb: r(h.usedMB * 10) / 10,
+      sound: flowing(f.audio, 1), video: flowing(f.video), screen: flowing(f.screen, 1), mode: host ? "teacher" : modeRef.current,
+      ...(host && h.micLevel != null ? { mic: r(h.micLevel * 100) / 100 } : {}),
+    };
+  }
+
+  /* ── The video connection, and building a new one when it drops ── */
+
+  const ice = useRef<RTCIceServer[]>([]);
+  const retries = useRef(0);
+  const rebuilding = useRef(false);
+  function newLink() {
+    return new LessonLink(post, ice.current, () => bump((n) => n + 1), () => void rebuild());
+  }
+  /**
+   * The connection died (network change, phone asleep, the video service dropped it). Start a new one and send
+   * what was being sent; what to receive is asked for again at the next check-in. Waits longer after each try.
+   */
+  async function rebuild() {
+    if (rebuilding.current || !linkRef.current) return;
+    rebuilding.current = true;
+    setNote("The video connection dropped. Reconnecting…");
+    linkRef.current.close(true);
+    await new Promise((r) => setTimeout(r, Math.min(15_000, 1000 * 2 ** retries.current++)));
+    try {
+      if (!linkRef.current) return; // left meanwhile
+      const l = newLink();
+      setLink(l);
+      const send: [Kind, MediaStreamTrack | undefined][] = [["audio", local.current.audio], ["video", local.current.video], ["screen", local.current.screen]];
+      for (const [kind, t] of send) if (t && t.readyState === "live" && (host || kind === "audio")) await l.publish(kind, t);
+      setNote(null);
+    } catch {
+      setNote("Still reconnecting the video…");
+    } finally {
+      rebuilding.current = false;
+    }
+  }
 
   /* ── Joining and leaving ── */
 
@@ -100,7 +167,8 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
       take(r);
       setJoined(true);
       if (r.video && typeof RTCPeerConnection !== "undefined") {
-        setLink(new LessonLink(post, r.iceServers, () => bump((n) => n + 1)));
+        ice.current = r.iceServers;
+        setLink(newLink());
         if (host) await startHostMedia();
       } else if (r.video) setNote("This device can't play live video. Chat, whiteboard and hands up still work.");
     } catch (e) {
@@ -132,13 +200,34 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
     if (!joined || !online) return;
     let stop = false;
     const tick = async () => {
-      try { take(await post<State>({ op: "beat", msg: since.current.msg, stroke: since.current.stroke })); setNote((n) => (n?.startsWith("Connection") ? null : n)); }
+      try { take(await post<State>({ op: "beat", msg: since.current.msg, stroke: since.current.stroke, health: report() })); setNote((n) => (n?.startsWith("Connection") ? null : n)); }
       catch (e) { if (!stop) setNote(e instanceof ApiError ? e.message : "Connection is weak. Still trying…"); }
     };
     void tick();
     const t = setInterval(tick, BEAT_MS);
     return () => { stop = true; clearInterval(t); };
+    // report() reads refs only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [joined, online, post, take]);
+
+  // Measure the connection every couple of seconds, for the health bar and for the teacher's view of students.
+  useEffect(() => {
+    if (!link) return;
+    let stop = false;
+    const measure = async () => {
+      try {
+        const h = await link.health();
+        if (stop) return;
+        healthRef.current = h; setHealth(h);
+        // A picture that stopped arriving is dropped here and asked for again at the next check-in.
+        const stalled = link.stalled();
+        if (stalled.length) { console.info("[lesson] asking again for", stalled.join(", ")); await link.unpull(stalled); }
+      } catch { /* closed */ }
+    };
+    void measure();
+    const t = setInterval(measure, HEALTH_MS);
+    return () => { stop = true; clearInterval(t); healthRef.current = null; setHealth(null); };
+  }, [link]);
 
   /* ── The teacher's camera, microphone and screen ── */
 
@@ -286,7 +375,7 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
 
         <div className="relative overflow-hidden rounded-xl bg-stone-900" style={{ aspectRatio: "16 / 9" }}>
           {stage === "board"
-            ? <Whiteboard strokes={strokes} canDraw={host} onStroke={(st) => { setStrokes((x) => [...x, st]); void post({ op: "stroke", color: st.color, width: st.width, points: st.points }).catch((e) => setNote(e.message)); }} onClear={() => { setStrokes([]); void post({ op: "clear" }).catch(() => undefined); }} />
+            ? <Whiteboard strokes={strokes} canDraw={host} onStroke={(st) => { setStrokes((x) => [...x, st]); setBoardAt((n) => n + 1); void post({ op: "stroke", color: st.color, width: st.width, points: st.points }).catch((e) => setNote(e.message)); }} onClear={() => { setStrokes([]); void post({ op: "clear" }).catch(() => undefined); }} />
             : screenTrack ? <VideoOut track={screenTrack} contain />
             : camTrack && (host || mode !== "audio") ? <VideoOut track={camTrack} mirror={host} />
             : <div className="flex h-full items-center justify-center p-6 text-center text-sm text-stone-300">{mode === "audio" && !host ? "Sound only, to save data. Switch to video above to see the teacher." : teacher ? `${teacher.name} has no camera on.` : "Waiting for the teacher…"}</div>}
@@ -310,6 +399,7 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
           <button type="button" className="btn-secondary ml-auto" onClick={() => { leave(); setJoined(false); }}>Leave</button>
         </div>
         {note && <p className="text-sm text-amber-700" role="status">{note}</p>}
+        {link && <HealthBar h={health} host={host} micOn={micOn} camOn={camOn} sharing={sharing} board={boardBusy} mode={mode} people={state?.people ?? []} />}
       </div>
 
       <aside className="card flex max-h-[70vh] min-h-80 flex-col gap-2 p-3">
@@ -385,7 +475,10 @@ function People({ state, hands, host, post, onError }: { state: State | null; ha
       )}
       {people.map((p) => (
         <div key={p.userId} className="flex items-center gap-2">
-          <span className="flex-1 truncate">{p.handUp ? "✋ " : ""}{p.name}{p.role === "host" ? " (teacher)" : ""}{p.tracks.some((t) => t.kind === "audio") && p.role !== "host" ? " 🎙" : ""}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate">{p.handUp ? "✋ " : ""}{p.name}{p.role === "host" ? " (teacher)" : ""}{p.tracks.some((t) => t.kind === "audio") && p.role !== "host" ? " 🎙" : ""}</span>
+            {host && p.role !== "host" && <Reach r={p.health} sharing={!!state?.people.some((x) => x.role === "host" && x.tracks.some((t) => t.kind === "screen"))} />}
+          </span>
           {host && p.role !== "host" && (
             <>
               <button type="button" className="btn-secondary btn-sm" onClick={() => act({ op: "allow", userId: p.userId, on: !p.canSpeak })}>{p.canSpeak ? "Mute" : "Let speak"}</button>
@@ -398,5 +491,101 @@ function People({ state, hands, host, post, onError }: { state: State | null; ha
         </div>
       ))}
     </div>
+  );
+}
+
+/** A small light: green and blinking while data flows, grey when off, red when it should flow but doesn't. */
+function Light({ on, expected = true, label }: { on: boolean; expected?: boolean; label: string }) {
+  const tone = on ? "bg-green-500 animate-pulse" : expected ? "bg-red-500" : "bg-stone-300";
+  return <span className="inline-flex items-center gap-1 whitespace-nowrap"><span aria-hidden className={`inline-block h-2 w-2 rounded-full ${tone}`} />{label}<span className="sr-only">{on ? " working" : expected ? " not arriving" : " off"}</span></span>;
+}
+
+/** A sound level meter, 0 to 1. */
+function Meter({ level, label }: { level: number | null; label: string }) {
+  const pct = Math.min(100, Math.round(Math.sqrt(level ?? 0) * 100)); // square root: quiet speech still shows
+  return (
+    <span className="inline-flex items-center gap-1.5" title={label}>
+      <span className="text-stone-500">{label}</span>
+      <span className="relative inline-block h-2 w-20 overflow-hidden rounded bg-stone-200" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={label}>
+        <span className={`absolute inset-y-0 left-0 ${pct > 85 ? "bg-red-500" : "bg-green-500"} transition-[width] duration-200`} style={{ width: `${pct}%` }} />
+      </span>
+    </span>
+  );
+}
+
+function quality(rtt: number | null, loss: number) {
+  if (rtt == null) return { text: "checking…", cls: "text-stone-500" };
+  if (rtt < 250 && loss < 2) return { text: "good", cls: "text-green-700" };
+  if (rtt < 600 && loss < 8) return { text: "fair", cls: "text-amber-700" };
+  return { text: "weak", cls: "text-red-700" };
+}
+const mb = (x: number) => (x < 10 ? x.toFixed(1) : Math.round(x).toString());
+
+/** Live health of the lesson: what this device sends or receives, connection quality and data used. */
+function HealthBar({ h, host, micOn, camOn, sharing, board, mode, people }: { h: LinkHealth | null; host: boolean; micOn: boolean; camOn: boolean; sharing: boolean; board: boolean; mode: Mode; people: Person[] }) {
+  if (!h) return <p className="text-xs text-stone-500" data-testid="lesson-health">Checking the connection…</p>;
+  const q = quality(h.rttMs, h.inLossPct);
+  const conn = <span>Connection <b className={q.cls}>{q.text}</b>{h.rttMs != null ? ` · ${h.rttMs} ms` : ""}{h.inLossPct >= 1 ? ` · ${h.inLossPct.toFixed(1)}% lost` : ""}</span>;
+  const used = <span>Data used <b>{mb(h.usedMB)} MB</b></span>;
+  if (host) {
+    const students = people.filter((p) => p.role !== "host");
+    const fresh = students.filter((p) => p.health);
+    const count = (k: "sound" | "video" | "screen") => fresh.filter((p) => p.health![k]).length;
+    return (
+      <div className="space-y-1.5 rounded-lg border border-stone-200 bg-stone-50 p-2 text-xs" data-testid="lesson-health">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <Meter level={micOn ? h.micLevel : 0} label="Your microphone" />
+          <Light on={micOn && flowing(h.sending.audio, 1)} expected={micOn} label="Sound going out" />
+          <Light on={camOn && flowing(h.sending.video)} expected={camOn} label="Camera" />
+          <Light on={sharing && flowing(h.sending.screen, 0.5)} expected={sharing} label="Screen" />
+          <Light on={board} expected={false} label="Whiteboard" />
+        </div>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-stone-700">
+          {conn}
+          <span>Sending <b>{Math.round(h.outKbps)} kbps</b>{h.upKbps ? ` (room for about ${h.upKbps} kbps)` : ""}</span>
+          {used}
+        </div>
+        {students.length > 0 && (
+          <div className="text-stone-700">
+            Students: <b>{count("sound")}</b> of {students.length} hear you
+            {camOn && <> · <b>{count("video")}</b> see your camera</>}
+            {sharing && <> · <b>{count("screen")}</b> see your screen</>}
+            {fresh.length < students.length && <span className="text-stone-500"> · {students.length - fresh.length} still connecting</span>}
+            <span className="text-stone-500"> (details under People)</span>
+          </div>
+        )}
+      </div>
+    );
+  }
+  const r = h.receiving;
+  const teacherSends = (k: Kind) => people.some((p) => p.role === "host" && p.tracks.some((t) => t.kind === k));
+  const seeing = mode !== "audio";
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-stone-200 bg-stone-50 p-2 text-xs" data-testid="lesson-health">
+      <Meter level={r.audio?.level ?? 0} label="Teacher's voice" />
+      <Light on={flowing(r.audio, 1)} expected={teacherSends("audio")} label="Sound" />
+      <Light on={seeing && flowing(r.video)} expected={seeing && teacherSends("video")} label={seeing ? "Video" : "Video off (saving data)"} />
+      {teacherSends("screen") && <Light on={seeing && flowing(r.screen, 0.5)} expected={seeing} label="Screen" />}
+      <Light on={board} expected={false} label="Whiteboard" />
+      {conn}
+      {used}
+    </div>
+  );
+}
+
+/** For the teacher: what reaches one student. */
+function Reach({ r, sharing }: { r: Reported | null; sharing: boolean }) {
+  if (!r) return <span className="block text-[11px] text-stone-500">Connecting…</span>;
+  const q = quality(r.rtt, r.loss);
+  const seeing = r.mode !== "audio";
+  return (
+    <span className="flex flex-wrap gap-x-2 text-[11px] text-stone-600">
+      <Light on={r.sound} label="hears" />
+      {seeing ? <Light on={r.video} label="sees" /> : <span className="text-stone-500">sound only</span>}
+      {sharing && seeing && <Light on={r.screen} label="screen" />}
+      <span className={q.cls}>{q.text}</span>
+      <span>{r.kbps} kbps{r.loss >= 1 ? `, ${r.loss}% lost` : ""}</span>
+      <span>{mb(r.mb)} MB</span>
+    </span>
   );
 }

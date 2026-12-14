@@ -15,7 +15,10 @@ export type Sdp = { type: "offer" | "answer"; sdp: string };
 export type TrackResult = { trackName?: string; mid?: string; sessionId?: string; errorCode?: string; errorDescription?: string };
 export type SfuReply = { requiresImmediateRenegotiation?: boolean; sessionDescription?: Sdp; tracks?: TrackResult[]; errorCode?: string; errorDescription?: string };
 
-export class RealtimeError extends Error {}
+export class RealtimeError extends Error {
+  /** The video service has dropped this person's session (their connection died): they must start a new one. */
+  constructor(message: string, readonly sessionGone = false) { super(message); }
+}
 
 async function sfu<T>(method: "POST" | "PUT", path: string, body?: unknown): Promise<T> {
   if (!realtimeReady()) throw new RealtimeError("Live video isn't set up on this EDUCOM server yet.");
@@ -30,6 +33,7 @@ async function sfu<T>(method: "POST" | "PUT", path: string, body?: unknown): Pro
   const json = (text ? JSON.parse(text) : {}) as T & { errorCode?: string; errorDescription?: string };
   if (!res.ok || json.errorCode) {
     console.error("realtime", method, path.replace(/sessions\/[^/]+/, "sessions/…"), res.status, json.errorCode, json.errorDescription);
+    if (res.status === 410 || json.errorCode === "session_error") throw new RealtimeError("The video connection dropped. Reconnecting…", true);
     throw new RealtimeError("The live video service didn't accept that. Try again in a moment.");
   }
   return json;

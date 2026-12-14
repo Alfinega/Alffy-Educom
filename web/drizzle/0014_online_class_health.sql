@@ -1,0 +1,1 @@
+ALTER TABLE "online_class_participants" ADD COLUMN "health" jsonb;
