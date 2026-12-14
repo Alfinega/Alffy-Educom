@@ -3,7 +3,7 @@
     "name": "EDUCOM",
     "slug": "educom",
     "scheme": "educom",
-    "version": "0.3.3",
+    "version": "0.3.4",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",

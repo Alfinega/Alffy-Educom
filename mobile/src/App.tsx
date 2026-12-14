@@ -20,6 +20,8 @@ import { TwoStep } from "./screens/TwoStep";
 import { Notifications, PromptModal } from "./screens/Notifications";
 import { BrandLogo } from "./brand";
 import { Drawer, SidebarList, useWide, type Here } from "./sidebar";
+import { pageViewAvailable } from "./page-view";
+import { PageHost } from "./screens/PageHost";
 
 export default function App() {
   return (
@@ -122,19 +124,20 @@ function Main({ c, update }: { c: Colors; update: ReturnType<typeof useAppUpdate
   const [inbox, setInbox] = useState(false);
   const [seenAt, setSeenAt] = useState(() => Date.now());
   const [lastPage, setLastPage] = useState<string | null>(null);
+  const [page, setPage] = useState<{ url: string; title: string; href: string } | null>(null);
   const [drawer, setDrawer] = useState(false);
   const [sidebar, setSidebar] = useState(true);
   const unread = useUnread(seenAt);
   const tabs = TABS.filter((t) => t.id !== "attendance" || snap.registers.length || snap.can.markAttendance)
     .filter((t) => t.id !== "timetable" || snap.timetable.length || snap.children.length);
 
-  const here: Here = inbox ? { kind: "inbox" } : twoStep ? { kind: "twoStep" } : web ? { kind: "web", href: web.href }
+  const here: Here = inbox ? { kind: "inbox" } : twoStep ? { kind: "twoStep" } : web ? { kind: "web", href: web.href } : page ? { kind: "web", href: page.href }
     : lastPage ? { kind: "web", href: lastPage } : { kind: "tab", tab };
 
   const nav: Nav = {
-    tab: (t) => { setDrawer(false); setWeb(null); setTwoStep(false); setInbox(false); setLastPage(null); setTab(t); },
-    twoStep: () => { setDrawer(false); setWeb(null); setInbox(false); setTwoStep(true); },
-    notifications: () => { setDrawer(false); setWeb(null); setTwoStep(false); setInbox(true); setSeenAt(Date.now()); },
+    tab: (t) => { setDrawer(false); setWeb(null); setPage(null); setTwoStep(false); setInbox(false); setLastPage(null); setTab(t); },
+    twoStep: () => { setDrawer(false); setWeb(null); setPage(null); setInbox(false); setTwoStep(true); },
+    notifications: () => { setDrawer(false); setWeb(null); setPage(null); setTwoStep(false); setInbox(true); setSeenAt(Date.now()); },
     async web(path, title) {
       setDrawer(false);
       setInbox(false);
@@ -144,7 +147,9 @@ function Main({ c, update }: { c: Colors; update: ReturnType<typeof useAppUpdate
       if (store.online) {
         try { url = await store.webLink(path); } catch { /* use the saved copy */ }
       }
-      if (openWebWindow(url, title)) setLastPage(path);
+      // Desktop: inside the main window, beside the menu. Android: the app's own page screen.
+      if (pageViewAvailable()) { setLastPage(null); setPage({ url, title, href: path }); }
+      else if (openWebWindow(url, title)) setLastPage(path);
       else setWeb({ url, title, href: path });
     },
   };
@@ -170,8 +175,11 @@ function Main({ c, update }: { c: Colors; update: ReturnType<typeof useAppUpdate
       <View style={{ flex: 1, flexDirection: "row" }}>
         {wide && sidebar ? <View accessibilityRole="navigation" style={{ width: 264, borderRightWidth: 1, borderColor: c.line, backgroundColor: c.card }}>{list}</View> : null}
         <View style={{ flex: 1 }}>
-          <View style={{ flex: 1, width: "100%", maxWidth: web ? undefined : 900, alignSelf: "center" }}>
-            {inbox ? <Notifications c={c} nav={nav} onClose={() => setInbox(false)} />
+          <View style={{ flex: 1, width: "100%", maxWidth: web || page ? undefined : 900, alignSelf: "center" }}>
+            {page && !inbox && !twoStep ? <PageHost c={c} url={page.url} title={page.title} covered={drawer || !!store.feed?.prompt}
+                onClose={() => setPage(null)}
+                onFail={() => { openWebWindow(page.url, page.title); setLastPage(page.href); setPage(null); }} />
+              : inbox ? <Notifications c={c} nav={nav} onClose={() => setInbox(false)} />
               : twoStep ? <TwoStep c={c} onClose={() => setTwoStep(false)} />
               : web ? <Web c={c} url={web.url} title={web.title} onClose={() => setWeb(null)} />
               : tab === "home" ? <Home c={c} nav={nav} />

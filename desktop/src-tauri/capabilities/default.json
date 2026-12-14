@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The bundled EDUCOM app (main window). It may open website windows for pages the app doesn't have, and a hidden one that saves pages for offline use. Website windows get no native access.",
+  "description": "The bundled EDUCOM app (the 'app' webview in the main window). It shows EDUCOM pages in a 'page' webview beside its menu, and opens a hidden window that saves pages for offline use. Website pages get no native access.",
   "windows": [
     "main"
   ],
@@ -12,5 +12,8 @@
     "core:window:allow-close",
     "core:window:allow-destroy",
     "notification:default"
+  ],
+  "webviews": [
+    "app"
   ]
 }
