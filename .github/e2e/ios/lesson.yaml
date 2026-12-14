@@ -1,0 +1,19 @@
+# Signs in, opens a page that starts the camera and microphone like a live lesson, and checks the app is still up.
+appId: com.alfinega.educom
+---
+- launchApp
+- extendedWaitUntil: { visible: "Email", timeout: 60000 }
+- tapOn: "Email"
+- inputText: ${EMAIL}
+- tapOn: "Password"
+- inputText: ${PASSWORD}
+- tapOn: "Sign in"
+- extendedWaitUntil: { visible: "Account and app|Open menu", timeout: 60000 }
+- takeScreenshot: ${OUT}/signed-in
+- tapOn: { text: "Open menu", optional: true }
+- tapOn: "Account and app"
+- tapOn: "Account and security"
+- extendedWaitUntil: { visible: "gum: ok, sending.*|gum: error.*", timeout: 45000 }
+- takeScreenshot: ${OUT}/camera
+- waitForAnimationToEnd: { timeout: 15000 }
+- assertVisible: "gum: .*"

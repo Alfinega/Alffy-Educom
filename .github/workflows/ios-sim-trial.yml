@@ -1,0 +1,49 @@
+name: iOS simulator trial
+on:
+  push:
+    branches: [e2e-trial/live-lesson]
+env:
+  E2E_PASSWORD: Educom-demo-2026
+jobs:
+  sim:
+    name: iPhone and iPad simulators
+    runs-on: macos-26
+    continue-on-error: true
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          brew install postgresql@16
+          echo "$(brew --prefix postgresql@16)/bin" >> "$GITHUB_PATH"
+      - uses: ikalnytskyi/action-setup-postgres@v6
+        with: { password: pg }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: cp .github/e2e/gum.html web/public/e2e-gum.html
+      - uses: ./.github/e2e/server
+      - name: Test build settings (local server, no updates, test page)
+        run: |
+          sed -i.bak 's#"https://educom.alfinega.com"#"http://localhost:3000"#' brain/src/client.ts
+          node -e "const f='mobile/app.json';const j=require('./'+f);j.expo.extra={...j.expo.extra,apiUrl:'http://localhost:3000'};j.expo.updates={...j.expo.updates,enabled:false};j.expo.ios.infoPlist={...j.expo.ios.infoPlist,NSAppTransportSecurity:{NSAllowsArbitraryLoads:true}};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          sed -i.bak 's#nav.web("/account", "Account")#nav.web("/e2e-gum.html", "Camera test")#' mobile/src/screens/More.tsx
+      - name: Newest Xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); sudo xcode-select -s "$x"; xcodebuild -version
+      - name: Build for the simulator
+        working-directory: mobile
+        run: |
+          npx expo prebuild --platform ios
+          cd ios && xcodebuild -workspace EDUCOM.xcworkspace -scheme EDUCOM -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO > build.log 2>&1 \
+            || { grep -nE "error:" build.log | head -40; exit 1; }
+          ls build/Build/Products/Release-iphonesimulator/
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Run on an iPad and an iPhone
+        run: .github/e2e/ios/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ios-sim, path: e2e-out }
