@@ -25,6 +25,14 @@ jobs:
       - name: Install
         run: npm ci --workspace=@educom/mobile --workspace=@educom/brain --include-workspace-root
 
+      # Expo SDK 58 needs Swift 6.2, which comes with Xcode 26; the runner's default Xcode is older.
+      - name: Use the newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          test -n "$x" && sudo xcode-select -s "$x"
+          xcodebuild -version && swift --version
+
       - name: Generate the iOS project
         working-directory: mobile
         run: npx expo prebuild --platform ios
