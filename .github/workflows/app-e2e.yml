@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  BASE: ${{ '274c7314b0eeed50bfb0b4776816a9a3ce52f64c' }}
+  BASE: ${{ inputs.base }}
   E2E_PASSWORD: Educom-demo-2026 # the demo school's password in a fresh seed (web/README.md)
 
 jobs:
@@ -28,10 +28,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [Linux, Windows, macOS]
-        which: ${{ fromJSON('274c7314b0eeed50bfb0b4776816a9a3ce52f64c' && '["before","after"]' || '["after"]') }}
+        which: ${{ fromJSON(inputs.base && '["before","after"]' || '["after"]') }}
     runs-on: ${{ matrix.os == 'Linux' && 'ubuntu-22.04' || matrix.os == 'Windows' && 'windows-latest' || 'macos-latest' }}
     timeout-minutes: 75
-    continue-on-error: true # trial run: report, don't fail
+    continue-on-error: ${{ matrix.which == 'before' }}
     defaults:
       run: { shell: bash }
     steps:
@@ -95,10 +95,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        which: ${{ fromJSON('274c7314b0eeed50bfb0b4776816a9a3ce52f64c' && '["before","after"]' || '["after"]') }}
+        which: ${{ fromJSON(inputs.base && '["before","after"]' || '["after"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
-    continue-on-error: true # trial run: report, don't fail
+    continue-on-error: ${{ matrix.which == 'before' }}
     env:
       E2E_EMAIL: parent@demo.educom.test
     steps:

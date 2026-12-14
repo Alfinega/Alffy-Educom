@@ -22,6 +22,7 @@ export const NAV_GROUPS: NavGroup[] = [
   ] },
   { label: "Teaching", items: [
     { href: "/timetable", label: "Timetable", perms: ["timetable.view", "timetable.manage"] },
+    { href: "/online-classes", label: "Online classes", perms: ["learning.teach", "learning.study", "portal"] },
     { href: "/assignments", label: "Assignments", perms: ["learning.teach", "learning.study"] },
     { href: "/exams", label: "Exams", perms: ["learning.teach", "learning.study"] },
     { href: "/grading", label: "Grading", perms: ["grades.enter"] },

@@ -37,11 +37,19 @@ const script = `<script>
     var i = all.findIndex(function (e) { return /^Notifications/.test(e.getAttribute("aria-label") || e.textContent); });
     return all.slice(i + 1).filter(function (e) { return !/Account and app/.test(e.textContent); });
   }
+  // The menu's feature groups fold (one open at a time), so open group n before looking for a feature in it.
+  function groups() { return [].slice.call(document.querySelectorAll("[role=menu] [role=button][aria-expanded]")); }
   function step(n) {
     if (window.__STALE__) { log("FAIL the stale update ran"); return; }
+    var g = groups();
+    log("menu groups: " + g.map(function (e) { return e.textContent; }).join(" | "));
+    if (g.length && g[n % g.length].getAttribute("aria-expanded") !== "true") { press(g[n % g.length]); setTimeout(function () { pick(n); }, 1500); return; }
+    pick(n);
+  }
+  function pick(n) {
     var m = modules();
     log("menu " + items().length + " items: " + items().map(function (e) { return e.textContent; }).join(" | "));
-    var el = m[n];
+    var el = groups().length ? m[0] : m[n];
     if (!el) { log("FAIL no module " + n); return; }
     log("click " + el.textContent);
     press(el);

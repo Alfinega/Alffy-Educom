@@ -8,12 +8,13 @@ import { termsOf, streamsOf, streamLabel, visibleStreamIds } from "@/lib/queries
 import { classResults } from "@/lib/results";
 import { gradeFor } from "@/lib/grading";
 import { PrintButton } from "@/components/print-button";
+import { idParam } from "@/lib/ids";
 
 export const metadata: Metadata = { title: "Report card" };
 
 export default async function ReportCard({ params, searchParams }: PageProps<"/reports/[studentId]">) {
   const ctx = await requireCtx();
-  const { studentId } = await params;
+  const studentId = idParam((await params).studentId);
   const { term: termParam } = await searchParams;
   const st = await db.query.students.findFirst({ where: and(eq(s.students.id, studentId), eq(s.students.schoolId, ctx.school.id)) });
   if (!st) notFound();

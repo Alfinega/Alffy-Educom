@@ -5,6 +5,7 @@ import { db, schema as s } from "@/db";
 import { requireCtx } from "@/lib/auth";
 import { formatUGX } from "@/lib/money";
 import { PrintButton } from "@/components/print-button";
+import { idParam } from "@/lib/ids";
 
 export const metadata: Metadata = { title: "Payslip" };
 
@@ -14,7 +15,7 @@ function Line({ l, v, strong }: { l: string; v: number; strong?: boolean }) {
 
 export default async function Slip({ params }: PageProps<"/payroll/slip/[id]">) {
   const ctx = await requireCtx();
-  const { id } = await params;
+  const id = idParam((await params).id);
   const row = await db.select({ p: s.payslips, run: s.payrollRuns, m: s.memberships, prof: s.staffProfiles }).from(s.payslips)
     .innerJoin(s.payrollRuns, eq(s.payrollRuns.id, s.payslips.runId)).innerJoin(s.memberships, eq(s.memberships.id, s.payslips.membershipId))
     .leftJoin(s.staffProfiles, eq(s.staffProfiles.membershipId, s.payslips.membershipId)).where(eq(s.payslips.id, id)).then((r) => r[0]);

@@ -4,6 +4,7 @@ import { useStore } from "../store";
 import { Button, Card, H1, H2, Muted, Pill, Row, Stat, formatUGX, timeAgo, type Colors } from "../ui";
 import type { Nav } from "../nav";
 
+const kampala = (iso: string) => new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" });
 const DAY = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
 export function Home({ c, nav }: { c: Colors; nav: Nav }) {
@@ -36,6 +37,18 @@ export function Home({ c, nav }: { c: Colors; nav: Nav }) {
       {snap.readOnly ? <Card c={c} style={{ backgroundColor: c.warnBg }}><Text style={{ color: c.warnFg }}>{snap.readOnly}</Text></Card> : null}
       {snap.warnings.map((w) => <Card key={w} c={c} style={{ backgroundColor: c.warnBg }}><Text style={{ color: c.warnFg }}>{w}</Text></Card>)}
 
+      {snap.onlineClasses?.length ? (
+        <Card c={c}>
+          <H2 c={c}>{snap.onlineClasses.some((o) => o.status === "live") ? "Online class live now" : "Online classes coming up"}</H2>
+          {snap.onlineClasses.map((o) => (
+            <View key={o.id} style={{ gap: 4 }}>
+              <Row>{o.status === "live" ? <Pill c={c} tone="warn" text="Live now" /> : <Muted c={c}>{kampala(o.startsAt)}</Muted>}<Text style={{ color: c.fg, fontWeight: "600", flexShrink: 1 }}>{o.title}</Text></Row>
+              <Muted c={c}>{o.subject} · {o.audience} · {o.minutes} min</Muted>
+              {o.status === "live" ? <Button c={c} small label={online ? "Join the lesson" : "Live lessons need internet"} disabled={!online} onPress={() => nav.web(`/online-classes/${o.id}`, o.title)} /> : null}
+            </View>
+          ))}
+        </Card>
+      ) : null}
       {snap.summary.length ? <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>{snap.summary.map((x) => <Stat key={x.label} c={c} label={x.label} value={x.value} />)}</View> : null}
 
       {toTake.length ? (

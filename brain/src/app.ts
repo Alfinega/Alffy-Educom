@@ -44,7 +44,11 @@ export type AppSnapshot = {
   registers: AppRegister[];
   timetable: AppLesson[];
   children: AppChild[];
+  /** Live online classes and those in the next 7 days this person can join. Optional for older servers. */
+  onlineClasses?: AppOnlineClass[];
 };
+
+export type AppOnlineClass = { id: string; title: string; status: "live" | "scheduled"; startsAt: string; minutes: number; subject: string; audience: string };
 
 export type AttendanceStatus = "present" | "late" | "absent" | "excused";
 

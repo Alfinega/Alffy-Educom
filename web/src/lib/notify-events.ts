@@ -213,3 +213,15 @@ export async function onLeaveDecided(leaveId: string) {
 export async function onSanction(userId: string, level: number, reason: string) {
   await notifyMany([userId], { kind: "security", title: level >= 4 ? "Your account has been locked" : level === 3 ? "Your account is suspended (read-only)" : level === 2 ? "Some features are restricted on your account" : "You have received a warning", body: reason });
 }
+
+/** Online class scheduled, cancelled or live now: its students and their parents, plus staff for a whole-school lesson. */
+export async function onOnlineClass(ctx: Ctx, c: { id: string; schoolId: string; title: string; startsAt: Date; audience: string }, what: "scheduled" | "live" | "cancelled", studentIds: string[]) {
+  const at = c.startsAt.toLocaleString("en-GB", { timeZone: "Africa/Kampala", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const n = what === "live"
+    ? { title: `Online class starting now: ${c.title}`, body: "The lesson is open. Join from Online classes.", href: `/online-classes/${c.id}` }
+    : what === "cancelled"
+      ? { title: `Online class cancelled: ${c.title}`, body: `It was set for ${at}.`, href: "/online-classes" }
+      : { title: `Online class: ${c.title}`, body: `${at}, Kampala time.`, href: "/online-classes" };
+  const staff = c.audience === "school" ? await schoolPeople(c.schoolId, ["institution_admin", "hod", "staff"]) : [];
+  await notifyMany([...(await familyOf(studentIds)), ...staff], { kind: "school", ...n }, { except: ctx.user.id });
+}

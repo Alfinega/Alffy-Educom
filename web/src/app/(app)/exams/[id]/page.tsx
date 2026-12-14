@@ -12,6 +12,7 @@ import { ActionForm, FormFieldError, Submit } from "@/components/action-form";
 import { RowAction } from "@/components/quick-form";
 import { addQuestion, grantExtraTime, markShort, removeQuestion, setExamStatus, startExam } from "../actions";
 import { ExamRunner } from "./runner";
+import { idParam } from "@/lib/ids";
 
 export const metadata: Metadata = { title: "Exam" };
 const when = (d: Date) => d.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" });
@@ -19,7 +20,7 @@ const letter = (i: number) => String.fromCharCode(65 + i);
 
 export default async function ExamPage({ params }: PageProps<"/exams/[id]">) {
   const ctx = await requirePage("learning.teach", "learning.study");
-  const { id } = await params;
+  const id = idParam((await params).id);
   const e = await db.query.exams.findFirst({ where: and(eq(s.exams.id, id), eq(s.exams.schoolId, ctx.school.id)) });
   if (!e) notFound();
   const subject = await db.query.subjects.findFirst({ where: eq(s.subjects.id, e.subjectId) });

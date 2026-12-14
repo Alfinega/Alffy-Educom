@@ -10,13 +10,14 @@ import { primaryContacts } from "@/lib/queries";
 import { CASE_CATEGORIES } from "@/lib/safeguarding";
 import { ActionForm, FormFieldError, Submit } from "@/components/action-form";
 import { addNote, updateCase } from "../actions";
+import { idParam } from "@/lib/ids";
 
 export const metadata: Metadata = { title: "Safeguarding case" };
 const when = (d: Date | null) => d ? d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" }) : "";
 
 export default async function Case({ params }: PageProps<"/safeguarding/[id]">) {
   const ctx = await requirePage("safeguarding.manage");
-  const { id } = await params;
+  const id = idParam((await params).id);
   const c = await db.query.safeguardingCases.findFirst({ where: and(eq(s.safeguardingCases.id, id), eq(s.safeguardingCases.schoolId, ctx.school.id)) });
   if (!c) notFound();
   await audit(ctx, "safeguarding.view", "safeguarding_case", c.id); // every look at a case is on record

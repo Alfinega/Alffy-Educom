@@ -11,13 +11,14 @@ import { sweepMarket } from "@/lib/market";
 import { ActionForm, FormFieldError, Submit } from "@/components/action-form";
 import { RowAction } from "@/components/quick-form";
 import { orderAction, resolveDispute } from "../../actions";
+import { idParam } from "@/lib/ids";
 
 export const metadata: Metadata = { title: "Order" };
 const when = (d: Date) => d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" });
 
 export default async function Order({ params }: PageProps<"/market/orders/[id]">) {
   const ctx = await requirePage("market.use", "market.manage");
-  const { id } = await params;
+  const id = idParam((await params).id);
   const pre = await db.query.purchases.findFirst({ where: eq(s.purchases.id, id) });
   if (!pre || pre.schoolId !== ctx.school.id) notFound();
   await sweepMarket(ctx.school.id);

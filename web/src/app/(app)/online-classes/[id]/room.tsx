@@ -1,0 +1,659 @@
+"use client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useOffline } from "@/components/offline-kit";
+import { LessonLink, type Kind, type LinkHealth, type Post } from "./rtc";
+import { Whiteboard, replay, type Stroke } from "./whiteboard";
+
+type Reported = { kbps: number; loss: number; rtt: number | null; sound: boolean; video: boolean; screen: boolean; mb: number; mode: string; mic?: number };
+type Person = { userId: string; name: string; role: string; handUp: string | null; canSpeak: boolean; sessionId: string | null; tracks: { name: string; kind: Kind }[]; health: Reported | null };
+type Message = { id: number; userId: string; name: string; body: string; at: string; hidden: boolean };
+type State = {
+  lesson: { status: string; chatOn: boolean; openMic: boolean; startedAt: string | null; minutes: number };
+  me: { userId: string; host: boolean; canSpeak: boolean; handUp: boolean; joined: boolean };
+  people: Person[];
+  messages: Message[];
+  hidden: number[];
+  strokes: { id: number; data: Stroke }[];
+  removed?: boolean;
+};
+type Mode = "audio" | "low" | "normal";
+
+const MODES: { id: Mode; label: string; hint: string }[] = [
+  { id: "audio", label: "Sound only", hint: "about 15 MB an hour" },
+  { id: "low", label: "Low video", hint: "about 80 MB an hour" },
+  { id: "normal", label: "Normal video", hint: "about 250 MB an hour" },
+];
+const BEAT_MS = 3000;
+const HEALTH_MS = 2000;
+/** Is this track's data arriving or leaving right now? Screens that don't change send very little. */
+const flowing = (f: { kbps: number; fps: number | null } | undefined, min = 4) => !!f && (f.kbps >= min || (f.fps ?? 0) > 0);
+
+class ApiError extends Error {
+  constructor(message: string, readonly code?: string) { super(message); }
+}
+
+/** The live lesson: teacher's video or screen, the whiteboard, chat, people and hands up. */
+export function Room({ classId, host, videoReady, forChild }: { classId: string; host: boolean; videoReady: boolean; forChild: boolean }) {
+  const router = useRouter();
+  const { online } = useOffline();
+  const url = `/api/online-classes/${classId}`;
+  const post: Post = useCallback(async (body) => {
+    const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), cache: "no-store" });
+    const j = await res.json().catch(() => ({ error: "No answer from EDUCOM." }));
+    if (!res.ok) throw new ApiError(j.error ?? "Something went wrong.", j.code);
+    return j;
+  }, [url]);
+
+  const [joined, setJoined] = useState(false);
+  const [joining, setJoining] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [state, setState] = useState<State | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  // The board's log as the room sent it, plus the teacher's own steps not yet saved (negative ids).
+  const [log, setLog] = useState<{ id: number; data: Stroke }[]>([]);
+  const board_ = useMemo(() => replay(log.map((e) => e.data)), [log]);
+  const tempId = useRef(-1);
+  const pending = useRef(0);
+  const boardQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const [mode, setMode] = useState<Mode>("low");
+  const [stage, setStage] = useState<"teacher" | "board">("teacher");
+  const stagePicked = useRef(false);
+  const [tab, setTab] = useState<"chat" | "people">("chat");
+  const [micOn, setMicOn] = useState(false);
+  const [camOn, setCamOn] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [, bump] = useState(0);
+  // The connection lives in a ref for handlers and in state for drawing.
+  const linkRef = useRef<LessonLink | null>(null);
+  const [link, setLinkState] = useState<LessonLink | null>(null);
+  const setLink = (l: LessonLink | null) => { linkRef.current = l; setLinkState(l); };
+  const local = useRef<{ audio?: MediaStreamTrack; video?: MediaStreamTrack; screen?: MediaStreamTrack }>({});
+  const [mine, setMine] = useState<{ video?: MediaStreamTrack; screen?: MediaStreamTrack }>({});
+  const since = useRef({ msg: 0, stroke: 0 });
+  const [health, setHealth] = useState<LinkHealth | null>(null);
+  const healthRef = useRef<LinkHealth | null>(null);
+  const [boardAt, setBoardAt] = useState(0);
+  // The whiteboard light blinks for a few seconds after new drawing arrives.
+  const [boardBusy, setBoardBusy] = useState(false);
+  useEffect(() => {
+    if (!boardAt) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a timed light, driven by new strokes
+    setBoardBusy(true);
+    const t = setTimeout(() => setBoardBusy(false), 4000);
+    return () => clearTimeout(t);
+  }, [boardAt]);
+
+  useEffect(() => {
+    const saved = localStorage.getItem("educom.lesson.mode") as Mode | null;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the saved choice exists only on the device
+    if (saved && MODES.some((m) => m.id === saved)) setMode(saved);
+  }, []);
+
+  /** Folds one answer from the room into what is on screen. */
+  const take = useCallback((s: State) => {
+    if (s.removed) { setError("The teacher has removed you from this lesson."); setJoined(false); linkRef.current?.close(); setLink(null); return; }
+    setState(s);
+    if (s.messages.length || s.hidden.length) {
+      setMessages((m) => [...m.filter((x) => !s.hidden.includes(x.id)), ...s.messages.filter((x) => !m.some((y) => y.id === x.id))].slice(-300));
+      since.current.msg = Math.max(since.current.msg, ...s.messages.map((x) => x.id));
+    }
+    // While the teacher's own steps are still saving, their rows wait for the next check-in, so none is counted twice.
+    if (s.strokes.length && !(host && pending.current > 0)) {
+      setLog((old) => {
+        const have = new Set(old.map((e) => e.id));
+        return [...old, ...s.strokes.filter((x) => !have.has(x.id))];
+      });
+      since.current.stroke = Math.max(since.current.stroke, ...s.strokes.map((x) => x.id));
+      setBoardAt((n) => n + 1);
+      if (!stagePicked.current && !host) setStage("board"); // follow the teacher to the board until the student picks
+
+    }
+    if (s.lesson.status !== "live") router.refresh();
+  }, [host, router]);
+
+  /** The short summary of this device's connection that goes to the room with each check-in. */
+  const modeRef = useRef(mode);
+  useEffect(() => { modeRef.current = mode; }, [mode]);
+  function report() {
+    const h = healthRef.current;
+    if (!h) return undefined;
+    const r = Math.round;
+    // A teacher reports what they send; a student what reaches them from the teacher.
+    const f = host ? h.sending : h.receiving;
+    return {
+      kbps: r(host ? h.outKbps : h.inKbps), loss: r(h.inLossPct * 10) / 10, rtt: h.rttMs, mb: r(h.usedMB * 10) / 10,
+      sound: flowing(f.audio, 1), video: flowing(f.video), screen: flowing(f.screen, 1), mode: host ? "teacher" : modeRef.current,
+      ...(host && h.micLevel != null ? { mic: r(h.micLevel * 100) / 100 } : {}),
+    };
+  }
+
+  /* ── The video connection, and building a new one when it drops ── */
+
+  const ice = useRef<RTCIceServer[]>([]);
+  const retries = useRef(0);
+  const rebuilding = useRef(false);
+  function newLink() {
+    return new LessonLink(post, ice.current, () => bump((n) => n + 1), () => void rebuild());
+  }
+  /**
+   * The connection died (network change, phone asleep, the video service dropped it). Start a new one and send
+   * what was being sent; what to receive is asked for again at the next check-in. Waits longer after each try.
+   */
+  async function rebuild() {
+    if (rebuilding.current || !linkRef.current) return;
+    rebuilding.current = true;
+    setNote("The video connection dropped. Reconnecting…");
+    linkRef.current.close(true);
+    await new Promise((r) => setTimeout(r, Math.min(15_000, 1000 * 2 ** retries.current++)));
+    try {
+      if (!linkRef.current) return; // left meanwhile
+      const l = newLink();
+      l.carried = healthRef.current?.usedMB ?? 0;
+      setLink(l);
+      const send: [Kind, MediaStreamTrack | undefined][] = [["audio", local.current.audio], ["video", local.current.video], ["screen", local.current.screen]];
+      for (const [kind, t] of send) if (t && t.readyState === "live" && (host || kind === "audio")) await l.publish(kind, t);
+      setNote(null);
+    } catch {
+      setNote("Still reconnecting the video…");
+    } finally {
+      rebuilding.current = false;
+    }
+  }
+
+  /**
+   * The teacher's board steps show at once and are saved one after another, so the room keeps them in the
+   * same order (a quick undo must never land before the stroke it takes back).
+   */
+  const boardStep = (data: Stroke) => {
+    const { kind, ...rest } = data;
+    const body = { op: kind === "pen" ? "stroke" : kind, ...rest };
+    const t = tempId.current--;
+    setLog((x) => [...x, { id: t, data }]);
+    setBoardAt((n) => n + 1);
+    pending.current++;
+    boardQueue.current = boardQueue.current.then(() => post<{ id: number }>(body)).finally(() => { pending.current--; }).then(
+      (j) => setLog((x) => (x.some((e) => e.id === j.id) ? x.filter((e) => e.id !== t) : x.map((e) => (e.id === t ? { ...e, id: j.id } : e)))),
+      (e: Error) => { setLog((x) => x.filter((e2) => e2.id !== t)); setNote(e.message); },
+    );
+  };
+
+  /* ── Joining and leaving ── */
+
+  const join = async () => {
+    setJoining(true); setError(null);
+    try {
+      const r = await post<State & { video: boolean; iceServers: RTCIceServer[] }>({ op: "join" });
+      since.current = { msg: 0, stroke: 0 };
+      setMessages([]); setLog([]);
+      take(r);
+      setJoined(true);
+      if (r.video && typeof RTCPeerConnection !== "undefined") {
+        ice.current = r.iceServers;
+        setLink(newLink());
+        if (host) await startHostMedia();
+      } else if (r.video) setNote("This device can't play live video. Chat, whiteboard and hands up still work.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't join.");
+    } finally {
+      setJoining(false);
+    }
+  };
+
+  const leave = useCallback((beacon = false) => {
+    linkRef.current?.close(); linkRef.current = null; setLinkState(null);
+    Object.values(local.current).forEach((t) => t?.stop());
+    local.current = {}; setMine({});
+    setMicOn(false); setCamOn(false); setSharing(false);
+    const body = JSON.stringify({ op: "leave" });
+    if (beacon && navigator.sendBeacon) navigator.sendBeacon(url, new Blob([body], { type: "application/json" }));
+    else void post({ op: "leave" }).catch(() => undefined);
+  }, [post, url]);
+
+  useEffect(() => {
+    if (!joined) return;
+    const bye = () => leave(true);
+    window.addEventListener("pagehide", bye);
+    return () => { window.removeEventListener("pagehide", bye); leave(true); };
+  }, [joined, leave]);
+
+  // Check in every few seconds: keeps attendance counting and brings new chat, hands and strokes.
+  useEffect(() => {
+    if (!joined || !online) return;
+    let stop = false;
+    const tick = async () => {
+      try { take(await post<State>({ op: "beat", msg: since.current.msg, stroke: since.current.stroke, health: report() })); setNote((n) => (n?.startsWith("Connection") ? null : n)); }
+      catch (e) { if (!stop) setNote(e instanceof ApiError ? e.message : "Connection is weak. Still trying…"); }
+    };
+    void tick();
+    const t = setInterval(tick, BEAT_MS);
+    return () => { stop = true; clearInterval(t); };
+    // report() reads refs only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [joined, online, post, take]);
+
+  // Measure the connection every couple of seconds, for the health bar and for the teacher's view of students.
+  useEffect(() => {
+    if (!link) return;
+    let stop = false;
+    const measure = async () => {
+      try {
+        const h = await link.health();
+        if (stop) return;
+        healthRef.current = h; setHealth(h);
+        // A picture that stopped arriving is dropped here and asked for again at the next check-in.
+        const stalled = link.stalled();
+        if (stalled.length) { console.info("[lesson] asking again for", stalled.join(", ")); await link.unpull(stalled); }
+      } catch { /* closed */ }
+    };
+    void measure();
+    const t = setInterval(measure, HEALTH_MS);
+    return () => { stop = true; clearInterval(t); healthRef.current = null; setHealth(null); };
+  }, [link]);
+
+  /* ── The teacher's camera, microphone and screen ── */
+
+  async function startHostMedia() {
+    try {
+      const media = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 20, max: 24 } },
+      });
+      const [a] = media.getAudioTracks(), [v] = media.getVideoTracks();
+      local.current.audio = a; local.current.video = v; setMine((m) => ({ ...m, video: v }));
+      if (v) v.contentHint = "motion";
+      if (a) { await linkRef.current?.publish("audio", a); setMicOn(true); }
+      if (v) { await linkRef.current?.publish("video", v); setCamOn(true); }
+    } catch {
+      setNote("Your camera or microphone isn't available. Allow EDUCOM to use them, then press the buttons below to try again.");
+    }
+  }
+
+  const toggleMic = async () => {
+    try {
+      if (host) {
+        if (!local.current.audio) {
+          const [a] = (await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })).getAudioTracks();
+          local.current.audio = a; await linkRef.current?.publish("audio", a); setMicOn(true); return;
+        }
+        local.current.audio.enabled = !micOn; setMicOn(!micOn); return;
+      }
+      // Students: the microphone is only sent while it is on, and only once the teacher has allowed it.
+      if (micOn) { await linkRef.current?.unpublish("audio"); local.current.audio = undefined; setMicOn(false); return; }
+      const [a] = (await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })).getAudioTracks();
+      local.current.audio = a;
+      await linkRef.current?.publish("audio", a);
+      setMicOn(true);
+    } catch (e) {
+      setNote(e instanceof ApiError ? e.message : "Your microphone isn't available. Allow EDUCOM to use it and try again.");
+    }
+  };
+
+  const toggleCam = async () => {
+    try {
+      if (!local.current.video) {
+        const [v] = (await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 20 } } })).getVideoTracks();
+        local.current.video = v; setMine((m) => ({ ...m, video: v })); await linkRef.current?.publish("video", v); setCamOn(true); return;
+      }
+      local.current.video.enabled = !camOn; setCamOn(!camOn);
+    } catch { setNote("Your camera isn't available. Allow EDUCOM to use it and try again."); }
+  };
+
+  const canShare = typeof navigator !== "undefined" && !!navigator.mediaDevices && "getDisplayMedia" in navigator.mediaDevices;
+  const toggleShare = async () => {
+    if (sharing) { await linkRef.current?.unpublish("screen"); local.current.screen = undefined; setMine((m) => ({ ...m, screen: undefined })); setSharing(false); return; }
+    try {
+      const [sTrack] = (await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { max: 5 } }, audio: false })).getVideoTracks();
+      sTrack.contentHint = "detail";
+      sTrack.addEventListener("ended", () => { void linkRef.current?.unpublish("screen"); local.current.screen = undefined; setMine((m) => ({ ...m, screen: undefined })); setSharing(false); });
+      local.current.screen = sTrack; setMine((m) => ({ ...m, screen: sTrack }));
+      await linkRef.current?.publish("screen", sTrack);
+      setSharing(true);
+    } catch { /* the person closed the picker */ }
+  };
+
+  // A student whose turn to speak is taken away stops sending sound at once.
+  useEffect(() => {
+    if (!host && micOn && state && !state.me.canSpeak) {
+      void linkRef.current?.unpublish("audio"); local.current.audio = undefined;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reacting to the teacher's change from the server
+      setMicOn(false);
+      setNote("The teacher has turned your microphone off.");
+    }
+  }, [host, micOn, state]);
+
+  const refresh = () => post<State>({ op: "beat", msg: since.current.msg, stroke: since.current.stroke }).then(take);
+  const toggleHand = () => void post({ op: "hand", up: !state?.me.handUp }).then(refresh).catch((e) => setNote(e.message));
+
+  /* ── What to receive ── */
+
+  const teacher = state?.people.find((p) => p.role === "host" && p.tracks.some((t) => t.kind !== "audio")) ?? state?.people.find((p) => p.role === "host");
+  useEffect(() => {
+    const l = link;
+    if (!l || !state) return;
+    const want = state.people.filter((p) => p.userId !== state.me.userId && p.sessionId).flatMap((p) =>
+      p.tracks.filter((t) => t.kind === "audio" || mode !== "audio").map((t) => ({ sessionId: p.sessionId!, trackName: t.name, kind: t.kind, rid: t.kind === "video" ? (mode === "normal" ? "h" as const : "q" as const) : undefined })));
+    const names = new Set(want.map((w) => w.trackName));
+    void l.unpull([...l.remote.keys()].filter((n) => !names.has(n))).catch(() => undefined);
+    void l.pull(want).catch(() => setNote("Couldn't receive the lesson's video or sound. Retrying…"));
+  }, [state, mode, link]);
+
+  const changeMode = (m: Mode) => {
+    setMode(m); localStorage.setItem("educom.lesson.mode", m);
+    if (m !== "audio") void linkRef.current?.layer(m === "normal" ? "h" : "q").catch(() => undefined);
+  };
+
+  /* ── Drawing ── */
+
+  const remote = link ? [...link.remote.values()] : [];
+  const screenTrack = remote.find((r) => r.kind === "screen")?.track ?? (host ? mine.screen : undefined);
+  const camTrack = remote.find((r) => r.kind === "video" && teacher?.tracks.some((t) => t.name === r.trackName))?.track ?? (host ? mine.video : undefined);
+  const audioTracks = remote.filter((r) => r.kind === "audio").map((r) => r.track);
+  const hands = (state?.people ?? []).filter((p) => p.handUp).sort((a, b) => a.handUp!.localeCompare(b.handUp!));
+  const others = (state?.people ?? []).length;
+
+  if (!online) {
+    return <div className="card"><p className="font-medium">Live lessons need an internet connection.</p><p className="muted text-sm">You&apos;re offline. This page will reconnect when you&apos;re back online. The schedule is still saved on this device.</p></div>;
+  }
+
+  if (!joined) {
+    return (
+      <div className="card space-y-3">
+        <p className="font-medium">{host ? "Your lesson is live." : "The lesson is live."}</p>
+        {forChild && <p className="text-sm">You&apos;re joining for your child. Their time in the lesson counts towards their attendance.</p>}
+        {!videoReady && <p className="text-xs text-amber-700">Video and sound aren&apos;t set up on this server yet; chat, whiteboard and hands up still work.</p>}
+        {!host && (
+          <fieldset className="space-y-1"><legend className="label">How much data to use</legend>
+            <div className="flex flex-wrap gap-2">{MODES.map((m) => (
+              <label key={m.id} className={`cursor-pointer rounded-lg border px-3 py-2 text-sm ${mode === m.id ? "border-brand-500 bg-brand-50" : "border-stone-300"}`}>
+                <input type="radio" name="mode" className="sr-only" checked={mode === m.id} onChange={() => changeMode(m.id)} />{m.label}<span className="block text-xs text-stone-500">{m.hint}</span>
+              </label>))}</div>
+          </fieldset>
+        )}
+        <button type="button" className="btn" onClick={join} disabled={joining} data-testid="join-lesson">{joining ? "Joining…" : host ? "Go into the lesson" : "Join the lesson"}</button>
+        {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-3 lg:grid-cols-[1fr_320px]" data-testid="lesson-room">
+      {audioTracks.map((t) => <AudioOut key={t.id} track={t} />)}
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-stone-300 p-0.5 text-sm" role="tablist">
+            {(["teacher", "board"] as const).map((x) => (
+              <button key={x} type="button" role="tab" aria-selected={stage === x} onClick={() => { setStage(x); stagePicked.current = true; }}
+                className={`rounded-md px-3 py-1 ${stage === x ? "bg-brand-600 text-white" : ""}`}>{x === "teacher" ? (screenTrack ? "Screen" : "Teacher") : "Whiteboard"}</button>
+            ))}
+          </div>
+          {!host && (
+            <select className="input w-auto py-1 text-sm" value={mode} onChange={(e) => changeMode(e.target.value as Mode)} aria-label="Data use">
+              {MODES.map((m) => <option key={m.id} value={m.id}>{m.label} ({m.hint})</option>)}
+            </select>
+          )}
+          <span className="ml-auto text-xs text-stone-500">{others} in the lesson{link && link.state !== "connected" && link.state !== "new" ? ` · video ${link.state === "connecting" ? "connecting…" : "reconnecting…"}` : ""}</span>
+        </div>
+
+        {stage === "board" ? (
+          <Whiteboard items={board_.items} canDraw={host} canUndo={board_.canUndo} canRedo={board_.canRedo} onStep={boardStep}>
+            {camTrack && (host || mode !== "audio") && <FloatingCam track={camTrack} mirror={host} />}
+          </Whiteboard>
+        ) : (
+          <div className="relative overflow-hidden rounded-xl" style={{ aspectRatio: "16 / 9", background: "#1c1917" }}>
+            {screenTrack ? <VideoOut track={screenTrack} contain />
+              : camTrack && (host || mode !== "audio") ? <VideoOut track={camTrack} mirror={host} />
+              : <div className="flex h-full items-center justify-center p-6 text-center text-sm" style={{ color: "#d6d3d1" }}>{mode === "audio" && !host ? "Sound only, to save data. Switch to video above to see the teacher." : teacher ? `${teacher.name} has no camera on.` : "Waiting for the teacher…"}</div>}
+          </div>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          {(host || state?.me.canSpeak) && link && (
+            <button type="button" className={micOn ? "btn" : "btn-secondary"} onClick={toggleMic} aria-pressed={micOn}>{micOn ? "🎙 Microphone on" : "🎙 Microphone off"}</button>
+          )}
+          {host && link && <button type="button" className={camOn ? "btn" : "btn-secondary"} onClick={toggleCam} aria-pressed={camOn}>{camOn ? "📷 Camera on" : "📷 Camera off"}</button>}
+          {host && link && canShare && <button type="button" className={sharing ? "btn" : "btn-secondary"} onClick={toggleShare} aria-pressed={sharing}>{sharing ? "🖥 Stop sharing" : "🖥 Share screen"}</button>}
+          {!host && (
+            <button type="button" className={state?.me.handUp ? "btn" : "btn-secondary"} aria-pressed={!!state?.me.handUp}
+              onClick={toggleHand}>
+              ✋ {state?.me.handUp ? "Lower hand" : "Raise hand"}</button>
+          )}
+          {!host && link && state?.me.canSpeak && !micOn && <span className="self-center text-sm text-green-700">You may speak now: turn your microphone on.</span>}
+          <button type="button" className="btn-secondary ml-auto" onClick={() => { leave(); setJoined(false); }}>Leave</button>
+        </div>
+        {note && <p className="text-sm text-amber-700" role="status">{note}</p>}
+        {link && <HealthBar h={health} host={host} micOn={micOn} camOn={camOn} sharing={sharing} board={boardBusy} mode={mode} people={state?.people ?? []} />}
+      </div>
+
+      <aside className="card flex max-h-[70vh] min-h-80 flex-col gap-2 p-3">
+        <div className="flex gap-1 text-sm" role="tablist">
+          <button type="button" role="tab" aria-selected={tab === "chat"} onClick={() => setTab("chat")} className={`flex-1 rounded-md px-2 py-1 ${tab === "chat" ? "bg-stone-100 font-semibold" : ""}`}>Chat</button>
+          <button type="button" role="tab" aria-selected={tab === "people"} onClick={() => setTab("people")} className={`flex-1 rounded-md px-2 py-1 ${tab === "people" ? "bg-stone-100 font-semibold" : ""}`}>
+            People ({others}){hands.length ? ` · ✋${hands.length}` : ""}</button>
+        </div>
+        {tab === "chat"
+          ? <Chat messages={messages} me={state?.me.userId ?? ""} host={host} chatOn={!!state?.lesson.chatOn} post={post} onError={setNote} onSent={refresh} />
+          : <People state={state} hands={hands} host={host} post={post} onError={setNote} />}
+      </aside>
+    </div>
+  );
+}
+
+function VideoOut({ track, mirror, contain }: { track: MediaStreamTrack; mirror?: boolean; contain?: boolean }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => { if (ref.current) ref.current.srcObject = new MediaStream([track]); }, [track]);
+  return <video ref={ref} autoPlay playsInline muted className={`h-full w-full ${contain ? "object-contain" : "object-cover"} ${mirror ? "-scale-x-100" : ""}`} />;
+}
+
+function AudioOut({ track }: { track: MediaStreamTrack }) {
+  const ref = useRef<HTMLAudioElement>(null);
+  useEffect(() => { if (ref.current) { ref.current.srcObject = new MediaStream([track]); void ref.current.play().catch(() => undefined); } }, [track]);
+  return <audio ref={ref} autoPlay />;
+}
+
+function Chat({ messages, me, host, chatOn, post, onError, onSent }: { messages: Message[]; me: string; host: boolean; chatOn: boolean; post: Post; onError(m: string): void; onSent(): Promise<unknown> }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [messages.length]);
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!text.trim()) return;
+    setBusy(true);
+    try { await post({ op: "chat", text }); setText(""); await onSent(); } catch (err) { onError(err instanceof Error ? err.message : "Not sent."); } finally { setBusy(false); }
+  };
+  const when = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" });
+  return (
+    <>
+      <div className="flex-1 space-y-2 overflow-y-auto text-sm" aria-live="polite">
+        {messages.map((m) => (
+          <div key={m.id} className={m.hidden ? "opacity-50" : ""}>
+            <span className={`font-semibold ${m.userId === me ? "text-brand-700" : ""}`}>{m.name}</span> <span className="text-[10px] text-stone-500">{when(m.at)}</span>
+            {host && !m.hidden && <button type="button" className="ml-1 text-[10px] text-stone-400 underline" onClick={() => void post({ op: "hide", messageId: m.id }).catch(() => undefined)}>hide</button>}
+            <p className="whitespace-pre-wrap break-words">{m.hidden ? "(hidden by the teacher)" : m.body}</p>
+          </div>
+        ))}
+        {!messages.length && <p className="muted text-xs">No messages yet.</p>}
+        <div ref={end} />
+      </div>
+      {chatOn || host
+        ? <form onSubmit={send} className="flex gap-2"><input className="input" value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="Write to the class" aria-label="Message" /><button className="btn" disabled={busy}>Send</button></form>
+        : <p className="text-xs text-stone-500">The teacher has paused the chat.</p>}
+    </>
+  );
+}
+
+function People({ state, hands, host, post, onError }: { state: State | null; hands: Person[]; host: boolean; post: Post; onError(m: string): void }) {
+  const act = (body: Record<string, unknown>) => void post(body).catch((e) => onError(e.message));
+  const [removing, setRemoving] = useState<string | null>(null);
+  const people = useMemo(() => [...(state?.people ?? [])].sort((a, b) => (a.role === "host" ? -1 : b.role === "host" ? 1 : 0) || (a.handUp ? 0 : 1) - (b.handUp ? 0 : 1) || a.name.localeCompare(b.name)), [state]);
+  return (
+    <div className="flex-1 space-y-2 overflow-y-auto text-sm">
+      {host && state && (
+        <div className="space-y-1 rounded-lg bg-stone-50 p-2 text-xs">
+          <label className="flex items-center gap-2"><input type="checkbox" checked={state.lesson.chatOn} onChange={(e) => act({ op: "settings", chatOn: e.target.checked })} /> Students can chat</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={state.lesson.openMic} onChange={(e) => act({ op: "settings", openMic: e.target.checked })} /> Anyone can use their microphone</label>
+          {hands.length > 0 && <button type="button" className="text-brand-700 underline" onClick={() => act({ op: "lower" })}>Lower all hands</button>}
+        </div>
+      )}
+      {people.map((p) => (
+        <div key={p.userId} className="flex items-center gap-2">
+          <span className="min-w-0 flex-1">
+            <span className="block truncate">{p.handUp ? "✋ " : ""}{p.name}{p.role === "host" ? " (teacher)" : ""}{p.tracks.some((t) => t.kind === "audio") && p.role !== "host" ? " 🎙" : ""}</span>
+            {host && p.role !== "host" && <Reach r={p.health} sharing={!!state?.people.some((x) => x.role === "host" && x.tracks.some((t) => t.kind === "screen"))} />}
+          </span>
+          {host && p.role !== "host" && (
+            <>
+              <button type="button" className="btn-secondary btn-sm" onClick={() => act({ op: "allow", userId: p.userId, on: !p.canSpeak })}>{p.canSpeak ? "Mute" : "Let speak"}</button>
+              {p.handUp && <button type="button" className="btn-secondary btn-sm" onClick={() => act({ op: "lower", userId: p.userId })} aria-label={`Lower ${p.name}'s hand`}>↓</button>}
+              {removing === p.userId
+                ? <button type="button" className="btn btn-sm bg-red-600 hover:bg-red-700" onClick={() => { setRemoving(null); act({ op: "remove", userId: p.userId }); }}>Remove?</button>
+                : <button type="button" className="btn-secondary btn-sm" onClick={() => setRemoving(p.userId)} aria-label={`Remove ${p.name}`}>✕</button>}
+            </>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** A small light: green and blinking while data flows, grey when off, red when it should flow but doesn't. */
+function Light({ on, expected = true, label }: { on: boolean; expected?: boolean; label: string }) {
+  const tone = on ? "bg-green-500 animate-pulse" : expected ? "bg-red-500" : "bg-stone-300";
+  return <span className="inline-flex items-center gap-1 whitespace-nowrap"><span aria-hidden className={`inline-block h-2 w-2 rounded-full ${tone}`} />{label}<span className="sr-only">{on ? " working" : expected ? " not arriving" : " off"}</span></span>;
+}
+
+/** A sound level meter, 0 to 1. */
+function Meter({ level, label }: { level: number | null; label: string }) {
+  const pct = Math.min(100, Math.round(Math.sqrt(level ?? 0) * 100)); // square root: quiet speech still shows
+  return (
+    <span className="inline-flex items-center gap-1.5" title={label}>
+      <span className="text-stone-500">{label}</span>
+      <span className="relative inline-block h-2 w-20 overflow-hidden rounded bg-stone-200" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={label}>
+        <span className={`absolute inset-y-0 left-0 ${pct > 85 ? "bg-red-500" : "bg-green-500"} transition-[width] duration-200`} style={{ width: `${pct}%` }} />
+      </span>
+    </span>
+  );
+}
+
+function quality(rtt: number | null, loss: number) {
+  if (rtt == null) return { text: "checking…", cls: "text-stone-500" };
+  if (rtt < 250 && loss < 2) return { text: "good", cls: "text-green-700" };
+  if (rtt < 600 && loss < 8) return { text: "fair", cls: "text-amber-700" };
+  return { text: "weak", cls: "text-red-700" };
+}
+const mb = (x: number) => (x < 1 ? x.toFixed(2) : x < 10 ? x.toFixed(1) : Math.round(x).toString());
+
+/** Live health of the lesson: what this device sends or receives, connection quality and data used. */
+function HealthBar({ h, host, micOn, camOn, sharing, board, mode, people }: { h: LinkHealth | null; host: boolean; micOn: boolean; camOn: boolean; sharing: boolean; board: boolean; mode: Mode; people: Person[] }) {
+  if (!h) return <p className="text-xs text-stone-500" data-testid="lesson-health">Checking the connection…</p>;
+  const q = quality(h.rttMs, h.inLossPct);
+  const conn = <span>Connection <b className={q.cls}>{q.text}</b>{h.rttMs != null ? ` · ${h.rttMs} ms` : ""}{h.inLossPct >= 1 ? ` · ${h.inLossPct.toFixed(1)}% lost` : ""}</span>;
+  const used = <span title="Since you joined this lesson">Data <b>↑ {mb(h.sentMB)} MB</b> sent · <b>↓ {mb(h.gotMB)} MB</b> received · <b>{mb(h.usedMB)} MB</b> in all</span>;
+  if (host) {
+    const students = people.filter((p) => p.role !== "host");
+    const fresh = students.filter((p) => p.health);
+    const count = (k: "sound" | "video" | "screen") => fresh.filter((p) => p.health![k]).length;
+    return (
+      <div className="space-y-1.5 rounded-lg border border-stone-200 bg-stone-50 p-2 text-xs" data-testid="lesson-health">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <Meter level={micOn ? h.micLevel : 0} label="Your microphone" />
+          <Light on={micOn && flowing(h.sending.audio, 1)} expected={micOn} label="Sound going out" />
+          <Light on={camOn && flowing(h.sending.video)} expected={camOn} label="Camera" />
+          <Light on={sharing && flowing(h.sending.screen, 0.5)} expected={sharing} label="Screen" />
+          <Light on={board} expected={false} label="Whiteboard" />
+        </div>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-stone-700">
+          {conn}
+          <span>Sending <b>{Math.round(h.outKbps)} kbps</b>{h.upKbps ? ` (room for about ${h.upKbps} kbps)` : ""}</span>
+          {used}
+        </div>
+        {students.length > 0 && (
+          <div className="text-stone-700">
+            Students: <b>{count("sound")}</b> of {students.length} hear you
+            {camOn && <> · <b>{count("video")}</b> see your camera</>}
+            {sharing && <> · <b>{count("screen")}</b> see your screen</>}
+            {fresh.length < students.length && <span className="text-stone-500"> · {students.length - fresh.length} still connecting</span>}
+            <span className="text-stone-500"> (details under People)</span>
+          </div>
+        )}
+      </div>
+    );
+  }
+  const r = h.receiving;
+  const teacherSends = (k: Kind) => people.some((p) => p.role === "host" && p.tracks.some((t) => t.kind === k));
+  const seeing = mode !== "audio";
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-stone-200 bg-stone-50 p-2 text-xs" data-testid="lesson-health">
+      <Meter level={r.audio?.level ?? 0} label="Teacher's voice" />
+      <Light on={flowing(r.audio, 1)} expected={teacherSends("audio")} label="Sound" />
+      <Light on={seeing && flowing(r.video)} expected={seeing && teacherSends("video")} label={seeing ? "Video" : "Video off (saving data)"} />
+      {teacherSends("screen") && <Light on={seeing && flowing(r.screen, 0.5)} expected={seeing} label="Screen" />}
+      <Light on={board} expected={false} label="Whiteboard" />
+      {conn}
+      {used}
+    </div>
+  );
+}
+
+/** For the teacher: what reaches one student. */
+function Reach({ r, sharing }: { r: Reported | null; sharing: boolean }) {
+  if (!r) return <span className="block text-[11px] text-stone-500">Connecting…</span>;
+  const q = quality(r.rtt, r.loss);
+  const seeing = r.mode !== "audio";
+  return (
+    <span className="flex flex-wrap gap-x-2 text-[11px] text-stone-600">
+      <Light on={r.sound} label="hears" />
+      {seeing ? <Light on={r.video} label="sees" /> : <span className="text-stone-500">sound only</span>}
+      {sharing && seeing && <Light on={r.screen} label="screen" />}
+      <span className={q.cls}>{q.text}</span>
+      <span>{r.kbps} kbps{r.loss >= 1 ? `, ${r.loss}% lost` : ""}</span>
+      <span>{mb(r.mb)} MB</span>
+    </span>
+  );
+}
+
+type Corner = "tl" | "tr" | "bl" | "br";
+const CORNER: Record<Corner, React.CSSProperties> = { tl: { left: 8, top: 8 }, tr: { right: 8, top: 8 }, bl: { left: 8, bottom: 8 }, br: { right: 8, bottom: 8 } };
+
+/**
+ * The teacher's camera over the whiteboard: 28% of the board's width at 16:9, so about 8% of the board on every
+ * screen (phone or desktop, any camera shape). Drag it to another corner, or hide it.
+ */
+function FloatingCam({ track, mirror }: { track: MediaStreamTrack; mirror?: boolean }) {
+  const [corner, setCorner] = useState<Corner>("br");
+  const [hidden, setHidden] = useState(false);
+  const [drag, setDrag] = useState<{ dx: number; dy: number; x: number; y: number } | null>(null);
+  const el = useRef<HTMLDivElement>(null);
+  if (hidden) {
+    return <button type="button" onClick={() => setHidden(false)} className="absolute bottom-2 right-2 rounded-full bg-stone-900/70 px-2.5 py-1 text-xs text-white" data-testid="board-cam-show">📷 Show camera</button>;
+  }
+  const down = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest("button")) return;
+    const r = el.current!.getBoundingClientRect(), pr = el.current!.parentElement!.getBoundingClientRect();
+    el.current!.setPointerCapture(e.pointerId);
+    setDrag({ dx: e.clientX - r.left, dy: e.clientY - r.top, x: r.left - pr.left, y: r.top - pr.top });
+  };
+  const move = (e: React.PointerEvent) => {
+    if (!drag) return;
+    const pr = el.current!.parentElement!.getBoundingClientRect();
+    setDrag({ ...drag, x: e.clientX - pr.left - drag.dx, y: e.clientY - pr.top - drag.dy });
+  };
+  const up = () => {
+    if (!drag) return;
+    const pr = el.current!.parentElement!.getBoundingClientRect(), r = el.current!.getBoundingClientRect();
+    const right = drag.x + r.width / 2 > pr.width / 2, bottom = drag.y + r.height / 2 > pr.height / 2;
+    setCorner(`${bottom ? "b" : "t"}${right ? "r" : "l"}` as Corner);
+    setDrag(null);
+  };
+  return (
+    <div ref={el} data-testid="board-cam"
+      className={`absolute z-10 w-[28%] touch-none overflow-hidden rounded-lg border-2 border-white shadow-lg ${drag ? "cursor-grabbing" : "cursor-grab"}`}
+      style={{ aspectRatio: "16 / 9", ...(drag ? { left: drag.x, top: drag.y } : CORNER[corner]) }}
+      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+      <div className="h-full w-full" style={{ background: "#000" }}><VideoOut track={track} mirror={mirror} /></div>
+      <button type="button" onClick={() => setHidden(true)} className="absolute right-1 top-1 rounded bg-black/60 px-1.5 text-xs leading-5 text-white" aria-label="Hide the camera">−</button>
+    </div>
+  );
+}

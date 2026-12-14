@@ -85,6 +85,27 @@
       "when": 1797224396102,
       "tag": "0011_notifications_and_prompts",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797265539857,
+      "tag": "0012_online_classes",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797267823531,
+      "tag": "0013_online_class_audiences",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797270394863,
+      "tag": "0014_online_class_health",
+      "breakpoints": true
     }
   ]
 }

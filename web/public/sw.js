@@ -15,7 +15,7 @@ const NETWORK_WAIT_MS = 7000; // after this long, show the saved copy instead of
 const MAX_PAGES = 400;
 
 // Never saved: signing in, account security, API routes, and the redirect-only start page.
-const NEVER = [/^\/offline-forget\.html$/, /^\/login(\/|$)/, /^\/account(\/|$)/, /^\/api\//, /^\/start$/, /^\/updates\//, /^\/download\/files\//, /^\/sw\.js$/];
+const NEVER = [/^\/offline-forget\.html$/, /^\/maintenance$/, /^\/denied$/, /^\/login(\/|$)/, /^\/account(\/|$)/, /^\/api\//, /^\/start$/, /^\/updates\//, /^\/download\/files\//, /^\/sw\.js$/];
 // Opened on request only, never fetched in the background: every look at a safeguarding case is audited.
 const NO_PREFETCH = [/^\/safeguarding\/[^/]+$/, /^\/admissions\/new$/, /^\/students\/new$/];
 
@@ -36,6 +36,8 @@ const isRsc = (req, url) => req.headers.get("RSC") === "1" || url.searchParams.h
 /** Store a copy of a page with the time it was saved, so the offline banner can say how old it is. */
 async function savePage(key, res) {
   const html = await res.text();
+  // Error and status screens (not found, no access, something went wrong, maintenance) never replace a saved page.
+  if (html.includes('name="educom-error"')) return;
   const saved = new Response(html, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "x-educom-saved-at": new Date().toISOString() } });
   await (await caches.open(PAGES)).put(key, saved);
 }
@@ -49,10 +51,24 @@ async function savedPage(url) {
   return new Response(html, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "x-educom-live": "0" } });
 }
 
+// The Alffy (Alfinega) emblem, inline so it shows even when nothing else is saved (public/brand/alffy-icon.svg).
+const LOGO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="56" height="56" aria-hidden="true"><defs><linearGradient id="silver" gradientUnits="userSpaceOnUse" x1="56" y1="28" x2="456" y2="392">  <stop offset="0" stop-color="#F6F6F8"/>  <stop offset="0.45" stop-color="#C9CBD3"/>  <stop offset="0.55" stop-color="#E9EAEE"/>  <stop offset="1" stop-color="#8E919C"/></linearGradient><radialGradient id="bg" cx="0.5" cy="0.35" r="0.75">  <stop offset="0" stop-color="#1A1C24"/>  <stop offset="1" stop-color="#08090E"/></radialGradient>  </defs><rect width="512" height="512" rx="112" fill="url(#bg)"/><g transform="translate(56.32 86.20) scale(0.7800)"><g fill="url(#silver)"><path d="M164.00 28.00 L182.00 28.00 L64.00 392.00 L46.00 392.00 Z"/><path d="M164.00 28.00 L182.00 28.00 L182.00 392.00 L164.00 392.00 Z"/><path d="M247.00 28.00 L265.00 28.00 L265.00 392.00 L247.00 392.00 Z"/><path d="M330.00 28.00 L348.00 28.00 L348.00 392.00 L330.00 392.00 Z"/><path d="M330.00 28.00 L348.00 28.00 L466.00 392.00 L448.00 392.00 Z"/><path d="M56.00 211.00 L456.00 211.00 L456.00 229.00 L56.00 229.00 Z"/></g></g></svg>`;
+
 function notSavedPage(url) {
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="educom-saved-at" content="none"><title>Not saved yet · EDUCOM</title>
-<style>body{font-family:system-ui,sans-serif;margin:0;display:grid;place-items:center;min-height:100vh;background:#fafaf9;color:#1c1917}main{max-width:28rem;padding:2rem}h1{font-size:1.4rem}a{color:#15803d;font-weight:600}</style></head>
-<body><main><h1>You're offline</h1><p>This page (${url.pathname.replace(/[<>&"]/g, "")}) hasn't been saved on this device yet. Pages are saved after you open them, or when EDUCOM saves everything in the background while you're online.</p><p><a href="/dashboard">Go to your dashboard</a> · <a href="javascript:history.back()">Back</a></p></main>
+  const path = url.pathname.replace(/[<>&"']/g, "");
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="educom-saved-at" content="none"><meta name="educom-error" content="offline"><title>You're offline · EDUCOM</title>
+<style>:root{color-scheme:light dark;--bg:#fafaf9;--card:#fff;--ink:#14201a;--muted:#57534e;--line:#e7e5e4;--brand:#17724a}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1311;--card:#161c19;--ink:#e7ece9;--muted:#9ca8a1;--line:#29322e}.pill{color:#f3cf86;border-color:#7a5d1d}}
+*{box-sizing:border-box}body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;display:grid;place-items:center;min-height:100vh;padding:1rem;background:var(--bg);color:var(--ink)}
+main{max-width:30rem;width:100%;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:.9rem;padding:2rem 1.5rem}svg{border-radius:.8rem}
+.pill{display:inline-block;margin-top:1rem;font-size:.72rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#92400e;border:1px solid #fcd34d;border-radius:999px;padding:.1rem .6rem}
+h1{font-size:1.45rem;margin:.75rem 0 .4rem}p{color:var(--muted);line-height:1.55;margin:.4rem 0}code{font-size:.85em}
+.row{display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;margin-top:1.25rem}a,button{font:inherit;font-size:.9rem;font-weight:500;border-radius:.5rem;padding:.5rem .9rem;cursor:pointer;text-decoration:none}
+button{background:var(--brand);color:#fff;border:0}a{color:var(--ink);border:1px solid var(--line)}</style></head>
+<body><main>${LOGO}<div><span class="pill">Offline</span></div><h1>You're offline</h1>
+<p>This page (<code>${path}</code>) hasn't been saved on this device yet. Pages are saved after you open them, or when EDUCOM saves everything in the background while you're online.</p>
+<p>Changes you make on saved pages are kept here and sent as soon as you're back online.</p>
+<div class="row"><button type="button" onclick="location.reload()">Try again</button><a href="/dashboard">Go to dashboard</a><a href="javascript:history.back()">Back</a></div></main>
 <script>addEventListener("online",()=>location.reload())</script></body></html>`;
   return new Response(html, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "x-educom-live": "0" } });
 }
@@ -60,9 +76,13 @@ function notSavedPage(url) {
 async function navigate(event, req, url) {
   const save = cacheable(url.pathname);
   const network = fetch(req).then(async (res) => {
-    if (save && res.status === 200 && (res.headers.get("content-type") || "").includes("text/html")) {
+    const down = res.status >= 500 || res.headers.get("x-educom-maintenance") === "1";
+    // Only a real copy of this page: not a redirect (e.g. to sign-in when the session ended) and not an outage.
+    if (save && !down && !res.redirected && res.status === 200 && (res.headers.get("content-type") || "").includes("text/html")) {
       event.waitUntil(savePage(pageKey(url), res.clone()).catch(() => {}));
     }
+    // EDUCOM is down or in maintenance: keep working from the saved copy where there is one.
+    if (save && down) return (await savedPage(url)) || res;
     return res;
   });
   network.catch(() => {});
@@ -140,7 +160,7 @@ async function warm(pages, report) {
   const visit = async (path, depth) => {
     const url = new URL(path, self.location.origin);
     const res = await fetch(url, { credentials: "include", redirect: "manual", headers: { "x-educom-prefetch": "1" } });
-    if (res.status !== 200 || !(res.headers.get("content-type") || "").includes("text/html")) { failed++; return; }
+    if (res.status !== 200 || res.headers.get("x-educom-maintenance") === "1" || !(res.headers.get("content-type") || "").includes("text/html")) { failed++; return; }
     const html = await res.clone().text();
     await savePage(pageKey(url), res);
     saved++;
@@ -221,8 +241,8 @@ self.addEventListener("message", (event) => {
 // ---- Changes made offline ----
 
 // Pages whose changes must happen live: API keys are shown once, support sign-in and safety switches are
-// time-critical, and bulk import needs the file.
-const ONLINE_ONLY = [/^\/api-keys/, /^\/impersonation/, /^\/switches/, /^\/import/, /^\/login/, /^\/account/];
+// time-critical, bulk import needs the file, and starting or ending a live lesson only makes sense now.
+const ONLINE_ONLY = [/^\/online-classes\/[^/]+$/, /^\/api-keys/, /^\/impersonation/, /^\/switches/, /^\/import/, /^\/login/, /^\/account/];
 // The exam runner keeps answers on the device itself and sends them when it can; let it see the failure.
 const SELF_MANAGED = [/^\/exams\/[^/]+$/];
 const KEEP_HEADERS = ["next-action", "next-router-state-tree", "next-url", "content-type", "accept", "x-deployment-id"];
