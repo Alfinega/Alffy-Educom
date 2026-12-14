@@ -49,7 +49,7 @@ jobs:
         run: |
           r=$(curl -sS -X POST https://educom.alfinega.com/api/app/sign-in -H 'content-type: application/json' \
             -d "{\"email\":\"teacher@demo.educom.test\",\"password\":\"$E2E_PASSWORD\"}")
-          echo "sign-in step: $(echo "$r" | jq -r .step)"
+          echo "sign-in: $(echo "$r" | jq -c '{step, error, message}')"
           node .github/e2e/desktop-inject.mjs "$(echo "$r" | jq -r .session)" ${{ matrix.which == 'after' && '1' || '0' }}
       - name: Build the desktop app
         working-directory: desktop
