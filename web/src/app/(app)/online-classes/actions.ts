@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { attempt } from "@/lib/action";
@@ -123,7 +123,11 @@ export async function endClass(_: FormState, fd: FormData): Promise<FormState> {
     if (c.status !== "live") throw new UserError("This lesson isn't live.");
     const now = new Date();
     await db.update(s.onlineClasses).set({ status: "ended", endedAt: now }).where(eq(s.onlineClasses.id, c.id));
-    await db.update(s.onlineClassParticipants).set({ leftAt: now, tracks: [], handUpAt: null, canSpeak: false }).where(eq(s.onlineClassParticipants.classId, c.id));
+    // Everyone still in gets the seconds since their last check-in, so the end of the lesson counts too.
+    const P = s.onlineClassParticipants;
+    await db.update(P).set({ secondsIn: sql`${P.secondsIn} + case when ${P.leftAt} is null and now() - ${P.lastSeenAt} < interval '90 seconds' then greatest(0, extract(epoch from now() - ${P.lastSeenAt})::int) else 0 end` })
+      .where(eq(P.classId, c.id));
+    await db.update(P).set({ leftAt: now, tracks: [], handUpAt: null, canSpeak: false }).where(and(eq(P.classId, c.id), isNull(P.leftAt)));
     await audit(ctx, "online_class.end", "online_class", c.id);
     revalidatePath(`/online-classes/${c.id}`);
     revalidatePath("/online-classes");
@@ -143,17 +147,27 @@ export async function markRegister(_: FormState, fd: FormData): Promise<FormStat
     if (!kids.length) throw new UserError("Nobody is enrolled in the classes this lesson was for.");
     const ids = kids.map((k) => k.studentId);
     const seen = await db.select().from(s.onlineClassParticipants).where(and(eq(s.onlineClassParticipants.classId, c.id), inArray(s.onlineClassParticipants.studentId, ids)));
-    const marked = new Set((await db.select({ id: s.attendance.studentId }).from(s.attendance).where(and(eq(s.attendance.date, date), inArray(s.attendance.studentId, ids)))).map((r) => r.id));
+    const existing = await db.select({ id: s.attendance.id, studentId: s.attendance.studentId, status: s.attendance.status }).from(s.attendance).where(and(eq(s.attendance.date, date), inArray(s.attendance.studentId, ids)));
+    const marked = new Set(existing.map((r) => r.studentId));
     const secs = new Map<string, number>();
     for (const p of seen) if (p.studentId) secs.set(p.studentId, (secs.get(p.studentId) ?? 0) + p.secondsIn);
     const rows = kids.filter((k) => !marked.has(k.studentId)).map((k) => ({
       schoolId: ctx.school.id, streamId: k.streamId, studentId: k.studentId, date, markedBy: ctx.user.id,
-      status: (attendedEnough(secs.get(k.studentId) ?? 0, c.minutes) ? "present" : "absent") as "present" | "absent",
+      status: (attendedEnough(secs.get(k.studentId) ?? 0, c) ? "present" : "absent") as "present" | "absent",
       note: `Online class: ${c.title}`,
     }));
     if (rows.length) await db.insert(s.attendance).values(rows).onConflictDoNothing();
-    await audit(ctx, "online_class.register", "online_class", c.id, { date, added: rows.length });
+    // A student already marked absent that day who was in this lesson was there after all. Other marks
+    // (present, late, excused) are never changed.
+    const fix = existing.filter((r) => r.status === "absent" && attendedEnough(secs.get(r.studentId) ?? 0, c));
+    if (fix.length) await db.update(s.attendance).set({ status: "present", note: `Online class: ${c.title}`, markedBy: ctx.user.id }).where(inArray(s.attendance.id, fix.map((r) => r.id)));
+    await audit(ctx, "online_class.register", "online_class", c.id, { date, added: rows.length, absentToPresent: fix.map((r) => r.studentId) });
     revalidatePath(`/online-classes/${c.id}`);
-    return rows.length ? `Register for ${date}: ${rows.length} students marked from this lesson. Students already marked that day were left as they were.` : "Everyone already had a mark for that day, so nothing changed.";
+    revalidatePath("/attendance");
+    const parts = [
+      rows.length ? `${rows.length} marked from this lesson` : "",
+      fix.length ? `${fix.length} changed from absent to present because they were in the lesson` : "",
+    ].filter(Boolean);
+    return parts.length ? `Register for ${date}: ${parts.join("; ")}. Other marks were left as they were.` : "Everyone already had a mark for that day, so nothing changed.";
   });
 }

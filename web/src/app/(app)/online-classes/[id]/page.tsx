@@ -5,7 +5,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
 import { idParam } from "@/lib/ids";
-import { attendedEnough, audienceLabels, audienceStudents, canStartNow, findClass, kampalaTime, seatFor } from "@/lib/online-classes";
+import { attendedEnough, audienceLabels, heldMinutes, audienceStudents, canStartNow, findClass, kampalaTime, seatFor } from "@/lib/online-classes";
 import { realtimeReady } from "@/lib/realtime";
 import { ActionForm, Submit } from "@/components/action-form";
 import { LiveRefresh } from "../../chat/[id]/live";
@@ -78,13 +78,13 @@ export default async function OnlineClass({ params }: PageProps<"/online-classes
   const mins = (secs: number) => (secs ? `${Math.max(1, Math.round(secs / 60))} min` : "Didn't join");
   if (!host) {
     const mineSecs = visits.filter((v) => seat.role === "student" && v.studentId === seat.studentId).reduce((t, v) => t + v.secondsIn, 0);
-    return <div className="space-y-4">{header}<p className="card">This lesson has ended. Time in the lesson: <b>{mins(mineSecs)}</b> of {c.minutes} min.</p></div>;
+    return <div className="space-y-4">{header}<p className="card">This lesson has ended. Time in the lesson: <b>{mins(mineSecs)}</b> of {Math.round(heldMinutes(c))} min.</p></div>;
   }
   const kids = (await audienceStudents(c)).map((k) => k.studentId);
   const students = kids.length ? await db.select({ id: s.students.id, first: s.students.firstName, last: s.students.lastName }).from(s.students).where(inArray(s.students.id, kids)) : [];
   students.sort((a, b) => a.last.localeCompare(b.last) || a.first.localeCompare(b.first));
   const secsOf = (id: string) => visits.filter((v) => v.studentId === id).reduce((t, v) => t + v.secondsIn, 0);
-  const came = students.filter((st) => attendedEnough(secsOf(st.id), c.minutes)).length;
+  const came = students.filter((st) => attendedEnough(secsOf(st.id), c)).length;
   const date = (c.startedAt ?? c.startsAt).toLocaleDateString("en-CA", { timeZone: "Africa/Kampala" });
   const already = kids.length ? (await db.select({ id: s.attendance.studentId }).from(s.attendance).where(and(eq(s.attendance.date, date), inArray(s.attendance.studentId, kids)))).length : 0;
   return (
@@ -92,18 +92,18 @@ export default async function OnlineClass({ params }: PageProps<"/online-classes
       {header}
       <div className="card space-y-2">
         <h2 className="font-semibold">Attendance: {came} of {students.length} attended</h2>
-        <p className="text-xs text-stone-500">Counted as attended after half the lesson or 20 minutes, whichever is shorter. Time with a parent&apos;s account counts for the child.</p>
+        <p className="text-xs text-stone-500">Counted as attended after half of the time the lesson ran ({Math.round(heldMinutes(c))} min), or 20 minutes, whichever is shorter. Time with a parent&apos;s account counts for the child.</p>
         {ctx.perms.has("attendance.mark") && (
           <ActionForm action={markRegister} className="flex flex-wrap items-center gap-2"><input type="hidden" name="id" value={c.id} />
             <Submit className="btn-secondary btn-sm">Mark {date}&apos;s register from this lesson</Submit>
-            <span className="text-xs text-stone-500">{already ? `${already} already have a mark that day and stay as they are.` : "Nobody has a mark for that day yet."}</span>
+            <span className="text-xs text-stone-500">{already ? `${already} already have a mark that day: those stay, except "absent" becomes "present" for anyone this lesson shows attended.` : "Nobody has a mark for that day yet."}</span>
           </ActionForm>
         )}
       </div>
       <div className="card overflow-x-auto p-0"><table className="table"><thead><tr><th>Student</th><th>Time in the lesson</th><th /></tr></thead>
         <tbody>{students.map((st) => {
           const secs = secsOf(st.id);
-          return <tr key={st.id}><td>{st.last}, {st.first}</td><td>{mins(secs)}</td><td>{attendedEnough(secs, c.minutes) ? <span className="badge bg-green-100 text-green-800">Attended</span> : <span className="badge bg-amber-100 text-amber-800">Missed</span>}</td></tr>;
+          return <tr key={st.id}><td>{st.last}, {st.first}</td><td>{mins(secs)}</td><td>{attendedEnough(secs, c) ? <span className="badge bg-green-100 text-green-800">Attended</span> : <span className="badge bg-amber-100 text-amber-800">Missed</span>}</td></tr>;
         })}{!students.length && <tr><td colSpan={3} className="muted text-center">Nobody is enrolled in this class.</td></tr>}</tbody></table></div>
     </div>
   );

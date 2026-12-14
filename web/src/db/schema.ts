@@ -1321,7 +1321,15 @@ export const onlineClassParticipants = pgTable("online_class_participants", {
   lastSeenAt: ts().notNull().defaultNow(),
   leftAt: ts(),
   secondsIn: integer().notNull().default(0),
+  /**
+   * How this person's connection is doing, as their device last reported it (every few seconds): what they
+   * receive (kbps), packet loss %, round trip ms, whether the teacher's sound / camera / screen are reaching
+   * them, data used so far (MB) and their data setting. Shown to the teacher; not kept after the lesson matters.
+   */
+  health: jsonb().$type<LessonHealth>(),
 }, (t) => [primaryKey({ columns: [t.classId, t.userId] })]);
+
+export type LessonHealth = { kbps: number; loss: number; rtt: number | null; sound: boolean; video: boolean; screen: boolean; mb: number; mode: string; mic?: number };
 
 export const onlineClassMessages = pgTable("online_class_messages", {
   id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),

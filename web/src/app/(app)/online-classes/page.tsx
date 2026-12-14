@@ -4,7 +4,7 @@ import { and, desc, eq, gte, inArray, or } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
 import { teachScope } from "@/lib/learning";
-import { audienceLabels, DATA_MODES, familyStreams, forStreams, isSchoolLeader, kampalaTime } from "@/lib/online-classes";
+import { attendedEnough, audienceLabels, DATA_MODES, heldMinutes, familyStreams, forStreams, isSchoolLeader, kampalaTime } from "@/lib/online-classes";
 import { ActionForm, FormFieldError, Submit } from "@/components/action-form";
 import { cancelClass, scheduleClass } from "./actions";
 import { AudiencePicker } from "./audience-picker";
@@ -150,7 +150,7 @@ export default async function OnlineClasses() {
     const who = fam.rows.filter((f) => r.audience === "school" || links.some((l) => l.classId === r.id && l.streamId === f.streamId));
     return who.map((f) => {
       const secs = visits.filter((v) => v.classId === r.id && v.studentId === f.studentId).reduce((t, v) => t + v.secondsIn, 0);
-      const label = secs ? `${Math.max(1, Math.round(secs / 60))} of ${r.minutes} min` : "Didn't join";
+      const label = secs ? `${Math.max(1, Math.round(secs / 60))} of ${Math.round(heldMinutes(r))} min${attendedEnough(secs, r) ? ", attended" : ", too short to count"}` : "Didn't join";
       return <div key={f.studentId}>{fam.rows.length > 1 || !f.own ? `${f.own ? "You" : kidName(f.studentId)}: ` : ""}{label}</div>;
     });
   };

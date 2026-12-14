@@ -25,7 +25,15 @@ const COLORS = ["#111827", "#dc2626", "#2563eb", "#16a34a", "#d97706", "#ffffff"
 
 const op = z.discriminatedUnion("op", [
   z.object({ op: z.literal("join") }),
-  z.object({ op: z.literal("beat"), msg: z.number().int().min(0).default(0), stroke: z.number().int().min(0).default(0) }),
+  z.object({
+    op: z.literal("beat"), msg: z.number().int().min(0).default(0), stroke: z.number().int().min(0).default(0),
+    // How this device's connection is doing, for the teacher's view of who is receiving what.
+    health: z.object({
+      kbps: z.number().min(0).max(1e6), loss: z.number().min(0).max(100), rtt: z.number().min(0).max(1e5).nullable(),
+      sound: z.boolean(), video: z.boolean(), screen: z.boolean(), mb: z.number().min(0).max(1e6), mode: z.enum(["audio", "low", "normal", "teacher"]),
+      mic: z.number().min(0).max(1).optional(),
+    }).optional(),
+  }),
   z.object({ op: z.literal("leave") }),
   z.object({ op: z.literal("hand"), up: z.boolean() }),
   z.object({ op: z.literal("chat"), text: z.string().trim().min(1).max(500) }),
@@ -47,7 +55,7 @@ type Op = z.infer<typeof op>;
 
 const P = s.onlineClassParticipants;
 const me = (c: OnlineClass, ctx: Ctx) => and(eq(P.classId, c.id), eq(P.userId, ctx.user.id));
-const fail = (error: string, status = 400) => Response.json({ error }, { status, headers: { "cache-control": "no-store" } });
+const fail = (error: string, status = 400, code?: string) => Response.json({ error, ...(code ? { code } : {}) }, { status, headers: { "cache-control": "no-store" } });
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const origin = req.headers.get("origin");
@@ -65,7 +73,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   try {
     return Response.json(await handle(ctx, c, seat, v.data), { headers: { "cache-control": "no-store" } });
   } catch (e) {
-    if (e instanceof UserError || e instanceof RealtimeError) return fail(e.message, 409);
+    if (e instanceof RealtimeError) return fail(e.message, 409, e.sessionGone ? "rtc-gone" : undefined);
+    if (e instanceof UserError) return fail(e.message, 409);
     console.error("online class", v.data.op, e);
     return fail("Something went wrong. Try again.", 500);
   }
@@ -84,6 +93,15 @@ async function handle(ctx: Ctx, c: OnlineClass, seat: Exclude<Seat, { role: "non
   const needHost = () => { if (!host) throw new UserError("Only the teacher can do that."); };
   const needWrite = () => { if (ctx.readOnly) throw new UserError(ctx.readOnly); };
 
+  /**
+   * Time in the lesson grows by the gap since the device last checked in, while the lesson is live. Phones and
+   * background tabs slow the 3-second check-in to about once a minute, so gaps up to 90 seconds still count;
+   * a longer gap means the device was really gone.
+   */
+  const grow = (live: boolean) => live
+    ? sql`${P.secondsIn} + case when now() - ${P.lastSeenAt} < interval '90 seconds' then greatest(0, extract(epoch from now() - ${P.lastSeenAt})::int) else 0 end`
+    : P.secondsIn;
+
   switch (o.op) {
     case "join": {
       needLive();
@@ -95,16 +113,13 @@ async function handle(ctx: Ctx, c: OnlineClass, seat: Exclude<Seat, { role: "non
     }
     case "beat": {
       if (row && !row.leftAt) {
-        // Time in the lesson grows only while the device keeps checking in and the lesson is live.
-        await db.update(P).set({
-          secondsIn: c.status === "live" ? sql`${P.secondsIn} + case when now() - ${P.lastSeenAt} < interval '20 seconds' then greatest(0, extract(epoch from now() - ${P.lastSeenAt})::int) else 0 end` : P.secondsIn,
-          lastSeenAt: new Date(),
-        }).where(me(c, ctx));
+        await db.update(P).set({ secondsIn: grow(c.status === "live"), lastSeenAt: new Date(), ...(o.health ? { health: o.health } : {}) }).where(me(c, ctx));
       }
       return state(ctx, c, host, o.msg, o.stroke);
     }
     case "leave":
-      if (row) await db.update(P).set({ leftAt: new Date(), tracks: [], handUpAt: null }).where(me(c, ctx));
+      // The last few seconds before leaving count too.
+      if (row && !row.leftAt) await db.update(P).set({ secondsIn: grow(c.status === "live"), leftAt: new Date(), tracks: [], handUpAt: null }).where(me(c, ctx));
       return { ok: true };
     case "hand":
       needLive(); needRow();
@@ -238,6 +253,8 @@ async function state(ctx: Ctx, c0: OnlineClass, host: boolean, msgAfter: number,
     return {
       userId: r.p.userId, name: label(r), role: r.p.role, handUp: r.p.handUpAt?.toISOString() ?? null, canSpeak: r.p.canSpeak,
       sessionId: r.p.rtcSessionId, tracks: r.p.tracks.filter((t) => speaking || t.kind !== "audio"),
+      // Only the teacher sees how each student's connection is doing.
+      health: host ? r.p.health : null,
     };
   });
   const msgs = await db.select({ id: s.onlineClassMessages.id, userId: s.onlineClassMessages.userId, body: s.onlineClassMessages.body, at: s.onlineClassMessages.createdAt, hidden: s.onlineClassMessages.hiddenAt, name: s.users.name })

@@ -6,9 +6,32 @@
 export type Kind = "audio" | "video" | "screen";
 export type Post = <T = Record<string, unknown>>(body: Record<string, unknown>) => Promise<T>;
 type Sdp = { type: "offer" | "answer"; sdp: string };
-export type Remote = { trackName: string; sessionId: string; kind: Kind; mid: string; track: MediaStreamTrack };
+export type Remote = { trackName: string; sessionId: string; kind: Kind; mid: string; track: MediaStreamTrack; lastFlow: number };
+
+/** One track's flow over the last few seconds. */
+export type Flow = { kbps: number; fps: number | null; level: number | null; lossPct: number; width: number | null };
+/** What getStats says about this connection, measured every few seconds. */
+export type LinkHealth = {
+  /** Round trip to the video service, ms. */
+  rttMs: number | null;
+  /** The browser's estimate of how fast it can send, kbps. */
+  upKbps: number | null;
+  /** Everything this device sent and received since it joined, MB. */
+  usedMB: number;
+  /** Receiving right now, kbps, and packet loss %, across all tracks. */
+  inKbps: number; inLossPct: number;
+  /** Sending right now, kbps. */
+  outKbps: number;
+  /** This device's microphone level (0 to 1), when it is sending sound. */
+  micLevel: number | null;
+  sending: Partial<Record<Kind, Flow>>;
+  receiving: Partial<Record<Kind, Flow>>;
+};
+
+type Seen = { bytes: number; lost: number; got: number; at: number };
 
 export class LessonLink {
+  private seen = new Map<string, Seen>();
   private pc: RTCPeerConnection;
   private chain: Promise<unknown> = Promise.resolve();
   private session: Promise<string> | null = null;
@@ -17,16 +40,39 @@ export class LessonLink {
   private pending = new Set<string>();
   closed = false;
 
-  constructor(private post: Post, iceServers: RTCIceServer[], private onChange: () => void) {
+  private deadTimer: ReturnType<typeof setTimeout> | null = null;
+  private gone = false;
+
+  /**
+   * onDead runs once when this connection can't be used any more (it failed, stayed disconnected, or the video
+   * service dropped the session); the room then builds a new one.
+   */
+  constructor(private post: Post, iceServers: RTCIceServer[], private onChange: () => void, private onDead: () => void = () => undefined) {
     this.pc = new RTCPeerConnection({ iceServers, bundlePolicy: "max-bundle" });
-    this.pc.addEventListener("connectionstatechange", () => this.onChange());
+    this.pc.addEventListener("connectionstatechange", () => {
+      const st = this.pc.connectionState;
+      if (st === "failed") this.die();
+      else if (st === "disconnected") this.deadTimer ??= setTimeout(() => { if (this.pc.connectionState !== "connected") this.die(); }, 7000);
+      else if (st === "connected" && this.deadTimer) { clearTimeout(this.deadTimer); this.deadTimer = null; }
+      this.onChange();
+    });
+  }
+
+  private die() {
+    if (this.gone || this.closed) return;
+    this.gone = true;
+    this.onDead();
   }
 
   get state() { return this.pc.connectionState; }
 
   /** Runs one negotiation at a time; a failure doesn't block the ones after it. */
   private run<T>(f: () => Promise<T>): Promise<T> {
-    const next = this.chain.then(f, f);
+    const g = () => f().catch((e: unknown) => {
+      if ((e as { code?: string })?.code === "rtc-gone") this.die();
+      throw e;
+    });
+    const next = this.chain.then(g, g);
     this.chain = next.catch(() => undefined);
     return next;
   }
@@ -101,7 +147,7 @@ export class LessonLink {
           if (t.errorCode || !t.mid || !t.trackName) continue;
           const w = fresh.find((x) => x.trackName === t.trackName);
           const tr = this.pc.getTransceivers().find((x) => x.mid === t.mid);
-          if (w && tr) this.remote.set(w.trackName, { trackName: w.trackName, sessionId: w.sessionId, kind: w.kind, mid: t.mid, track: tr.receiver.track });
+          if (w && tr) this.remote.set(w.trackName, { trackName: w.trackName, sessionId: w.sessionId, kind: w.kind, mid: t.mid, track: tr.receiver.track, lastFlow: performance.now() });
         }
         this.onChange();
       } finally {
@@ -134,9 +180,73 @@ export class LessonLink {
     return this.run(() => this.post({ op: "layer", mids, rid }));
   }
 
-  close() {
+  /** Measures the connection. Call every few seconds: rates are worked out from the previous call. */
+  async health(): Promise<LinkHealth> {
+    const stats = await this.pc.getStats();
+    const kindOfLocal = (mid?: string) => [...this.local.entries()].find(([, t]) => t.mid === mid)?.[0];
+    const remoteOf = (mid?: string) => [...this.remote.values()].find((r) => r.mid === mid);
+    const now = performance.now();
+    const rate = (key: string, bytes: number, lost = 0, got = 0) => {
+      const before = this.seen.get(key);
+      this.seen.set(key, { bytes, lost, got, at: now });
+      if (!before || now <= before.at) return { kbps: 0, lossPct: 0 };
+      const dLost = Math.max(0, lost - before.lost), dGot = Math.max(0, got - before.got);
+      return { kbps: Math.max(0, ((bytes - before.bytes) * 8) / (now - before.at)), lossPct: dLost + dGot ? (100 * dLost) / (dLost + dGot) : 0 };
+    };
+    const add = (into: Partial<Record<Kind, Flow>>, kind: Kind, f: Flow) => {
+      const o = into[kind];
+      into[kind] = o ? { kbps: o.kbps + f.kbps, fps: Math.max(o.fps ?? 0, f.fps ?? 0) || null, level: f.level ?? o.level, lossPct: Math.max(o.lossPct, f.lossPct), width: Math.max(o.width ?? 0, f.width ?? 0) || null } : f;
+    };
+    const h: LinkHealth = { rttMs: null, upKbps: null, usedMB: 0, inKbps: 0, inLossPct: 0, outKbps: 0, micLevel: null, sending: {}, receiving: {} };
+    let pairId: string | undefined;
+    let lostAll = 0, gotAll = 0;
+    stats.forEach((r) => {
+      if (r.type === "transport") {
+        h.usedMB = ((r.bytesSent ?? 0) + (r.bytesReceived ?? 0)) / 1e6;
+        pairId = r.selectedCandidatePairId;
+      } else if (r.type === "outbound-rtp") {
+        const kind = kindOfLocal(r.mid);
+        if (!kind) return;
+        const { kbps } = rate(`o:${r.id}`, r.bytesSent ?? 0);
+        add(h.sending, kind, { kbps, fps: r.framesPerSecond ?? null, level: null, lossPct: 0, width: r.frameWidth ?? null });
+        h.outKbps += kbps;
+      } else if (r.type === "inbound-rtp") {
+        const rem = remoteOf(r.mid);
+        if (!rem) return;
+        const kind = rem.kind;
+        const { kbps, lossPct } = rate(`i:${r.id}`, r.bytesReceived ?? 0, r.packetsLost ?? 0, r.packetsReceived ?? 0);
+        // Note when a picture stops arriving, so the room can ask for it again.
+        if (kbps > 0.05) rem.lastFlow = now;
+        add(h.receiving, kind, { kbps, fps: r.framesPerSecond ?? null, level: r.audioLevel ?? null, lossPct, width: r.frameWidth ?? null });
+        h.inKbps += kbps;
+        lostAll += r.packetsLost ?? 0; gotAll += r.packetsReceived ?? 0;
+      } else if (r.type === "media-source" && r.kind === "audio" && this.local.has("audio")) {
+        h.micLevel = r.audioLevel ?? null;
+      }
+    });
+    const pair = pairId ? stats.get(pairId) : [...stats.values()].find((r) => r.type === "candidate-pair" && r.nominated && r.state === "succeeded");
+    if (pair) {
+      h.rttMs = pair.currentRoundTripTime != null ? Math.round(pair.currentRoundTripTime * 1000) : null;
+      h.upKbps = pair.availableOutgoingBitrate != null ? Math.round(pair.availableOutgoingBitrate / 1000) : null;
+    }
+    h.inLossPct = rate("loss:all", 0, lostAll, gotAll).lossPct;
+    return h;
+  }
+
+  /**
+   * Pictures (camera or screen) that have brought nothing for this long since they were set up or last flowed.
+   * The room drops and asks for them again, which mends a stream the video service lost track of.
+   */
+  stalled(ms = 8000) {
+    const now = performance.now();
+    return [...this.remote.values()].filter((r) => r.kind !== "audio" && now - r.lastFlow > ms).map((r) => r.trackName);
+  }
+
+  /** Ends the connection. keepTracks leaves the camera and microphone running, to send them on a new one. */
+  close(keepTracks = false) {
     this.closed = true;
-    this.local.forEach((t) => t.sender.track?.stop());
+    if (this.deadTimer) clearTimeout(this.deadTimer);
+    if (!keepTracks) this.local.forEach((t) => t.sender.track?.stop());
     this.pc.close();
   }
 }
