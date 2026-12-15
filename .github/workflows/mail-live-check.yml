@@ -7,6 +7,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          curl -sS -X POST https://educom.alfinega.com/api/site/demo-request \
+          curl -sS -X POST https://educom.alfinega.com/api/site/inquiry \
             -H 'content-type: application/json' \
-            -d '{"name":"EDUCOM mail test","email":"contact@alfinega.com","school":"Email test (ignore)","role":"Bursar","students":"400","message":"Automated check that site forms send email. We board and use spreadsheets."}' -w '\nHTTP %{http_code}\n'
+            -d '{"name":"EDUCOM mail test","email":"contact@alfinega.com","organisation":"Email test (ignore)","topic":"Pricing and plans","message":"Automated check that the contact form sends email. How much for 600 pupils with boarding?"}' -w '\nHTTP %{http_code}\n'
