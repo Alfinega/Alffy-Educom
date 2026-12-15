@@ -21,6 +21,7 @@ const NAV: SiteNav = [
   ] },
   { label: "Pricing", href: "/pricing" },
   { label: "Download", href: "/download" },
+  { label: "Contact", href: "/enquiry" },
   { label: "Developers", items: [
     { href: "/developers", label: "Developer API", hint: "Connect your own systems with a key" },
     { href: "/docs/api", label: "API reference", hint: "Every service, method and field" },
@@ -73,6 +74,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
             <Link href="/pricing" className="block hover:text-white">Pricing</Link>
             <Link href="/download" className="block hover:text-white">Download the apps</Link>
             <Link href="/contact" className="block hover:text-white">Book a demo</Link>
+            <Link href="/enquiry" className="block hover:text-white">Contact us</Link>
             <Link href="/login" className="block hover:text-white">Sign in</Link>
           </div>
           <div className="text-sm leading-7">

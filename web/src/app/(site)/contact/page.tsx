@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ActionForm, FormFieldError, Submit } from "@/components/action-form";
 import { requestDemo } from "./actions";
 
@@ -13,6 +14,7 @@ export default function Contact() {
         <dl className="mt-10 space-y-5">
           <div><dt className="font-semibold">Takes about 45 minutes</dt><dd className="s-muted mt-1">Online or in person, whichever suits your team.</dd></div>
           <div><dt className="font-semibold">Bring your bursar</dt><dd className="s-muted mt-1">Fees and mobile money are where most schools save time first.</dd></div>
+          <div><dt className="font-semibold">Just have a question?</dt><dd className="s-muted mt-1"><Link href="/enquiry" className="underline hover:text-[var(--s-link)]">Send us a message</Link> instead.</dd></div>
         </dl>
       </div>
       <ActionForm action={requestDemo} resetOnSuccess className="space-y-4 rounded-3xl border border-[var(--s-line)] p-5 sm:p-8">
