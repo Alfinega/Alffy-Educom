@@ -1,6 +1,6 @@
 [package]
 name = "educom-desktop"
-version = "0.4.0"
+version = "0.4.1"
 description = "EDUCOM for Windows, macOS and Linux"
 edition = "2021"
 
@@ -17,3 +17,7 @@ tauri-plugin-opener = "2"
 tauri-plugin-notification = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+# Linux: switch on the camera, microphone and WebRTC in the page view (live lessons).
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = { version = "3", features = ["v2_38"] }

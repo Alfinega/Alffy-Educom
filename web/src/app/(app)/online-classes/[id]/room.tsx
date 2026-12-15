@@ -266,7 +266,14 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
       if (a) { await linkRef.current?.publish("audio", a); setMicOn(true); }
       if (v) { await linkRef.current?.publish("video", v); setCamOn(true); }
     } catch {
-      setNote("Your camera or microphone isn't available. Allow EDUCOM to use them, then press the buttons below to try again.");
+      // No camera (or it's busy): start with the microphone alone, so the class can still hear the teacher.
+      try {
+        const [a] = (await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })).getAudioTracks();
+        local.current.audio = a; await linkRef.current?.publish("audio", a); setMicOn(true);
+        setNote("Your camera isn't available, so the class can hear you but not see you. Press the camera button to try again.");
+      } catch {
+        setNote("Your camera or microphone isn't available. Allow EDUCOM to use them, then press the buttons below to try again.");
+      }
     }
   }
 

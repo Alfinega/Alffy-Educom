@@ -57,6 +57,8 @@ jobs:
         with: { node-version: 22, cache: npm }
       - name: Install
         run: npm ci
+      - name: Add the camera test page
+        run: cp .github/e2e/gum.html web/public/e2e-gum.html
       - uses: ./.github/e2e/server
       - name: Point the app at the local server
         run: |

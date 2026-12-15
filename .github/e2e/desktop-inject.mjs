@@ -66,7 +66,17 @@ const script = `<script>
   setTimeout(function () { step(0); }, 35000);
   setTimeout(function () { step(1); }, 55000);
   setTimeout(function () { step(2); }, 75000);
-  setTimeout(function () { log("done"); }, 95000);
+  // A live lesson's start: the page asks for the camera and microphone and starts sending them.
+  // It runs in the same page view as features and reports its own status to the logger.
+  setTimeout(function () {
+    try {
+      var inv = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
+      if (!inv) { log("FAIL camera test: no Tauri"); return; }
+      Promise.resolve(inv("show_page", { url: "http://localhost:3000/e2e-gum.html", x: 260, y: 0, width: 800, height: 600 }))
+        .then(function () { log("camera page opened"); }, function (e) { log("FAIL camera page: " + e); });
+    } catch (e) { log("FAIL camera page: " + e); }
+  }, 95000);
+  setTimeout(function () { log("done"); }, 125000);
 })();
 </script>`;
 writeFileSync(p, readFileSync(p, "utf8").replace("<head>", "<head>" + script));

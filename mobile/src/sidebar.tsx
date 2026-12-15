@@ -53,7 +53,7 @@ export function SidebarList({ c, here, tabs, unread, go }: Props) {
         const shut = openLabel !== g.label;
         return (
           <View key={g.label} style={{ marginTop: 14 }}>
-            <Pressable onPress={() => setChosen({ at: hereKey, label: shut ? g.label : null })} accessibilityRole="button" accessibilityState={{ expanded: !shut }}
+            <Pressable onPress={() => setChosen({ at: hereKey, label: shut ? g.label : null })} accessibilityRole="button" aria-expanded={!shut}
               style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 10, paddingVertical: 6 }}>
               <Text style={{ color: c.muted, fontSize: 12, fontWeight: "800", letterSpacing: 0.8, textTransform: "uppercase" }}>{g.label}</Text>
               <Text style={{ color: c.muted, fontSize: 12 }}>{shut ? "▸" : "▾"}</Text>
@@ -79,7 +79,7 @@ export function SidebarList({ c, here, tabs, unread, go }: Props) {
 
 function Item({ c, label, icon, active, badge, onPress }: { c: Colors; label: string; icon?: string; active: boolean; badge?: number; onPress(): void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="menuitem" accessibilityState={{ selected: active }} accessibilityLabel={badge ? `${label}, ${badge} unread` : label}
+    <Pressable onPress={onPress} accessibilityRole="menuitem" aria-selected={active} accessibilityLabel={badge ? `${label}, ${badge} unread` : label}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
         flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44, paddingHorizontal: 10, borderRadius: 10,
         backgroundColor: active ? c.okBg : hovered || pressed ? c.line : "transparent",
