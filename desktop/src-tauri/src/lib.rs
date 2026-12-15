@@ -1,5 +1,5 @@
 use tauri::{
-    webview::WebviewBuilder, window::WindowBuilder, AppHandle, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl,
+    webview::{PermissionKind, PermissionResponse, WebviewBuilder}, window::WindowBuilder, AppHandle, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl,
 };
 use tauri_plugin_opener::OpenerExt;
 
@@ -39,12 +39,38 @@ async fn show_page(app: AppHandle, url: String, x: f64, y: f64, width: f64, heig
         }
         let _ = handle.opener().open_url(u.as_str(), None::<&str>);
         false
+    })
+    // Live lessons: EDUCOM pages may use the camera, microphone and screen sharing (the system still asks the
+    // person the first time). Other sites never get them.
+    .on_permission_request(|webview, kind| {
+        let ours = webview.url().is_ok_and(|u| u.host_str() == Some(APP_HOST));
+        match kind {
+            PermissionKind::Camera | PermissionKind::Microphone | PermissionKind::DisplayCapture if ours => PermissionResponse::Allow,
+            PermissionKind::Camera | PermissionKind::Microphone | PermissionKind::DisplayCapture => PermissionResponse::Deny,
+            _ => PermissionResponse::Default,
+        }
     });
-    window
+    let page = window
         .add_child(builder, LogicalPosition::new(x, y), LogicalSize::new(width, height))
         .map_err(|e| e.to_string())?;
+    enable_media(&page);
     Ok(())
 }
+
+/// Linux: WebKitGTK ships with camera, microphone and WebRTC switched off, so live lessons had no video or sound.
+#[cfg(target_os = "linux")]
+fn enable_media(page: &tauri::Webview) {
+    let _ = page.with_webview(|w| {
+        use webkit2gtk::{SettingsExt, WebViewExt};
+        if let Some(s) = w.inner().settings() {
+            s.set_enable_media_stream(true);
+            s.set_enable_mediasource(true);
+            s.set_enable_webrtc(true);
+        }
+    });
+}
+#[cfg(not(target_os = "linux"))]
+fn enable_media(_page: &tauri::Webview) {}
 
 /// Moves the page when the window or the menu changes size, and shows it again after it was hidden.
 #[tauri::command]

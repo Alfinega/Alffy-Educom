@@ -10,6 +10,9 @@ import { Row, type Colors } from "../ui";
 /** An EDUCOM screen shown inside the app. Offline it shows the copy saved on this device; changes are kept and sent later. */
 export function Web({ c, url, title, onClose }: { c: Colors; url: string; title: string; onClose(): void }) {
   const [loading, setLoading] = useState(true);
+  // If Android stops the page's process (low memory, often with the camera on), load the page again
+  // instead of leaving a blank screen.
+  const [round, setRound] = useState(0);
   const host = new URL(API_URL).host;
   return (
     <View style={{ flex: 1 }}>
@@ -19,7 +22,10 @@ export function Web({ c, url, title, onClose }: { c: Colors; url: string; title:
         {loading ? <ActivityIndicator color={c.accent} /> : <View style={{ width: 20 }} />}
       </Row>
       <WebView
+          key={round}
           source={{ uri: url }}
+          onRenderProcessGone={() => { setLoading(true); setRound((r) => r + 1); }}
+          onContentProcessDidTerminate={() => { setLoading(true); setRound((r) => r + 1); }}
           onLoadEnd={() => setLoading(false)}
           sharedCookiesEnabled
           setSupportMultipleWindows={false}

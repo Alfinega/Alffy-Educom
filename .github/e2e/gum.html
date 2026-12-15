@@ -1,0 +1,37 @@
+<!doctype html><html><head><meta name="viewport" content="width=device-width"><title>Camera test</title></head>
+<body style="font:20px sans-serif;padding:20px">
+<h1 id="s">gum: waiting</h1>
+<video id="v" autoplay playsinline muted style="width:200px;background:#000"></video>
+<script>
+// Does what a teacher's live lesson does at the start: camera + microphone, then a WebRTC connection that sends them.
+function say(t) {
+  document.getElementById("s").textContent = t; console.log("[gum] " + t);
+  // The desktop test collects these through its local logger.
+  try { fetch("http://127.0.0.1:8765/log?m=" + encodeURIComponent(t), { mode: "no-cors" }).catch(function () {}); } catch (e) {}
+}
+async function go() {
+  say("gum: asking");
+  try {
+    const m = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 20, max: 24 } },
+    });
+    document.getElementById("v").srcObject = m;
+    say("gum: ok " + m.getTracks().map((t) => t.kind).join("+"));
+    const pc = new RTCPeerConnection();
+    m.getTracks().forEach((t) => pc.addTransceiver(t, { direction: "sendonly" }));
+    await pc.setLocalDescription(await pc.createOffer());
+    say("gum: ok, sending " + m.getTracks().map((t) => t.kind).join("+"));
+  } catch (e) {
+    // What the machine has, and whether plain requests work, to tell "no camera here" from a bad request.
+    let extra = "";
+    try { const d = await navigator.mediaDevices.enumerateDevices(); extra += " devices=" + d.map((x) => x.kind).join(",") || "none"; } catch (x) { extra += " devices=? " + x.name; }
+    for (const [n, c] of [["audio", { audio: true }], ["video", { video: true }]]) {
+      try { const m = await navigator.mediaDevices.getUserMedia(c); extra += " " + n + "=ok"; m.getTracks().forEach((t) => t.stop()); }
+      catch (x) { extra += " " + n + "=" + x.name; }
+    }
+    say("gum: error " + e.name + ": " + e.message + " |" + extra);
+  }
+}
+setTimeout(go, 1500);
+</script></body></html>
