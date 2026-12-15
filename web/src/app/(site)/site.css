@@ -67,3 +67,8 @@
 /* The header stays pinned, so jump links land below it. */
 .site [id] { scroll-margin-top: 5.5rem; }
 .site .s-header { position: sticky; top: 0; z-index: 40; background: var(--s-paper); }
+
+/* Features page: the school day in the hero arrives hour by hour, once. */
+@media (prefers-reduced-motion: no-preference) {
+  .site .f-tick { animation: s-arrive .6s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * .22s + .15s); }
+}
