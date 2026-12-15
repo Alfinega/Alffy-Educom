@@ -57,7 +57,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { href: "/settings", label: "Settings", perms: ["settings.manage"] },
     { href: "/api-keys", label: "Developer API", perms: ["settings.manage"] },
     { href: "/audit", label: "Audit log", perms: ["audit.view"] },
-    { href: "/leads", label: "Demo requests", perms: ["switches.manage"], systemOnly: true },
+    { href: "/leads", label: "Demo requests & messages", perms: ["switches.manage"], systemOnly: true },
   ] },
 ];
 

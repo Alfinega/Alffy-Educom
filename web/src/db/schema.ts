@@ -156,6 +156,19 @@ export const leads = pgTable("leads", {
   createdAt: created(),
 });
 
+/** Questions sent through the public contact form (anything that isn't a demo request). */
+export const inquiries = pgTable("inquiries", {
+  id: uuid().primaryKey().defaultRandom(),
+  name: text().notNull(),
+  email: text().notNull(),
+  phone: text(),
+  organisation: text(),
+  topic: text().notNull(),
+  message: text().notNull(),
+  ip: text(),
+  createdAt: created(),
+});
+
 export const schools = pgTable("schools", {
   id: uuid().primaryKey().defaultRandom(),
   name: text().notNull(),
