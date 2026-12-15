@@ -6,7 +6,7 @@
  */
 
 export type Box = [number, number, number, number]; // x0, y0, x1, y1 (a line runs from the first point to the second)
-export type ShapeKind = "line" | "arrow" | "rect" | "ellipse" | "triangle" | "graph";
+export type ShapeKind = "line" | "arrow" | "rect" | "ellipse" | "triangle" | "graph" | "text";
 export const SHAPES: { id: ShapeKind; label: string; icon: string }[] = [
   { id: "line", label: "Line", icon: "╱" },
   { id: "arrow", label: "Arrow", icon: "↗" },
@@ -15,6 +15,7 @@ export const SHAPES: { id: ShapeKind; label: string; icon: string }[] = [
   { id: "triangle", label: "Triangle", icon: "△" },
   { id: "graph", label: "Graph", icon: "📈" },
 ];
+export const LABELS: Record<ShapeKind, string> = { line: "Line", arrow: "Arrow", rect: "Rectangle", ellipse: "Circle", triangle: "Triangle", graph: "Graph", text: "Text" };
 /** A graph's ranges, functions (like "2x + 1" or "sin(x)") and plotted points (x, y pairs). */
 export type Graph = { x: [number, number]; y: [number, number]; fns: string[]; pts: number[] };
 export const NEW_GRAPH: Graph = { x: [-10, 10], y: [-10, 10], fns: [], pts: [] };
@@ -23,12 +24,12 @@ export const NEW_GRAPH: Graph = { x: [-10, 10], y: [-10, 10], fns: [], pts: [] }
 export type Stroke = {
   kind: "pen" | "clear" | "undo" | "redo" | "shape" | "edit" | "delete";
   color?: string; width?: number; points?: number[];
-  oid?: string; shape?: ShapeKind; box?: Box; graph?: Graph; z?: number;
+  oid?: string; shape?: ShapeKind; box?: Box; graph?: Graph; z?: number; text?: string;
 };
 
 export type Item =
   | { type: "pen"; color: string; width: number; points: number[]; z: number; n: number }
-  | { type: "shape"; oid: string; shape: ShapeKind; color: string; width: number; box: Box; graph?: Graph; z: number; n: number };
+  | { type: "shape"; oid: string; shape: ShapeKind; color: string; width: number; box: Box; graph?: Graph; text?: string; z: number; n: number };
 export type Shape = Extract<Item, { type: "shape" }>;
 
 /**
@@ -50,13 +51,14 @@ export function replay(log: Stroke[]) {
   for (const s of done.slice(from)) {
     if (s.kind === "pen" && s.points) items.push({ type: "pen", color: s.color ?? "#111827", width: s.width ?? 3, points: s.points, z: 0, n: n++ });
     else if (s.kind === "shape" && s.oid && s.shape && s.box) {
-      const it: Shape = { type: "shape", oid: s.oid, shape: s.shape, color: s.color ?? "#111827", width: s.width ?? 3, box: s.box, graph: s.graph, z: 0, n: n++ };
+      const it: Shape = { type: "shape", oid: s.oid, shape: s.shape, color: s.color ?? "#111827", width: s.width ?? 3, box: s.box, graph: s.graph, text: s.text, z: 0, n: n++ };
       shapes.set(s.oid, it); items.push(it);
     } else if (s.kind === "edit" && s.oid) {
       const it = shapes.get(s.oid);
       if (!it) continue;
       if (s.box) it.box = s.box;
       if (s.graph) it.graph = s.graph;
+      if (s.text) it.text = s.text;
       if (s.color) it.color = s.color;
       if (s.width) it.width = s.width;
       if (s.z != null) it.z = s.z;
@@ -132,10 +134,38 @@ export function drawItem(ctx: CanvasRenderingContext2D, it: Item, s: Screen) {
     case "triangle": // the tip sits on the side the shape was drawn from, so dragging upwards turns it over
       ctx.moveTo((ax + bx) / 2, ay); ctx.lineTo(bx, by); ctx.lineTo(ax, by); ctx.closePath(); ctx.stroke();
       break;
+    case "text":
+      drawText(ctx, it, { x0: Math.min(ax, bx), y0: Math.min(ay, by), x1: Math.max(ax, bx), y1: Math.max(ay, by) });
+      break;
     case "graph":
       drawGraph(ctx, it, { x0: Math.min(ax, bx), y0: Math.min(ay, by), x1: Math.max(ax, bx), y1: Math.max(ay, by) });
       break;
   }
+}
+
+export const TEXT_FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+export const LINE_GAP = 1.25;
+
+/** The text's size follows its box, so dragging a handle makes the words bigger or smaller. */
+function drawText(ctx: CanvasRenderingContext2D, it: Shape, r: Rect) {
+  const lines = (it.text ?? "").split("\n");
+  const W = r.x1 - r.x0, H = r.y1 - r.y0;
+  if (H < 2 || !lines.length) return;
+  ctx.font = `100px ${TEXT_FONT}`;
+  const widest = Math.max(1, ...lines.map((l) => ctx.measureText(l).width));
+  const px = Math.min(H / (lines.length * LINE_GAP), (W / widest) * 100);
+  if (px < 0.5) return;
+  ctx.font = `${px}px ${TEXT_FONT}`;
+  ctx.fillStyle = it.color; ctx.textAlign = "left"; ctx.textBaseline = "top";
+  lines.forEach((l, i) => ctx.fillText(l, r.x0, r.y0 + i * px * LINE_GAP + px * 0.1));
+}
+
+/** The box, in screen pixels, that text needs at a given font size. */
+export function textSize(text: string, px: number) {
+  const lines = text.split("\n");
+  const ctx = document.createElement("canvas").getContext("2d")!;
+  ctx.font = `${px}px ${TEXT_FONT}`;
+  return { w: Math.max(px / 2, ...lines.map((l) => ctx.measureText(l).width)) + 2, h: lines.length * px * LINE_GAP };
 }
 
 const PLOT = ["#2563eb", "#dc2626", "#16a34a", "#d97706", "#7c3aed", "#0891b2"];
