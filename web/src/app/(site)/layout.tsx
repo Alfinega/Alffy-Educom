@@ -12,6 +12,7 @@ import { BrandLogo } from "@/components/brand-logo";
 const display = Bricolage_Grotesque({ variable: "--font-display", subsets: ["latin"], weight: ["500", "700", "800"] });
 
 const NAV: SiteNav = [
+  { label: "Features", href: "/features" },
   { label: "Product", items: [
     { href: "/#term", label: "How a term runs", hint: "From the first application to promotion day" },
     { href: "/#modules", label: "Who uses it", hint: "Staff, parents and students in one place" },
@@ -68,7 +69,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           </div>
           <div className="text-sm leading-7">
             <p className="font-semibold text-white">Product</p>
-            <Link href="/#modules" className="block hover:text-white">What&apos;s inside</Link>
+            <Link href="/features" className="block hover:text-white">Features</Link>
             <Link href="/pricing" className="block hover:text-white">Pricing</Link>
             <Link href="/download" className="block hover:text-white">Download the apps</Link>
             <Link href="/contact" className="block hover:text-white">Book a demo</Link>
