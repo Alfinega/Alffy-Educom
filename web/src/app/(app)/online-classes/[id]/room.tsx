@@ -59,6 +59,22 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
   const boardQueue = useRef<Promise<unknown>>(Promise.resolve());
   const [mode, setMode] = useState<Mode>("low");
   const [stage, setStage] = useState<"teacher" | "board">("teacher");
+  const stageBox = useRef<HTMLDivElement>(null);
+  const [full, setFull] = useState<"off" | "native" | "fill">("off");
+  useEffect(() => {
+    const left = () => { if (!document.fullscreenElement) setFull((f) => (f === "native" ? "off" : f)); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setFull((f) => (f === "fill" ? "off" : f)); };
+    document.addEventListener("fullscreenchange", left);
+    window.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("fullscreenchange", left); window.removeEventListener("keydown", esc); };
+  }, []);
+  // While filling the window, the page behind must not scroll.
+  useEffect(() => {
+    if (full !== "fill") return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, [full]);
   const stagePicked = useRef(false);
   const [tab, setTab] = useState<"chat" | "people">("chat");
   const [micOn, setMicOn] = useState(false);
@@ -384,6 +400,39 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
     );
   }
 
+  /**
+   * Full screen: the browser's own full screen where it works; inside the apps (and where the browser says no)
+   * the lesson simply fills the window, which looks the same.
+   */
+  const toggleFull = async () => {
+    if (full !== "off") {
+      if (document.fullscreenElement) await document.exitFullscreen().catch(() => undefined);
+      setFull("off");
+      return;
+    }
+    const el = stageBox.current;
+    const inApp = document.cookie.split("; ").includes("educom_app=1");
+    if (el && !inApp && el.requestFullscreen) {
+      try {
+        await el.requestFullscreen({ navigationUI: "hide" });
+        setFull("native");
+        // Phones turn sideways for a wider picture, where they allow it.
+        const o = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
+        o?.lock?.("landscape").catch(() => undefined);
+        return;
+      } catch { /* fall back to filling the window */ }
+    }
+    setFull("fill");
+  };
+  const fullBtn = (
+    <button type="button" onClick={toggleFull} className="rounded-md border border-stone-300 px-2 py-1 text-sm" data-testid="lesson-fullscreen"
+      aria-pressed={full !== "off"} title={full !== "off" ? "Leave full screen (Esc)" : "Full screen"}>
+      {full !== "off" ? "✕ Exit full screen" : "⛶ Full screen"}
+    </button>
+  );
+  // In full screen the picture is as big as fits, at 16:9, leaving room for the board's toolbar.
+  const fitWidth = full !== "off" ? { width: `min(100%, calc((100dvh - ${stage === "board" ? 11 : 3.5}rem) * 16 / 9))`, margin: "0 auto" } : undefined;
+
   return (
     <div className="grid gap-3 lg:grid-cols-[1fr_320px]" data-testid="lesson-room">
       {audioTracks.map((t) => <AudioOut key={t.id} track={t} />)}
@@ -400,9 +449,26 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
               {MODES.map((m) => <option key={m.id} value={m.id}>{m.label} ({m.hint})</option>)}
             </select>
           )}
+          {fullBtn}
           <span className="ml-auto text-xs text-stone-500">{others} in the lesson{link && link.state !== "connected" && link.state !== "new" ? ` · video ${link.state === "connecting" ? "connecting…" : "reconnecting…"}` : ""}</span>
         </div>
 
+        <div ref={stageBox} data-testid="lesson-stage" data-full={full}
+          className={full === "off" ? "" : "flex flex-col gap-1 overflow-auto p-1"}
+          style={full === "off" ? undefined : { background: "#0c0a09", ...(full === "fill" ? { position: "fixed", inset: 0, zIndex: 60 } : {}) }}>
+        {full !== "off" && (
+          <div className="flex items-center gap-2 px-1 text-sm" style={{ color: "#e7e5e4" }}>
+            <div className="inline-flex rounded-lg p-0.5" style={{ border: "1px solid #57534e" }} role="tablist">
+              {(["teacher", "board"] as const).map((x) => (
+                <button key={x} type="button" role="tab" aria-selected={stage === x} onClick={() => { setStage(x); stagePicked.current = true; }}
+                  className="rounded-md px-3 py-0.5" style={stage === x ? { background: "#15803d", color: "#fff" } : undefined}>{x === "teacher" ? (screenTrack ? "Screen" : "Teacher") : "Whiteboard"}</button>
+              ))}
+            </div>
+            <span className="truncate">{others} in the lesson</span>
+            <button type="button" onClick={toggleFull} className="ml-auto rounded-md px-2 py-0.5" style={{ border: "1px solid #57534e" }} data-testid="lesson-fullscreen-exit">✕ Exit full screen</button>
+          </div>
+        )}
+        <div style={fitWidth} className="w-full">
         {stage === "board" ? (
           <Whiteboard items={board_.items} canDraw={host} canUndo={board_.canUndo} canRedo={board_.canRedo} onStep={boardStep}>
             {camTrack && (host || mode !== "audio") && <FloatingCam track={camTrack} mirror={host} />}
@@ -414,6 +480,8 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
               : <div className="flex h-full items-center justify-center p-6 text-center text-sm" style={{ color: "#d6d3d1" }}>{mode === "audio" && !host ? "Sound only, to save data. Switch to video above to see the teacher." : teacher ? `${teacher.name} has no camera on.` : "Waiting for the teacher…"}</div>}
           </div>
         )}
+        </div>
+        </div>
 
         <div className="flex flex-wrap gap-2">
           {(host || state?.me.canSpeak) && link && (

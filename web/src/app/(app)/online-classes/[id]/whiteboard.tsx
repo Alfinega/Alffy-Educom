@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  NEW_GRAPH, SHAPES, compile, drawItem, extentOf, graphAt, handleAt, handles, niceStep, norm, pick, resize, sx as toSx, sy as toSy,
+  LABELS, LINE_GAP, NEW_GRAPH, SHAPES, TEXT_FONT, compile, textSize, drawItem, extentOf, graphAt, handleAt, handles, niceStep, norm, pick, resize, sx as toSx, sy as toSy,
   type Box, type Graph, type Item, type Rect, type Screen, type Shape, type ShapeKind, type Stroke, type View,
 } from "./board-model";
 
@@ -52,6 +52,9 @@ export function Whiteboard({ items, canDraw, canUndo = false, canRedo = false, o
   const [selected, setSelected] = useState<string | null>(null);
   const [ghost, setGhost] = useState<{ oid: string; box: Box } | null>(null); // a shape being moved or resized
   const [preview, setPreview] = useState<Shape | null>(null); // a shape being drawn
+  // Words being typed onto the board: where (board point and screen pixels), at what size, and which text box
+  // is being changed, if any.
+  const [typing, setTyping] = useState<{ at: [number, number]; x: number; y: number; px: number; value: string; oid?: string } | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [view, setViewState] = useState<View>({ z: 1, x: 0, y: 0 });
   const viewRef = useRef(view);
@@ -163,6 +166,27 @@ export function Whiteboard({ items, canDraw, canUndo = false, canRedo = false, o
   const edit = (it: Shape, patch: Partial<Pick<Stroke, "box" | "graph" | "color" | "width" | "z">>) => onStep({ kind: "edit", oid: it.oid, ...patch });
   const trimBox = (b: Box): Box => b.map((n) => trim(n, viewRef.current.z)) as Box;
 
+  /** Saves the words being typed: a new text box, or new words for one already on the board. */
+  const commitText = () => {
+    const t = typing;
+    setTyping(null);
+    if (!t) return;
+    const value = t.value.replace(/\s+$/, "");
+    if (!value.trim()) return;
+    const v = viewRef.current, sz = textSize(value, t.px);
+    const box = trimBox([t.at[0], t.at[1], t.at[0] + sz.w / (size.w * v.z), t.at[1] + sz.h / (size.h * v.z)]);
+    if (t.oid) { onStep({ kind: "edit", oid: t.oid, text: value, box }); return; }
+    const oid = newId();
+    onStep({ kind: "shape", oid, shape: "text", color, width: lineFor(width), box, text: value });
+    setSelected(oid); setTool("select");
+  };
+  /** Opens a text box already on the board for typing, at the size it is shown. */
+  const editText = (it: Shape) => {
+    const s = screen(), r = norm(it.box), lines = (it.text ?? "").split("\n").length;
+    const px = (toSy(s, r.y1) - toSy(s, r.y0)) / (lines * LINE_GAP);
+    setTyping({ at: [r.x0, r.y0], x: toSx(s, r.x0), y: toSy(s, r.y0), px: Math.max(8, Math.min(200, px)), value: it.text ?? "", oid: it.oid });
+  };
+
   const down = (e: React.PointerEvent) => {
     canvas.current!.setPointerCapture(e.pointerId);
     touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -188,6 +212,12 @@ export function Whiteboard({ items, canDraw, canUndo = false, canRedo = false, o
       if (hit) { setSelected(hit.oid); act.current = { k: "move", it: hit, at, x: e.clientX, y: e.clientY, moved: false }; return; }
       setSelected(null);
       return pan();
+    }
+    if (tool === "text") {
+      if (typing) return; // the open text box is saved when it loses focus
+      e.preventDefault(); // keep the new text box focused
+      setTyping({ at, x: px, y: py, px: 10 + width * 3, value: "" });
+      return;
     }
     if (tool === "points") {
       // Tap inside the selected graph to plot a point there, on the nearest half grid step.
@@ -398,6 +428,7 @@ export function Whiteboard({ items, canDraw, canUndo = false, canRedo = false, o
                 </span>
               )}
             </span>
+            <button type="button" aria-pressed={tool === "text"} onClick={() => { setTool("text"); setSelected(null); }} className={`${tbtn} font-serif font-bold ${on(tool === "text")}`} title="Text: tap the board and type" data-testid="board-text">T</button>
             <button type="button" aria-pressed={tool === "select"} onClick={() => setTool("select")} className={`${tbtn} ${on(tool === "select")}`} title="Select, move and resize shapes" data-testid="board-select">⬚ Select</button>
             <span className="relative">
               <button type="button" onClick={() => setMenu((m) => (m === "size" ? null : "size"))} aria-expanded={menu === "size"} aria-label={`Pen size ${width}`} title="Pen size" data-testid="board-size"
@@ -441,9 +472,13 @@ export function Whiteboard({ items, canDraw, canUndo = false, canRedo = false, o
       {/* 16:9 on every screen, so a drawing lands in the same place for everyone. */}
       <div ref={box} className="relative w-full" style={{ background: "#ffffff", aspectRatio: "16 / 9" }}>
         <canvas ref={canvas} data-tool={tool}
-          className={`absolute inset-0 h-full w-full touch-none ${!canDraw || tool === "hand" ? "cursor-grab" : tool === "select" ? "cursor-default" : "cursor-crosshair"}`}
+          className={`absolute inset-0 h-full w-full touch-none ${!canDraw || tool === "hand" ? "cursor-grab" : tool === "select" ? "cursor-default" : tool === "text" ? "cursor-text" : "cursor-crosshair"}`}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-          onDoubleClick={(e) => { if (!canDraw || tool === "hand") toggleZoom(e.clientX, e.clientY); }}
+          onDoubleClick={(e) => {
+            if (!canDraw || tool === "hand") return toggleZoom(e.clientX, e.clientY);
+            // Double click a text box to change its words.
+            if (tool === "select") { const [px, py] = local(e.clientX, e.clientY); const hit = pick(items, screen(), px, py, 6); if (hit?.shape === "text") editText(hit); }
+          }}
           aria-label="Whiteboard" role="img" />
         {/* Scrollbars */}
         <div className="absolute bottom-0 left-0 right-3 h-3 touch-none" onPointerDown={(e) => scrollDrag("x", e)} data-testid="board-scroll-x" aria-hidden>
@@ -456,6 +491,19 @@ export function Whiteboard({ items, canDraw, canUndo = false, canRedo = false, o
             <div data-thumb="y" className="absolute inset-x-0 cursor-grab rounded-full" style={{ top: `${ty.start}%`, height: `${Math.max(6, ty.len)}%`, background: "rgb(0 0 0 / 0.35)" }} />
           </div>
         </div>
+        {typing && (
+          <textarea autoFocus value={typing.value} data-testid="board-typing" aria-label="Type on the board" rows={typing.value.split("\n").length}
+            onChange={(e) => setTyping({ ...typing, value: e.target.value })} onBlur={commitText}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); commitText(); }
+              else if (e.key === "Escape") { e.preventDefault(); setTyping(null); }
+            }}
+            placeholder="Type, then Enter" className="absolute z-20 resize-none overflow-hidden p-0 outline-none"
+            style={{
+              left: typing.x, top: typing.y, fontSize: typing.px, lineHeight: LINE_GAP, fontFamily: TEXT_FONT, color, background: "rgb(255 255 255 / 0.85)",
+              border: "1px dashed #0284c7", minWidth: "6em", width: `${Math.max(6, ...typing.value.split("\n").map((l) => l.length + 2))}ch`, maxWidth: `calc(100% - ${typing.x}px)`,
+            }} />
+        )}
         {children}
       </div>
       {/* Below the board, so selecting never shifts the board under the finger. */}
@@ -463,21 +511,21 @@ export function Whiteboard({ items, canDraw, canUndo = false, canRedo = false, o
         <SelectedBar it={sel} tool={tool} setTool={setTool} tbtn={tbtn} on={on}
           onDelete={() => { onStep({ kind: "delete", oid: sel.oid }); setSelected(null); }}
           onFront={() => edit(sel, { z: Math.max(0, ...zs) + 1 })} onBack={() => edit(sel, { z: Math.min(0, ...zs) - 1 })}
-          onGraph={(g) => edit(sel, { graph: g })} />
+          onGraph={(g) => edit(sel, { graph: g })} onEditText={() => editText(sel)} />
       )}
     </div>
   );
 }
 
 /** The bar for the selected shape: delete, layer order, and for a graph its ranges, functions and points. */
-function SelectedBar({ it, tool, setTool, tbtn, on, onDelete, onFront, onBack, onGraph }: {
+function SelectedBar({ it, tool, setTool, tbtn, on, onDelete, onFront, onBack, onGraph, onEditText }: {
   it: Shape; tool: Tool; setTool(t: Tool): void; tbtn: string; on(t: boolean): string;
-  onDelete(): void; onFront(): void; onBack(): void; onGraph(g: Graph): void;
+  onDelete(): void; onFront(): void; onBack(): void; onGraph(g: Graph): void; onEditText(): void;
 }) {
   const g = it.graph ?? NEW_GRAPH;
   const [fn, setFn] = useState("");
   const [bad, setBad] = useState(false);
-  const label = SHAPES.find((s) => s.id === it.shape)?.label ?? "Shape";
+  const label = LABELS[it.shape] ?? "Shape";
   const range = (axis: "x" | "y", i: 0 | 1, v: string) => {
     const n = Number(v), r: [number, number] = [...g[axis]];
     r[i] = n;
@@ -492,6 +540,7 @@ function SelectedBar({ it, tool, setTool, tbtn, on, onDelete, onFront, onBack, o
       <button type="button" onClick={onFront} className={`${tbtn} text-xs hover:bg-stone-100`}>To front</button>
       <button type="button" onClick={onBack} className={`${tbtn} text-xs hover:bg-stone-100`}>To back</button>
       <button type="button" onClick={onDelete} className={`${tbtn} text-xs text-red-700 hover:bg-stone-100`} data-testid="board-delete">Delete</button>
+      {it.shape === "text" && <button type="button" onClick={onEditText} className={`${tbtn} text-xs hover:bg-stone-100`} data-testid="board-edit-text">✎ Edit text</button>}
       {it.shape === "graph" && (
         <span className="flex w-full flex-wrap items-center gap-1 pt-1">
           <span>x</span>

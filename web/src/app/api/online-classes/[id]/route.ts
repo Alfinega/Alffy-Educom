@@ -24,6 +24,7 @@ const mid = z.string().min(1).max(10);
 const COLORS = ["#111827", "#dc2626", "#2563eb", "#16a34a", "#d97706", "#ffffff"];
 // Whiteboard shapes: an id the page makes up, a box on the board, and for graphs their ranges, functions and points.
 const oid = z.string().regex(/^[a-z0-9]{6,24}$/);
+const boardText = z.string().trim().min(1).max(500);
 const coord = z.number().min(-1e6).max(1e6);
 const box = z.tuple([coord, coord, coord, coord]);
 const range = z.tuple([z.number().min(-1e9).max(1e9), z.number().min(-1e9).max(1e9)]).refine(([a, b]) => b > a);
@@ -46,8 +47,8 @@ const op = z.discriminatedUnion("op", [
   z.object({ op: z.literal("stroke"), color: z.enum(COLORS), width: z.number().positive().max(1e6), points: z.array(z.number().min(-1e6).max(1e6)).min(2).max(4000) }),
   z.object({ op: z.literal("clear") }),
   z.object({ op: z.literal("undo") }),
-  z.object({ op: z.literal("shape"), oid, shape: z.enum(["line", "arrow", "rect", "ellipse", "triangle", "graph"]), color: z.enum(COLORS), width: z.number().positive().max(1e6), box, graph: graph.optional() }),
-  z.object({ op: z.literal("edit"), oid, box: box.optional(), graph: graph.optional(), color: z.enum(COLORS).optional(), width: z.number().positive().max(1e6).optional(), z: z.number().int().min(-1e6).max(1e6).optional() }),
+  z.object({ op: z.literal("shape"), oid, shape: z.enum(["line", "arrow", "rect", "ellipse", "triangle", "graph", "text"]), color: z.enum(COLORS), width: z.number().positive().max(1e6), box, graph: graph.optional(), text: boardText.optional() }),
+  z.object({ op: z.literal("edit"), oid, box: box.optional(), graph: graph.optional(), color: z.enum(COLORS).optional(), width: z.number().positive().max(1e6).optional(), z: z.number().int().min(-1e6).max(1e6).optional(), text: boardText.optional() }),
   z.object({ op: z.literal("delete"), oid }),
   z.object({ op: z.literal("redo") }),
   z.object({ op: z.literal("allow"), userId: z.uuid(), on: z.boolean() }),
@@ -154,6 +155,8 @@ async function handle(ctx: Ctx, c: OnlineClass, seat: Exclude<Seat, { role: "non
     case "delete": {
       needLive(); needHost();
       const { op, ...rest } = o;
+      // Words on the board go through the same filter as the chat.
+      if ("text" in rest && rest.text) rest.text = await moderate(ctx, "online class whiteboard", rest.text);
       return { ok: true, id: await addStroke(c.id, { kind: op, ...rest }) };
     }
     case "clear":
