@@ -12,3 +12,9 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 
 ## V-EDU-004 amendment · 2026-12-18
 - On-screen check of the preview at 1440x900 and 500 wide (remote browser via share link): header, green showcase panel, sign-in column and footer render; on phones sign-in comes first, showcase below. VERIFIED (screenshots).
+
+## V-EDU-006 · 2026-12-18 · Production after merge (PR #58, squash 67ba6d3)
+- Vercel production deployment dpl_9K9LkE3dm7PGhRcYTuHw5AErQkaW READY. VERIFIED.
+- https://educom.alfinega.com/login renders the split-screen page with site header and footer at 1440x900. VERIFIED (remote browser screenshot).
+- Sign-in itself not exercised on production (no test account used). NOT VERIFIED; actions.ts unchanged.
+- Revert path: Vercel rollback to dpl_4G4gzWC4GzSy2M5HNk9gEE2nTCYe (commit a02b852), or `git revert 67ba6d3` on alffy.
