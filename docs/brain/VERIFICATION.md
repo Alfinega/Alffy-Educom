@@ -9,3 +9,6 @@
 
 ## V-EDU-005 (2026-12-18): Vercel preview build: VERIFIED
 Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-screen reached READY. Alias alffy-educom-git-login-split-screen-alffy-alfinega.vercel.app. Opening it needs a Vercel sign-in, so V-EDU-004 (visual check and a real sign-in) stays NOT VERIFIED.
+
+## V-EDU-004 amendment · 2026-12-18
+- On-screen check of the preview at 1440x900 and 500 wide (remote browser via share link): header, green showcase panel, sign-in column and footer render; on phones sign-in comes first, showcase below. VERIFIED (screenshots).
