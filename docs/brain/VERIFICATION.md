@@ -6,3 +6,6 @@
 - V-EDU-003 `next start` locally: `GET /login` 200, `GET /login/mfa` 307 (redirect to /login with no pending code, as before). VERIFIED.
 - V-EDU-004 Visual check on desktop and phone widths, and a real sign-in on the Vercel preview: NOT VERIFIED yet (no local browser; to be checked on the preview).
 - Note: `tsc --noEmit` without a prior `next build` reports missing generated globals (PageProps, LayoutProps) across the app; pre-existing, unrelated, and none in the sign-in files.
+
+## V-EDU-005 (2026-12-18): Vercel preview build: VERIFIED
+Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-screen reached READY. Alias alffy-educom-git-login-split-screen-alffy-alfinega.vercel.app. Opening it needs a Vercel sign-in, so V-EDU-004 (visual check and a real sign-in) stays NOT VERIFIED.
