@@ -14,3 +14,7 @@
 ## C-EDU-003 · 2026-12-19 · School onboarding from the platform console
 - Files: `web/src/lib/onboarding-plan.ts` (pure: levels, terms, starter departments and subjects, school codes), `web/src/lib/onboarding.ts` (createSchool, one transaction), `web/src/app/(app)/platform/{actions.ts,page.tsx}` ("Add a school" form, onboardSchool action), `web/tests/onboarding.test.ts`.
 - No schema change. Decisions D-EDU-010 to D-EDU-012. Risk R-EDU-007. Verification V-EDU-014 to V-EDU-016.
+
+## C-EDU-004 · 2026-12-19 · School billing with the five priced plans
+- Files: `web/src/db/schema.ts` (subscription_plans, school_subscriptions, platform_invoices; enums subscription_status, platform_invoice_status), `web/drizzle/0017_school_billing.sql` (+ snapshot, journal; seeds the five plans, pilots existing schools), `web/src/lib/billing-rules.ts` (pure: periods, prices, limits, status), `web/src/lib/billing.ts` (plans, usage, limits, trial start, plan change, invoicing, payment recording, daily billing run, read-only), `web/src/app/(app)/platform/billing/*` (EDUCOM console page), `web/src/app/(app)/billing/page.tsx` (school's own page), `web/src/lib/auth.ts` (suspended school = read-only), plan limits in `students/actions.ts`, `import/actions.ts`, `settings/actions.ts`, trial start in `onboarding.ts`, nav items, `web/tests/billing.test.ts`.
+- Decisions D-EDU-013 to D-EDU-017. Risks R-EDU-008 to R-EDU-010. Verification V-EDU-020 to V-EDU-025.

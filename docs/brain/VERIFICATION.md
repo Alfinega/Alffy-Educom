@@ -38,3 +38,11 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 - V-EDU-018 PR #59 squash-merged to `alffy` as d9fb3f0 on his message "Put it live" (19 Dec 15:54 UTC); production deployment dpl_9BVJHeGbHpyMnzyNsrCMpZYLjqzs started.
 - V-EDU-019 Production deployment dpl_9BVJHeGbHpyMnzyNsrCMpZYLjqzs READY; https://educom.alfinega.com/api/version returns it; /campuses signed out shows the sign-in page; Vercel runtime errors for the 10 minutes after: none. VERIFIED. The signed-in /campuses page on production: NOT VERIFIED (no test account used on live).
 - Revert path for C-EDU-002: Vercel rollback to dpl_2Fz4LDLmjXjxpmHmxtDFiUpvwSjS (d22de85); database: restore from branch br-solitary-bird-bbm1sscf, or leave the new tables (the old code ignores them).
+
+## 2026-12-19 · C-EDU-004 (local Postgres 16)
+- V-EDU-020 `tests/billing.test.ts`: 5 pass (periods incl. month-end clamping, annual price, limits, trial expiry and suspension, grace and recovery). Whole suite 72 pass. `tsc` clean, `eslint` no errors, `next build` OK. VERIFIED.
+- V-EDU-021 Migration 0017 on the prod-like copy (after 0016): 5 plans; the existing school on an open-ended trial. VERIFIED.
+- V-EDU-022 Over HTTP as the System Admin: a school moved to Basic monthly got period 2026-12-19 to 2027-01-18 and invoice EDU-2026-000001 (UGX 92,500, due 2027-01-02); Enterprise without an agreed price refused; a newly onboarded school started a trial ending 29 days later. VERIFIED.
+- V-EDU-023 Billing run with chosen dates: unpaid invoice → past due on 2027-01-10 (8 days after due), next period invoiced a week ahead (EDU-2027-000001), suspended on 2027-01-24; expired trial → past due the day after, suspended 21 days later; open-ended pilots untouched. Recording both payments (MTN MoMo, reference) set the school active again and the next run kept it active. VERIFIED.
+- V-EDU-024 Staff limit: with the Trial limit set to the current 4 staff, adding a fifth was refused with the plan message; after restoring 20 it succeeded. VERIFIED. Student limits use the same check (not exercised through the enrolment form). PARTIALLY VERIFIED.
+- V-EDU-025 /billing as the school admin shows the pilot message and limits; /platform/billing rendered its sections (the demo System Admin is sent to /account to set up two-step sign-in, as before). Visual check in a browser: NOT VERIFIED.

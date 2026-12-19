@@ -1,4 +1,5 @@
 "use server";
+import { assertWithinPlan } from "@/lib/billing";
 import { revalidatePath } from "next/cache";
 import { and, count, eq, inArray, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
@@ -57,6 +58,7 @@ export async function importCsv(_: ImportState, fd: FormData): Promise<ImportSta
           if (total > st.capacity) throw new UserError(`A class would have ${total} students but its capacity is ${st.capacity}. Raise the capacity or split the class.`);
         }
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"enrol:" + ctx.school.id}))`);
+        await assertWithinPlan(ctx.school.id, "students", rows.length, tx);
         const [{ n: existing }] = await tx.select({ n: count() }).from(s.students).where(eq(s.students.schoolId, ctx.school.id));
         const guardians = new Map<string, string>();
         const known = await tx.select({ id: s.guardians.id, phone: s.guardians.phone }).from(s.guardians).where(and(eq(s.guardians.schoolId, ctx.school.id), inArray(s.guardians.phone, [...new Set(rows.map((r) => r.guardian_phone))])));
@@ -90,6 +92,11 @@ export async function importCsv(_: ImportState, fd: FormData): Promise<ImportSta
     const { rows, errors } = checkStaff(text);
     if (!commit || errors.length) return { preview: { kind, count: rows.length, errors, sample: rows.slice(0, 8).map((r) => [String(r.line), r.name, r.email, r.role, r.department ?? ""]) }, ...(commit ? { error: "Fix the rows with problems first. Nothing was imported." } : {}) };
     const created = await db.transaction(async (tx) => {
+      const newStaff = new Set(rows.map((r) => r.email));
+      const already = newStaff.size ? await tx.select({ email: s.users.email }).from(s.memberships).innerJoin(s.users, eq(s.users.id, s.memberships.userId))
+        .where(and(eq(s.memberships.schoolId, ctx.school.id), inArray(s.users.email, [...newStaff]), inArray(s.memberships.role, ["institution_admin", "hod", "staff"]))) : [];
+      already.forEach((x) => newStaff.delete(x.email));
+      await assertWithinPlan(ctx.school.id, "staff", newStaff.size, tx);
       const out: { name: string; email: string; password: string | null }[] = [];
       for (const r of rows) {
         let u = await tx.query.users.findFirst({ where: eq(s.users.email, r.email) });

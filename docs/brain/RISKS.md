@@ -13,3 +13,9 @@
 
 ## 2026-12-19 · C-EDU-003
 - R-EDU-007 The temporary password appears once on the console screen; if the System Admin loses it they reset it from Users. It is never stored in plain text or written to the audit log.
+
+## 2026-12-19 · C-EDU-004
+- R-EDU-008 The daily billing run only happens when someone presses "Run billing now" until the scheduler is built (next change). Until then no school is suspended or auto-invoiced by itself.
+- R-EDU-009 Plan prices and limits are placeholders taken from the spec's ranges at 3,700 UGX per USD; confirm before invoicing a real school.
+- R-EDU-010 A Ugandan VAT (18%) treatment of EDUCOM's invoices is not modelled; amounts are totals. Confirm with an accountant before the first real invoice.
+- R-EDU-004 applies again: migration 0017 must run on the live database before the deploy that ships this code.

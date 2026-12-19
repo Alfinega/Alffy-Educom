@@ -9,3 +9,6 @@
 - [ ] Filter transport, hostel, library, inventory and payroll by campus for campus-bound admins (R-EDU-005).
 - [ ] Department picker when adding people (R-EDU-006).
 - [ ] School onboarding (next pull request), then school billing with the five priced plans.
+- [ ] Owner to confirm plan prices and limits (placeholders from the spec's ranges) and VAT treatment before invoicing a real school.
+- [ ] Choose a plan for the live pilot school (open-ended trial today).
+- [ ] Scheduler to run the billing run daily (next change).

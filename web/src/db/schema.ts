@@ -183,6 +183,58 @@ export const schools = pgTable("schools", {
   createdAt: created(),
 });
 
+/* School subscriptions (spec 4.4; five priced tiers chosen 19 Dec 2026). Amounts in whole UGX; USD kept for reference. */
+export const subscriptionStatus = pgEnum("subscription_status", ["trialing", "active", "past_due", "suspended", "cancelled"]);
+export const platformInvoiceStatus = pgEnum("platform_invoice_status", ["unpaid", "paid", "void"]);
+
+export const subscriptionPlans = pgTable("subscription_plans", {
+  id: uuid().primaryKey().defaultRandom(),
+  code: text().notNull().unique(), // trial | basic | standard | premium | enterprise
+  name: text().notNull(),
+  priceMonthlyUsd: integer(), // null = free (trial) or custom (enterprise)
+  priceMonthlyUgx: bigint({ mode: "number" }), // what EDUCOM invoices; null = free or custom
+  maxStudents: integer(), // null = unlimited
+  maxStaff: integer(), // null = unlimited
+  trialDays: integer(), // set on the trial plan only
+  features: jsonb().$type<string[]>().notNull().default([]), // module keys this plan includes; empty = every module
+  isActive: boolean().notNull().default(true),
+  sortOrder: integer().notNull().default(0),
+  updatedAt: created(),
+});
+
+export const schoolSubscriptions = pgTable("school_subscriptions", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().unique().references(() => schools.id, { onDelete: "cascade" }),
+  planId: uuid().notNull().references(() => subscriptionPlans.id),
+  status: subscriptionStatus().notNull().default("trialing"),
+  cycle: text().notNull().default("monthly"), // monthly | annual
+  trialEndsOn: date(), // null on a trial = open-ended (pilot schools)
+  currentPeriodStart: date(),
+  currentPeriodEnd: date(),
+  customPriceUgx: bigint({ mode: "number" }), // Enterprise or an agreed price; overrides the plan price
+  note: text(),
+  createdAt: created(),
+  updatedAt: created(),
+});
+
+export const platformInvoices = pgTable("platform_invoices", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  subscriptionId: uuid().notNull().references(() => schoolSubscriptions.id, { onDelete: "cascade" }),
+  number: text().notNull().unique(),
+  planName: text().notNull(),
+  periodStart: date().notNull(),
+  periodEnd: date().notNull(),
+  amount: bigint({ mode: "number" }).notNull(),
+  dueOn: date().notNull(),
+  status: platformInvoiceStatus().notNull().default("unpaid"),
+  paidAt: ts(),
+  paymentMethod: text(), // bank | mtn_momo | airtel_money | cash
+  paymentRef: text(),
+  recordedBy: uuid().references(() => users.id),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId, t.status), uniqueIndex().on(t.subscriptionId, t.periodStart)]);
+
 /* Multi-campus (decision D-010, 2026-12-19): a school can run several campuses. Classes (streams), staff, fees,
    hostels and routes can belong to one campus; null on those rows means "every campus". */
 export const campuses = pgTable("campuses", {

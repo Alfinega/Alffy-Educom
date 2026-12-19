@@ -1,6 +1,7 @@
 "use server";
+import { assertWithinPlan } from "@/lib/billing";
 import { revalidatePath } from "next/cache";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { requirePerm } from "@/lib/auth";
@@ -44,6 +45,10 @@ export async function addMember(_: FormState, fd: FormData): Promise<FormState> 
     }
     const exists = await db.query.memberships.findFirst({ where: and(eq(s.memberships.userId, user.id), eq(s.memberships.schoolId, ctx.school.id), eq(s.memberships.role, v.role)) });
     if (exists) throw new UserError("That person already has this role here");
+    if (v.role !== "student" && v.role !== "parent") {
+      const staffAlready = await db.query.memberships.findFirst({ where: and(eq(s.memberships.userId, user.id), eq(s.memberships.schoolId, ctx.school.id), inArray(s.memberships.role, ["institution_admin", "hod", "staff"])) });
+      if (!staffAlready) await assertWithinPlan(ctx.school.id, "staff", 1);
+    }
     const [m] = await db.insert(s.memberships).values({ userId: user.id, schoolId: ctx.school.id, role: v.role, department: v.department ?? null, campusId: v.role === "student" || v.role === "parent" ? null : await ownCampusId(ctx.school.id, fd.get("campusId")), attributes: v.finance ? { finance: true } : {} }).returning();
     await audit(ctx, "members.add", "membership", m.id, { email: v.email, role: v.role, department: v.department });
     revalidatePath("/settings");

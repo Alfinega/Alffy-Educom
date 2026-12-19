@@ -8,6 +8,7 @@ export type NavGroup = { label: string; items: NavItem[] };
 export const NAV_GROUPS: NavGroup[] = [
   { label: "Overview", items: [
     { href: "/platform", label: "Platform console", perms: [], platform: true },
+    { href: "/platform/billing", label: "School billing", perms: [], platform: true },
     { href: "/dashboard", label: "Dashboard", perms: ["students.view", "fees.view", "settings.manage", "hr.self"] },
     { href: "/analytics", label: "Analytics", perms: ["analytics.view"] },
     { href: "/portal", label: "Portal", perms: ["portal"] },
@@ -56,6 +57,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { href: "/import", label: "Bulk import", perms: ["import.run"] },
     { href: "/settings", label: "Settings", perms: ["settings.manage"] },
     { href: "/campuses", label: "Campuses and departments", perms: ["settings.manage", "members.manage"] },
+    { href: "/billing", label: "Billing", perms: ["settings.manage"] },
     { href: "/api-keys", label: "Developer API", perms: ["settings.manage"] },
     { href: "/audit", label: "Audit log", perms: ["audit.view"] },
     { href: "/leads", label: "Demo requests & messages", perms: ["switches.manage"], systemOnly: true },
