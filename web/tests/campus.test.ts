@@ -35,3 +35,13 @@ test("fee items for every campus apply to all; campus items only to that campus"
   assert.ok(!feeItemApplies({ campusId: "a" }, "b"));
   assert.ok(!feeItemApplies({ campusId: "a" }, null));
 });
+
+test("pickCampus keeps campus-limited staff to their own campuses", async () => {
+  const { pickCampus } = await import("../src/lib/campus-rules");
+  assert.deepEqual(pickCampus(null, null), { campusId: null });
+  assert.deepEqual(pickCampus("a", null), { campusId: "a" });
+  assert.deepEqual(pickCampus(null, ["a"]), { campusId: "a" });
+  assert.deepEqual(pickCampus("a", ["a", "b"]), { campusId: "a" });
+  assert.ok("error" in pickCampus("c", ["a"]));
+  assert.ok("error" in pickCampus(null, ["a", "b"]));
+});

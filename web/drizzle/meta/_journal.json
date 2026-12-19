@@ -141,6 +141,13 @@
       "when": 1797697780323,
       "tag": "0019_data_protection",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797698443933,
+      "tag": "0020_campus_library_stock",
+      "breakpoints": true
     }
   ]
 }

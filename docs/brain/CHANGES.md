@@ -26,6 +26,10 @@
 ## C-EDU-007 · 2026-12-19 · Data protection records
 - Files: `web/src/db/schema.ts` (data_requests, data_breaches, enums; school settings.privacy), `web/drizzle/0019_data_protection.sql` (+ snapshot, journal), `web/src/lib/privacy-rules.ts`, `web/src/app/(app)/privacy/{page.tsx,actions.ts}`, `web/src/lib/nav.ts`, `web/tests/privacy.test.ts`.
 - Decision D-EDU-025. Verification V-EDU-036, V-EDU-037.
+
+## C-EDU-010 · 2026-12-19 · Library and stores per campus
+- Files: `web/src/db/schema.ts` (campus_id on books and inventory_items), `web/drizzle/0020_campus_library_stock.sql` (+ snapshot, journal; no backfill: existing rows stay shared), `web/src/lib/campus-rules.ts` (pickCampus), `web/src/lib/campuses.ts` (campusForRecord), `web/src/app/(app)/library/{page.tsx,actions.ts}`, `web/src/app/(app)/inventory/{page.tsx,actions.ts}`, `web/tests/campus.test.ts`.
+- Stacked on C-EDU-007 (PR 64, migration 0019); this branch needs 0019 first. Decision D-EDU-027. Verification V-EDU-041, V-EDU-042.
 ## C-EDU-011 · 2026-12-19 · Printable fee receipts and receipt layout settings
 - Files: `web/src/lib/receipt-rules.ts` (pure: layout defaults, prefix check, totals as at each receipt), `web/src/app/(app)/fees/receipt/[id]/page.tsx` (new printable receipt), `web/src/app/(app)/fees/page.tsx` (receipt number links to it), `web/src/app/(app)/portal/page.tsx` (parents see their child's receipts), `web/src/app/(app)/settings/{actions.ts,page.tsx}` (Receipts section, saveReceiptSettings), `web/src/db/schema.ts` (settings.receipt type), `web/tests/receipt.test.ts`.
 - No migration. Decision D-EDU-028. Verification V-EDU-043, V-EDU-044.
