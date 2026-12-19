@@ -1,4 +1,5 @@
 "use server";
+import { assertWithinPlan } from "@/lib/billing";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { and, count, eq, sql } from "drizzle-orm";
@@ -28,6 +29,7 @@ export async function enrolStudent(_: FormState, fd: FormData): Promise<FormStat
 
       // Serialise number generation per school.
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"enrol:" + ctx.school.id}))`);
+      await assertWithinPlan(ctx.school.id, "students", 1, tx);
       const [{ n }] = await tx.select({ n: count() }).from(s.students).where(eq(s.students.schoolId, ctx.school.id));
       const seq = String(n + 1).padStart(4, "0");
       const now = new Date().toISOString();

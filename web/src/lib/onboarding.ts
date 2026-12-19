@@ -2,6 +2,7 @@ import "server-only";
 import { eq, like } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { audit } from "./audit";
+import { startTrial } from "./billing";
 import { tempPassword } from "./authority";
 import { createUserWithPassword } from "./credentials";
 import { UserError } from "./errors";
@@ -56,6 +57,7 @@ export async function createSchool(actor: Actor, v: NewSchool) {
       admin = await createUserWithPassword({ email, name: v.adminName.trim(), phone: v.adminPhone ?? null }, temp, tx);
     }
     await tx.insert(s.memberships).values({ userId: admin.id, schoolId: school.id, role: "institution_admin", department: "Administration" });
+    await startTrial(actor, school.id, tx);
     await audit({ ...actor, school: { id: school.id } }, "school.onboard", "school", school.id, { name: school.name, code, stages: v.stages, admin: email, newAccount: !!temp }, tx);
     return { school, admin, temp, levels: levelRows.length, subjects: subjects.length };
   });

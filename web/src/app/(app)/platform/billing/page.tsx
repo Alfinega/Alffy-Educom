@@ -1,0 +1,104 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { asc, desc, eq } from "drizzle-orm";
+import { db, schema as s } from "@/db";
+import { requireCtx } from "@/lib/auth";
+import { plans, usage } from "@/lib/billing";
+import { STATUS_LABEL, type SubStatus } from "@/lib/billing-rules";
+import { isSystemStaff } from "@/lib/chain-rules";
+import { formatUGX } from "@/lib/money";
+import { ActionForm, Submit } from "@/components/action-form";
+import { QuickForm } from "@/components/quick-form";
+import { recordSchoolPayment, runBillingNow, savePlan, setSchoolPlan } from "./actions";
+
+export const metadata: Metadata = { title: "School billing" };
+const limit = (n: number | null) => (n === null ? "Unlimited" : n.toLocaleString("en-GB"));
+
+/** EDUCOM's billing of schools: plans, each school's subscription, and EDUCOM's invoices to schools. */
+export default async function PlatformBilling() {
+  const ctx = await requireCtx();
+  if (!ctx.user.systemRole) redirect("/dashboard");
+  const staff = isSystemStaff(ctx.user.systemRole);
+  const master = ctx.user.systemRole === "system_master";
+  const [all, subs, invoices] = await Promise.all([
+    plans(),
+    db.select({ sub: s.schoolSubscriptions, plan: s.subscriptionPlans, school: s.schools }).from(s.schools)
+      .leftJoin(s.schoolSubscriptions, eq(s.schoolSubscriptions.schoolId, s.schools.id))
+      .leftJoin(s.subscriptionPlans, eq(s.subscriptionPlans.id, s.schoolSubscriptions.planId)).orderBy(asc(s.schools.name)),
+    db.select({ inv: s.platformInvoices, school: s.schools.name }).from(s.platformInvoices).innerJoin(s.schools, eq(s.schools.id, s.platformInvoices.schoolId))
+      .orderBy(desc(s.platformInvoices.createdAt)).limit(50),
+  ]);
+  const use = new Map(await Promise.all(subs.map(async (r) => [r.school.id, await usage(r.school.id)] as const)));
+  const planOpts = all.filter((p) => p.isActive).map((p) => ({ value: p.code, label: p.name }));
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div><h1 className="h1">School billing</h1><p className="muted">EDUCOM&apos;s plans for schools, each school&apos;s subscription, and EDUCOM&apos;s invoices to schools. Amounts in UGX.</p></div>
+        {staff && <ActionForm action={runBillingNow}><Submit className="btn-secondary">Run billing now</Submit></ActionForm>}
+      </div>
+
+      <section className="card space-y-3">
+        <h2 className="h2">Plans</h2>
+        <table className="table text-sm"><thead><tr><th>Plan</th><th>Per month</th><th>Students</th><th>Staff</th><th>Trial</th><th>Status</th></tr></thead>
+          <tbody>{all.map((p) => (
+            <tr key={p.id}><td className="font-medium">{p.name}</td>
+              <td>{p.priceMonthlyUgx !== null ? `${formatUGX(p.priceMonthlyUgx)}${p.priceMonthlyUsd ? ` (US$${p.priceMonthlyUsd})` : ""}` : p.code === "trial" ? "Free" : "Agreed per school"}</td>
+              <td>{limit(p.maxStudents)}</td><td>{limit(p.maxStaff)}</td><td>{p.trialDays ? `${p.trialDays} days` : "–"}</td><td>{p.isActive ? "Offered" : "Hidden"}</td></tr>))}</tbody></table>
+        <p className="muted text-xs">Annual billing is charged as ten months. The starting prices and limits were set from the spec&apos;s ranges; a System Master can change them.</p>
+        {master && all.map((p) => (
+          <details key={p.id} className="text-sm"><summary className="cursor-pointer">Edit {p.name}</summary>
+            <QuickForm action={savePlan} reset={false} hidden={{ id: p.id }} cols={3} submit="Save plan" fields={[
+              { name: "name", label: "Name", required: true, defaultValue: p.name },
+              { name: "priceMonthlyUgx", label: "Price per month (UGX, blank = free or agreed)", defaultValue: p.priceMonthlyUgx ?? "" },
+              { name: "priceMonthlyUsd", label: "Reference price (US$)", defaultValue: p.priceMonthlyUsd ?? "" },
+              { name: "maxStudents", label: "Student limit (blank = unlimited)", defaultValue: p.maxStudents ?? "" },
+              { name: "maxStaff", label: "Staff limit (blank = unlimited)", defaultValue: p.maxStaff ?? "" },
+              ...(p.code === "trial" ? [{ name: "trialDays", label: "Trial days", defaultValue: p.trialDays ?? 30 }] : []),
+              { name: "isActive", label: "Offered to schools", type: "checkbox" as const, defaultValue: p.isActive ? 1 : undefined },
+            ]} /></details>))}
+      </section>
+
+      <section className="card space-y-3">
+        <h2 className="h2">Schools</h2>
+        <table className="table text-sm"><thead><tr><th>School</th><th>Plan</th><th>Status</th><th>Students</th><th>Staff</th><th>Period or trial</th></tr></thead>
+          <tbody>{subs.map(({ sub, plan, school }) => {
+            const u = use.get(school.id)!;
+            return (
+              <tr key={school.id}><td className="font-medium">{school.name} <span className="muted text-xs">{school.code}</span></td>
+                <td>{plan?.name ?? "None"}{sub?.customPriceUgx ? <span className="muted text-xs"> · {formatUGX(sub.customPriceUgx)}</span> : null}{sub && sub.cycle === "annual" ? <span className="muted text-xs"> · annual</span> : null}</td>
+                <td>{sub ? STATUS_LABEL[sub.status as SubStatus] : "–"}</td>
+                <td className="tabular-nums">{u.students}{plan?.maxStudents ? ` / ${plan.maxStudents}` : ""}</td>
+                <td className="tabular-nums">{u.staff}{plan?.maxStaff ? ` / ${plan.maxStaff}` : ""}</td>
+                <td>{sub?.status === "trialing" ? (sub.trialEndsOn ? `Trial ends ${sub.trialEndsOn}` : "Open-ended pilot") : sub?.currentPeriodStart ? `${sub.currentPeriodStart} to ${sub.currentPeriodEnd}` : "–"}</td></tr>);
+          })}</tbody></table>
+        {staff && <QuickForm action={setSchoolPlan} title="Change a school's plan" cols={3} submit="Change plan" fields={[
+          { name: "schoolId", label: "School", type: "select", required: true, options: subs.map((r) => ({ value: r.school.id, label: r.school.name })) },
+          { name: "planCode", label: "Plan", type: "select", required: true, options: planOpts },
+          { name: "cycle", label: "Billing", type: "select", required: true, defaultValue: "monthly", options: [{ value: "monthly", label: "Monthly" }, { value: "annual", label: "Annual (10 months' price)" }] },
+          { name: "customPriceUgx", label: "Agreed price per period (UGX, optional; required for Enterprise)" },
+          { name: "note", label: "Note", wide: true },
+        ]} />}
+        {staff && <p className="muted text-xs">A paid plan starts a billing period today and issues its first invoice, due in 14 days. Unpaid invoices of the old plan are voided. Overdue schools become &quot;Payment overdue&quot; 7 days after the due date and read-only 21 days after.</p>}
+      </section>
+
+      <section className="card space-y-3">
+        <h2 className="h2">Invoices to schools</h2>
+        {!invoices.length && <p className="muted text-sm">No invoices yet.</p>}
+        {invoices.length > 0 && <table className="table text-sm"><thead><tr><th>Invoice</th><th>School</th><th>Plan and period</th><th>Amount</th><th>Due</th><th>Status</th><th /></tr></thead>
+          <tbody>{invoices.map(({ inv, school }) => (
+            <tr key={inv.id}><td className="font-mono text-xs">{inv.number}</td><td>{school}</td><td>{inv.planName} · {inv.periodStart} to {inv.periodEnd}</td>
+              <td className="tabular-nums">{formatUGX(inv.amount)}</td><td>{inv.dueOn}</td>
+              <td className="capitalize">{inv.status}{inv.paymentMethod ? <span className="muted text-xs"> · {inv.paymentMethod}{inv.paymentRef ? ` ${inv.paymentRef}` : ""}</span> : null}</td>
+              <td className="text-right">{staff && inv.status === "unpaid" && (
+                <ActionForm action={recordSchoolPayment} className="flex flex-wrap justify-end gap-1">
+                  <input type="hidden" name="invoiceId" value={inv.id} />
+                  <select name="method" className="input w-auto py-1 text-xs"><option value="bank">Bank</option><option value="mtn_momo">MTN MoMo</option><option value="airtel_money">Airtel Money</option><option value="cash">Cash</option></select>
+                  <input name="ref" placeholder="Reference" className="input w-28 py-1 text-xs" />
+                  <Submit className="btn-secondary btn-sm">Mark paid</Submit>
+                </ActionForm>)}</td></tr>))}</tbody></table>}
+        <p className="muted text-xs">Payments are recorded by hand for now. Taking them by mobile money inside EDUCOM waits for the payment provider account.</p>
+      </section>
+    </div>
+  );
+}

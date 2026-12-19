@@ -9,6 +9,7 @@ import { FEATURES, permsFor, rankOf, type Perm, type Role } from "./rbac";
 import { activeSanctions, activeSwitches } from "./safety";
 import { effectiveStatus, SUPPORT_SESSION_REFUSAL } from "./impersonation-rules";
 import { endImpersonation } from "./impersonation";
+import { billingReadOnly } from "./billing";
 
 /* Sign-in, sessions and two-step codes are Better Auth's (see better-auth.ts). This file turns a Better Auth
    session (or a developer API key) into EDUCOM's context: active school, roles, permissions, strikes, kill switches. */
@@ -121,7 +122,8 @@ export async function buildCtx(userId: string, activeSchoolId: string | null, se
   // A frozen school, region (level 1) or platform (level 0) is read-only. EDUCOM staff stay able to act, so they can lift it.
   const frozen = switches.find((k) => k.feature === "*");
   const suspended = here.find((x) => x.level === 3);
-  const readOnly = suspended ? `Your account is suspended (read-only): ${suspended.reason}` : frozen && !row.user.systemRole ? `${frozen.schoolId ? "This school" : frozen.region ? `EDUCOM in ${frozen.region}` : "EDUCOM"} is frozen (read-only): ${frozen.reason}` : null;
+  const unpaid = !row.user.systemRole ? await billingReadOnly(school.id) : null;
+  const readOnly = unpaid ? unpaid : suspended ? `Your account is suspended (read-only): ${suspended.reason}` : frozen && !row.user.systemRole ? `${frozen.schoolId ? "This school" : frozen.region ? `EDUCOM in ${frozen.region}` : "EDUCOM"} is frozen (read-only): ${frozen.reason}` : null;
 
   const mfaRoles = school.settings.security?.mfaRoles ?? [];
   const needsMfaSetup = !row.user.twoFactorEnabled && (row.user.mfaRequired || row.user.systemRole === "system_master" || row.user.systemRole === "system_admin" || memberships.some((m) => (mfaRoles as string[]).includes(m.role)));
