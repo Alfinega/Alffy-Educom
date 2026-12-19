@@ -54,6 +54,29 @@ test("promotion rules", () => {
   assert.equal(promotionDecision(s, [], defaultSettings, false).decision, "no_results");
 });
 
+test("carry-over policy promotes with carried subjects", () => {
+  const s = { studentId: "1", name: "A" };
+  const base = { ...defaultSettings, promotion: { ...defaultSettings.promotion, maxFailedSubjects: 0, minAverage: 50, coreMustPass: true } };
+  const subjects = [
+    { subjectName: "Maths", category: "core" as const, weight: 1, total: 80 },
+    { subjectName: "Art", category: "elective" as const, weight: 1, total: 30 },
+    { subjectName: "Music", category: "elective" as const, weight: 1, total: 85 },
+  ];
+  assert.equal(promotionDecision(s, subjects, base, false).decision, "repeat");
+  const carry = { ...base, promotion: { ...base.promotion, carryOverMax: 1 } };
+  const r = promotionDecision(s, subjects, carry, false);
+  assert.equal(r.decision, "promote");
+  assert.deepEqual(r.carried, ["Art"]);
+  // Never at the final level, never past the limit, never a failed core subject.
+  assert.equal(promotionDecision(s, subjects, carry, true).decision, "repeat");
+  const two = [...subjects, { subjectName: "Drama", category: "elective" as const, weight: 1, total: 20 }];
+  assert.equal(promotionDecision(s, [...two, { subjectName: "PE", category: "elective" as const, weight: 1, total: 99 }, { subjectName: "ICT", category: "elective" as const, weight: 1, total: 99 }], carry, false).decision, "repeat");
+  const core = [{ subjectName: "Maths", category: "core" as const, weight: 1, total: 40 }, { subjectName: "Music", category: "elective" as const, weight: 1, total: 95 }];
+  assert.equal(promotionDecision(s, core, carry, false).decision, "repeat");
+  // A plain pass carries nothing.
+  assert.equal(promotionDecision(s, [subjects[0], subjects[2]], carry, false).carried, undefined);
+});
+
 test("working days skip weekends", () => {
   assert.equal(isoDate(addWorkingDays(new Date("2026-12-11T10:00:00Z"), 1)), "2026-12-14"); // Fri -> Mon
   assert.equal(isoDate(addWorkingDays(new Date("2026-12-14T10:00:00Z"), 1)), "2026-12-15");

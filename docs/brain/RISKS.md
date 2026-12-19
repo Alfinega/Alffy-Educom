@@ -29,3 +29,10 @@
 - R-EDU-019 · 2026-12-19 · Removing someone from a chat doesn't start a new key version; the server still stops them fetching messages, but the key they held isn't replaced. Open.
 - R-EDU-020 · 2026-12-19 · If every holder of a school's safeguarding key forgets their passcode, the school loses access until a System Master (platform key) re-issues copies; no screen for that re-issue yet. Encryption starts only after EDUCOM creates the platform key and the school creates its key. Open.
 - R-EDU-021 · 2026-12-19 · Not tested in a real browser (no browser in the build sandbox): passcode screens, device key cache and the chat screen were checked by build, type checks and HTTP page loads only. Open.
+- R-EDU-016 · 2026-12-19 · Carried subjects are recorded on the promotion only; nothing yet schedules or tracks the resit next year, so a school must follow them up by hand. Open.
+- R-EDU-005 (update, C-EDU-008) Hostels and routes now follow campus scope. Library, inventory and payroll still list the whole school for a campus-bound admin.
+
+## 2026-12-19 · C-EDU-006
+- R-EDU-014 The adapters follow the providers' published APIs but have only been run against a local stand-in, not the real MTN, Airtel or Africa's Talking sandboxes. Test with sandbox keys before production keys.
+- R-EDU-015 Real collections need EDUCOM's licensing route (decision 14, Bank of Uganda). Until then, keep production keys out of Vercel.
+- R-EDU-003 (still open) The repository is public; provider keys live only in Vercel environment variables, never in the repo.

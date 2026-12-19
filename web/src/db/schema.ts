@@ -583,9 +583,13 @@ export type SchoolSettings = {
     distinctionAverage: number;
     coreMustPass: boolean;
     mode: "automatic" | "manual";
+    /** Carry-over policy (spec 4.x): promote with up to this many failed subjects carried into next year to resit. 0 = off. Core subjects never carry if coreMustPass. */
+    carryOverMax?: number;
   };
   houses: string[];
   receiptPrefix: string;
+  /** Printed receipt layout (Settings > Receipts). Missing = defaults in receipt-rules.ts. */
+  receipt?: { header: string; footer: string; showBalance: boolean; showLines: boolean };
   settlementDelayDays: number; // working days after clearing
   /** Timetable shape. Assumption: 8 periods of 40 minutes from 08:00, Monday to Friday. */
   timetable?: { periodsPerDay: number; startTime: string; periodMinutes: number };
@@ -617,6 +621,8 @@ export type PromotionResult = {
   decision: "promote" | "repeat" | "graduate" | "no_results";
   distinction: boolean;
   override?: boolean;
+  /** Failed subjects the student carries into the next year under the carry-over policy. */
+  carried?: string[];
 };
 
 /* ───────────── Batch 1: daily school life ───────────── */
