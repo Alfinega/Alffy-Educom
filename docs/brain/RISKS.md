@@ -19,3 +19,8 @@
 - R-EDU-009 Plan prices and limits are placeholders taken from the spec's ranges at 3,700 UGX per USD; confirm before invoicing a real school.
 - R-EDU-010 A Ugandan VAT (18%) treatment of EDUCOM's invoices is not modelled; amounts are totals. Confirm with an accountant before the first real invoice.
 - R-EDU-004 applies again: migration 0017 must run on the live database before the deploy that ships this code.
+
+## 2026-12-19 · C-EDU-005
+- R-EDU-011 The cron needs CRON_SECRET set in the Vercel project (Production) before it does anything; without it every call gets 401 and nothing runs.
+- R-EDU-012 Settlements now get scheduled daily by the job (the payout itself is still released by EDUCOM by hand, sandbox). Before real money, confirm the next-working-day rule (decision 14).
+- R-EDU-013 An outage recorded long after it ended can reopen an attempt whose extended deadline has already passed; the next run submits it again with the same answers. Record outages promptly.

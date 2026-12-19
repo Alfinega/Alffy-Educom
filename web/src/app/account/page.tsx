@@ -67,7 +67,7 @@ export default async function Account() {
         <h2 className="font-semibold">Password</h2>
         <div className="grid gap-3 sm:grid-cols-3">
           <div><label className="label" htmlFor="current">Current password</label><input className="input" id="current" name="current" type="password" autoComplete="current-password" required /></div>
-          <div><label className="label" htmlFor="next">New password</label><input className="input" id="next" name="next" type="password" autoComplete="new-password" minLength={10} required /></div>
+          <div><label className="label" htmlFor="next">New password</label><input className="input" id="next" name="next" type="password" autoComplete="new-password" minLength={12} required /></div>
           <div><label className="label" htmlFor="confirm">New password again</label><input className="input" id="confirm" name="confirm" type="password" autoComplete="new-password" required /></div>
         </div>
         <Submit>Change password</Submit>

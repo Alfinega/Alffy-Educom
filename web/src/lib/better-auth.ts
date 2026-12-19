@@ -3,6 +3,7 @@ import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/a
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins";
+import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned";
 import { apiKey } from "@better-auth/api-key";
 import { expo } from "@better-auth/expo";
 import { AUTH_COOKIE_PREFIX, MOBILE_SCHEME } from "@educom/brain/auth";
@@ -96,7 +97,7 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     disableSignUp: true, // schools create accounts; there is no public sign-up
-    minPasswordLength: 10,
+    minPasswordLength: 12, // spec 5.3
     maxPasswordLength: 200,
     // Keep the existing scrypt format so every password set before Better Auth still works.
     password: { hash: hashPassword, verify: ({ hash, password }) => verifyPassword(password, hash) },
@@ -171,6 +172,8 @@ export const auth = betterAuth({
   plugins: [
     // Lets the mobile app sign in: reads its origin header and hands the session cookie back to it.
     expo(),
+    // Spec 5.3: refuse passwords found in known breaches. Only the first 5 characters of the password's SHA-1 leave EDUCOM.
+    haveIBeenPwned({ enabled: process.env.PASSWORD_BREACH_CHECK !== "off", customPasswordCompromisedMessage: "That password has appeared in a data breach elsewhere. Choose a different one." }),
     twoFactor({
       issuer: "EDUCOM",
       schema: { twoFactor: { modelName: "twoFactors" }, user: { fields: { twoFactorEnabled: "twoFactorEnabled" } } },

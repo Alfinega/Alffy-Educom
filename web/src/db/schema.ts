@@ -1055,6 +1055,26 @@ export const examAttempts = pgTable("exam_attempts", {
   score: integer(),
 }, (t) => [uniqueIndex().on(t.examId, t.studentId)]);
 
+/** Spec 5.9: a recorded outage gives every exam attempt it interrupted the lost minutes back, automatically. */
+export const serviceOutages = pgTable("service_outages", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().references(() => schools.id, { onDelete: "cascade" }), // null = the whole platform
+  startedAt: ts().notNull(),
+  endedAt: ts().notNull(),
+  reason: text().notNull(),
+  createdBy: uuid().references(() => users.id),
+  createdAt: created(),
+});
+
+/** Which attempts already got minutes back for which outage, so credit is never given twice. */
+export const examOutageCredits = pgTable("exam_outage_credits", {
+  outageId: uuid().notNull().references(() => serviceOutages.id, { onDelete: "cascade" }),
+  attemptId: uuid().notNull().references(() => examAttempts.id, { onDelete: "cascade" }),
+  minutes: integer().notNull(),
+  reopened: boolean().notNull().default(false),
+  createdAt: created(),
+}, (t) => [primaryKey({ columns: [t.outageId, t.attemptId] })]);
+
 export const importRuns = pgTable("import_runs", {
   id: uuid().primaryKey().defaultRandom(),
   schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),

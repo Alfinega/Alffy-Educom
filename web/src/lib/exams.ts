@@ -54,3 +54,20 @@ export function finalScore(questions: Q[], answers: Record<string, string>, manu
   if (short.some((q) => manual[q.id] == null)) return null;
   return autoScore(questions, answers) + short.reduce((t, q) => t + Math.min(q.marks, Math.max(0, manual[q.id] ?? 0)), 0);
 }
+
+/**
+ * Minutes an outage took out of an attempt: the overlap between the outage and the time the student had,
+ * from starting until their deadline (computed without this outage's credit), rounded up. 0 when they don't overlap.
+ */
+export function outageMinutes(attemptStart: Date, deadlineAt: Date, outage: { startedAt: Date; endedAt: Date }): number {
+  const from = Math.max(attemptStart.getTime(), outage.startedAt.getTime());
+  const to = Math.min(deadlineAt.getTime(), outage.endedAt.getTime());
+  return to > from ? Math.ceil((to - from) / 60_000) : 0;
+}
+
+/** An attempt that the system submitted during the outage (or within its grace after) is reopened. Student submissions never are. */
+export function reopensAfterOutage(a: { submittedAt: Date | null; autoSubmitted: boolean }, outage: { startedAt: Date; endedAt: Date }, graceMin: number): boolean {
+  if (!a.submittedAt || !a.autoSubmitted) return false;
+  const t = a.submittedAt.getTime();
+  return t >= outage.startedAt.getTime() && t <= outage.endedAt.getTime() + graceMin * 60_000;
+}

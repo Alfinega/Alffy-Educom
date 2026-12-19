@@ -11,7 +11,7 @@ import { ROLE_LABEL, type Role } from "@/lib/rbac";
 import { RowAction } from "@/components/quick-form";
 import { Stat, WaitingCard } from "@/components/waiting";
 import { switchSchool } from "@/app/login/actions";
-import { onboardSchool, releasePayout } from "./actions";
+import { addOutage, onboardSchool, releasePayout } from "./actions";
 import { QuickForm } from "@/components/quick-form";
 import { defaultFirstYear, STAGES } from "@/lib/onboarding-plan";
 
@@ -26,6 +26,7 @@ export default async function Platform() {
   const staff = isSystemStaff(role);
   const fn = role === "system_operator" && ctx.user.systemFunction ? OPERATOR_FUNCTIONS[ctx.user.systemFunction] : null;
 
+  const outages = await db.select({ o: s.serviceOutages, school: s.schools.name }).from(s.serviceOutages).leftJoin(s.schools, eq(s.schools.id, s.serviceOutages.schoolId)).orderBy(desc(s.serviceOutages.startedAt)).limit(10);
   const [waiting, schools, sysPeople, schoolPeople, [users], [kills], [cases], [disputes], payouts, recent] = await Promise.all([
     staff ? waitingFor(ctx) : Promise.resolve([]),
     db.select({
@@ -116,6 +117,21 @@ export default async function Platform() {
             { name: "adminPhone", label: "First admin's phone", type: "tel" },
           ]} />
           <p className="muted text-xs">Uganda first: UGX, three terms with three-week holidays (edit the dates in Settings), one class stream &quot;A&quot; per level on a main campus, starter departments and subjects. The admin adds staff, students and more campuses.</p>
+        </section>
+      )}
+
+      {staff && (
+        <section id="outages" className="card space-y-3">
+          <h2 className="h2">Outages and exam time</h2>
+          <p className="muted text-xs">Record an outage once it is over. Every student whose e-exam it interrupted gets the lost minutes back, and attempts the system submitted during it are reopened with their saved answers. Times are Kampala time.</p>
+          <QuickForm action={addOutage} cols={4} submit="Record outage" fields={[
+            { name: "schoolId", label: "School (blank = whole platform)", type: "select", options: schools.map((x) => ({ value: x.id, label: x.name })) },
+            { name: "startedAt", label: "Started", type: "datetime-local", required: true },
+            { name: "endedAt", label: "Ended", type: "datetime-local", required: true },
+            { name: "reason", label: "What happened", required: true, placeholder: "Database unreachable" },
+          ]} />
+          {outages.length > 0 && <ul className="space-y-1 text-sm">{outages.map(({ o, school }) => (
+            <li key={o.id} className="flex flex-wrap justify-between gap-2"><span>{o.reason} <span className="muted text-xs">{school ?? "Whole platform"}</span></span><span className="muted text-xs">{when(o.startedAt)} to {when(o.endedAt)}</span></li>))}</ul>}
         </section>
       )}
 

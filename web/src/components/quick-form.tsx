@@ -4,7 +4,7 @@ import { ActionForm, FieldError, Submit, type FormState } from "./action-form";
 export type Field = {
   name: string;
   label: string;
-  type?: "text" | "number" | "date" | "email" | "tel" | "select" | "textarea" | "checkbox" | "month";
+  type?: "text" | "number" | "date" | "email" | "tel" | "select" | "textarea" | "checkbox" | "month" | "datetime-local";
   options?: { value: string; label: string }[];
   required?: boolean;
   placeholder?: string;

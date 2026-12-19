@@ -97,7 +97,7 @@ export default async function Settings() {
           <div><label className="label">Role</label><select name="role" className="input">{Object.entries(ROLE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
           <div><label className="label">Department</label><input name="department" className="input" placeholder="Sciences, Finance…" /></div>
           {campuses.length > 1 && <div><label className="label">Campus (staff only)</label><select name="campusId" className="input"><option value="">Every campus</option>{campuses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>}
-          <div><label className="label">Temporary password (blank = generate one)</label><input name="password" type="text" minLength={10} className="input" autoComplete="off" /></div>
+          <div><label className="label">Temporary password (blank = generate one)</label><input name="password" type="text" minLength={12} className="input" autoComplete="off" /></div>
           <label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" name="finance" /> Finance access (bursar or finance officer)</label>
           <div className="sm:col-span-3"><Submit>Add person</Submit></div>
         </ActionForm>
