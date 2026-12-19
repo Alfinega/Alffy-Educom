@@ -24,3 +24,4 @@
 - R-EDU-011 The cron needs CRON_SECRET set in the Vercel project (Production) before it does anything; without it every call gets 401 and nothing runs.
 - R-EDU-012 Settlements now get scheduled daily by the job (the payout itself is still released by EDUCOM by hand, sandbox). Before real money, confirm the next-working-day rule (decision 14).
 - R-EDU-013 An outage recorded long after it ended can reopen an attempt whose extended deadline has already passed; the next run submits it again with the same answers. Record outages promptly.
+- R-EDU-016 · 2026-12-19 · Carried subjects are recorded on the promotion only; nothing yet schedules or tracks the resit next year, so a school must follow them up by hand. Open.

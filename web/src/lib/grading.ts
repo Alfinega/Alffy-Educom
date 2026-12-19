@@ -56,17 +56,20 @@ export function promotionDecision(
   if (average == null) {
     return { ...student, average, failed: 0, failedCore: [], decision: "no_results", distinction: false };
   }
-  const passes =
-    average >= promotion.minAverage &&
-    failedList.length <= promotion.maxFailedSubjects &&
-    (!promotion.coreMustPass || failedCore.length === 0);
+  const coreOk = !promotion.coreMustPass || failedCore.length === 0;
+  const passes = average >= promotion.minAverage && failedList.length <= promotion.maxFailedSubjects && coreOk;
+  // Carry-over: not at the graduating level, average met, core rule met, and only a few failed subjects over the limit.
+  const carry = promotion.carryOverMax ?? 0;
+  const carries = !passes && !isFinalLevel && carry > 0 && average >= promotion.minAverage && coreOk
+    && failedList.length <= promotion.maxFailedSubjects + carry;
   return {
     ...student,
     average,
     failed: failedList.length,
     failedCore,
-    decision: passes ? (isFinalLevel ? "graduate" : "promote") : "repeat",
+    decision: passes ? (isFinalLevel ? "graduate" : "promote") : carries ? "promote" : "repeat",
     distinction: average >= promotion.distinctionAverage,
+    ...(carries ? { carried: failedList.map((s) => s.subjectName) } : {}),
   };
 }
 

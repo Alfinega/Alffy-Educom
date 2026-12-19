@@ -150,6 +150,7 @@ export const settingsSchema = z.object({
   maxFailedSubjects: z.coerce.number().int().min(0),
   distinctionAverage: z.coerce.number().min(0).max(100),
   coreMustPass: checkbox,
+  carryOverMax: z.coerce.number().int().min(0).max(5).default(0),
   promotionMode: z.enum(["automatic", "manual"]),
   houses: z.string().transform((v) => v.split(",").map((x) => x.trim()).filter(Boolean)),
   scale: z
