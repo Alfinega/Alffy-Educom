@@ -47,3 +47,8 @@
 ## C-EDU-006 · 2026-12-19 · MTN MoMo, Airtel Money and Africa's Talking behind configuration
 - Files: `web/src/lib/providers.ts` (MTN and Airtel adapters, status checks, phone formats), `web/src/lib/payment-results.ts` (apply, verify, reconcile), `web/src/app/api/payments/{mtn,airtel}/callback/route.ts`, `web/src/lib/messaging.ts` (Africa's Talking SMS, SMTP email), `web/src/lib/jobs.ts` (mobile money reconciliation), `web/.env.example`, `web/tests/providers.test.ts`.
 - No schema change. Decisions D-EDU-022 to D-EDU-024. Risks R-EDU-014, R-EDU-015. Verification V-EDU-032 to V-EDU-035.
+
+## C-EDU-013 · 2026-12-19 · Payroll totals by campus
+- Files: `web/src/lib/payroll-campus.ts` (new: totals per campus from payslips), `web/src/app/(app)/payroll/page.tsx` (a "By campus" table on a run when the school has more than one campus, with a filter `?campus=` to list one campus's staff), `web/tests/payroll-campus.test.ts`.
+- The payroll run stays school-wide: one approval and one bank file per month. Campus comes from each staff member's membership; staff with no campus show under "Every campus".
+- No schema change. Decision D-EDU-030. Closes the payroll part of R-EDU-005. Verification V-EDU-051. Put live under the owner's overnight go-ahead of 19 Dec 2026 ("auto drive till tomorrow all changes").

@@ -12,3 +12,7 @@
 - [ ] Owner to confirm plan prices and limits (placeholders from the spec's ranges) and VAT treatment before invoicing a real school.
 - [ ] Choose a plan for the live pilot school (open-ended trial today).
 - [ ] Scheduler to run the billing run daily (next change).
+
+## 2026-12-19 (night)
+- [ ] Before full go-live on 1 Jan 2027: replace the shared development passwords and remove test accounts on the live database (R-EDU-022). The password reset itself is the owner's step.
+- [ ] Check the first nightly scheduled run (/api/cron/daily) in Vercel logs after 21:00 UTC on 19 Dec.
