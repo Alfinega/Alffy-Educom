@@ -3,17 +3,45 @@ import { eq, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { UserError } from "./errors";
 import { assertFeature } from "./safety";
+import { mailConfigured, sendMail } from "./mail";
 
 /**
- * ASSUMPTION: no SMS or email provider is chosen yet (Africa's Talking is the likely SMS choice for Uganda).
- * This sandbox adapter records every message in the outbox and marks it sent with a sandbox reference,
- * so credits, delivery reports and history all work. Swapping in a real provider only changes `deliver`.
+ * SMS goes through Africa's Talking when AT_USERNAME and AT_API_KEY are set (AT_SENDER_ID optional, AT_BASE_URL defaults
+ * to the live API; use https://api.sandbox.africastalking.com with username "sandbox" to test). Email goes through the
+ * SMTP settings in mail.ts. Without them, messages are recorded with a sandbox reference so credits and history still work.
  */
-async function deliver(msg: { channel: string; to: string }): Promise<{ ok: true; ref: string } | { ok: false; error: string }> {
+const env = (k: string) => process.env[k]?.trim() || "";
+export const smsConfigured = () => !!(env("AT_USERNAME") && env("AT_API_KEY"));
+
+async function sendSms(to: string, body: string): Promise<{ ok: true; ref: string } | { ok: false; error: string }> {
+  if (!smsConfigured()) return { ok: true, ref: `sandbox-${crypto.randomUUID().slice(0, 8)}` };
+  const form = new URLSearchParams({ username: env("AT_USERNAME"), to, message: body });
+  if (env("AT_SENDER_ID")) form.set("from", env("AT_SENDER_ID"));
+  try {
+    const res = await fetch(`${env("AT_BASE_URL") || "https://api.africastalking.com"}/version1/messaging`, {
+      method: "POST", headers: { apiKey: env("AT_API_KEY"), accept: "application/json", "content-type": "application/x-www-form-urlencoded" }, body: form,
+    });
+    if (!res.ok) return { ok: false, error: `SMS provider error (HTTP ${res.status})` };
+    const r = await res.json() as { SMSMessageData?: { Recipients?: { status?: string; messageId?: string }[] } };
+    const rec = r.SMSMessageData?.Recipients?.[0];
+    return rec?.status === "Success" && rec.messageId ? { ok: true, ref: rec.messageId } : { ok: false, error: rec?.status ?? "SMS not accepted" };
+  } catch {
+    return { ok: false, error: "SMS provider unreachable" };
+  }
+}
+
+async function deliver(msg: { channel: string; to: string; subject?: string; body?: string }): Promise<{ ok: true; ref: string } | { ok: false; error: string }> {
   if (msg.channel === "sms" && !/^\+2567\d{8}$/.test(msg.to)) return { ok: false, error: "Not a Ugandan mobile number" };
   if (msg.channel === "email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(msg.to)) return { ok: false, error: "Not an email address" };
+  if (msg.channel === "sms") return sendSms(msg.to, msg.body ?? "");
+  if (mailConfigured()) {
+    const r = await sendMail({ to: msg.to, subject: msg.subject ?? "Message from your school", text: msg.body ?? "", html: escapeHtml(msg.body ?? "").replace(/\n/g, "<br>") });
+    return r.ok ? { ok: true, ref: `smtp-${crypto.randomUUID().slice(0, 8)}` } : { ok: false, error: r.error ?? "Email not sent" };
+  }
   return { ok: true, ref: `sandbox-${crypto.randomUUID().slice(0, 8)}` };
 }
+
+const escapeHtml = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 export const smsCredits = (body: string) => Math.max(1, Math.ceil(body.length / 160));
 
