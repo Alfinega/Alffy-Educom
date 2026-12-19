@@ -183,6 +183,44 @@ export const schools = pgTable("schools", {
   createdAt: created(),
 });
 
+/* Data protection (decision D-012: Uganda's Data Protection and Privacy Act 2019). Records the school or EDUCOM keeps of
+   requests from people about their data, and of data breaches. Legal deadlines are set by the school's adviser, not hard-coded. */
+export const dataRequestKind = pgEnum("data_request_kind", ["access", "correction", "deletion", "objection", "other"]);
+export const dataRequestStatus = pgEnum("data_request_status", ["open", "in_progress", "completed", "refused"]);
+
+export const dataRequests = pgTable("data_requests", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().references(() => schools.id, { onDelete: "cascade" }), // null = made to EDUCOM itself
+  requesterName: text().notNull(),
+  requesterContact: text().notNull(),
+  relation: text().notNull(), // self | parent | guardian | staff | other
+  aboutName: text(), // whose data, when not the requester
+  kind: dataRequestKind().notNull(),
+  details: text().notNull(),
+  receivedOn: date().notNull(),
+  dueOn: date().notNull(),
+  status: dataRequestStatus().notNull().default("open"),
+  outcome: text(),
+  handledBy: uuid().references(() => users.id),
+  closedAt: ts(),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId, t.status)]);
+
+export const dataBreaches = pgTable("data_breaches", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().references(() => schools.id, { onDelete: "cascade" }), // null = platform-wide
+  discoveredAt: ts().notNull(),
+  summary: text().notNull(),
+  dataKinds: text().array().notNull().default([]), // e.g. names, contacts, health, IDs, grades, money
+  peopleAffected: integer(),
+  containment: text(),
+  reportedToRegulatorAt: ts(), // Personal Data Protection Office
+  peopleNotifiedAt: ts(),
+  closedAt: ts(),
+  recordedBy: uuid().references(() => users.id),
+  createdAt: created(),
+});
+
 /* School subscriptions (spec 4.4; five priced tiers chosen 19 Dec 2026). Amounts in whole UGX; USD kept for reference. */
 export const subscriptionStatus = pgEnum("subscription_status", ["trialing", "active", "past_due", "suspended", "cancelled"]);
 export const platformInvoiceStatus = pgEnum("platform_invoice_status", ["unpaid", "paid", "void"]);
@@ -559,6 +597,8 @@ export type SchoolSettings = {
   library?: { loanDays: number; finePerDay: number; fineCap: number };
   /** Prepaid SMS credits. One credit per 160 characters per recipient. */
   smsCredits?: number;
+  /** Data protection officer and request deadline (days) for the Uganda Data Protection and Privacy Act. */
+  privacy?: { dpoName: string; dpoContact: string; requestDays: number };
   /** Security & Privacy. Schools can only make these stricter than the platform defaults. */
   security?: { mfaRoles: ("institution_admin" | "hod" | "staff")[]; maxSessions: number; filterExtraWords: string[]; filterStrict: boolean };
 };
