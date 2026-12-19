@@ -52,6 +52,7 @@ export default async function Settings() {
           {num("minAverage", "Minimum average", st.promotion.minAverage)}
           {num("maxFailedSubjects", "Max failed subjects", st.promotion.maxFailedSubjects, { min: 0 })}
           {num("distinctionAverage", "Distinction average", st.promotion.distinctionAverage)}
+          {num("carryOverMax", "Carry-over: extra failed subjects a student may carry (0 = off)", st.promotion.carryOverMax ?? 0, { min: 0, max: 5 })}
           <div><label className="label">Mode</label><select name="promotionMode" defaultValue={st.promotion.mode} className="input"><option value="manual">Manual review</option><option value="automatic">Automatic</option></select></div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="coreMustPass" defaultChecked={st.promotion.coreMustPass} /> Core subjects must be passed</label>
         </section>

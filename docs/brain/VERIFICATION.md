@@ -58,6 +58,9 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 - V-EDU-030 Outage over HTTP: an open attempt got +25 minutes; an attempt auto-submitted during the outage was reopened with +25; a student's own submission was untouched; a later edit of a submitted attempt's answers is still refused by the database. VERIFIED. (An overlapping second outage was accepted in that run and gave the minutes twice; the overlap check was added after and refuses it: checked by `tsc`, not re-run over HTTP. PARTIALLY VERIFIED.)
 - V-EDU-031 Password change: under 12 characters refused; a breached password was refused with the "couldn't check" message because this sandbox can't reach the breach service; on Vercel the service is reachable: NOT VERIFIED there.
 - V-EDU-030 amendment: re-run over HTTP after the overlap check: an overlapping outage is refused with the overlap message. VERIFIED.
+## 2026-12-19 · C-EDU-009 (local Postgres 16)
+- V-EDU-039 `npm test` 75 pass (new carry-over test: carried subject listed, not at final level, not past the limit, not with a failed core subject), `tsc` clean, `eslint` no errors, `next build` OK. VERIFIED.
+- V-EDU-040 Signed in as the demo admin: Settings shows the carry-over field; with carryOverMax 2 set in the school's settings, the Promotion page states the carry-over rule. VERIFIED. Saving the field through the Settings form over HTTP: NOT VERIFIED (covered by `tsc` only). A student row showing "Carries …": NOT VERIFIED on the page (the demo data has no such student); covered by the unit test.
 
 ## 2026-12-19 · C-EDU-008 (local)
 - V-EDU-038 Tests 74 pass on this branch, `tsc` clean, `eslint` clean, `next build` OK. Over HTTP: a hostel and a route saved with a campus; with a Boarding HOD tied to the second campus, /hostel lists only that campus's hostel while the admin sees both; adding a person with the new department "Library" created its department record. VERIFIED.

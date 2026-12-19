@@ -545,6 +545,8 @@ export type SchoolSettings = {
     distinctionAverage: number;
     coreMustPass: boolean;
     mode: "automatic" | "manual";
+    /** Carry-over policy (spec 4.x): promote with up to this many failed subjects carried into next year to resit. 0 = off. Core subjects never carry if coreMustPass. */
+    carryOverMax?: number;
   };
   houses: string[];
   receiptPrefix: string;
@@ -577,6 +579,8 @@ export type PromotionResult = {
   decision: "promote" | "repeat" | "graduate" | "no_results";
   distinction: boolean;
   override?: boolean;
+  /** Failed subjects the student carries into the next year under the carry-over policy. */
+  carried?: string[];
 };
 
 /* ───────────── Batch 1: daily school life ───────────── */
