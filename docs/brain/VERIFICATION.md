@@ -58,3 +58,7 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 - V-EDU-030 Outage over HTTP: an open attempt got +25 minutes; an attempt auto-submitted during the outage was reopened with +25; a student's own submission was untouched; a later edit of a submitted attempt's answers is still refused by the database. VERIFIED. (An overlapping second outage was accepted in that run and gave the minutes twice; the overlap check was added after and refuses it: checked by `tsc`, not re-run over HTTP. PARTIALLY VERIFIED.)
 - V-EDU-031 Password change: under 12 characters refused; a breached password was refused with the "couldn't check" message because this sandbox can't reach the breach service; on Vercel the service is reachable: NOT VERIFIED there.
 - V-EDU-030 amendment: re-run over HTTP after the overlap check: an overlapping outage is refused with the overlap message. VERIFIED.
+
+## 2026-12-19 · C-EDU-007 (local)
+- V-EDU-036 `npm test` 76 pass on this branch (2 new), `tsc` clean, `eslint` no errors, `next build` OK. VERIFIED.
+- V-EDU-037 Over HTTP as the school admin: officer saved with 21 days; a parent's request recorded (answer by 2027-01-08); a platform-wide record refused for a school admin; closing without an outcome refused, then completed; a breach recorded (45 people, names and contacts) and marked reported. VERIFIED. Look of the page in a browser: NOT VERIFIED.

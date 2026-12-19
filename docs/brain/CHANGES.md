@@ -22,3 +22,7 @@
 ## C-EDU-005 · 2026-12-19 · Daily jobs, outage exam time, encrypted national IDs, stronger passwords
 - Files: `web/vercel.json` (cron), `web/src/app/api/cron/daily/route.ts`, `web/src/lib/jobs.ts`, `web/src/lib/outages.ts`, `web/src/lib/exams.ts` (outageMinutes, reopensAfterOutage), `web/src/db/schema.ts` + `web/drizzle/0018_jobs_and_outages.sql` (service_outages, exam_outage_credits, answer-lock trigger exception), `web/src/app/(app)/platform/{actions.ts,page.tsx}` (record an outage), `web/src/components/quick-form.tsx` (datetime field), `web/src/lib/pii.ts`, `web/src/app/(app)/students/actions.ts` and `[id]/page.tsx` (sealed national ID), `web/src/lib/better-auth.ts` (12 characters, breach check), `web/src/app/account/{actions.ts,page.tsx}`, `web/src/app/(app)/settings/page.tsx`, `brain/src/schemas.ts` (temporary passwords 12), `web/tests/exams-outage.test.ts`.
 - Decisions D-EDU-018 to D-EDU-021. Risks R-EDU-011 to R-EDU-013. Verification V-EDU-027 to V-EDU-031.
+
+## C-EDU-007 · 2026-12-19 · Data protection records
+- Files: `web/src/db/schema.ts` (data_requests, data_breaches, enums; school settings.privacy), `web/drizzle/0019_data_protection.sql` (+ snapshot, journal), `web/src/lib/privacy-rules.ts`, `web/src/app/(app)/privacy/{page.tsx,actions.ts}`, `web/src/lib/nav.ts`, `web/tests/privacy.test.ts`.
+- Decision D-EDU-025. Verification V-EDU-036, V-EDU-037.
