@@ -11,6 +11,10 @@ import { CASE_CATEGORIES } from "@/lib/safeguarding";
 import { ActionForm, FormFieldError, Submit } from "@/components/action-form";
 import { addNote, updateCase } from "../actions";
 import { idParam } from "@/lib/ids";
+import { caseConversations } from "@/lib/e2e/server";
+import { membersOf } from "@/lib/chat";
+import { CaseChats } from "./case-chats";
+import { openNow } from "@/lib/e2e/rules";
 
 export const metadata: Metadata = { title: "Safeguarding case" };
 const when = (d: Date | null) => d ? d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" }) : "";
@@ -28,6 +32,10 @@ export default async function Case({ params }: PageProps<"/safeguarding/[id]">) 
     safeguardingLeads(ctx.school.id),
   ]);
   const contact = student ? (await primaryContacts([student.id])).get(student.id) : undefined;
+  const chats = await caseConversations(c.studentId, ctx.school.id);
+  const chatMem = await membersOf(chats.map((x) => x.id));
+  const reqs = await db.select({ r: s.chatAccessRequests, requester: s.users.name }).from(s.chatAccessRequests).innerJoin(s.users, eq(s.users.id, s.chatAccessRequests.requestedBy))
+    .where(eq(s.chatAccessRequests.caseId, c.id)).orderBy(asc(s.chatAccessRequests.createdAt));
   return (
     <div className="space-y-6">
       <Link href="/safeguarding" className="text-sm text-stone-500">← Safeguarding</Link>
@@ -49,6 +57,9 @@ export default async function Case({ params }: PageProps<"/safeguarding/[id]">) 
           <Submit>Update case</Submit>
         </>
       </ActionForm>
+      <CaseChats caseId={c.id} me={ctx.user.id} open={c.status !== "closed"}
+        chats={chats.map((x) => ({ id: x.id, name: x.title ?? chatMem.filter((m) => m.conversationId === x.id).map((m) => m.name).join(" and ") }))}
+        requests={reqs.map(({ r, requester }) => ({ id: r.id, conversationId: r.conversationId, requestedBy: r.requestedBy, requester, reason: r.reason, minutes: r.minutes, status: r.status, endsAt: r.endsAt?.toISOString() ?? null, decider: r.decidedBy, live: openNow(r) }))} />
       <section className="card space-y-3">
         <h2 className="font-semibold">Case notes</h2>
         {notes.map(({ n, by }) => <div key={n.id} className="border-l-2 border-stone-200 pl-3 text-sm"><p className="whitespace-pre-wrap">{n.note}</p><p className="muted text-xs">{by} · {when(n.createdAt)}</p></div>)}

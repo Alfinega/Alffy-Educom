@@ -77,6 +77,8 @@ export async function sendMessage(_: FormState, fd: FormData): Promise<FormState
     const m = c ? await db.query.conversationMembers.findFirst({ where: and(eq(s.conversationMembers.conversationId, c.id), eq(s.conversationMembers.userId, ctx.user.id)) }) : null;
     if (!c || !m) throw new Forbidden("You're not in this chat.");
     if (!m.canPost) throw new Forbidden("You can read this chat but not post in it.");
+    // Once a chat is encrypted, messages are only accepted already locked by the sender's browser.
+    if (c.keyVersion !== null) throw new UserError("This chat is encrypted. Reload the page to send.");
     const [{ n }] = await db.select({ n: count() }).from(s.messages).where(and(eq(s.messages.senderId, ctx.user.id), gt(s.messages.createdAt, new Date(Date.now() - 60_000))));
     if (n >= 20) throw new UserError("You're sending messages too fast. Wait a minute.");
     const st = await studentOf(ctx.user.id, ctx.school.id);

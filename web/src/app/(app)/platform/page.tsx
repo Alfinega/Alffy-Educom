@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { KeyAdmin } from "@/components/chat-keys";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { and, count, desc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
@@ -67,6 +68,9 @@ export default async function Platform() {
         <p className="muted">{SYSTEM_ROLE_LABEL[role]}{fn ? ` · ${fn.label}` : ""}. {fn ? fn.duty : staff ? "You act above every school. Each step that needs a second person is listed under Waiting for you." : ""}</p>
         {role === "system_operator" && <p className="muted mt-1 text-sm">System Operators see the platform read-only and can read the audit log. Approvals stay with System Admins and System Masters.</p>}
       </div>
+      {role === "system_master" && <details className="card"><summary className="cursor-pointer font-semibold">Platform chat key</summary>
+        <p className="muted my-2 text-sm">Each school&apos;s safeguarding key is also locked to this key, so EDUCOM support can open a chat inside an approved support sign-in, logged message by message. Only System Masters hold copies. Keep at least two.</p>
+        <KeyAdmin scope="platform" /></details>}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Schools" value={schools.length} />

@@ -148,6 +148,13 @@
       "when": 1797698443933,
       "tag": "0020_campus_library_stock",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797699119662,
+      "tag": "0021_encrypted_chat",
+      "breakpoints": true
     }
   ]
 }

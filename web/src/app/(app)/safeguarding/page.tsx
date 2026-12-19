@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { KeyAdmin } from "@/components/chat-keys";
 import Link from "next/link";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
@@ -54,6 +55,9 @@ export default async function Safeguarding() {
   return (
     <div className="space-y-6">
       <div><h1 className="h1">Safeguarding</h1><p className="muted">{manage ? "Cases are visible only to the Institution Admin and safeguarding leads. Opening a case is logged." : "Flag a concern about a student. You'll see the cases you raised, not their details."}</p></div>
+      {manage && <details className="card"><summary className="cursor-pointer font-semibold">Encrypted chat key</summary>
+        <p className="muted my-2 text-sm">Every chat is also locked to this key so a lead can open it during a case, with a second lead&apos;s approval. Each lead holds their own copy, opened with their own chat passcode. Keep at least two holders so the school never loses it.</p>
+        <KeyAdmin scope="school" /></details>}
 
       {flag && (
         <ActionForm action={flagConcern} resetOnSuccess className="card space-y-3 border-red-200">
