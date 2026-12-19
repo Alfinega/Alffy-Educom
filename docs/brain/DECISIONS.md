@@ -12,3 +12,8 @@
 - D-EDU-007 Campus scope is applied in one place, visibleStreamIds: an Institution Admin or HOD whose every staff role is tied to campuses sees only those campuses' classes. Staff stay scoped by what they teach. Students and parents stay scoped by relationship. EDUCOM staff see everything.
 - D-EDU-008 The migration creates a "Main campus" (code MAIN) for every school and places every existing class there, so live data keeps behaving as today. One main campus per school is enforced by a partial unique index.
 - D-EDU-009 Each feature goes live only through a pull request the owner approves (his choice, 19 Dec). Schema changes also need `npm run db:migrate` against the live database at merge time, which is part of that approval.
+
+## 2026-12-19 · C-EDU-003 school onboarding
+- D-EDU-010 EDUCOM sets up schools (System Admins and Masters), from the platform console. Self-service sign-up waits for billing and payments, so nobody can create a school that nobody pays for or checks.
+- D-EDU-011 A new school starts Ugandan: country UG, UGX, the stages it picks (Nursery, Primary P1 to P7, O-Level S1 to S4, A-Level S5 to S6; the last level graduates), one stream "A" per level on a main campus, an active first year with three terms and three-week holidays, starter departments, and a short list of common subjects. Everything is editable afterwards; nothing claims to be the full NCDC list.
+- D-EDU-012 The first Institution Admin gets a temporary password shown once to the EDUCOM staff member, who passes it on privately; an existing EDUCOM account is linked instead and keeps its password (one login across schools, decision 22).

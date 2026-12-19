@@ -27,3 +27,12 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 - V-EDU-011 Signed in as the Sciences HOD (now tied to the new campus): /students lists only S4 A, labelled with its campus; the admin still sees every class labelled with its campus. VERIFIED.
 - V-EDU-012 Fee items: Tuition (every campus), a levy for the new campus and a lab fee for the main campus; invoices generated for S4 (new campus) carry Tuition and the levy, not the lab fee. VERIFIED.
 - V-EDU-013 Visual check of /campuses in a browser: NOT VERIFIED (no browser can reach the local server; HTML returned 200 with every section).
+
+## 2026-12-19 · C-EDU-003 (local Postgres 16, demo seed)
+- V-EDU-014 `tests/onboarding.test.ts`: 4 pass (levels and graduating level, terms with 21-day holidays ending on the year's last day, subjects per stage, codes). VERIFIED.
+- V-EDU-015 onboardSchool over HTTP as the demo System Admin: "Light High School Seguku" with O-Level and A-Level created as LHSS-001 (UG, UGX), 6 levels, 6 streams on its main campus, 3 terms, 8 subjects, 6 departments, admin account with must-change-password. Linking an existing account worked (Kira Hill Primary, KHP-001). Duplicate code refused. A school Institution Admin was refused. VERIFIED.
+- V-EDU-016 `tsc` clean, `next build` succeeded. VERIFIED. Look of the form in a browser: NOT VERIFIED.
+
+## 2026-12-19 · C-EDU-002 went live
+- V-EDU-017 Live database (Neon project educom, main branch): backup branch `backup-before-0016-multi-campus-2026-12-19` (br-solitary-bird-bbm1sscf) made first; migration 0016 applied in one transaction with its row in drizzle.__drizzle_migrations (17 rows). After: 1 campus for 1 school, 0 of 16 classes without a campus, 11 departments from names in use. VERIFIED.
+- V-EDU-018 PR #59 squash-merged to `alffy` as d9fb3f0 on his message "Put it live" (19 Dec 15:54 UTC); production deployment dpl_9BVJHeGbHpyMnzyNsrCMpZYLjqzs started.
