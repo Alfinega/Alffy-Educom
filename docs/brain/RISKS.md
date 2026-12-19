@@ -36,3 +36,5 @@
 - R-EDU-014 The adapters follow the providers' published APIs but have only been run against a local stand-in, not the real MTN, Airtel or Africa's Talking sandboxes. Test with sandbox keys before production keys.
 - R-EDU-015 Real collections need EDUCOM's licensing route (decision 14, Bank of Uganda). Until then, keep production keys out of Vercel.
 - R-EDU-003 (still open) The repository is public; provider keys live only in Vercel environment variables, never in the repo.
+- R-EDU-005 (update, C-EDU-013) Payroll now shows totals and staff per campus on each run. A campus-bound admin with payroll access still sees the whole school's payroll, on purpose (D-EDU-030).
+- R-EDU-022 Shared test passwords and test accounts (@demo.educom.test, @educom.test) exist on the live database for development. They must be replaced or removed before the planned full go-live on 1 Jan 2027.

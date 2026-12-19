@@ -49,3 +49,6 @@
 - D-EDU-022 MTN MoMo (Collections, request to pay) and Airtel Money (merchant payments, USSD push) adapters, each switched on only by its environment variables; otherwise the sandbox adapter stays. Taking real money still needs the collection route of decision 14 settled (licensed partner or licence), which is the owner's call.
 - D-EDU-023 Provider callbacks are not trusted: MTN and Airtel callbacks carry no signature EDUCOM can check, so each callback only names a reference, and EDUCOM asks the provider's status API before marking anything paid. An amount that differs from what was asked is left pending for staff. The daily job asks about anything still pending after 15 minutes (lost callbacks).
 - D-EDU-024 SMS through Africa's Talking (the common Ugandan gateway) when AT_USERNAME and AT_API_KEY are set; email for messages through the SMTP settings already used by the site. Credits and the outbox work as before.
+
+## 2026-12-19 · Payroll by campus
+- D-EDU-030 Payroll stays one run per school per month, with campus shown as a breakdown and filter, not one run per campus. Reason: one approval and one bank file matches how a Ugandan school pays; campus totals give the bursar the cost per campus without splitting statutory returns (PAYE, NSSF are per employer, not per campus).

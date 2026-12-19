@@ -4,7 +4,8 @@ import { desc, eq, inArray } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
 import { formatUGX } from "@/lib/money";
-import { todayUG } from "@/lib/queries";
+import { campusesOf, todayUG } from "@/lib/queries";
+import { campusTotals } from "@/lib/payroll-campus";
 import { QuickForm, RowAction } from "@/components/quick-form";
 import { advanceRun, createRun } from "./actions";
 
@@ -16,7 +17,14 @@ export default async function Payroll({ searchParams }: PageProps<"/payroll">) {
   const runs = await db.select().from(s.payrollRuns).where(eq(s.payrollRuns.schoolId, ctx.school.id)).orderBy(desc(s.payrollRuns.month));
   const runId = typeof sp.run === "string" ? sp.run : runs[0]?.id;
   const run = runs.find((r) => r.id === runId);
-  const slips = run ? await db.select().from(s.payslips).where(eq(s.payslips.runId, run.id)).orderBy(s.payslips.name) : [];
+  const allSlips = run ? await db.select({ p: s.payslips, campusId: s.memberships.campusId }).from(s.payslips).innerJoin(s.memberships, eq(s.memberships.id, s.payslips.membershipId))
+    .where(eq(s.payslips.runId, run.id)).orderBy(s.payslips.name) : [];
+  // One payroll per school (one approval, one bank file); with several campuses it is broken down and can be filtered by campus.
+  const campuses = await campusesOf(ctx.school.id);
+  const multi = campuses.length > 1;
+  const campusFilter = multi && typeof sp.campus === "string" ? sp.campus : "";
+  const slips = allSlips.filter((x) => !campusFilter || (campusFilter === "none" ? x.campusId === null : x.campusId === campusFilter)).map((x) => x.p);
+  const byCampus = campusTotals(allSlips.map((x) => ({ campusId: x.campusId, gross: x.p.gross, net: x.p.net, employer: x.p.nssfEmployer })), campuses);
   const people = new Map((await db.select({ id: s.users.id, name: s.users.name }).from(s.users).where(inArray(s.users.id, runs.flatMap((r) => [r.financeBy, r.adminBy]).filter(Boolean).concat("00000000-0000-0000-0000-000000000000") as string[]))).map((u) => [u.id, u.name]));
   const sum = (k: "gross" | "paye" | "nssfEmployee" | "nssfEmployer" | "net") => slips.reduce((a, x) => a + x[k], 0);
   const canManage = ctx.perms.has("payroll.manage"), canApprove = ctx.perms.has("payroll.approve");
@@ -50,6 +58,17 @@ export default async function Payroll({ searchParams }: PageProps<"/payroll">) {
             <a className="btn-secondary btn-sm" href={`/api/payroll/${run.id}?type=mobile_money`}>Mobile money file (CSV)</a>
           </>)}
         </div>
+        {multi && allSlips.length > 0 && (
+          <div className="card overflow-x-auto">
+            <h2 className="mb-2 font-semibold">By campus</h2>
+            <table className="table"><thead><tr><th>Campus</th><th className="text-right">Staff</th><th className="text-right">Gross</th><th className="text-right">Net</th><th className="text-right">Cost to school</th><th /></tr></thead>
+              <tbody>{byCampus.map((c) => (
+                <tr key={c.key}><td>{c.name}</td><td className="text-right">{c.staff}</td><td className="text-right">{formatUGX(c.gross)}</td><td className="text-right">{formatUGX(c.net)}</td><td className="text-right">{formatUGX(c.cost)}</td>
+                  <td><Link className="text-xs text-brand-700" href={`/payroll?run=${run.id}&campus=${c.key}`}>Show staff</Link></td></tr>
+              ))}</tbody></table>
+            {campusFilter && <p className="mt-2 text-sm">Showing one campus. <Link className="text-brand-700" href={`/payroll?run=${run.id}`}>Show everyone</Link></p>}
+          </div>
+        )}
         <div className="card overflow-x-auto">
           <table className="table">
             <thead><tr><th>Staff</th><th className="text-right">Gross</th><th className="text-right">PAYE</th><th className="text-right">NSSF 5%</th><th className="text-right">Other</th><th className="text-right">Net</th><th>Pay to</th><th /></tr></thead>
