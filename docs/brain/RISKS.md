@@ -10,3 +10,6 @@
 - R-EDU-005 Campus scope covers class lists (students, attendance, reports, API) through visibleStreamIds. Modules that list by school only (transport, hostel, library, inventory, payroll) do not yet filter by the new campus_id on hostels and routes; a campus-bound admin still sees the whole school there.
 - R-EDU-006 Department text and the departments table can drift if someone types a new department name when adding a person; the campuses page lists records only. Follow-up: pick departments from the list when adding people.
 - R-EDU-003 (still open) The repository is public. Nothing from the confidential spec is committed; brain entries describe decisions in my own words.
+
+## 2026-12-19 · C-EDU-003
+- R-EDU-007 The temporary password appears once on the console screen; if the System Admin loses it they reset it from Users. It is never stored in plain text or written to the audit log.

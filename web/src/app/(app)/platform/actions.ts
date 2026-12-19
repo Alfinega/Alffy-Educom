@@ -10,6 +10,9 @@ import { UserError } from "@/lib/errors";
 import { payoutApprovalProblem } from "@/lib/chain-rules";
 import { formatUGX } from "@/lib/money";
 import type { FormState } from "@/components/action-form";
+import { isSystemStaff } from "@/lib/chain-rules";
+import { createSchool } from "@/lib/onboarding";
+import { STAGES } from "@/lib/onboarding-plan";
 
 /**
  * Release a scheduled fee settlement from EDUCOM escrow to the school (spec 5.2, decision on escrow).
@@ -29,5 +32,34 @@ export async function releasePayout(_: FormState, fd: FormData): Promise<FormSta
     revalidatePath("/platform");
     revalidatePath("/fees");
     return `Released ${formatUGX(st.amount)} to the school (sandbox: no money moved).`;
+  });
+}
+
+const opt = (max: number) => z.string().trim().max(max).optional().transform((v) => v || null);
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date");
+const newSchoolSchema = z.object({
+  name: z.string().trim().min(3, "Give the school's name").max(120),
+  code: opt(20),
+  district: opt(60), address: opt(200), phone: opt(30), email: z.union([z.literal(""), z.email("Check the school email")]).optional().transform((v) => v || null),
+  yearName: z.string().trim().min(2, "Name the year, e.g. 2027").max(20),
+  yearStarts: day, yearEnds: day,
+  adminName: z.string().trim().min(3, "Give the admin's name").max(120),
+  adminEmail: z.email("Check the admin's email"),
+  adminPhone: opt(30),
+});
+
+/** Spec 2.x onboarding: EDUCOM (System Admin or Master) sets up a new school and its first Institution Admin. */
+export async function onboardSchool(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requireCtx();
+    if (!isSystemStaff(ctx.user.systemRole)) throw new Forbidden("Only EDUCOM System Admins and Masters can add schools.");
+    const v = newSchoolSchema.parse(Object.fromEntries(fd));
+    if (v.yearEnds <= v.yearStarts) throw new UserError("The year must end after it starts.");
+    const stages = STAGES.map((x) => x.value).filter((x) => fd.has(`stage_${x}`));
+    const r = await createSchool(ctx, { ...v, stages });
+    revalidatePath("/platform");
+    return r.temp
+      ? `Added ${r.school.name} (${r.school.code}) with ${r.levels} classes and ${r.subjects} subjects. ${v.adminName}'s temporary password: ${r.temp}  They choose a new one when they first sign in. Pass it on privately.`
+      : `Added ${r.school.name} (${r.school.code}) with ${r.levels} classes and ${r.subjects} subjects. ${v.adminName} already has an EDUCOM account and signs in with it.`;
   });
 }

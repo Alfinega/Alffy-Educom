@@ -11,7 +11,9 @@ import { ROLE_LABEL, type Role } from "@/lib/rbac";
 import { RowAction } from "@/components/quick-form";
 import { Stat, WaitingCard } from "@/components/waiting";
 import { switchSchool } from "@/app/login/actions";
-import { releasePayout } from "./actions";
+import { onboardSchool, releasePayout } from "./actions";
+import { QuickForm } from "@/components/quick-form";
+import { defaultFirstYear, STAGES } from "@/lib/onboarding-plan";
 
 export const metadata: Metadata = { title: "Platform console" };
 const when = (d: Date | null) => d ? d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" }) : "";
@@ -44,6 +46,7 @@ export default async function Platform() {
     db.select({ a: s.auditLogs, who: s.users.name, school: s.schools.name }).from(s.auditLogs).leftJoin(s.users, eq(s.users.id, s.auditLogs.userId)).leftJoin(s.schools, eq(s.schools.id, s.auditLogs.schoolId))
       .orderBy(desc(s.auditLogs.createdAt)).limit(15),
   ]);
+  const nextYear = defaultFirstYear();
   const due = payouts.filter((p) => p.st.status === "scheduled");
   const per = (r: Role) => Number(schoolPeople.find((x) => x.role === r)?.n ?? 0);
   const chain: { level: number; label: string; people: string; scope: string }[] = [
@@ -96,6 +99,25 @@ export default async function Platform() {
                 <form action={switchSchool}><input type="hidden" name="schoolId" value={x.id} /><button className="btn-secondary btn-sm">Open</button></form>)}</td>
             </tr>))}</tbody></table>
       </section>
+
+      {staff && (
+        <section id="add-school" className="space-y-2">
+          <QuickForm action={onboardSchool} title="Add a school" cols={3} submit="Set up school" fields={[
+            { name: "name", label: "School name", required: true, placeholder: "Light High School Seguku" },
+            { name: "code", label: "Code (blank = from the name)", placeholder: "LHS-001" },
+            { name: "district", label: "District", placeholder: "Wakiso" },
+            { name: "address", label: "Address" }, { name: "phone", label: "School phone", type: "tel" }, { name: "email", label: "School email", type: "email" },
+            ...STAGES.map((x) => ({ name: `stage_${x.value}`, label: x.label, type: "checkbox" as const, defaultValue: x.value === "lower_secondary" ? 1 : undefined })),
+            { name: "yearName", label: "First academic year", required: true, defaultValue: String(nextYear) },
+            { name: "yearStarts", label: "Year starts", type: "date", required: true, defaultValue: `${nextYear}-02-01` },
+            { name: "yearEnds", label: "Year ends", type: "date", required: true, defaultValue: `${nextYear}-12-03` },
+            { name: "adminName", label: "First admin's name", required: true },
+            { name: "adminEmail", label: "First admin's email", type: "email", required: true },
+            { name: "adminPhone", label: "First admin's phone", type: "tel" },
+          ]} />
+          <p className="muted text-xs">Uganda first: UGX, three terms with three-week holidays (edit the dates in Settings), one class stream &quot;A&quot; per level on a main campus, starter departments and subjects. The admin adds staff, students and more campuses.</p>
+        </section>
+      )}
 
       {staff && (
         <section id="payouts" className="card">

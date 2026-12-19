@@ -10,3 +10,7 @@
 ## C-EDU-002 · 2026-12-19 · Multi-campus and department records
 - Files: `web/src/db/schema.ts` (campuses, departments; campus_id on memberships, streams, fee_items, hostels, routes), `web/drizzle/0016_multi_campus.sql` + `meta/0016_snapshot.json` + `_journal.json` (with backfill), `web/src/lib/campus-rules.ts` (pure rules), `web/src/lib/campuses.ts`, `web/src/lib/queries.ts` (streamsOf adds campus; streamLabel shows the campus when a school has more than one; campusesOf, departmentsOf; visibleStreamIds campus scope), `web/src/lib/fees.ts` (fee items per campus), `web/src/app/(app)/campuses/{page,actions}.tsx|ts` (new page), `web/src/app/(app)/fees/*` (campus on fee items), `web/src/app/(app)/settings/*` (campus when adding staff), `web/src/lib/nav.ts`, `web/scripts/seed.ts`, `web/tests/campus.test.ts`.
 - Decisions: D-EDU-005 to D-EDU-009. Risks: R-EDU-004 to R-EDU-006. Verification: V-EDU-007 to V-EDU-013.
+
+## C-EDU-003 · 2026-12-19 · School onboarding from the platform console
+- Files: `web/src/lib/onboarding-plan.ts` (pure: levels, terms, starter departments and subjects, school codes), `web/src/lib/onboarding.ts` (createSchool, one transaction), `web/src/app/(app)/platform/{actions.ts,page.tsx}` ("Add a school" form, onboardSchool action), `web/tests/onboarding.test.ts`.
+- No schema change. Decisions D-EDU-010 to D-EDU-012. Risk R-EDU-007. Verification V-EDU-014 to V-EDU-016.
