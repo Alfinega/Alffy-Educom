@@ -26,3 +26,6 @@
 ## C-EDU-008 · 2026-12-19 · Hostels and transport by campus; department picker
 - Files: `web/src/app/(app)/hostel/{page.tsx,actions.ts}`, `web/src/app/(app)/transport/{page.tsx,actions.ts}` (campus on new hostels and routes; campus-bound staff see their campus's and shared ones), `web/src/app/(app)/settings/{page.tsx,actions.ts}` (department suggestions from the department list; a new name typed when adding a person becomes a department record).
 - Closes R-EDU-005 for hostels and routes (library, inventory and payroll have no campus yet) and R-EDU-006. Verification V-EDU-038.
+## C-EDU-006 · 2026-12-19 · MTN MoMo, Airtel Money and Africa's Talking behind configuration
+- Files: `web/src/lib/providers.ts` (MTN and Airtel adapters, status checks, phone formats), `web/src/lib/payment-results.ts` (apply, verify, reconcile), `web/src/app/api/payments/{mtn,airtel}/callback/route.ts`, `web/src/lib/messaging.ts` (Africa's Talking SMS, SMTP email), `web/src/lib/jobs.ts` (mobile money reconciliation), `web/.env.example`, `web/tests/providers.test.ts`.
+- No schema change. Decisions D-EDU-022 to D-EDU-024. Risks R-EDU-014, R-EDU-015. Verification V-EDU-032 to V-EDU-035.
