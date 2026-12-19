@@ -30,3 +30,13 @@ export function campusCode(name: string, code?: string | null): string {
 export function feeItemApplies(item: { campusId: string | null }, studentCampusId: string | null): boolean {
   return item.campusId === null || item.campusId === studentCampusId;
 }
+
+/**
+ * The campus a person may file a new record under. Blank means every campus, which only someone without a campus
+ * limit may choose; a person limited to one campus gets that campus. Returns an error message when the choice is out of reach.
+ */
+export function pickCampus(chosen: string | null, limit: string[] | null): { campusId: string | null } | { error: string } {
+  if (limit === null) return { campusId: chosen };
+  if (chosen) return limit.includes(chosen) ? { campusId: chosen } : { error: "You can only add records for your own campus." };
+  return limit.length === 1 ? { campusId: limit[0] } : { error: "Choose one of your campuses." };
+}

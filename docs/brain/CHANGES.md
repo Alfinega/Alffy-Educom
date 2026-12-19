@@ -26,3 +26,7 @@
 ## C-EDU-007 · 2026-12-19 · Data protection records
 - Files: `web/src/db/schema.ts` (data_requests, data_breaches, enums; school settings.privacy), `web/drizzle/0019_data_protection.sql` (+ snapshot, journal), `web/src/lib/privacy-rules.ts`, `web/src/app/(app)/privacy/{page.tsx,actions.ts}`, `web/src/lib/nav.ts`, `web/tests/privacy.test.ts`.
 - Decision D-EDU-025. Verification V-EDU-036, V-EDU-037.
+
+## C-EDU-010 · 2026-12-19 · Library and stores per campus
+- Files: `web/src/db/schema.ts` (campus_id on books and inventory_items), `web/drizzle/0020_campus_library_stock.sql` (+ snapshot, journal; no backfill: existing rows stay shared), `web/src/lib/campus-rules.ts` (pickCampus), `web/src/lib/campuses.ts` (campusForRecord), `web/src/app/(app)/library/{page.tsx,actions.ts}`, `web/src/app/(app)/inventory/{page.tsx,actions.ts}`, `web/tests/campus.test.ts`.
+- Stacked on C-EDU-007 (PR 64, migration 0019); this branch needs 0019 first. Decision D-EDU-027. Verification V-EDU-041, V-EDU-042.

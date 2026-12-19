@@ -845,6 +845,8 @@ export const books = pgTable("books", {
   isbn: text(),
   category: text(),
   copies: integer().notNull().default(1),
+  /** Library that holds the copies; null = the school's only or shared library. */
+  campusId: uuid().references(() => campuses.id, { onDelete: "set null" }),
 });
 
 export const loans = pgTable("loans", {
@@ -887,6 +889,8 @@ export const inventoryItems = pgTable("inventory_items", {
   unit: text().notNull().default("pcs"),
   reorderLevel: integer().notNull().default(0),
   supplierId: uuid().references(() => suppliers.id, { onDelete: "set null" }),
+  /** Store that keeps the item; null = shared by every campus. */
+  campusId: uuid().references(() => campuses.id, { onDelete: "set null" }),
 });
 
 /** Stock is the sum of movements (like the money ledger, never an editable number). */

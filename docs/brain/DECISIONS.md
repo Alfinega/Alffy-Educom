@@ -36,3 +36,5 @@
 
 ## 2026-12-19 · Encrypted chat design (proposal, awaiting the owner's yes; nothing built)
 - P-EDU-001 Messages locked on the sender's device with a per-conversation key; that key also locked to a per-school safeguarding key, so EDUCOM's servers can't read chats. Opening a chat only in an approved support sign-in or an open safeguarding case: written reason, second approver, time limit, every opened message logged. Chats with a child always openable this way and never disappearing. Described to schools as "encrypted chat with logged safeguarding access", not strict end-to-end encryption. Costs: content filter moves to the device; lost-device recovery through the safeguarding key.
+## 2026-12-19 · C-EDU-010 library and stores per campus
+- D-EDU-027 Books and stock items can belong to one campus or be shared (blank). Staff limited to a campus manage only their campus's and shared records, and new records they add go to their own campus (they can't file under another campus or as shared). Students and staff reading the catalogue see every book with the campus that holds it, so they can ask for it. Loans, fines and reservations follow the book's campus.

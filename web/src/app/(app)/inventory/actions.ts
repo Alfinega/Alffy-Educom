@@ -1,4 +1,6 @@
 "use server";
+import { campusForRecord } from "@/lib/campuses";
+import { campusLimit, inCampus } from "@/lib/campus-rules";
 import { revalidatePath } from "next/cache";
 import { and, eq, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
@@ -23,7 +25,7 @@ export async function addItem(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requirePerm("inventory.manage");
     const v = itemSchema.parse(Object.fromEntries(fd));
-    const [it] = await db.insert(s.inventoryItems).values({ schoolId: ctx.school.id, name: v.name, unit: v.unit, reorderLevel: v.reorderLevel, supplierId: v.supplierId || null }).returning();
+    const [it] = await db.insert(s.inventoryItems).values({ schoolId: ctx.school.id, name: v.name, unit: v.unit, reorderLevel: v.reorderLevel, supplierId: v.supplierId || null, campusId: await campusForRecord(ctx, fd.get("campusId")) }).returning();
     if (v.openingStock) await db.insert(s.stockMovements).values({ schoolId: ctx.school.id, itemId: it.id, qty: v.openingStock, kind: "received", note: "Opening stock", by: ctx.user.id });
     await audit(ctx, "inventory.item", "item", it.id, { name: v.name });
     revalidatePath("/inventory");
@@ -36,7 +38,7 @@ export async function moveStock(_: FormState, fd: FormData): Promise<FormState> 
     const ctx = await requirePerm("inventory.manage");
     const v = movementSchema.parse(Object.fromEntries(fd));
     const item = await db.query.inventoryItems.findFirst({ where: and(eq(s.inventoryItems.id, v.itemId), eq(s.inventoryItems.schoolId, ctx.school.id)) });
-    if (!item) throw new UserError("Item not found");
+    if (!item || !inCampus(item.campusId, campusLimit(ctx.memberships, ctx.user.systemRole))) throw new UserError("Item not found");
     const qty = v.kind === "issued" ? -Math.abs(v.qty) : v.kind === "received" ? Math.abs(v.qty) : v.qty;
     if (v.kind === "issued" && !v.department) throw new UserError("Say which department it was issued to");
     const [{ stock }] = await db.select({ stock: sql<number>`coalesce(sum(${s.stockMovements.qty}), 0)::int` }).from(s.stockMovements).where(eq(s.stockMovements.itemId, item.id));

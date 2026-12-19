@@ -1,4 +1,6 @@
 "use server";
+import { campusForRecord } from "@/lib/campuses";
+import { campusLimit, inCampus } from "@/lib/campus-rules";
 import { revalidatePath } from "next/cache";
 import { and, count, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
@@ -16,7 +18,7 @@ export async function addBook(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requirePerm("library.manage");
     const v = bookSchema.parse(Object.fromEntries(fd));
-    await db.insert(s.books).values({ ...v, schoolId: ctx.school.id });
+    await db.insert(s.books).values({ ...v, schoolId: ctx.school.id, campusId: await campusForRecord(ctx, fd.get("campusId")) });
     revalidatePath("/library");
     return `“${v.title}” added (${v.copies} ${v.copies === 1 ? "copy" : "copies"}).`;
   });
@@ -33,7 +35,8 @@ export async function issueBook(_: FormState, fd: FormData): Promise<FormState> 
     const ctx = await requirePerm("library.manage");
     const v = issueSchema.parse(Object.fromEntries(fd));
     const book = await db.query.books.findFirst({ where: and(eq(s.books.id, v.bookId), eq(s.books.schoolId, ctx.school.id)) });
-    if (!book) throw new UserError("Book not found");
+    // Librarians limited to one campus lend only that campus's (or shared) copies.
+    if (!book || !inCampus(book.campusId, campusLimit(ctx.memberships, ctx.user.systemRole))) throw new UserError("Book not found");
     if ((await available(book.id)) < 1) throw new UserError("No copies are on the shelf. Add a reservation instead.");
     const [type, id] = v.borrower.split(":") as ["student" | "staff", string];
     const owner = type === "student" ? await db.query.students.findFirst({ where: and(eq(s.students.id, id), eq(s.students.schoolId, ctx.school.id)) }) : await db.query.memberships.findFirst({ where: and(eq(s.memberships.id, id), eq(s.memberships.schoolId, ctx.school.id)) });
@@ -49,11 +52,18 @@ export async function issueBook(_: FormState, fd: FormData): Promise<FormState> 
   });
 }
 
+/** A loan of this school whose book is in the librarian's campus (or shared). */
+async function loanInReach(ctx: Awaited<ReturnType<typeof requirePerm>>, id: string) {
+  const [row] = await db.select({ l: s.loans, bc: s.books.campusId }).from(s.loans).innerJoin(s.books, eq(s.books.id, s.loans.bookId))
+    .where(and(eq(s.loans.id, id), eq(s.loans.schoolId, ctx.school.id)));
+  return row && inCampus(row.bc, campusLimit(ctx.memberships, ctx.user.systemRole)) ? row.l : undefined;
+}
+
 export async function returnBook(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requirePerm("library.manage");
     const id = z.uuid().parse(fd.get("id"));
-    const loan = await db.query.loans.findFirst({ where: and(eq(s.loans.id, id), eq(s.loans.schoolId, ctx.school.id)) });
+    const loan = await loanInReach(ctx, id);
     if (!loan || loan.returnedOn) throw new UserError("Loan not found");
     const today = todayUG();
     const fine = libraryFine(loan.dueOn, today, ctx.school.settings.library?.finePerDay, ctx.school.settings.library?.fineCap);
@@ -68,6 +78,7 @@ export async function payFine(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requirePerm("library.manage");
     const id = z.uuid().parse(fd.get("id"));
+    if (!(await loanInReach(ctx, id))) throw new UserError("Loan not found");
     await db.update(s.loans).set({ finePaid: true }).where(and(eq(s.loans.id, id), eq(s.loans.schoolId, ctx.school.id)));
     await audit(ctx, "library.fine_paid", "loan", id);
     revalidatePath("/library");

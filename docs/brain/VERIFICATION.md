@@ -62,3 +62,6 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 ## 2026-12-19 · C-EDU-007 (local)
 - V-EDU-036 `npm test` 76 pass on this branch (2 new), `tsc` clean, `eslint` no errors, `next build` OK. VERIFIED.
 - V-EDU-037 Over HTTP as the school admin: officer saved with 21 days; a parent's request recorded (answer by 2027-01-08); a platform-wide record refused for a school admin; closing without an outcome refused, then completed; a breach recorded (45 people, names and contacts) and marked reported. VERIFIED. Look of the page in a browser: NOT VERIFIED.
+## 2026-12-19 · C-EDU-010 (local Postgres 16, migrations 0019 and 0020 applied with drizzle-kit migrate)
+- V-EDU-041 `npm test` 77 pass (new pickCampus test), `tsc` clean, `eslint` no errors, `next build` OK. VERIFIED.
+- V-EDU-042 Over HTTP with a staff account limited to Ntinda campus: sees Ntinda stock, not Main campus stock (admin sees both); adding an item under Main campus refused ("only add records for your own campus"); an item added with no campus went to Ntinda; issuing Main campus stock refused ("Item not found"), Ntinda stock issued; in the library, Ntinda book listed and Main book hidden, issuing the Main book refused, returning a Main-campus loan refused, Ntinda book issued. Test rows removed afterwards. VERIFIED.
