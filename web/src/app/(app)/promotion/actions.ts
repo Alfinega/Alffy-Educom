@@ -22,7 +22,10 @@ export async function applyPromotion(_: FormState, fd: FormData): Promise<FormSt
     let moved = 0;
     const results = p.decisions.map((d) => {
       const chosen = DECISIONS.find((x) => x === fd.get(`decision.${d.studentId}`));
-      return chosen && chosen !== d.decision ? { ...d, decision: chosen, override: true } : d;
+      if (!chosen || chosen === d.decision) return d;
+      // A carried list only means something on a promotion.
+      const { carried, ...rest } = d;
+      return { ...rest, decision: chosen, override: true, ...(chosen === "promote" && carried ? { carried } : {}) };
     });
     await db.transaction(async (tx) => {
       for (const d of results) {

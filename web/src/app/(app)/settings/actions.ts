@@ -13,6 +13,7 @@ import { tempPassword } from "@/lib/authority";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
 import { ownCampusId } from "@/lib/campuses";
+import { cleanPrefix } from "@/lib/receipt-rules";
 
 export async function saveSettings(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
@@ -21,7 +22,7 @@ export async function saveSettings(_: FormState, fd: FormData): Promise<FormStat
     const settings = {
       ...ctx.school.settings,
       grading: { courseworkWeight: v.courseworkWeight, passMark: v.passMark, publishing: v.publishing, lockAfterSubmit: v.lockAfterSubmit, scale: v.scale },
-      promotion: { minAverage: v.minAverage, maxFailedSubjects: v.maxFailedSubjects, distinctionAverage: v.distinctionAverage, coreMustPass: v.coreMustPass, mode: v.promotionMode },
+      promotion: { minAverage: v.minAverage, maxFailedSubjects: v.maxFailedSubjects, distinctionAverage: v.distinctionAverage, coreMustPass: v.coreMustPass, mode: v.promotionMode, carryOverMax: v.carryOverMax },
       houses: v.houses,
     };
     await db.update(s.schools).set({ name: v.name, motto: v.motto ?? null, address: v.address ?? null, phone: v.phone ?? null, email: v.email ?? null, settings }).where(eq(s.schools.id, ctx.school.id));
@@ -50,6 +51,7 @@ export async function addMember(_: FormState, fd: FormData): Promise<FormState> 
       if (!staffAlready) await assertWithinPlan(ctx.school.id, "staff", 1);
     }
     const [m] = await db.insert(s.memberships).values({ userId: user.id, schoolId: ctx.school.id, role: v.role, department: v.department ?? null, campusId: v.role === "student" || v.role === "parent" ? null : await ownCampusId(ctx.school.id, fd.get("campusId")), attributes: v.finance ? { finance: true } : {} }).returning();
+    if (v.department) await db.insert(s.departments).values({ schoolId: ctx.school.id, name: v.department }).onConflictDoNothing();
     await audit(ctx, "members.add", "membership", m.id, { email: v.email, role: v.role, department: v.department });
     revalidatePath("/settings");
     return temp ? `Added ${v.name}. Temporary password: ${temp}  They must choose a new one when they first sign in.` : `Added ${v.name} (they already have an EDUCOM account and use their existing password).`;
@@ -97,4 +99,22 @@ export async function activateYear(fd: FormData) {
     await audit(ctx, "years.activate", "academic_year", id, { name: y.name }, tx);
   });
   revalidatePath("/", "layout");
+}
+
+const receiptForm = z.object({ receiptPrefix: z.string(), header: z.string().max(200).default(""), footer: z.string().max(300).default("") });
+
+/** Receipt layout and numbering prefix. A new prefix applies to receipts issued from now on; issued numbers never change. */
+export async function saveReceiptSettings(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requirePerm("settings.manage");
+    const v = receiptForm.parse(Object.fromEntries(fd));
+    const prefix = cleanPrefix(v.receiptPrefix);
+    if (!prefix) throw new UserError("Receipt prefix: 2 to 8 letters, digits or dashes, starting with a letter.");
+    const settings = { ...ctx.school.settings, receiptPrefix: prefix,
+      receipt: { header: v.header.trim(), footer: v.footer.trim(), showBalance: fd.has("showBalance"), showLines: fd.has("showLines") } };
+    await db.update(s.schools).set({ settings }).where(eq(s.schools.id, ctx.school.id));
+    await audit(ctx, "settings.receipts", "school", ctx.school.id, { before: { receiptPrefix: ctx.school.settings.receiptPrefix, receipt: ctx.school.settings.receipt ?? null }, after: { receiptPrefix: prefix, receipt: settings.receipt } });
+    revalidatePath("/settings");
+    return prefix === ctx.school.settings.receiptPrefix ? "Receipt layout saved." : `Receipt layout saved. New receipts will start with ${prefix}; the running number carries on.`;
+  });
 }

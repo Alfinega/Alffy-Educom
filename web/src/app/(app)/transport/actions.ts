@@ -1,4 +1,5 @@
 "use server";
+import { ownCampusId } from "@/lib/campuses";
 import { revalidatePath } from "next/cache";
 import { and, count, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -27,7 +28,7 @@ export async function addRoute(_: FormState, fd: FormData): Promise<FormState> {
     const ctx = await requirePerm("transport.manage");
     const v = routeSchema.parse(Object.fromEntries(fd));
     if (v.vehicleId && !(await db.query.vehicles.findFirst({ where: and(eq(s.vehicles.id, v.vehicleId), eq(s.vehicles.schoolId, ctx.school.id)) }))) throw new UserError("Choose a vehicle from this school");
-    const [r] = await db.insert(s.routes).values({ schoolId: ctx.school.id, name: v.name, vehicleId: v.vehicleId || null, stops: v.stops, termFee: v.termFee }).returning();
+    const [r] = await db.insert(s.routes).values({ schoolId: ctx.school.id, name: v.name, vehicleId: v.vehicleId || null, campusId: await ownCampusId(ctx.school.id, fd.get("campusId")), stops: v.stops, termFee: v.termFee }).returning();
     await audit(ctx, "transport.route", "route", r.id, { name: v.name });
     revalidatePath("/transport");
     return `Route ${v.name} added.`;
