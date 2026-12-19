@@ -1,4 +1,5 @@
 "use server";
+import { ownCampusId } from "@/lib/campuses";
 import { revalidatePath } from "next/cache";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
@@ -14,7 +15,7 @@ export async function addHostel(_: FormState, fd: FormData): Promise<FormState> 
   return attempt(async () => {
     const ctx = await requirePerm("hostel.manage");
     const v = hostelSchema.parse(Object.fromEntries(fd));
-    const [h] = await db.insert(s.hostels).values({ ...v, schoolId: ctx.school.id }).returning();
+    const [h] = await db.insert(s.hostels).values({ ...v, schoolId: ctx.school.id, campusId: await ownCampusId(ctx.school.id, fd.get("campusId")) }).returning();
     await audit(ctx, "hostel.add", "hostel", h.id, { name: v.name });
     revalidatePath("/hostel");
     return `${v.name} added.`;

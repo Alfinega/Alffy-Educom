@@ -59,6 +59,8 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 - V-EDU-031 Password change: under 12 characters refused; a breached password was refused with the "couldn't check" message because this sandbox can't reach the breach service; on Vercel the service is reachable: NOT VERIFIED there.
 - V-EDU-030 amendment: re-run over HTTP after the overlap check: an overlapping outage is refused with the overlap message. VERIFIED.
 
+## 2026-12-19 · C-EDU-008 (local)
+- V-EDU-038 Tests 74 pass on this branch, `tsc` clean, `eslint` clean, `next build` OK. Over HTTP: a hostel and a route saved with a campus; with a Boarding HOD tied to the second campus, /hostel lists only that campus's hostel while the admin sees both; adding a person with the new department "Library" created its department record. VERIFIED.
 ## 2026-12-19 · C-EDU-005 went live (his message "Put it live", 16:22 UTC)
 - V-EDU-032 CRON_SECRET added to the Vercel project (Production, sensitive; value not kept anywhere else). Backup branch `backup-before-0018-jobs-2026-12-19` (br-summer-brook-bb55bg6l); migration 0018 applied with its drizzle row (19 rows). PR #62 squash-merged as 5b7f176; deployment dpl_DPCNZsAwooRhaZpcJzRYJ4KFKukL READY; https://educom.alfinega.com/api/cron/daily answers 401 without the secret; runtime errors: only the old pg SSL-mode warning. VERIFIED. First scheduled run (00:00 Kampala, 20 Dec): NOT VERIFIED yet; check the Vercel cron log.
 
