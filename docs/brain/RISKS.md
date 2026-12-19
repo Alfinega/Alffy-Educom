@@ -25,3 +25,9 @@
 - R-EDU-012 Settlements now get scheduled daily by the job (the payout itself is still released by EDUCOM by hand, sandbox). Before real money, confirm the next-working-day rule (decision 14).
 - R-EDU-013 An outage recorded long after it ended can reopen an attempt whose extended deadline has already passed; the next run submits it again with the same answers. Record outages promptly.
 - R-EDU-016 · 2026-12-19 · Carried subjects are recorded on the promotion only; nothing yet schedules or tracks the resit next year, so a school must follow them up by hand. Open.
+- R-EDU-005 (update, C-EDU-008) Hostels and routes now follow campus scope. Library, inventory and payroll still list the whole school for a campus-bound admin.
+
+## 2026-12-19 · C-EDU-006
+- R-EDU-014 The adapters follow the providers' published APIs but have only been run against a local stand-in, not the real MTN, Airtel or Africa's Talking sandboxes. Test with sandbox keys before production keys.
+- R-EDU-015 Real collections need EDUCOM's licensing route (decision 14, Bank of Uganda). Until then, keep production keys out of Vercel.
+- R-EDU-003 (still open) The repository is public; provider keys live only in Vercel environment variables, never in the repo.

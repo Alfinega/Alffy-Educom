@@ -4,13 +4,17 @@ import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
 import { studentOptions } from "@/lib/staff";
 import { QuickForm, RowAction } from "@/components/quick-form";
+import { campusLimit, inCampus } from "@/lib/campus-rules";
+import { campusesOf } from "@/lib/queries";
 import { addHostel, addIncident, addRoom, allocate, checkInOut } from "./actions";
 
 export const metadata: Metadata = { title: "Hostel" };
 
 export default async function Hostel() {
   const ctx = await requirePage("hostel.manage");
-  const hostels = await db.select().from(s.hostels).where(eq(s.hostels.schoolId, ctx.school.id));
+  const limit = campusLimit(ctx.memberships, ctx.user.systemRole);
+  const campuses = await campusesOf(ctx.school.id);
+  const hostels = (await db.select().from(s.hostels).where(eq(s.hostels.schoolId, ctx.school.id))).filter((h) => inCampus(h.campusId, limit));
   const ids = hostels.map((h) => h.id).concat("00000000-0000-0000-0000-000000000000");
   const [rooms, allocs, incidents, students] = await Promise.all([
     db.select().from(s.rooms).where(inArray(s.rooms.hostelId, ids)).orderBy(s.rooms.name),
@@ -27,7 +31,7 @@ export default async function Hostel() {
     <div className="space-y-6">
       <div><h1 className="h1">Hostel</h1><p className="muted">{allocs.length} of {beds} beds taken · {boarders.filter((b) => !housed.has(b.id)).length} boarders without a bed. Boarding fees come from the fee structure.</p></div>
       <div className="grid gap-4 lg:grid-cols-3">
-        <QuickForm action={addHostel} title="Add a hostel" cols={1} fields={[{ name: "name", label: "Name", required: true }, { name: "gender", label: "For", type: "select", required: true, options: [{ value: "female", label: "Girls" }, { value: "male", label: "Boys" }, { value: "mixed", label: "Mixed" }] }, { name: "wardenName", label: "Warden / matron" }]} />
+        <QuickForm action={addHostel} title="Add a hostel" cols={1} fields={[{ name: "name", label: "Name", required: true }, { name: "gender", label: "For", type: "select", required: true, options: [{ value: "female", label: "Girls" }, { value: "male", label: "Boys" }, { value: "mixed", label: "Mixed" }] }, { name: "wardenName", label: "Warden / matron" }, ...(campuses.length > 1 ? [{ name: "campusId", label: "Campus (blank = every campus)", type: "select" as const, options: campuses.filter((c) => inCampus(c.id, limit)).map((c) => ({ value: c.id, label: c.name })) }] : [])]} />
         <QuickForm action={addRoom} title="Add a room" cols={1} fields={[{ name: "hostelId", label: "Hostel", type: "select", required: true, options: hostels.map((h) => ({ value: h.id, label: h.name })) }, { name: "name", label: "Room", required: true }, { name: "beds", label: "Beds", type: "number", required: true }]} />
         <QuickForm action={allocate} title="Allocate a bed" cols={1} fields={[
           { name: "studentId", label: "Boarder", type: "select", required: true, options: boarders.filter((b) => !housed.has(b.id)).map((x) => ({ value: x.id, label: x.label })) },
