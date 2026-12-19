@@ -22,7 +22,7 @@ export async function saveSettings(_: FormState, fd: FormData): Promise<FormStat
     const settings = {
       ...ctx.school.settings,
       grading: { courseworkWeight: v.courseworkWeight, passMark: v.passMark, publishing: v.publishing, lockAfterSubmit: v.lockAfterSubmit, scale: v.scale },
-      promotion: { minAverage: v.minAverage, maxFailedSubjects: v.maxFailedSubjects, distinctionAverage: v.distinctionAverage, coreMustPass: v.coreMustPass, mode: v.promotionMode },
+      promotion: { minAverage: v.minAverage, maxFailedSubjects: v.maxFailedSubjects, distinctionAverage: v.distinctionAverage, coreMustPass: v.coreMustPass, mode: v.promotionMode, carryOverMax: v.carryOverMax },
       houses: v.houses,
     };
     await db.update(s.schools).set({ name: v.name, motto: v.motto ?? null, address: v.address ?? null, phone: v.phone ?? null, email: v.email ?? null, settings }).where(eq(s.schools.id, ctx.school.id));
@@ -51,6 +51,7 @@ export async function addMember(_: FormState, fd: FormData): Promise<FormState> 
       if (!staffAlready) await assertWithinPlan(ctx.school.id, "staff", 1);
     }
     const [m] = await db.insert(s.memberships).values({ userId: user.id, schoolId: ctx.school.id, role: v.role, department: v.department ?? null, campusId: v.role === "student" || v.role === "parent" ? null : await ownCampusId(ctx.school.id, fd.get("campusId")), attributes: v.finance ? { finance: true } : {} }).returning();
+    if (v.department) await db.insert(s.departments).values({ schoolId: ctx.school.id, name: v.department }).onConflictDoNothing();
     await audit(ctx, "members.add", "membership", m.id, { email: v.email, role: v.role, department: v.department });
     revalidatePath("/settings");
     return temp ? `Added ${v.name}. Temporary password: ${temp}  They must choose a new one when they first sign in.` : `Added ${v.name} (they already have an EDUCOM account and use their existing password).`;

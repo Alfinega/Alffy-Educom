@@ -61,3 +61,16 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 ## 2026-12-19 · C-EDU-011 (local Postgres 16)
 - V-EDU-043 `npm test` 76 pass (2 new receipt tests), `tsc` clean, `eslint` no errors, `next build` OK. VERIFIED.
 - V-EDU-044 Over HTTP: admin opens a receipt (number, paid to date, balance, default footer); the parent opens their child's receipt and the portal links it; the parent is sent to /denied for another child's receipt, and so is a teacher without fee access; a bad prefix is refused; a good save stored prefix MHS, header and footer and the receipt shows them with the balance hidden; a teacher can't save. Local settings restored afterwards. VERIFIED. Printing on paper: NOT VERIFIED.
+## 2026-12-19 · C-EDU-009 (local Postgres 16)
+- V-EDU-039 `npm test` 75 pass (new carry-over test: carried subject listed, not at final level, not past the limit, not with a failed core subject), `tsc` clean, `eslint` no errors, `next build` OK. VERIFIED.
+- V-EDU-040 Signed in as the demo admin: Settings shows the carry-over field; with carryOverMax 2 set in the school's settings, the Promotion page states the carry-over rule. VERIFIED. Saving the field through the Settings form over HTTP: NOT VERIFIED (covered by `tsc` only). A student row showing "Carries …": NOT VERIFIED on the page (the demo data has no such student); covered by the unit test.
+
+## 2026-12-19 · C-EDU-008 (local)
+- V-EDU-038 Tests 74 pass on this branch, `tsc` clean, `eslint` clean, `next build` OK. Over HTTP: a hostel and a route saved with a campus; with a Boarding HOD tied to the second campus, /hostel lists only that campus's hostel while the admin sees both; adding a person with the new department "Library" created its department record. VERIFIED.
+## 2026-12-19 · C-EDU-005 went live (his message "Put it live", 16:22 UTC)
+- V-EDU-032 CRON_SECRET added to the Vercel project (Production, sensitive; value not kept anywhere else). Backup branch `backup-before-0018-jobs-2026-12-19` (br-summer-brook-bb55bg6l); migration 0018 applied with its drizzle row (19 rows). PR #62 squash-merged as 5b7f176; deployment dpl_DPCNZsAwooRhaZpcJzRYJ4KFKukL READY; https://educom.alfinega.com/api/cron/daily answers 401 without the secret; runtime errors: only the old pg SSL-mode warning. VERIFIED. First scheduled run (00:00 Kampala, 20 Dec): NOT VERIFIED yet; check the Vercel cron log.
+
+## 2026-12-19 · C-EDU-006 (local, against a stand-in server for the providers)
+- V-EDU-033 `npm test` 76 pass (2 new), `tsc` clean, `eslint` no errors, `next build` OK. VERIFIED.
+- V-EDU-034 Taking an MTN payment and an Airtel payment from Fees sent the expected token and payment requests (Basic auth and subscription key for MTN; OAuth, X-Country UG, X-Currency UGX for Airtel; 256… and local phone formats); callbacks led to status checks and both payments cleared with receipts; an unknown reference changed nothing; a malformed one was refused; a status reporting 40,000 for a 50,000 payment was left pending ("amount_mismatch"); the daily job ran its new mobile-money step. VERIFIED (stand-in only; real provider sandboxes NOT VERIFIED).
+- V-EDU-035 send() with Africa's Talking settings posted username, number and text with the apiKey header and stored the returned message id; one credit used. VERIFIED (stand-in only).

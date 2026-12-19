@@ -8,6 +8,7 @@ import { runSettlement } from "./fees";
 import { sweepImpersonations } from "./impersonation";
 import { sweepMarket } from "./market";
 import { isSealed, sealId } from "./pii";
+import { reconcilePending } from "./payment-results";
 
 /* The daily jobs (R-002): work that used to happen only when someone opened a page. Each job is independent, so one failing
    doesn't stop the others; the summary says which failed. Every job is safe to run twice. */
@@ -45,6 +46,10 @@ export async function runDailyJobs(now = new Date()): Promise<JobResult[]> {
     let n = 0;
     for (const sc of schools) if (await runSettlement({ user: { id: "" }, school: { id: sc.id } }, now)) n++;
     return `${n} schools had a payout scheduled`;
+  }));
+  results.push(await run("mobile_money", async () => {
+    const r = await reconcilePending(now);
+    return `checked with the providers: ${r.cleared} cleared, ${r.failed} failed, ${r.pending} still pending, ${r.amount_mismatch} with a different amount (left for staff)`;
   }));
   results.push(await run("support_sign_in", async () => { await sweepImpersonations(); return "expired requests and sessions closed"; }));
   results.push(await run("seal_ids", async () => {

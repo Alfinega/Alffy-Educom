@@ -27,7 +27,7 @@ export default async function Promotion({ searchParams }: PageProps<"/promotion"
       <div>
         <h1 className="h1">Promotion</h1>
         <p className="muted">
-          Rules: average ≥ {rules.minAverage}, at most {rules.maxFailedSubjects} failed subjects{rules.coreMustPass ? ", all core subjects passed" : ""}. Distinction at {rules.distinctionAverage}.
+          Rules: average ≥ {rules.minAverage}, at most {rules.maxFailedSubjects} failed subjects{rules.coreMustPass ? ", all core subjects passed" : ""}. Distinction at {rules.distinctionAverage}.{rules.carryOverMax ? ` Up to ${rules.carryOverMax} more failed subjects can be carried into next year.` : ""}
           Uses published results across every term of the active year. Change the rules in Settings.
         </p>
       </div>
@@ -54,7 +54,7 @@ export default async function Promotion({ searchParams }: PageProps<"/promotion"
                   <td className="tabular-nums">{d.average ?? "–"}</td>
                   <td>{d.failed}</td>
                   <td className="text-xs">{d.failedCore.join(", ") || "–"}</td>
-                  <td><span className={`badge ${TONE[d.decision]}`}>{d.decision.replace("_", " ")}</span></td>
+                  <td><span className={`badge ${TONE[d.decision]}`}>{d.decision.replace("_", " ")}</span>{d.carried?.length ? <div className="text-xs text-amber-700">Carries {d.carried.join(", ")}</div> : null}</td>
                   <td>
                     {done.has(d.studentId) ? <span className="text-xs text-stone-500">Applied</span> : d.decision === "no_results" ? "–" : (
                       <select name={`decision.${d.studentId}`} defaultValue={d.decision} className="input w-auto py-1 text-xs">

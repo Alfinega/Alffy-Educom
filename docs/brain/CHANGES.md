@@ -26,3 +26,12 @@
 ## C-EDU-011 · 2026-12-19 · Printable fee receipts and receipt layout settings
 - Files: `web/src/lib/receipt-rules.ts` (pure: layout defaults, prefix check, totals as at each receipt), `web/src/app/(app)/fees/receipt/[id]/page.tsx` (new printable receipt), `web/src/app/(app)/fees/page.tsx` (receipt number links to it), `web/src/app/(app)/portal/page.tsx` (parents see their child's receipts), `web/src/app/(app)/settings/{actions.ts,page.tsx}` (Receipts section, saveReceiptSettings), `web/src/db/schema.ts` (settings.receipt type), `web/tests/receipt.test.ts`.
 - No migration. Decision D-EDU-028. Verification V-EDU-043, V-EDU-044.
+## C-EDU-009 · 2026-12-19 · Carry-over policy for promotion
+- Files: `web/src/db/schema.ts` (promotion.carryOverMax, PromotionResult.carried), `web/src/lib/grading.ts` (promotionDecision), `brain/src/schemas.ts` (carryOverMax 0 to 5), `web/src/app/(app)/settings/{actions.ts,page.tsx}` (field), `web/src/app/(app)/promotion/{page.tsx,actions.ts}` (rule text, "Carries …" under the decision, carried list dropped when an override changes the decision), `web/tests/grading.test.ts`.
+- No migration (settings are JSON; missing value = 0 = off). Decision D-EDU-026. Risk R-EDU-016. Verification V-EDU-039, V-EDU-040.
+## C-EDU-008 · 2026-12-19 · Hostels and transport by campus; department picker
+- Files: `web/src/app/(app)/hostel/{page.tsx,actions.ts}`, `web/src/app/(app)/transport/{page.tsx,actions.ts}` (campus on new hostels and routes; campus-bound staff see their campus's and shared ones), `web/src/app/(app)/settings/{page.tsx,actions.ts}` (department suggestions from the department list; a new name typed when adding a person becomes a department record).
+- Closes R-EDU-005 for hostels and routes (library, inventory and payroll have no campus yet) and R-EDU-006. Verification V-EDU-038.
+## C-EDU-006 · 2026-12-19 · MTN MoMo, Airtel Money and Africa's Talking behind configuration
+- Files: `web/src/lib/providers.ts` (MTN and Airtel adapters, status checks, phone formats), `web/src/lib/payment-results.ts` (apply, verify, reconcile), `web/src/app/api/payments/{mtn,airtel}/callback/route.ts`, `web/src/lib/messaging.ts` (Africa's Talking SMS, SMTP email), `web/src/lib/jobs.ts` (mobile money reconciliation), `web/.env.example`, `web/tests/providers.test.ts`.
+- No schema change. Decisions D-EDU-022 to D-EDU-024. Risks R-EDU-014, R-EDU-015. Verification V-EDU-032 to V-EDU-035.

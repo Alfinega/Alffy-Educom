@@ -5,6 +5,8 @@ import { requirePage } from "@/lib/auth";
 import { studentOptions } from "@/lib/staff";
 import { formatUGX } from "@/lib/money";
 import { QuickForm } from "@/components/quick-form";
+import { campusLimit, inCampus } from "@/lib/campus-rules";
+import { campusesOf } from "@/lib/queries";
 import { addRoute, addVehicle, assignStudent, logRide } from "./actions";
 import { RideLog } from "./ride-log";
 
@@ -12,9 +14,11 @@ export const metadata: Metadata = { title: "Transport" };
 
 export default async function Transport() {
   const ctx = await requirePage("transport.manage");
+  const limit = campusLimit(ctx.memberships, ctx.user.systemRole);
+  const campuses = await campusesOf(ctx.school.id);
   const [vehicles, routes, riders, students] = await Promise.all([
     db.select().from(s.vehicles).where(eq(s.vehicles.schoolId, ctx.school.id)),
-    db.select().from(s.routes).where(eq(s.routes.schoolId, ctx.school.id)),
+    db.select().from(s.routes).where(eq(s.routes.schoolId, ctx.school.id)).then((rs) => rs.filter((r) => inCampus(r.campusId, limit))),
     db.select({ a: s.routeAssignments, first: s.students.firstName, last: s.students.lastName }).from(s.routeAssignments).innerJoin(s.students, eq(s.students.id, s.routeAssignments.studentId)).where(eq(s.students.schoolId, ctx.school.id)),
     studentOptions(ctx.school.id),
   ]);
@@ -32,7 +36,8 @@ export default async function Transport() {
           { name: "name", label: "Route name", required: true, placeholder: "Entebbe Road" },
           { name: "vehicleId", label: "Vehicle", type: "select", options: vehicles.map((v) => ({ value: v.id, label: v.regNo })) },
           { name: "stops", label: "Stops (comma separated)", required: true, placeholder: "Kajjansi, Lweza, Kitende", wide: true },
-          { name: "termFee", label: "Fee per term (UGX)", type: "number", required: true }]} />
+          { name: "termFee", label: "Fee per term (UGX)", type: "number", required: true },
+          ...(campuses.length > 1 ? [{ name: "campusId", label: "Campus (blank = every campus)", type: "select" as const, options: campuses.filter((c) => inCampus(c.id, limit)).map((c) => ({ value: c.id, label: c.name })) }] : [])]} />
       </div>
       <QuickForm action={assignStudent} title="Assign a student to a route" cols={3} fields={[
         { name: "studentId", label: "Student", type: "select", required: true, options: students.map((x) => ({ value: x.id, label: x.label })) },
