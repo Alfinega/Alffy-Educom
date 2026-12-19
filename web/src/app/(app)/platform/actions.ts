@@ -13,6 +13,7 @@ import type { FormState } from "@/components/action-form";
 import { isSystemStaff } from "@/lib/chain-rules";
 import { createSchool } from "@/lib/onboarding";
 import { STAGES } from "@/lib/onboarding-plan";
+import { recordOutage } from "@/lib/outages";
 
 /**
  * Release a scheduled fee settlement from EDUCOM escrow to the school (spec 5.2, decision on escrow).
@@ -61,5 +62,27 @@ export async function onboardSchool(_: FormState, fd: FormData): Promise<FormSta
     return r.temp
       ? `Added ${r.school.name} (${r.school.code}) with ${r.levels} classes and ${r.subjects} subjects. ${v.adminName}'s temporary password: ${r.temp}  They choose a new one when they first sign in. Pass it on privately.`
       : `Added ${r.school.name} (${r.school.code}) with ${r.levels} classes and ${r.subjects} subjects. ${v.adminName} already has an EDUCOM account and signs in with it.`;
+  });
+}
+
+/** Kampala wall-clock "YYYY-MM-DDTHH:mm" (from a datetime-local field) to a Date. Uganda is UTC+3 all year. */
+const kampalaTime = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "Pick a date and time").transform((v) => new Date(`${v}:00+03:00`));
+
+/** Spec 5.9: EDUCOM records an outage; students in exams it interrupted get the lost minutes back. */
+export async function addOutage(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requireCtx();
+    if (!isSystemStaff(ctx.user.systemRole)) throw new Forbidden("Only EDUCOM System Admins and Masters can record outages.");
+    const v = z.object({
+      schoolId: z.union([z.literal(""), z.uuid()]).transform((x) => x || null),
+      startedAt: kampalaTime, endedAt: kampalaTime,
+      reason: z.string().trim().min(5, "Say what happened").max(300),
+    }).parse(Object.fromEntries(fd));
+    if (v.endedAt <= v.startedAt) throw new UserError("The outage must end after it starts.");
+    if (v.endedAt.getTime() > Date.now() + 5 * 60_000) throw new UserError("Record an outage once it is over.");
+    if (v.endedAt.getTime() - v.startedAt.getTime() > 24 * 3600_000) throw new UserError("Outages longer than a day need the exams rescheduled instead.");
+    const r = await recordOutage(ctx, v);
+    revalidatePath("/platform");
+    return `Outage recorded. ${r.credited} exam attempts got their lost minutes back${r.reopened ? `, ${r.reopened} of them reopened` : ""}.`;
   });
 }

@@ -21,6 +21,9 @@ async function ba<T>(fn: () => Promise<T>, wrongPassword = "Your password isn't 
     return await fn();
   } catch (e) {
     if (e instanceof APIError) {
+      // Breach check (spec 5.3): say so plainly instead of "wrong password".
+      if (/data breach|compromised/i.test(e.message)) throw new UserError("That password has appeared in a data breach elsewhere. Choose a different one.");
+      if (/failed to check password/i.test(e.message)) throw new UserError("We couldn't check that password against known breaches just now. Try again in a minute.");
       if (/password/i.test(e.message)) throw new UserError(wrongPassword);
       if (/code|otp|totp/i.test(e.message)) throw new UserError("That code didn't match. Check the time on your phone is set automatically, then try the newest code.");
       throw new UserError(e.message);
@@ -31,7 +34,7 @@ async function ba<T>(fn: () => Promise<T>, wrongPassword = "Your password isn't 
 
 const pwSchema = z.object({
   current: z.string().min(1, "Enter your current password"),
-  next: z.string().min(10, "Use at least 10 characters").max(200),
+  next: z.string().min(12, "Use at least 12 characters").max(200),
   confirm: z.string(),
 }).refine((v) => v.next === v.confirm, { message: "The two new passwords don't match", path: ["confirm"] })
   .refine((v) => v.next !== v.current, { message: "Choose a password you haven't used here", path: ["next"] });

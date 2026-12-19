@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { openId } from "@/lib/pii";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, desc, eq } from "drizzle-orm";
@@ -96,7 +97,7 @@ function KV({ data, empty }: { data: Record<string, unknown>; empty: string }) {
 function Bio({ st, enrols }: { st: typeof s.students.$inferSelect; enrols: { year: string; stream: string; status: string; admittedOn: string }[] }) {
   return (
     <div className="space-y-4">
-      <KV empty="" data={{ gender: st.gender, dateOfBirth: st.dateOfBirth, nationality: st.nationality, nationalId: st.nationalId, phone: st.phone, studentType: st.studentType, house: st.house, previousSchool: st.previousSchool, transferReason: st.transferReason }} />
+      <KV empty="" data={{ gender: st.gender, dateOfBirth: st.dateOfBirth, nationality: st.nationality, nationalId: openId(st.nationalId), phone: st.phone, studentType: st.studentType, house: st.house, previousSchool: st.previousSchool, transferReason: st.transferReason }} />
       <div className="card p-0">
         <table className="table"><thead><tr><th>Year</th><th>Class</th><th>Admitted</th><th>Status</th></tr></thead>
           <tbody>{enrols.map((e) => <tr key={e.year}><td>{e.year}</td><td>{e.stream}</td><td>{e.admittedOn}</td><td className="capitalize">{e.status}</td></tr>)}</tbody>

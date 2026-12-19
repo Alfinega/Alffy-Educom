@@ -1,5 +1,6 @@
 "use server";
 import { assertWithinPlan } from "@/lib/billing";
+import { sealId } from "@/lib/pii";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { and, count, eq, sql } from "drizzle-orm";
@@ -38,6 +39,7 @@ export async function enrolStudent(_: FormState, fd: FormData): Promise<FormStat
         studentNo: `STU-${year.name}-${seq}`,
         admissionNo: `ADM/${year.name}/${seq}`,
         ...v.basic,
+        nationalId: sealId(v.basic.nationalId),
         studentType: v.admission.studentType,
         house: v.admission.house,
         previousSchool: v.admission.previousSchool,
