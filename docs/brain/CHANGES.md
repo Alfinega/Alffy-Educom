@@ -22,3 +22,7 @@
 ## C-EDU-005 · 2026-12-19 · Daily jobs, outage exam time, encrypted national IDs, stronger passwords
 - Files: `web/vercel.json` (cron), `web/src/app/api/cron/daily/route.ts`, `web/src/lib/jobs.ts`, `web/src/lib/outages.ts`, `web/src/lib/exams.ts` (outageMinutes, reopensAfterOutage), `web/src/db/schema.ts` + `web/drizzle/0018_jobs_and_outages.sql` (service_outages, exam_outage_credits, answer-lock trigger exception), `web/src/app/(app)/platform/{actions.ts,page.tsx}` (record an outage), `web/src/components/quick-form.tsx` (datetime field), `web/src/lib/pii.ts`, `web/src/app/(app)/students/actions.ts` and `[id]/page.tsx` (sealed national ID), `web/src/lib/better-auth.ts` (12 characters, breach check), `web/src/app/account/{actions.ts,page.tsx}`, `web/src/app/(app)/settings/page.tsx`, `brain/src/schemas.ts` (temporary passwords 12), `web/tests/exams-outage.test.ts`.
 - Decisions D-EDU-018 to D-EDU-021. Risks R-EDU-011 to R-EDU-013. Verification V-EDU-027 to V-EDU-031.
+
+## C-EDU-006 · 2026-12-19 · MTN MoMo, Airtel Money and Africa's Talking behind configuration
+- Files: `web/src/lib/providers.ts` (MTN and Airtel adapters, status checks, phone formats), `web/src/lib/payment-results.ts` (apply, verify, reconcile), `web/src/app/api/payments/{mtn,airtel}/callback/route.ts`, `web/src/lib/messaging.ts` (Africa's Talking SMS, SMTP email), `web/src/lib/jobs.ts` (mobile money reconciliation), `web/.env.example`, `web/tests/providers.test.ts`.
+- No schema change. Decisions D-EDU-022 to D-EDU-024. Risks R-EDU-014, R-EDU-015. Verification V-EDU-032 to V-EDU-035.
