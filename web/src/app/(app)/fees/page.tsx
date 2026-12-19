@@ -3,7 +3,7 @@ import Link from "next/link";
 import { and, desc, eq } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
-import { currentTerm, levelsOf, termsOf } from "@/lib/queries";
+import { campusesOf, currentTerm, levelsOf, termsOf } from "@/lib/queries";
 import { ledgerBalances, paidByInvoice } from "@/lib/fees";
 import { formatUGX } from "@/lib/money";
 import { ActionForm, Submit } from "@/components/action-form";
@@ -19,7 +19,7 @@ export default async function Fees({ searchParams }: PageProps<"/fees">) {
   const ctx = await requirePage("fees.view", "fees.record");
   const sp = await searchParams;
   const tab = TABS.find((t) => t === sp.tab) ?? "invoices";
-  const [terms, cur, levels] = await Promise.all([termsOf(ctx.school.id), currentTerm(ctx.school.id), levelsOf(ctx.school.id)]);
+  const [terms, cur, levels, campuses] = await Promise.all([termsOf(ctx.school.id), currentTerm(ctx.school.id), levelsOf(ctx.school.id), campusesOf(ctx.school.id)]);
   const termId = typeof sp.term === "string" ? sp.term : cur?.id ?? "";
   const term = terms.find((t) => t.id === termId);
   const manage = ctx.perms.has("fees.manage");
@@ -133,6 +133,8 @@ export default async function Fees({ searchParams }: PageProps<"/fees">) {
   async function Structure({ schoolId, termId, levels, manage, editable }: { schoolId: string; termId: string; levels: { id: string; name: string }[]; manage: boolean; editable: boolean }) {
     const items = await db.select().from(s.feeItems).where(and(eq(s.feeItems.schoolId, schoolId), eq(s.feeItems.termId, termId)));
     const lvl = new Map(levels.map((l) => [l.id, l.name]));
+    const cmp = new Map(campuses.map((c) => [c.id, c.name]));
+    const many = campuses.length > 1;
     return (
       <div className="space-y-4">
         <div className="card overflow-x-auto p-0">
@@ -141,7 +143,7 @@ export default async function Fees({ searchParams }: PageProps<"/fees">) {
             <tbody>
               {items.map((i) => (
                 <tr key={i.id}>
-                  <td className="font-medium">{i.name}</td><td>{i.levelId ? lvl.get(i.levelId) : "All classes"}</td><td className="capitalize">{i.studentType ?? "All"}</td>
+                  <td className="font-medium">{i.name}</td><td>{i.levelId ? lvl.get(i.levelId) : "All classes"}{many && <span className="muted text-xs"> · {i.campusId ? cmp.get(i.campusId) : "every campus"}</span>}</td><td className="capitalize">{i.studentType ?? "All"}</td>
                   <td className="tabular-nums">{formatUGX(i.amount)}</td>
                   {manage && <td>{editable && <form action={removeFeeItem}><input type="hidden" name="id" value={i.id} /><button className="text-xs text-red-600">Remove</button></form>}</td>}
                 </tr>
@@ -155,6 +157,7 @@ export default async function Fees({ searchParams }: PageProps<"/fees">) {
             <input type="hidden" name="termId" value={termId} />
             <div><label className="label">Item</label><input name="name" className="input" placeholder="e.g. Tuition" required /></div>
             <div><label className="label">Class</label><select name="levelId" className="input w-auto"><option value="">All classes</option>{levels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></div>
+            {many && <div><label className="label">Campus</label><select name="campusId" className="input w-auto"><option value="">Every campus</option>{campuses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>}
             <div><label className="label">Student type</label><select name="studentType" className="input w-auto"><option value="">All</option><option value="day">Day</option><option value="boarding">Boarding</option></select></div>
             <div><label className="label">Amount (UGX)</label><input name="amount" type="number" min={1} step={1} className="input w-36" required /></div>
             <Submit>Add item</Submit>

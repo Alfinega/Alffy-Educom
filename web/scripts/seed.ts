@@ -24,6 +24,8 @@ async function main() {
     settings: defaultSettings,
   }).returning();
 
+  const [mainCampus] = await db.insert(s.campuses).values({ schoolId: school.id, name: "Main campus", code: "MAIN", address: school.address, phone: school.phone, isMain: true }).returning();
+
   const mkUser = async (email: string, name: string, extra: Partial<typeof s.users.$inferInsert> = {}) => {
     const [u] = await db.insert(s.users).values({ email, name, ...extra }).returning();
     // Better Auth email + password login
@@ -64,7 +66,7 @@ async function main() {
     { stage: "upper_secondary", name: "S5" }, { stage: "upper_secondary", name: "S6", isFinal: true },
   ];
   const levelRows = await db.insert(s.levels).values(levelDefs.map((l, i) => ({ schoolId: school.id, stage: l.stage, name: l.name, sortOrder: i + 1, isFinal: !!l.isFinal }))).returning();
-  const streamRows = await db.insert(s.streams).values(levelRows.map((l) => ({ schoolId: school.id, levelId: l.id, name: "A", capacity: 45 }))).returning();
+  const streamRows = await db.insert(s.streams).values(levelRows.map((l) => ({ schoolId: school.id, levelId: l.id, campusId: mainCampus.id, name: "A", capacity: 45 }))).returning();
   const s4 = levelRows.find((l) => l.name === "S4")!;
   const s4a = streamRows.find((x) => x.levelId === s4.id)!;
 

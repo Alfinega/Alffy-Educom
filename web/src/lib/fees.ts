@@ -5,6 +5,7 @@ import { audit } from "./audit";
 import { addWorkingDays, isoDate } from "./money";
 
 import { UserError } from "./errors";
+import { feeItemApplies } from "./campus-rules";
 import { onPaymentCleared, onPaymentFailed } from "./notify-events";
 type Ctx = { user: { id: string }; school: { id: string } };
 
@@ -20,7 +21,7 @@ export async function generateInvoices(ctx: Ctx, termId: string, dueOn: string) 
     if (!items.length) throw new UserError("Add fee items for this term first");
 
     const enrolled = await tx
-      .select({ student: s.students, levelId: s.streams.levelId })
+      .select({ student: s.students, levelId: s.streams.levelId, campusId: s.streams.campusId })
       .from(s.enrolments)
       .innerJoin(s.students, eq(s.students.id, s.enrolments.studentId))
       .innerJoin(s.streams, eq(s.streams.id, s.enrolments.streamId))
@@ -34,10 +35,10 @@ export async function generateInvoices(ctx: Ctx, termId: string, dueOn: string) 
     // Transport fees are billed from the student's route (decision 4: transport fees linked to billing).
     const rides = new Map((await tx.select({ studentId: s.routeAssignments.studentId, name: s.routes.name, fee: s.routes.termFee }).from(s.routeAssignments)
       .innerJoin(s.routes, eq(s.routes.id, s.routeAssignments.routeId)).where(eq(s.routes.schoolId, ctx.school.id))).map((r) => [r.studentId, r]));
-    for (const { student, levelId } of enrolled) {
+    for (const { student, levelId, campusId } of enrolled) {
       if (already.has(student.id)) continue;
       const lines = items
-        .filter((i) => (!i.levelId || i.levelId === levelId) && (!i.studentType || i.studentType === student.studentType))
+        .filter((i) => (!i.levelId || i.levelId === levelId) && (!i.studentType || i.studentType === student.studentType) && feeItemApplies(i, campusId))
         .map((i) => ({ name: i.name, amount: i.amount }));
       const ride = rides.get(student.id);
       if (ride && ride.fee > 0) lines.push({ name: `Transport (${ride.name})`, amount: ride.fee });

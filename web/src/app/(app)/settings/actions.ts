@@ -11,6 +11,7 @@ import { createUserWithPassword } from "@/lib/credentials";
 import { tempPassword } from "@/lib/authority";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
+import { ownCampusId } from "@/lib/campuses";
 
 export async function saveSettings(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
@@ -43,7 +44,7 @@ export async function addMember(_: FormState, fd: FormData): Promise<FormState> 
     }
     const exists = await db.query.memberships.findFirst({ where: and(eq(s.memberships.userId, user.id), eq(s.memberships.schoolId, ctx.school.id), eq(s.memberships.role, v.role)) });
     if (exists) throw new UserError("That person already has this role here");
-    const [m] = await db.insert(s.memberships).values({ userId: user.id, schoolId: ctx.school.id, role: v.role, department: v.department ?? null, attributes: v.finance ? { finance: true } : {} }).returning();
+    const [m] = await db.insert(s.memberships).values({ userId: user.id, schoolId: ctx.school.id, role: v.role, department: v.department ?? null, campusId: v.role === "student" || v.role === "parent" ? null : await ownCampusId(ctx.school.id, fd.get("campusId")), attributes: v.finance ? { finance: true } : {} }).returning();
     await audit(ctx, "members.add", "membership", m.id, { email: v.email, role: v.role, department: v.department });
     revalidatePath("/settings");
     return temp ? `Added ${v.name}. Temporary password: ${temp}  They must choose a new one when they first sign in.` : `Added ${v.name} (they already have an EDUCOM account and use their existing password).`;
