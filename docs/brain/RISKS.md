@@ -4,3 +4,9 @@
 - R-EDU-001 The sign-in page now renders inside the public site layout, which calls `getCtx()` once more per request (layout + page). Small extra cost; same call the site pages already make.
 - R-EDU-002 The site header shows "Sign in" and "Book a demo" on the sign-in page itself; harmless but slightly redundant.
 - R-EDU-003 (carried from the design brain) The repository is public.
+
+## 2026-12-19 · C-EDU-002
+- R-EDU-004 Migration 0016 must run on the live database before (or with) the deploy that ships this code; the code reads streams.campus_id and the campuses table. Revert: roll back the deploy; the new columns are nullable and harmless to the old code.
+- R-EDU-005 Campus scope covers class lists (students, attendance, reports, API) through visibleStreamIds. Modules that list by school only (transport, hostel, library, inventory, payroll) do not yet filter by the new campus_id on hostels and routes; a campus-bound admin still sees the whole school there.
+- R-EDU-006 Department text and the departments table can drift if someone types a new department name when adding a person; the campuses page lists records only. Follow-up: pick departments from the list when adding people.
+- R-EDU-003 (still open) The repository is public. Nothing from the confidential spec is committed; brain entries describe decisions in my own words.

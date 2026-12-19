@@ -183,12 +183,41 @@ export const schools = pgTable("schools", {
   createdAt: created(),
 });
 
+/* Multi-campus (decision D-010, 2026-12-19): a school can run several campuses. Classes (streams), staff, fees,
+   hostels and routes can belong to one campus; null on those rows means "every campus". */
+export const campuses = pgTable("campuses", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  name: text().notNull(),
+  code: text().notNull(), // short code, e.g. "MAIN", "NTD"
+  address: text(),
+  phone: text(),
+  district: text(), // Uganda: district, e.g. "Kampala", "Wakiso"
+  isMain: boolean().notNull().default(false),
+  createdAt: created(),
+}, (t) => [
+  uniqueIndex().on(t.schoolId, t.code), uniqueIndex().on(t.schoolId, t.name),
+  uniqueIndex("campuses_one_main_per_school").on(t.schoolId).where(sql`${t.isMain}`),
+]);
+
+/** The school's departments. memberships.department and subjects.department keep the name, so renames update both. */
+export const departments = pgTable("departments", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  campusId: uuid().references(() => campuses.id, { onDelete: "set null" }), // null = school-wide
+  name: text().notNull(),
+  kind: text().notNull().default("academic"), // academic | office
+  createdAt: created(),
+}, (t) => [uniqueIndex().on(t.schoolId, t.name)]);
+
 export const memberships = pgTable("memberships", {
   id: uuid().primaryKey().defaultRandom(),
   userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
   schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
   role: schoolRole().notNull(),
   department: text(), // HODs and staff, e.g. "Sciences", "Finance"
+  /** Home campus for staff, HODs and campus admins. null = every campus. */
+  campusId: uuid().references(() => campuses.id, { onDelete: "set null" }),
   attributes: jsonb().$type<{ finance?: boolean; title?: string; safeguardingLead?: boolean }>().notNull().default({}),
   createdAt: created(),
 }, (t) => [uniqueIndex().on(t.userId, t.schoolId, t.role)]);
@@ -227,6 +256,7 @@ export const streams = pgTable("streams", {
   id: uuid().primaryKey().defaultRandom(),
   schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
   levelId: uuid().notNull().references(() => levels.id, { onDelete: "cascade" }),
+  campusId: uuid().references(() => campuses.id, { onDelete: "set null" }),
   name: text().notNull(), // "East", "A"
   capacity: integer().notNull().default(50),
 });
@@ -371,6 +401,7 @@ export const feeItems = pgTable("fee_items", {
   schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
   termId: uuid().notNull().references(() => terms.id),
   levelId: uuid().references(() => levels.id), // null = all levels
+  campusId: uuid().references(() => campuses.id, { onDelete: "set null" }), // null = every campus
   studentType: text(), // null = all, "day" | "boarding"
   name: text().notNull(),
   amount: money().notNull(),
@@ -654,6 +685,7 @@ export const routes = pgTable("routes", {
   schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
   name: text().notNull(),
   vehicleId: uuid().references(() => vehicles.id, { onDelete: "set null" }),
+  campusId: uuid().references(() => campuses.id, { onDelete: "set null" }),
   stops: text().array().notNull().default([]),
   termFee: money().notNull().default(0),
 });
@@ -681,6 +713,7 @@ export const hostels = pgTable("hostels", {
   name: text().notNull(),
   gender: text().notNull(), // female | male | mixed
   wardenName: text(),
+  campusId: uuid().references(() => campuses.id, { onDelete: "set null" }),
 });
 
 export const rooms = pgTable("rooms", {

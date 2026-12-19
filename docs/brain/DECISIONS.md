@@ -5,3 +5,10 @@
 - D-EDU-002 Move only the sign-in page into the `(site)` route group so it gets the public header and footer; keep `actions.ts` and `mfa/` where they are so every existing import and redirect is unchanged.
 - D-EDU-003 Left panel copy is taken from claims the public site already makes (home and features pages); nothing new is claimed. The fee and SMS cards are labelled illustrative in code and hidden from screen readers.
 - D-EDU-004 On phones the form comes first and the introduction follows, so signing in is never pushed below the fold.
+
+## 2026-12-19 · C-EDU-002 multi-campus
+- D-EDU-005 Campuses are their own table; classes (streams), staff memberships, fee items, hostels and routes get a nullable campus_id. Null means "every campus", so single-campus schools need no extra setup.
+- D-EDU-006 Departments become records (departments table) but memberships.department and subjects.department keep the name as text, so the 60+ places that read them keep working. Renaming a department renames it on staff roles and subjects in one transaction.
+- D-EDU-007 Campus scope is applied in one place, visibleStreamIds: an Institution Admin or HOD whose every staff role is tied to campuses sees only those campuses' classes. Staff stay scoped by what they teach. Students and parents stay scoped by relationship. EDUCOM staff see everything.
+- D-EDU-008 The migration creates a "Main campus" (code MAIN) for every school and places every existing class there, so live data keeps behaving as today. One main campus per school is enforced by a partial unique index.
+- D-EDU-009 Each feature goes live only through a pull request the owner approves (his choice, 19 Dec). Schema changes also need `npm run db:migrate` against the live database at merge time, which is part of that approval.

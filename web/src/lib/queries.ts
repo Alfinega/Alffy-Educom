@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { UserError } from "./errors";
+import { campusLimit, inCampus } from "./campus-rules";
 
 export async function activeYear(schoolId: string) {
   return db.query.academicYears.findFirst({ where: and(eq(s.academicYears.schoolId, schoolId), eq(s.academicYears.isActive, true)) });
@@ -23,16 +24,33 @@ export async function currentTerm(schoolId: string) {
   return all.find((t) => t.startsOn <= today) ?? all[all.length - 1];
 }
 
+/** Every class (stream) of a school. campus is the campus name, set only when the school has more than one campus. */
 export async function streamsOf(schoolId: string) {
-  return db
-    .select({ id: s.streams.id, name: s.streams.name, capacity: s.streams.capacity, levelId: s.levels.id, level: s.levels.name, stage: s.levels.stage, sortOrder: s.levels.sortOrder, isFinal: s.levels.isFinal })
-    .from(s.streams)
-    .innerJoin(s.levels, eq(s.levels.id, s.streams.levelId))
-    .where(eq(s.streams.schoolId, schoolId))
-    .orderBy(asc(s.levels.sortOrder), asc(s.streams.name));
+  const [rows, campusList] = await Promise.all([
+    db
+      .select({ id: s.streams.id, name: s.streams.name, capacity: s.streams.capacity, levelId: s.levels.id, level: s.levels.name, stage: s.levels.stage, sortOrder: s.levels.sortOrder, isFinal: s.levels.isFinal, campusId: s.streams.campusId })
+      .from(s.streams)
+      .innerJoin(s.levels, eq(s.levels.id, s.streams.levelId))
+      .where(eq(s.streams.schoolId, schoolId))
+      .orderBy(asc(s.levels.sortOrder), asc(s.streams.name)),
+    campusesOf(schoolId),
+  ]);
+  const names = new Map(campusList.map((c) => [c.id, c.name]));
+  const many = campusList.length > 1;
+  return rows.map((r) => ({ ...r, campus: many && r.campusId ? names.get(r.campusId) ?? null : null }));
 }
 
-export const streamLabel = (x: { level: string; name: string }) => `${x.level} ${x.name}`;
+export const streamLabel = (x: { level: string; name: string; campus?: string | null }) => `${x.level} ${x.name}${x.campus ? ` · ${x.campus}` : ""}`;
+
+/** A school's campuses, main campus first. */
+export async function campusesOf(schoolId: string) {
+  return db.select().from(s.campuses).where(eq(s.campuses.schoolId, schoolId)).orderBy(desc(s.campuses.isMain), asc(s.campuses.name));
+}
+
+/** A school's departments, by name. */
+export async function departmentsOf(schoolId: string) {
+  return db.select().from(s.departments).where(eq(s.departments.schoolId, schoolId)).orderBy(asc(s.departments.name));
+}
 
 export async function levelsOf(schoolId: string) {
   return db.select().from(s.levels).where(eq(s.levels.schoolId, schoolId)).orderBy(asc(s.levels.sortOrder));
@@ -53,9 +71,16 @@ export async function assertTermEditable(termId: string, schoolId: string) {
 /**
  * Context rule (class enrolment): staff see only the streams they teach. Returns null when the user may see all.
  */
-export async function visibleStreamIds(ctx: { memberships: { id: string; role: string }[]; user: { systemRole: string | null } }): Promise<string[] | null> {
+export async function visibleStreamIds(ctx: { memberships: { id: string; role: string; campusId: string | null; schoolId: string }[]; user: { systemRole: string | null } }): Promise<string[] | null> {
   if (ctx.user.systemRole === "system_master" || ctx.user.systemRole === "system_admin") return null;
-  if (ctx.memberships.some((m) => m.role === "institution_admin" || m.role === "hod")) return null;
+  if (ctx.memberships.some((m) => m.role === "institution_admin" || m.role === "hod")) {
+    // Multi-campus: an admin or HOD tied to one campus sees that campus's classes (and shared ones).
+    const limit = campusLimit(ctx.memberships, ctx.user.systemRole);
+    if (limit === null) return null;
+    const schoolId = ctx.memberships[0].schoolId;
+    const rows = await db.select({ id: s.streams.id, campusId: s.streams.campusId }).from(s.streams).where(eq(s.streams.schoolId, schoolId));
+    return rows.filter((r) => inCampus(r.campusId, limit)).map((r) => r.id);
+  }
   const staff = ctx.memberships.filter((m) => m.role === "staff").map((m) => m.id);
   if (!staff.length) return [];
   const rows = await db.selectDistinct({ id: s.teachingAssignments.streamId }).from(s.teachingAssignments).where(inArray(s.teachingAssignments.membershipId, staff));

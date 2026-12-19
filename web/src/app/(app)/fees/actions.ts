@@ -12,13 +12,14 @@ import { assertTermEditable } from "@/lib/queries";
 import { formatUGX } from "@/lib/money";
 import type { FormState } from "@/components/action-form";
 import { onInvoicesGenerated } from "@/lib/notify-events";
+import { ownCampusId } from "@/lib/campuses";
 
 export async function addFeeItem(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requirePerm("fees.manage");
     const v = feeItemSchema.parse(Object.fromEntries(fd));
     await assertTermEditable(v.termId, ctx.school.id);
-    const [row] = await db.insert(s.feeItems).values({ schoolId: ctx.school.id, termId: v.termId, levelId: v.levelId || null, studentType: v.studentType || null, name: v.name, amount: v.amount }).returning();
+    const [row] = await db.insert(s.feeItems).values({ schoolId: ctx.school.id, termId: v.termId, levelId: v.levelId || null, campusId: await ownCampusId(ctx.school.id, fd.get("campusId")), studentType: v.studentType || null, name: v.name, amount: v.amount }).returning();
     await audit(ctx, "fees.item.add", "fee_item", row.id, { amount: v.amount });
     revalidatePath("/fees");
     return `Added ${v.name}.`;
