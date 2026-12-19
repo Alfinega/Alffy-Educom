@@ -75,3 +75,9 @@ export function schoolCode(name: string, taken: string[]): string {
     if (!taken.includes(code)) return code;
   }
 }
+
+/** The first academic year a new school is set up for: next year from October onwards (Kampala time). */
+export function defaultFirstYear(now = new Date()): number {
+  const kampala = new Date(now.getTime() + 3 * 3600_000);
+  return kampala.getUTCMonth() >= 9 ? kampala.getUTCFullYear() + 1 : kampala.getUTCFullYear();
+}

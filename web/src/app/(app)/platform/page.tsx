@@ -13,7 +13,7 @@ import { Stat, WaitingCard } from "@/components/waiting";
 import { switchSchool } from "@/app/login/actions";
 import { onboardSchool, releasePayout } from "./actions";
 import { QuickForm } from "@/components/quick-form";
-import { STAGES } from "@/lib/onboarding-plan";
+import { defaultFirstYear, STAGES } from "@/lib/onboarding-plan";
 
 export const metadata: Metadata = { title: "Platform console" };
 const when = (d: Date | null) => d ? d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" }) : "";
@@ -46,8 +46,7 @@ export default async function Platform() {
     db.select({ a: s.auditLogs, who: s.users.name, school: s.schools.name }).from(s.auditLogs).leftJoin(s.users, eq(s.users.id, s.auditLogs.userId)).leftJoin(s.schools, eq(s.schools.id, s.auditLogs.schoolId))
       .orderBy(desc(s.auditLogs.createdAt)).limit(15),
   ]);
-  const kampala = new Date(Date.now() + 3 * 3600_000);
-  const nextYear = kampala.getUTCMonth() >= 9 ? kampala.getUTCFullYear() + 1 : kampala.getUTCFullYear();
+  const nextYear = defaultFirstYear();
   const due = payouts.filter((p) => p.st.status === "scheduled");
   const per = (r: Role) => Number(schoolPeople.find((x) => x.role === r)?.n ?? 0);
   const chain: { level: number; label: string; people: string; scope: string }[] = [

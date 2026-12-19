@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { levelPlan, schoolCode, subjectPlan, termPlan } from "../src/lib/onboarding-plan";
+import { defaultFirstYear, levelPlan, schoolCode, subjectPlan, termPlan } from "../src/lib/onboarding-plan";
 
 test("levels follow the Ugandan stages offered, and the last one graduates", () => {
   const o = levelPlan(["lower_secondary"]);
@@ -41,4 +41,10 @@ test("school codes from initials, skipping taken ones", () => {
   assert.equal(schoolCode("Light High School Seguku", ["LHSS-001", "LHSS-002"]), "LHSS-003");
   assert.equal(schoolCode("St. Mary's College Kisubi", []), "SMCK-001");
   assert.equal(schoolCode("123", []), "SCH-001");
+});
+
+test("first academic year: next year from October in Kampala", () => {
+  assert.equal(defaultFirstYear(new Date("2026-09-30T20:00:00Z")), 2026);
+  assert.equal(defaultFirstYear(new Date("2026-09-30T21:30:00Z")), 2027, "already 1 October in Kampala");
+  assert.equal(defaultFirstYear(new Date("2027-03-01T00:00:00Z")), 2027);
 });
