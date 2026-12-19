@@ -22,3 +22,7 @@
 ## C-EDU-005 · 2026-12-19 · Daily jobs, outage exam time, encrypted national IDs, stronger passwords
 - Files: `web/vercel.json` (cron), `web/src/app/api/cron/daily/route.ts`, `web/src/lib/jobs.ts`, `web/src/lib/outages.ts`, `web/src/lib/exams.ts` (outageMinutes, reopensAfterOutage), `web/src/db/schema.ts` + `web/drizzle/0018_jobs_and_outages.sql` (service_outages, exam_outage_credits, answer-lock trigger exception), `web/src/app/(app)/platform/{actions.ts,page.tsx}` (record an outage), `web/src/components/quick-form.tsx` (datetime field), `web/src/lib/pii.ts`, `web/src/app/(app)/students/actions.ts` and `[id]/page.tsx` (sealed national ID), `web/src/lib/better-auth.ts` (12 characters, breach check), `web/src/app/account/{actions.ts,page.tsx}`, `web/src/app/(app)/settings/page.tsx`, `brain/src/schemas.ts` (temporary passwords 12), `web/tests/exams-outage.test.ts`.
 - Decisions D-EDU-018 to D-EDU-021. Risks R-EDU-011 to R-EDU-013. Verification V-EDU-027 to V-EDU-031.
+
+## C-EDU-008 · 2026-12-19 · Hostels and transport by campus; department picker
+- Files: `web/src/app/(app)/hostel/{page.tsx,actions.ts}`, `web/src/app/(app)/transport/{page.tsx,actions.ts}` (campus on new hostels and routes; campus-bound staff see their campus's and shared ones), `web/src/app/(app)/settings/{page.tsx,actions.ts}` (department suggestions from the department list; a new name typed when adding a person becomes a department record).
+- Closes R-EDU-005 for hostels and routes (library, inventory and payroll have no campus yet) and R-EDU-006. Verification V-EDU-038.

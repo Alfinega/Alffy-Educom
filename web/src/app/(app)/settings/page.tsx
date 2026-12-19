@@ -3,7 +3,7 @@ import { asc, desc, eq } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
 import { ROLE_LABEL } from "@/lib/rbac";
-import { campusesOf } from "@/lib/queries";
+import { campusesOf, departmentsOf } from "@/lib/queries";
 import { ActionForm, Submit } from "@/components/action-form";
 import { saveSettings, addMember, removeMember, addYear, activateYear } from "./actions";
 
@@ -12,11 +12,12 @@ export const metadata: Metadata = { title: "Settings" };
 export default async function Settings() {
   const ctx = await requirePage("settings.manage");
   const st = ctx.school.settings;
-  const [members, years, campuses] = await Promise.all([
+  const [members, years, campuses, departments] = await Promise.all([
     db.select({ m: s.memberships, u: s.users }).from(s.memberships).innerJoin(s.users, eq(s.users.id, s.memberships.userId))
       .where(eq(s.memberships.schoolId, ctx.school.id)).orderBy(asc(s.memberships.role), asc(s.users.name)),
     db.select().from(s.academicYears).where(eq(s.academicYears.schoolId, ctx.school.id)).orderBy(desc(s.academicYears.startsOn)),
     campusesOf(ctx.school.id),
+    departmentsOf(ctx.school.id),
   ]);
   const num = (name: string, label: string, value: number, extra: Record<string, number> = {}) => (
     <div><label className="label">{label}</label><input type="number" name={name} defaultValue={value} className="input" {...extra} /></div>
@@ -95,7 +96,7 @@ export default async function Settings() {
           <div><label className="label">Name</label><input name="name" className="input" required /></div>
           <div><label className="label">Email</label><input name="email" type="email" className="input" required /></div>
           <div><label className="label">Role</label><select name="role" className="input">{Object.entries(ROLE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
-          <div><label className="label">Department</label><input name="department" className="input" placeholder="Sciences, Finance…" /></div>
+          <div><label className="label">Department</label><input name="department" className="input" list="dept-list" placeholder="Sciences, Finance…" /><datalist id="dept-list">{departments.map((d) => <option key={d.id} value={d.name} />)}</datalist></div>
           {campuses.length > 1 && <div><label className="label">Campus (staff only)</label><select name="campusId" className="input"><option value="">Every campus</option>{campuses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>}
           <div><label className="label">Temporary password (blank = generate one)</label><input name="password" type="text" minLength={12} className="input" autoComplete="off" /></div>
           <label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" name="finance" /> Finance access (bursar or finance officer)</label>
