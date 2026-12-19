@@ -24,6 +24,11 @@
 - R-EDU-011 The cron needs CRON_SECRET set in the Vercel project (Production) before it does anything; without it every call gets 401 and nothing runs.
 - R-EDU-012 Settlements now get scheduled daily by the job (the payout itself is still released by EDUCOM by hand, sandbox). Before real money, confirm the next-working-day rule (decision 14).
 - R-EDU-013 An outage recorded long after it ended can reopen an attempt whose extended deadline has already passed; the next run submits it again with the same answers. Record outages promptly.
+- R-EDU-017 · 2026-12-19 · The content filter runs in the sender's browser, so a modified client could skip it or skip reporting a flag; the server can't read encrypted text to check. Open.
+- R-EDU-018 · 2026-12-19 · EDUCOM stores passcode-locked private keys; someone with the database could try guessing weak passcodes offline. Mitigation: 10-character minimum and PBKDF2 with 600,000 rounds. Open.
+- R-EDU-019 · 2026-12-19 · Removing someone from a chat doesn't start a new key version; the server still stops them fetching messages, but the key they held isn't replaced. Open.
+- R-EDU-020 · 2026-12-19 · If every holder of a school's safeguarding key forgets their passcode, the school loses access until a System Master (platform key) re-issues copies; no screen for that re-issue yet. Encryption starts only after EDUCOM creates the platform key and the school creates its key. Open.
+- R-EDU-021 · 2026-12-19 · Not tested in a real browser (no browser in the build sandbox): passcode screens, device key cache and the chat screen were checked by build, type checks and HTTP page loads only. Open.
 - R-EDU-016 · 2026-12-19 · Carried subjects are recorded on the promotion only; nothing yet schedules or tracks the resit next year, so a school must follow them up by hand. Open.
 - R-EDU-005 (update, C-EDU-008) Hostels and routes now follow campus scope. Library, inventory and payroll still list the whole school for a campus-bound admin.
 

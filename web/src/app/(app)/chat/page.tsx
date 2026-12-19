@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { and, desc, eq, inArray, isNull, max } from "drizzle-orm";
+import { and, inArray, isNull, max } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
 import { chatGraph, membersOf, myConversations } from "@/lib/chat";
@@ -26,13 +26,11 @@ export default async function Chat() {
   const g = ctx.perms.has("chat.use") ? await chatGraph(ctx.school.id) : null;
   const contacts = g ? [...g.people.values()].filter((p) => g.allowed(ctx.user.id, p.userId)).sort((a, b) => a.name.localeCompare(b.name)) : [];
   const groupStreams = g ? (ctx.roles.has("institution_admin") ? await streamsOf(ctx.school.id) : (await streamsOf(ctx.school.id)).filter((x) => g.staffStreams(ctx.user.id).has(x.id))) : [];
-  const watch = ctx.perms.has("safeguarding.manage")
-    ? await db.select().from(s.conversations).where(and(eq(s.conversations.schoolId, ctx.school.id), eq(s.conversations.involvesMinor, true))).orderBy(desc(s.conversations.createdAt)).limit(50) : [];
-  const watchMem = await membersOf(watch.map((c) => c.id));
+  const lead = ctx.perms.has("safeguarding.manage");
 
   return (
     <div className="space-y-6">
-      <div><h1 className="h1">Chat</h1><p className="muted">Messages are encrypted when stored and checked by the content filter. They are not end-to-end encrypted: chats with a student can be reviewed by the school&apos;s safeguarding lead.</p></div>
+      <div><h1 className="h1">Chat</h1><p className="muted">Encrypted chat: messages are locked on the sender&apos;s device and checked by the content filter there. They are not strictly end-to-end encrypted: the school&apos;s safeguarding lead can open a chat only with an open safeguarding case, a second approver and a time limit, and every message opened is logged.</p></div>
       {g && (
         <div className="grid gap-4 sm:grid-cols-2">
           <ActionForm action={startChat} className="card flex items-end gap-2">
@@ -58,13 +56,7 @@ export default async function Chat() {
         ))}
         {!list.length && <p className="muted p-3">No chats yet.</p>}
       </div>
-      {watch.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="font-semibold">Safeguarding: chats involving students</h2>
-          <p className="muted text-sm">Opening one is logged.</p>
-          <div className="card divide-y p-0">{watch.map((c) => <Link key={c.id} href={`/chat/${c.id}`} className="block p-3 text-sm hover:bg-stone-50">{c.title ?? watchMem.filter((x) => x.conversationId === c.id).map((x) => x.name).join(" ↔ ")}</Link>)}</div>
-        </section>
-      )}
+      {lead && <p className="muted text-sm">To open a chat involving a student, ask from the student&apos;s case on <Link href="/safeguarding" className="underline">Safeguarding</Link>. A second lead has to approve it.</p>}
     </div>
   );
 }

@@ -1245,6 +1245,8 @@ export const conversations = pgTable("conversations", {
   involvesMinor: boolean().notNull().default(false),
   createdBy: uuid().references(() => users.id),
   createdAt: created(),
+  /** Current encryption key version (encrypted chat, D-EDU-029). Null = older chat, stored with server-side encryption only. */
+  keyVersion: integer(),
 });
 
 export const conversationMembers = pgTable("conversation_members", {
@@ -1262,7 +1264,92 @@ export const messages = pgTable("messages", {
   body: text().notNull(),
   hiddenAt: ts(),
   createdAt: created(),
+  /** Set for encrypted-chat messages: body is the browser's ciphertext JSON under this conversation key version. Null = older message sealed on the server. */
+  keyVersion: integer(),
 }, (t) => [index().on(t.conversationId, t.createdAt)]);
+
+/* Encrypted chat with logged safeguarding access (D-EDU-029). The server stores only public keys, locked or wrapped keys and ciphertext. */
+export const chatIdentities = pgTable("chat_identities", {
+  userId: uuid().primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  publicKey: text().notNull(),
+  fingerprint: text().notNull(),
+  /** The private key locked with the person's chat passcode (crypto.ts Locked). */
+  lockedPrivate: jsonb().$type<{ v: 1; salt: string; iv: string; ct: string }>().notNull(),
+  createdAt: created(),
+});
+
+/** One wrapped copy of a conversation key: to a member (recipient = user id) or to the school's safeguarding key (recipient null). */
+export const conversationKeys = pgTable("conversation_keys", {
+  id: uuid().primaryKey().defaultRandom(),
+  conversationId: uuid().notNull().references(() => conversations.id, { onDelete: "cascade" }),
+  version: integer().notNull(),
+  userId: uuid().references(() => users.id, { onDelete: "cascade" }),
+  /** Fingerprint of the public key it was wrapped to, so a reset key gets a fresh copy. */
+  fingerprint: text().notNull(),
+  wrap: jsonb().$type<{ v: 1; epk: string; iv: string; ct: string }>().notNull(),
+  createdAt: created(),
+}, (t) => [uniqueIndex("conversation_keys_member").on(t.conversationId, t.version, t.userId), uniqueIndex("conversation_keys_safeguarding").on(t.conversationId, t.version).where(sql`${t.userId} is null`)]);
+
+/** A school's safeguarding key pair. The private key is never stored open: only wrapped to holders (below) and to the platform key. */
+export const safeguardingKeys = pgTable("safeguarding_keys", {
+  schoolId: uuid().primaryKey().references(() => schools.id, { onDelete: "cascade" }),
+  publicKey: text().notNull(),
+  fingerprint: text().notNull(),
+  platformFingerprint: text().notNull(),
+  platformWrap: jsonb().$type<{ v: 1; epk: string; iv: string; ct: string }>().notNull(),
+  createdBy: uuid().references(() => users.id),
+  createdAt: created(),
+});
+
+/** Who holds a copy of a safeguarding key (school leads) or the platform key (System Masters): the key wrapped to their identity. */
+export const chatKeyHolders = pgTable("chat_key_holders", {
+  id: uuid().primaryKey().defaultRandom(),
+  scope: text().notNull(), // school id, or "platform"
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  identityFingerprint: text().notNull(),
+  wrap: jsonb().$type<{ v: 1; epk: string; iv: string; ct: string }>().notNull(),
+  addedBy: uuid().references(() => users.id),
+  createdAt: created(),
+}, (t) => [uniqueIndex().on(t.scope, t.userId)]);
+
+/** EDUCOM's platform recovery key (one row). Used only inside an approved support sign-in. */
+export const platformChatKey = pgTable("platform_chat_key", {
+  id: text().primaryKey(), // "platform"
+  publicKey: text().notNull(),
+  fingerprint: text().notNull(),
+  createdBy: uuid().references(() => users.id),
+  createdAt: created(),
+});
+
+export const chatAccessStatus = pgEnum("chat_access_status", ["pending", "approved", "rejected", "ended"]);
+
+/** A request to open a chat outside its members: an open safeguarding case, a written reason, a second approver and a time limit. */
+export const chatAccessRequests = pgTable("chat_access_requests", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  conversationId: uuid().notNull().references(() => conversations.id, { onDelete: "cascade" }),
+  caseId: uuid().notNull().references(() => safeguardingCases.id, { onDelete: "cascade" }),
+  requestedBy: uuid().notNull().references(() => users.id),
+  reason: text().notNull(),
+  minutes: integer().notNull(),
+  status: chatAccessStatus().notNull().default("pending"),
+  decidedBy: uuid().references(() => users.id),
+  decidedAt: ts(),
+  /** Access runs from approval until this time. */
+  endsAt: ts(),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId, t.status)]);
+
+/** Every message shown outside its members: through a safeguarding request or a support sign-in. */
+export const chatAccessLog = pgTable("chat_access_log", {
+  id: uuid().primaryKey().defaultRandom(),
+  messageId: uuid().notNull().references(() => messages.id, { onDelete: "cascade" }),
+  conversationId: uuid().notNull().references(() => conversations.id, { onDelete: "cascade" }),
+  requestId: uuid().references(() => chatAccessRequests.id, { onDelete: "cascade" }),
+  impersonationId: uuid().references(() => impersonations.id, { onDelete: "cascade" }),
+  openedBy: uuid().notNull().references(() => users.id),
+  openedAt: created(),
+}, (t) => [index().on(t.conversationId)]);
 
 export const posts = pgTable("posts", {
   id: uuid().primaryKey().defaultRandom(),
