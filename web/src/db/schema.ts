@@ -548,6 +548,8 @@ export type SchoolSettings = {
   };
   houses: string[];
   receiptPrefix: string;
+  /** Printed receipt layout (Settings > Receipts). Missing = defaults in receipt-rules.ts. */
+  receipt?: { header: string; footer: string; showBalance: boolean; showLines: boolean };
   settlementDelayDays: number; // working days after clearing
   /** Timetable shape. Assumption: 8 periods of 40 minutes from 08:00, Monday to Friday. */
   timetable?: { periodsPerDay: number; startTime: string; periodMinutes: number };

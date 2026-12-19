@@ -13,6 +13,7 @@ import { tempPassword } from "@/lib/authority";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
 import { ownCampusId } from "@/lib/campuses";
+import { cleanPrefix } from "@/lib/receipt-rules";
 
 export async function saveSettings(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
@@ -97,4 +98,22 @@ export async function activateYear(fd: FormData) {
     await audit(ctx, "years.activate", "academic_year", id, { name: y.name }, tx);
   });
   revalidatePath("/", "layout");
+}
+
+const receiptForm = z.object({ receiptPrefix: z.string(), header: z.string().max(200).default(""), footer: z.string().max(300).default("") });
+
+/** Receipt layout and numbering prefix. A new prefix applies to receipts issued from now on; issued numbers never change. */
+export async function saveReceiptSettings(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requirePerm("settings.manage");
+    const v = receiptForm.parse(Object.fromEntries(fd));
+    const prefix = cleanPrefix(v.receiptPrefix);
+    if (!prefix) throw new UserError("Receipt prefix: 2 to 8 letters, digits or dashes, starting with a letter.");
+    const settings = { ...ctx.school.settings, receiptPrefix: prefix,
+      receipt: { header: v.header.trim(), footer: v.footer.trim(), showBalance: fd.has("showBalance"), showLines: fd.has("showLines") } };
+    await db.update(s.schools).set({ settings }).where(eq(s.schools.id, ctx.school.id));
+    await audit(ctx, "settings.receipts", "school", ctx.school.id, { before: { receiptPrefix: ctx.school.settings.receiptPrefix, receipt: ctx.school.settings.receipt ?? null }, after: { receiptPrefix: prefix, receipt: settings.receipt } });
+    revalidatePath("/settings");
+    return prefix === ctx.school.settings.receiptPrefix ? "Receipt layout saved." : `Receipt layout saved. New receipts will start with ${prefix}; the running number carries on.`;
+  });
 }

@@ -5,7 +5,8 @@ import { requirePage } from "@/lib/auth";
 import { ROLE_LABEL } from "@/lib/rbac";
 import { campusesOf } from "@/lib/queries";
 import { ActionForm, Submit } from "@/components/action-form";
-import { saveSettings, addMember, removeMember, addYear, activateYear } from "./actions";
+import { saveSettings, saveReceiptSettings, addMember, removeMember, addYear, activateYear } from "./actions";
+import { receiptSettings } from "@/lib/receipt-rules";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -55,6 +56,16 @@ export default async function Settings() {
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="coreMustPass" defaultChecked={st.promotion.coreMustPass} /> Core subjects must be passed</label>
         </section>
         <Submit>Save settings</Submit>
+      </ActionForm>
+
+      <ActionForm action={saveReceiptSettings} className="card grid gap-4 sm:grid-cols-2">
+        <h2 className="h2 sm:col-span-2">Receipts</h2>
+        <div><label className="label">Receipt number prefix</label><input name="receiptPrefix" defaultValue={st.receiptPrefix} className="input font-mono" required maxLength={8} /></div>
+        <div><label className="label">Line under the school name</label><input name="header" defaultValue={receiptSettings(st.receipt).header} className="input" maxLength={200} placeholder="e.g. Bursar's office, P.O. Box 123" /></div>
+        <div className="sm:col-span-2"><label className="label">Footer</label><input name="footer" defaultValue={receiptSettings(st.receipt).footer} className="input" maxLength={300} /></div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="showLines" defaultChecked={receiptSettings(st.receipt).showLines} /> Show the invoice items</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="showBalance" defaultChecked={receiptSettings(st.receipt).showBalance} /> Show the balance left</label>
+        <div className="sm:col-span-2"><Submit>Save receipt layout</Submit></div>
       </ActionForm>
 
       <section className="card space-y-4">

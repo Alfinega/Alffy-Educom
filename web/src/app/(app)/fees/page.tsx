@@ -112,7 +112,7 @@ export default async function Fees({ searchParams }: PageProps<"/fees">) {
                 <td className="font-mono text-xs">{inv}</td>
                 <td>{METHOD[p.method]}{p.payerPhone && <div className="text-xs text-stone-500">{p.payerPhone}</div>}</td>
                 <td className="tabular-nums">{formatUGX(p.amount)}</td>
-                <td className="font-mono text-xs">{p.receiptNo ?? "–"}</td>
+                <td className="font-mono text-xs">{p.receiptNo ? <Link href={`/fees/receipt/${p.id}`} className="underline">{p.receiptNo}</Link> : "–"}</td>
                 <td><span className="badge">{p.status}</span></td>
                 {manage && <td>{p.status === "pending" && (
                   <form action={confirmPayment} className="flex gap-1">

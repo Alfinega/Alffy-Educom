@@ -47,6 +47,8 @@ export default async function Portal() {
           const stream = streams.find((x) => x.id === enrol?.streamId);
           const inv = term ? await db.query.invoices.findFirst({ where: and(eq(s.invoices.studentId, st.id), eq(s.invoices.termId, term.id)) }) : undefined;
           const paid = inv ? (await paidByInvoice([inv.id])).get(inv.id) ?? 0 : 0;
+          const receipts = inv ? await db.select({ id: s.payments.id, no: s.payments.receiptNo, amount: s.payments.amount }).from(s.payments)
+            .where(and(eq(s.payments.invoiceId, inv.id), eq(s.payments.status, "cleared"))).orderBy(s.payments.clearedAt) : [];
           const marks = term ? await db.select().from(s.attendance).where(and(eq(s.attendance.studentId, st.id), gte(s.attendance.date, term.startsOn), lte(s.attendance.date, term.endsOn))).orderBy(desc(s.attendance.date)) : [];
           const pct = attendancePct(marks.map((m) => m.status as Mark));
           const last = marks[0];
@@ -73,6 +75,7 @@ export default async function Portal() {
                   <div className="flex justify-between"><span>School fees</span><span className="badge">{inv.status}</span></div>
                   <div className="mt-1 text-xl font-semibold">{formatUGX(inv.amount - inv.discount - paid)} <span className="text-sm font-normal text-stone-500">to pay</span></div>
                   <div className="text-xs text-stone-500">Pay by MTN MoMo or Airtel Money with invoice {inv.number}.</div>
+                  {receipts.length > 0 && <div className="mt-2 flex flex-wrap gap-2 text-xs">Receipts: {receipts.map((r) => <Link key={r.id} href={`/fees/receipt/${r.id}`} className="font-mono underline">{r.no} ({formatUGX(r.amount)})</Link>)}</div>}
                 </div>
               )}
               {await (async () => {
