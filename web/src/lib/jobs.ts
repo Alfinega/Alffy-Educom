@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, isNull, lt, not, sql } from "drizzle-orm";
+import { and, eq, gte, isNull, lt, lte, ne, not, or, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { audit } from "./audit";
 import { billingTick } from "./billing";
@@ -9,6 +9,8 @@ import { sweepImpersonations } from "./impersonation";
 import { sweepMarket } from "./market";
 import { isSealed, sealId } from "./pii";
 import { reconcilePending } from "./payment-results";
+import { addDays, fromKampala, kampalaDay, kampalaTime, occurrences } from "./events";
+import { notifyEvent } from "./school-events";
 
 /* The daily jobs (R-002): work that used to happen only when someone opened a page. Each job is independent, so one failing
    doesn't stop the others; the summary says which failed. Every job is safe to run twice. */
@@ -50,6 +52,21 @@ export async function runDailyJobs(now = new Date()): Promise<JobResult[]> {
   results.push(await run("mobile_money", async () => {
     const r = await reconcilePending(now);
     return `checked with the providers: ${r.cleared} cleared, ${r.failed} failed, ${r.pending} still pending, ${r.amount_mismatch} with a different amount (left for staff)`;
+  }));
+  results.push(await run("event_reminders", async () => {
+    // Runs at midnight Kampala time, so "tomorrow" gives people a day's notice. One reminder per event day (event_reminders).
+    const day = addDays(kampalaDay(now), 1);
+    const due = await db.select().from(s.schoolEvents).where(and(isNull(s.schoolEvents.cancelledAt), lte(s.schoolEvents.startsAt, fromKampala(addDays(day, 1))),
+      or(ne(s.schoolEvents.repeat, "none"), gte(s.schoolEvents.startsAt, fromKampala(day)))));
+    let n = 0;
+    for (const ev of due) {
+      if (!occurrences(ev, day, day).length) continue;
+      const [fresh] = await db.insert(s.eventReminders).values({ eventId: ev.id, day }).onConflictDoNothing().returning();
+      if (!fresh) continue;
+      await notifyEvent(ev, `Tomorrow: ${ev.title}`, `${ev.allDay ? "All day" : kampalaTime(ev.startsAt)}${ev.location ? ` · ${ev.location}` : ""}`);
+      n++;
+    }
+    return `${n} event reminders sent for ${day}`;
   }));
   results.push(await run("support_sign_in", async () => { await sweepImpersonations(); return "expired requests and sessions closed"; }));
   results.push(await run("seal_ids", async () => {

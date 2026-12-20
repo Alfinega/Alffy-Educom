@@ -52,3 +52,6 @@
 
 ## 2026-12-19 · Payroll by campus
 - D-EDU-030 Payroll stays one run per school per month, with campus shown as a breakdown and filter, not one run per campus. Reason: one approval and one bank file matches how a Ugandan school pays; campus totals give the bursar the cost per campus without splitting statutory returns (PAYE, NSSF are per employer, not per campus).
+
+## 2026-12-20 · Events calendar
+- D-EDU-031 Events reuse the announcement permissions (announce.send to add or cancel, announce.view to see) and the announcement audiences, so no role needs editing. A repeating event shares one "will you come" answer for every date. Cancelling keeps the record. Reminders go out once per event day, the day before, from the nightly run at midnight Kampala time.

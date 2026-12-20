@@ -1606,3 +1606,44 @@ export const onlineClassStrokes = pgTable("online_class_strokes", {
   }>().notNull(),
   createdAt: created(),
 }, (t) => [index().on(t.classId, t.id)]);
+
+/* ---------- School events calendar (C-EDU-014) ---------- */
+
+/** A school event: sports day, visiting day, meeting, exam week. Repeats weekly or monthly when set. */
+export const schoolEvents = pgTable("school_events", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  /** Blank = every campus. */
+  campusId: uuid().references(() => campuses.id, { onDelete: "set null" }),
+  title: text().notNull(),
+  details: text().notNull().default(""),
+  location: text().notNull().default(""),
+  startsAt: ts().notNull(),
+  endsAt: ts(),
+  allDay: boolean().notNull().default(false),
+  /** all | staff | parents | students | stream, as for announcements. */
+  audience: text().notNull().default("all"),
+  streamId: uuid().references(() => streams.id, { onDelete: "cascade" }),
+  repeat: text().$type<"none" | "weekly" | "monthly">().notNull().default("none"),
+  repeatUntil: date({ mode: "string" }),
+  /** Whether people are asked if they will come. */
+  askRsvp: boolean().notNull().default(false),
+  cancelledAt: ts(),
+  createdBy: uuid().references(() => users.id),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId, t.startsAt)]);
+
+/** Who said they will come. One answer per person per event (a repeating event shares one answer). */
+export const eventRsvps = pgTable("event_rsvps", {
+  eventId: uuid().notNull().references(() => schoolEvents.id, { onDelete: "cascade" }),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  response: text().$type<"yes" | "maybe" | "no">().notNull(),
+  updatedAt: created(),
+}, (t) => [primaryKey({ columns: [t.eventId, t.userId] })]);
+
+/** Reminders already sent, so the daily job sends one per event day. */
+export const eventReminders = pgTable("event_reminders", {
+  eventId: uuid().notNull().references(() => schoolEvents.id, { onDelete: "cascade" }),
+  day: date({ mode: "string" }).notNull(),
+  sentAt: created(),
+}, (t) => [primaryKey({ columns: [t.eventId, t.day] })]);

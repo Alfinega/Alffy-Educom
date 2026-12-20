@@ -37,6 +37,7 @@ export const NAV_GROUPS: NavGroup[] = [
   ] },
   { label: "Community", items: [
     { href: "/announcements", label: "Announcements", perms: ["announce.view", "announce.send"] },
+    { href: "/events", label: "Events calendar", perms: ["announce.view", "announce.send"] },
     { href: "/chat", label: "Chat", perms: ["chat.use", "safeguarding.manage"] },
     { href: "/feed", label: "Community feed", perms: ["feed.use", "feed.manage"] },
     { href: "/voting", label: "Voting", perms: ["polls.vote", "polls.manage"] },
