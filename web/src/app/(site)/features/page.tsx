@@ -8,8 +8,8 @@ export const metadata: Metadata = {
 
 /* The hero is one real school day, so it is ordered by the clock. */
 const DAY = [
-  { at: "07:40", what: "Registers taken", note: "Parents of absent pupils get an SMS before first lesson ends." },
-  { at: "10:00", what: "S3 Physics goes live", note: "40 pupils, one whiteboard, nobody left behind." },
+  { at: "07:40", what: "Registers taken", note: "Parents of absent students get an SMS before first lesson ends." },
+  { at: "10:00", what: "S3 Physics goes live", note: "40 students, one whiteboard, nobody left behind." },
   { at: "13:15", what: "Biology exam submitted", note: "The network dropped twice. Not one answer was lost." },
   { at: "16:30", what: "Term marks approved", note: "Report cards are on parents' phones by evening." },
   { at: "19:05", what: "UGX 450,000 received", note: "Paid by MTN MoMo. Receipt sent, books updated." },
@@ -18,7 +18,7 @@ const DAY = [
 const PLATFORMS = ["Windows", "Mac", "Linux", "Android", "iPhone", "Any browser"];
 
 const EVERYTHING: { group: string; text: string }[] = [
-  { group: "Students", text: "From the first application to graduation day, every pupil's story in one place." },
+  { group: "Students", text: "From the first application to graduation day, every student's story in one place." },
   { group: "Teaching", text: "Timetables, live lessons, assignments, exams and report cards that work together." },
   { group: "Money", text: "Fees, payroll, wallets and a school marketplace, with books that balance themselves." },
   { group: "Community", text: "Announcements, chat, a school feed and student elections." },
@@ -54,7 +54,7 @@ export default function Features() {
           <div>
             <h1 className="display text-[2.7rem] font-extrabold leading-[1.02] sm:text-[4.2rem]">One school day. Every part of it, in EDUCOM.</h1>
             <p className="s-muted mt-6 max-w-[34rem] text-lg leading-8">
-              Registers, live lessons, exams, marks, fees and messages to parents, for Ugandan primary and secondary schools.
+              Registers, live lessons, exams, marks, fees and messages to parents, for Ugandan secondary schools.
               It keeps working when the network doesn&apos;t, on every phone and computer your school already has.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
@@ -98,10 +98,10 @@ export default function Features() {
       </section>
 
       <Chapter id="live" title="Teach the whole class live, from anywhere"
-        lead="Start a lesson for one stream, several, or the whole school. Pupils join from a phone or laptop, wherever they are, and it feels like the classroom."
+        lead="Start a lesson for one stream, several, or the whole school. Students join from a phone or laptop, wherever they are, and it feels like the classroom."
         points={[
           "A whiteboard that never runs out of room",
-"Hands up and chat, so every pupil gets a voice",
+"Hands up and chat, so every student gets a voice",
 "Attendance that takes care of itself",
         ]}>
         <figure className="overflow-hidden rounded-2xl border border-[var(--s-line)] bg-[var(--s-card)] shadow-[0_24px_50px_-26px_rgba(19,32,26,.45)]" aria-label="Example live lesson with a whiteboard">
@@ -143,7 +143,7 @@ export default function Features() {
               <p className="display text-lg font-bold">Report card, Term 3</p>
               <p className="text-xs s-muted">Example</p>
             </div>
-            <p className="mt-2 text-sm">Brian Ssemakula, P7 Blue</p>
+            <p className="mt-2 text-sm">Brian Ssemakula, S4 Blue</p>
             <table className="mt-3 w-full text-sm">
               <thead><tr className="text-left text-xs s-muted"><th className="font-medium">Subject</th><th className="font-medium">Mark</th><th className="font-medium">Grade</th></tr></thead>
               <tbody className="leading-7">
@@ -186,7 +186,7 @@ export default function Features() {
 
       <div className="border-y border-[var(--s-line)] bg-[var(--s-wash)]">
         <Chapter id="community" flip title="Keep parents close, and the whole school talking"
-          lead="Reach every parent by SMS and email in one step. Staff, parents and pupils stay in touch, and the whole school has a voice."
+          lead="Reach every parent by SMS and email in one step. Staff, parents and students stay in touch, and the whole school has a voice."
           points={[
             "Parents told about absences the same morning",
 "Private, protected chat between school and home",
@@ -239,13 +239,13 @@ export default function Features() {
 
       <div className="border-y border-[var(--s-line)] bg-[var(--s-wash)]">
         <Chapter id="money" flip title="A cashless school shop parents stay in charge of"
-          lead="Pupils pay at the canteen and school shop from their wallet. Parents top up from home and always know where the money went."
+          lead="Students pay at the canteen and school shop from their wallet. Parents top up from home and always know where the money went."
           points={[
             "Parents set the limits",
 "A safe school marketplace for buying and selling",
 "No cash to lose, no change to count",
           ]}>
-          <div className="mx-auto max-w-sm rounded-3xl bg-[var(--s-green-deep)] p-6 text-white shadow-[0_24px_50px_-26px_rgba(19,32,26,.55)]" aria-label="Example pupil wallet">
+          <div className="mx-auto max-w-sm rounded-3xl bg-[var(--s-green-deep)] p-6 text-white shadow-[0_24px_50px_-26px_rgba(19,32,26,.55)]" aria-label="Example student wallet">
             <p className="text-sm text-[#a9cdb9]">Brian&apos;s wallet</p>
             <p className="display mt-1 text-4xl font-extrabold tabular-nums">UGX 38,500</p>
             <div className="mt-5 rounded-xl bg-white/10 p-3 text-sm">

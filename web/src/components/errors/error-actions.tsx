@@ -55,7 +55,7 @@ export function ReportProblem({ digest }: { digest?: string }) {
     }}>
       <label className="label" htmlFor="report-note">What were you doing? (optional)</label>
       <textarea id="report-note" className="input" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="For example: saving marks for S2 Maths" />
-      <p className="text-xs text-stone-500">Don&apos;t include passwords, codes or a pupil&apos;s private details.</p>
+      <p className="text-xs text-stone-500">Don&apos;t include passwords, codes or a student&apos;s private details.</p>
       <div className="flex gap-2">
         <button className="btn" disabled={state === "sending"}>{state === "sending" ? "Sending…" : "Send report"}</button>
         <button type="button" className="btn-secondary" onClick={() => setOpen(false)}>Cancel</button>

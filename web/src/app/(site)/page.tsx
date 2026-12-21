@@ -3,11 +3,11 @@ import Link from "next/link";
 
 export const metadata: Metadata = {
   title: { absolute: "EDUCOM: school management for Ugandan schools" },
-  description: "Admissions, attendance, marks, report cards and school fees by mobile money, for Ugandan primary and secondary schools. One login for staff, parents and students.",
+  description: "Admissions, attendance, marks, report cards and school fees by mobile money, for Ugandan secondary schools. One login for staff, parents and students.",
 };
 
 const TERM = [
-  { title: "Admit", text: "Applications, interviews and offers in one list. Accepted pupils move into the enrolment form without retyping." },
+  { title: "Admit", text: "Applications, interviews and offers in one list. Accepted students move into the enrolment form without retyping." },
   { title: "Enrol", text: "A six-step enrolment covering guardians, health, consent and fee plan, with student and admission numbers issued for you." },
   { title: "Teach", text: "Registers in two taps, a timetable that refuses clashes, assignments and timed online exams." },
   { title: "Mark", text: "Teachers enter coursework and exam marks for their own classes. The HOD or head approves before anyone else sees them." },
@@ -39,7 +39,7 @@ export default function Home() {
         <div>
           <h1 className="display text-[2.6rem] font-extrabold leading-[1.04] sm:text-[3.6rem]">Run the whole school term from one login.</h1>
           <p className="s-muted mt-6 max-w-[34rem] text-lg leading-8">
-            Admissions, registers, marks, report cards and school fees for Ugandan primary and secondary schools.
+            Admissions, registers, marks, report cards and school fees for Ugandan secondary schools.
             Parents pay by MTN MoMo or Airtel Money and see results the day you publish them.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
@@ -84,7 +84,7 @@ export default function Home() {
       <section id="term" className="border-y border-[var(--s-line)] bg-[var(--s-wash)]">
         <div className="mx-auto max-w-6xl px-5 py-20">
           <h2 className="display max-w-2xl text-3xl font-bold leading-tight sm:text-4xl">From the first application to promotion day</h2>
-          <p className="s-muted mt-3 max-w-2xl text-lg">Each step hands its work to the next, so nobody types a pupil&apos;s details twice.</p>
+          <p className="s-muted mt-3 max-w-2xl text-lg">Each step hands its work to the next, so nobody types a student&apos;s details twice.</p>
           <ol className="mt-12 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {TERM.map((t, i) => (
               <li key={t.title} className="flex gap-4">

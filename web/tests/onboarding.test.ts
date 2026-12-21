@@ -1,18 +1,24 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { defaultFirstYear, levelPlan, schoolCode, subjectPlan, termPlan } from "../src/lib/onboarding-plan";
+import { defaultFirstYear, isOffered, levelPlan, schoolCode, STAGES, subjectOffered, subjectPlan, termPlan } from "../src/lib/onboarding-plan";
 
 test("levels follow the Ugandan stages offered, and the last one graduates", () => {
   const o = levelPlan(["lower_secondary"]);
   assert.deepEqual(o.map((l) => l.name), ["S1", "S2", "S3", "S4"]);
   assert.deepEqual(o.map((l) => l.isFinal), [false, false, false, true]);
   const all = levelPlan(["upper_secondary", "nursery", "primary", "lower_secondary"]);
-  assert.equal(all.length, 16);
-  assert.equal(all[0].name, "Baby Class");
-  assert.equal(all.at(-1)!.name, "S6");
+  assert.deepEqual(all.map((l) => l.name), ["S1", "S2", "S3", "S4", "S5", "S6"], "secondary only for now: nursery and primary are skipped");
   assert.equal(all.filter((l) => l.isFinal).length, 1);
   assert.deepEqual(all.map((l) => l.sortOrder), all.map((_, i) => i + 1));
-  assert.equal(levelPlan(["primary"]).at(-1)!.name, "P7");
+  assert.deepEqual(levelPlan(["primary"]), []);
+});
+
+test("EDUCOM serves secondary schools only for now", () => {
+  assert.deepEqual(STAGES.map((x) => x.value), ["lower_secondary", "upper_secondary"]);
+  assert.ok(isOffered("upper_secondary") && !isOffered("primary") && !isOffered("nursery") && !isOffered("tertiary"));
+  assert.ok(subjectOffered([]), "a subject with no stages is taught everywhere");
+  assert.ok(subjectOffered(["primary", "lower_secondary"]));
+  assert.ok(!subjectOffered(["nursery", "primary"]));
 });
 
 test("three terms with three-week holidays, ending on the year's last day", () => {
@@ -29,11 +35,12 @@ test("three terms with three-week holidays, ending on the year's last day", () =
 });
 
 test("starter subjects only for the stages offered", () => {
-  const p = subjectPlan(["primary"]);
-  assert.ok(p.some((x) => x.code === "SST"));
-  assert.ok(!p.some((x) => x.code === "BIO"));
+  assert.deepEqual(subjectPlan(["primary"]), [], "no primary subjects while EDUCOM is secondary only");
   const o = subjectPlan(["lower_secondary"]).find((x) => x.code === "MTC")!;
   assert.deepEqual(o.stages, ["lower_secondary"]);
+  const both = subjectPlan(["primary", "lower_secondary"]);
+  assert.ok(!both.some((x) => x.code === "SST" || x.code === "LIT"));
+  assert.deepEqual(both.find((x) => x.code === "ENG")!.stages, ["lower_secondary"]);
 });
 
 test("school codes from initials, skipping taken ones", () => {

@@ -1,5 +1,6 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
+import { OFFERED_STAGES, subjectOffered } from "./onboarding-plan";
 import { db, schema as s } from "@/db";
 import type { Ctx } from "./auth";
 import { canEnterGrades, gradableScope } from "./scope";
@@ -29,8 +30,8 @@ export const isMinor = (dob: string) => {
 export async function teachOptions(ctx: Ctx) {
   const [scope, streams, subjects] = await Promise.all([
     teachScope(ctx),
-    db.select({ id: s.streams.id, name: s.streams.name, level: s.levels.name, sort: s.levels.sortOrder }).from(s.streams).innerJoin(s.levels, eq(s.levels.id, s.streams.levelId)).where(eq(s.streams.schoolId, ctx.school.id)),
-    db.select().from(s.subjects).where(eq(s.subjects.schoolId, ctx.school.id)),
+    db.select({ id: s.streams.id, name: s.streams.name, level: s.levels.name, sort: s.levels.sortOrder }).from(s.streams).innerJoin(s.levels, eq(s.levels.id, s.streams.levelId)).where(and(eq(s.streams.schoolId, ctx.school.id), inArray(s.levels.stage, [...OFFERED_STAGES]))),
+    db.select().from(s.subjects).where(eq(s.subjects.schoolId, ctx.school.id)).then((r) => r.filter((x) => subjectOffered(x.stages))),
   ]);
   const ok = (streamId: string, subjectId: string, dept: string) =>
     !scope || scope.departments.includes(dept) || scope.pairs.some((p) => p.streamId === streamId && p.subjectId === subjectId);

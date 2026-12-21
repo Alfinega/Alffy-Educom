@@ -1,12 +1,25 @@
 /* School onboarding (Uganda first, decision D-011). Pure: builds what a new school starts with, so it is unit-tested. */
 
 export type Stage = "nursery" | "primary" | "lower_secondary" | "upper_secondary";
-export const STAGES: { value: Stage; label: string }[] = [
+
+/**
+ * The stages EDUCOM serves for now: secondary schools only (owner's decision, 21 Dec 2026). Nursery and primary stay in
+ * the database enum and in the lists below so they can come back by adding them here; until then new schools can't
+ * pick them, and classes at those stages are hidden everywhere (see streamsOf and levelsOf). Nothing is deleted.
+ */
+export const OFFERED_STAGES: readonly Stage[] = ["lower_secondary", "upper_secondary"];
+export const isOffered = (stage: string): boolean => (OFFERED_STAGES as readonly string[]).includes(stage);
+/** A subject is shown when it is taught at every stage (no stages) or at one EDUCOM serves. */
+export const subjectOffered = (stages: readonly string[]): boolean => stages.length === 0 || stages.some(isOffered);
+
+const ALL_STAGES: { value: Stage; label: string }[] = [
   { value: "nursery", label: "Nursery (Baby, Middle, Top)" },
   { value: "primary", label: "Primary (P1 to P7, PLE)" },
   { value: "lower_secondary", label: "O-Level (S1 to S4, UCE)" },
   { value: "upper_secondary", label: "A-Level (S5 to S6, UACE)" },
 ];
+/** The stages a new school can pick, in order. */
+export const STAGES = ALL_STAGES.filter((x) => isOffered(x.value));
 
 const LEVELS: Record<Stage, string[]> = {
   nursery: ["Baby Class", "Middle Class", "Top Class"],
@@ -14,7 +27,7 @@ const LEVELS: Record<Stage, string[]> = {
   lower_secondary: ["S1", "S2", "S3", "S4"],
   upper_secondary: ["S5", "S6"],
 };
-const ORDER: Stage[] = ["nursery", "primary", "lower_secondary", "upper_secondary"];
+const ORDER: Stage[] = ["nursery", "primary", "lower_secondary", "upper_secondary"].filter(isOffered) as Stage[];
 
 /** Levels for the stages a school offers, in order. The last level of the highest stage is the graduating level. */
 export function levelPlan(stages: Stage[]): { stage: Stage; name: string; sortOrder: number; isFinal: boolean }[] {
@@ -49,7 +62,7 @@ export const STARTER_DEPARTMENTS: { name: string; kind: "academic" | "office" }[
 export function subjectPlan(stages: Stage[]): { name: string; code: string; department: string; category: "core" | "elective" | "extra"; stages: Stage[] }[] {
   const out: { name: string; code: string; department: string; category: "core" | "elective" | "extra"; stages: Stage[] }[] = [];
   const add = (name: string, code: string, department: string, category: "core" | "elective" | "extra", at: Stage[]) => {
-    const where = at.filter((x) => stages.includes(x));
+    const where = at.filter((x) => stages.includes(x) && isOffered(x));
     if (where.length) out.push({ name, code, department, category, stages: where });
   };
   const sec: Stage[] = ["lower_secondary", "upper_secondary"];

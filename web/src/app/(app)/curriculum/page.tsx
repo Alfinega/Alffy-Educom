@@ -4,7 +4,8 @@ import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
 import { campusLimit } from "@/lib/campus-rules";
 import { CURRICULA, ELECTIVE_GROUPS, curriculumChoices, type Curriculum, type ElectiveGroup } from "@/lib/curriculum";
-import { campusesOf, departmentsOf } from "@/lib/queries";
+import { campusesOf, departmentsOf, levelsOf } from "@/lib/queries";
+import { isOffered, OFFERED_STAGES, subjectOffered } from "@/lib/onboarding-plan";
 import { QuickForm, RowAction, type Field } from "@/components/quick-form";
 import { LevelCurriculumForm } from "./level-form";
 import { addLscCatalogue, saveCentreNumbers, saveSubject, setLevelCurriculum, useLscForOLevel } from "./actions";
@@ -12,14 +13,14 @@ import { addLscCatalogue, saveCentreNumbers, saveSubject, setLevelCurriculum, us
 export const metadata: Metadata = { title: "Curriculum and subjects" };
 
 const STAGE_LABEL: Record<string, string> = { nursery: "Nursery", primary: "Primary", lower_secondary: "O-Level", upper_secondary: "A-Level", tertiary: "Tertiary", vocational: "Vocational" };
-const STAGE_KEYS = ["nursery", "primary", "lower_secondary", "upper_secondary"] as const;
+const STAGE_KEYS = OFFERED_STAGES;
 
 export default async function CurriculumPage() {
   const ctx = await requirePage("settings.manage");
   const canEdit = campusLimit(ctx.memberships, ctx.user.systemRole) === null;
   const [levels, subjects, campuses, departments, school] = await Promise.all([
-    db.select().from(s.levels).where(eq(s.levels.schoolId, ctx.school.id)).orderBy(asc(s.levels.sortOrder)),
-    db.select().from(s.subjects).where(eq(s.subjects.schoolId, ctx.school.id)).orderBy(asc(s.subjects.name)),
+    levelsOf(ctx.school.id),
+    db.select().from(s.subjects).where(eq(s.subjects.schoolId, ctx.school.id)).orderBy(asc(s.subjects.name)).then((r) => r.filter((x) => subjectOffered(x.stages))),
     campusesOf(ctx.school.id),
     departmentsOf(ctx.school.id),
     db.query.schools.findFirst({ where: eq(s.schools.id, ctx.school.id), columns: { unebCentreNo: true } }),
@@ -43,7 +44,7 @@ export default async function CurriculumPage() {
     <div className="space-y-8">
       <div>
         <h1 className="h1">Curriculum and subjects</h1>
-        <p className="muted">Each class level follows a curriculum. O-Level (S1 to S4) can follow Uganda&apos;s competency-based Lower Secondary Curriculum: those classes are not ranked and show no GPA, pass mark or A to F grade. Topic scores on the 1 to 3 scale come with the next part of this work. A-Level and primary stay marks-based for now.</p>
+        <p className="muted">Each class level follows a curriculum. O-Level (S1 to S4) can follow Uganda&apos;s competency-based Lower Secondary Curriculum: those classes are not ranked and show no GPA, pass mark or A to F grade. Topic scores on the 1 to 3 scale come with the next part of this work. A-Level stays marks-based for now.</p>
         {!canEdit && <p className="muted mt-1 text-sm">Only a school-wide admin can change the curriculum and subjects.</p>}
       </div>
 
@@ -87,7 +88,7 @@ export default async function CurriculumPage() {
                 <td className="font-mono text-xs">{x.code}</td>
                 <td className="font-mono text-xs">{x.unebCode ?? "–"}</td>
                 <td>{x.department}</td>
-                <td className="text-xs">{x.stages.length ? x.stages.map((k) => STAGE_LABEL[k] ?? k).join(", ") : "Every stage"}</td>
+                <td className="text-xs">{x.stages.length ? x.stages.filter(isOffered).map((k) => STAGE_LABEL[k] ?? k).join(", ") : "Every stage"}</td>
                 <td>{x.lscCompulsoryLower ? "Compulsory" : x.lscElectiveGroup === "religious" ? "One of RE" : "Elective"}</td>
                 <td>{x.lscCompulsoryUpper ? "Compulsory" : x.lscElectiveGroup ? ELECTIVE_GROUPS[x.lscElectiveGroup as ElectiveGroup] : "–"}</td>
               </tr>))}

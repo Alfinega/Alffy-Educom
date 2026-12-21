@@ -25,7 +25,7 @@ export default function Contact() {
           <div><label className="mb-1 block text-sm font-medium" htmlFor="email">Email</label><input id="email" name="email" type="email" className="s-field" autoComplete="email" required /><FormFieldError name="email" /></div>
           <div><label className="mb-1 block text-sm font-medium" htmlFor="phone">Phone (optional)</label><input id="phone" name="phone" type="tel" className="s-field" autoComplete="tel" placeholder="+256 7…" /></div>
           <div><label className="mb-1 block text-sm font-medium" htmlFor="school">School name</label><input id="school" name="school" className="s-field" autoComplete="organization" required /><FormFieldError name="school" /></div>
-          <div><label className="mb-1 block text-sm font-medium" htmlFor="students">Number of pupils</label><input id="students" name="students" type="number" min={1} inputMode="numeric" className="s-field" /><FormFieldError name="students" /></div>
+          <div><label className="mb-1 block text-sm font-medium" htmlFor="students">Number of students</label><input id="students" name="students" type="number" min={1} inputMode="numeric" className="s-field" /><FormFieldError name="students" /></div>
         </div>
         <div><label className="mb-1 block text-sm font-medium" htmlFor="message">Anything we should know? (optional)</label><textarea id="message" name="message" rows={4} className="s-field" placeholder="For example: we board, we have two campuses, we use spreadsheets for fees today." /></div>
         <div aria-hidden className="hidden"><label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
