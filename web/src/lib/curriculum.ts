@@ -124,3 +124,30 @@ export function indexMatchesCentre(indexNo: string | null, centreNo: string | nu
   if (!indexNo || !centreNo) return true;
   return indexNo.startsWith(centreNo);
 }
+
+/* Elective registration for S3 and S4 (curriculum step 2). */
+export type ElectiveSubject = { id: string; name: string; lscCompulsoryUpper: boolean; lscElectiveGroup: string | null };
+
+/**
+ * A learner in S3 or S4 takes the compulsory subjects plus 1 or 2 electives (8 or 9 subjects for UNEB). No choice at all
+ * clears the registration. A total other than 8 or 9 is allowed with a warning, because a school's compulsory list may differ.
+ */
+export function electiveCheck(chosen: ElectiveSubject[], compulsoryCount: number): { error?: string; warning?: string } {
+  const wrong = chosen.filter((c) => c.lscCompulsoryUpper || !c.lscElectiveGroup);
+  if (wrong.length) return { error: `${wrong.map((w) => w.name).join(", ")} ${wrong.length > 1 ? "are" : "is"} not an S3 and S4 elective. Set its elective group on the Curriculum page first.` };
+  if (chosen.length > 2) return { error: "Choose at most 2 electives." };
+  const total = compulsoryCount + chosen.length;
+  if (chosen.length && (total < 8 || total > 9)) return { warning: `That makes ${total} subjects; UNEB expects 8 or 9.` };
+  return {};
+}
+
+/** O-Level levels in order; the last one (S4) is the exam year, where a change of elective needs an admin and a reason. */
+export function isExamYear(levelId: string, oLevels: { id: string; sortOrder: number }[]): boolean {
+  const sorted = [...oLevels].sort((a, b) => a.sortOrder - b.sortOrder);
+  return sorted.length > 0 && sorted[sorted.length - 1].id === levelId;
+}
+
+/** S3 and S4: the last two O-Level levels. */
+export function electiveLevels<T extends { id: string; sortOrder: number }>(oLevels: T[]): T[] {
+  return [...oLevels].sort((a, b) => a.sortOrder - b.sortOrder).slice(-2);
+}
