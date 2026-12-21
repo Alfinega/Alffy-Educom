@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Sign in" };
 
 /* What a school gets, in the words the public site already uses (see (site)/page.tsx and features). */
 const HIGHLIGHTS = [
-  { title: "Registers in two taps", text: "Parents of absent pupils get an SMS the same morning." },
+  { title: "Registers in two taps", text: "Parents of absent students get an SMS the same morning." },
   { title: "Marks to report cards", text: "Approved marks become report cards parents open on their phones." },
   { title: "Fees by mobile money", text: "MTN MoMo and Airtel Money, matched to the right invoice with a receipt." },
   { title: "Lessons and exams online", text: "Live lessons and timed exams that keep working when the network drops." },
@@ -49,7 +49,7 @@ function Showcase() {
           Run the whole school term from one login.
         </h2>
         <p className="mt-4 max-w-lg text-base leading-7 text-white/80 sm:text-lg sm:leading-8">
-          Admissions, registers, marks, report cards and school fees for primary and secondary schools, in one place for staff, parents and students.
+          Admissions, registers, marks, report cards and school fees for secondary schools, in one place for staff, parents and students.
         </p>
 
         <ul className="mt-8 grid gap-x-8 gap-y-5 sm:grid-cols-2">

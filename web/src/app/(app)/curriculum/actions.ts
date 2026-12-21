@@ -7,6 +7,7 @@ import { audit } from "@/lib/audit";
 import { Forbidden, requirePerm, type Ctx } from "@/lib/auth";
 import { campusLimit } from "@/lib/campus-rules";
 import { cataloguePlan, curriculumChoices } from "@/lib/curriculum";
+import { isOffered, OFFERED_STAGES } from "@/lib/onboarding-plan";
 import { centreNumbersSchema, identifier, levelCurriculumSchema, subjectFormSchema } from "@/lib/validation";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
@@ -71,7 +72,7 @@ export async function addLscCatalogue(): Promise<FormState> {
   });
 }
 
-const STAGE_KEYS = ["nursery", "primary", "lower_secondary", "upper_secondary"] as const;
+const STAGE_KEYS = OFFERED_STAGES;
 
 /** Adds a subject (no id) or saves one. A new department name becomes a department record. */
 export async function saveSubject(_: FormState, fd: FormData): Promise<FormState> {
@@ -79,7 +80,9 @@ export async function saveSubject(_: FormState, fd: FormData): Promise<FormState
     const ctx = await schoolWideAdmin();
     const v = subjectFormSchema.parse(Object.fromEntries(fd));
     const id = v.id;
-    const stages = STAGE_KEYS.filter((k) => v[`stage_${k}`]);
+    // Stages EDUCOM doesn't serve for now (nursery, primary) aren't on the form: keep whatever the subject already had.
+    const before = id ? await db.query.subjects.findFirst({ where: and(eq(s.subjects.id, id), eq(s.subjects.schoolId, ctx.school.id)), columns: { stages: true } }) : null;
+    const stages = [...STAGE_KEYS.filter((k) => v[`stage_${k}`]), ...(before?.stages ?? []).filter((k) => !isOffered(k))];
     const fields = {
       name: v.name, code: v.code, department: v.department, category: v.category, unebCode: v.unebCode, stages,
       lscCompulsoryLower: v.lscCompulsoryLower, lscCompulsoryUpper: v.lscCompulsoryUpper, lscElectiveGroup: v.lscCompulsoryUpper ? null : v.lscElectiveGroup,

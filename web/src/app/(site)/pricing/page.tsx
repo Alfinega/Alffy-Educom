@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-export const metadata: Metadata = { title: "Pricing", description: "EDUCOM pricing for Ugandan schools: priced per school by number of pupils, with every module included." };
+export const metadata: Metadata = { title: "Pricing", description: "EDUCOM pricing for Ugandan schools: priced per school by number of students, with every module included." };
 
 const INCLUDED = [
   "Every module: admissions to promotion, fees, HR and payroll, transport, hostel, library",
   "Unlimited staff, parent and student accounts",
   "Mobile money fee collection with MTN MoMo and Airtel Money",
   "Developer API keys",
-  "Setup help: we import your pupils, classes and fee structure from spreadsheets",
+  "Setup help: we import your students, classes and fee structure from spreadsheets",
 ];
 
 const FAQ = [
-  ["Why is there no price list yet?", "We're agreeing plans with our first schools in Uganda. Until then we quote each school directly, based on how many pupils you have and whether you board."],
+  ["Why is there no price list yet?", "We're agreeing plans with our first schools in Uganda. Until then we quote each school directly, based on how many students you have and whether you board."],
   ["Do parents pay anything to use it?", "No. Parents and students sign in for free. Mobile money providers charge their normal fees on payments."],
   ["What does setup involve?", "Send us your class lists and fee structure as spreadsheets. We load them, then train your bursar and teachers in a short session."],
   ["Can we try it first?", "Yes. Book a demo and we'll show EDUCOM with your own classes before you decide."],
@@ -35,7 +35,7 @@ export default function Pricing() {
         <section className="rounded-3xl border border-[var(--s-line)] p-6 sm:p-10">
           <h2 className="display text-2xl font-bold">How we price</h2>
           <dl className="mt-6 space-y-5">
-            <div><dt className="font-semibold">Number of pupils</dt><dd className="s-muted mt-1 leading-7">The main driver. A 300-pupil primary school pays less than a 2,000-pupil secondary school.</dd></div>
+            <div><dt className="font-semibold">Number of students</dt><dd className="s-muted mt-1 leading-7">The main driver. A 300-student school pays less than a 2,000-student school.</dd></div>
             <div><dt className="font-semibold">Billed per term</dt><dd className="s-muted mt-1 leading-7">In UGX, in line with when fees come in.</dd></div>
             <div><dt className="font-semibold">Groups of schools</dt><dd className="s-muted mt-1 leading-7">One login across campuses, with a price for the group.</dd></div>
           </dl>

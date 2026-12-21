@@ -2,6 +2,7 @@ import "server-only";
 import type { ConnectRouter } from "@connectrpc/connect";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { and, asc, count, desc, eq, gte, inArray, lt, type SQL } from "drizzle-orm";
+import { subjectOffered } from "@/lib/onboarding-plan";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
 import {
@@ -73,7 +74,7 @@ export function routes(r: ConnectRouter) {
     },
     async listSubjects(_req, hc) {
       const rows = await db.select().from(s.subjects).where(eq(s.subjects.schoolId, callOf(hc).ctx.school.id)).orderBy(asc(s.subjects.name));
-      return { subjects: rows.map((x) => ({ id: x.id, name: x.name, code: opt(x.code), department: opt(x.department), category: opt(x.category), stages: x.stages })) };
+      return { subjects: rows.filter((x) => subjectOffered(x.stages)).map((x) => ({ id: x.id, name: x.name, code: opt(x.code), department: opt(x.department), category: opt(x.category), stages: x.stages })) };
     },
   });
 

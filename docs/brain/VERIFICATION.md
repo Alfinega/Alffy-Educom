@@ -127,3 +127,7 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 
 ## 2026-12-21 · C-EDU-019 Zod for the curriculum forms (owner asked "is zod injected?")
 - V-EDU-067 `npm test` 109 pass (curriculum tests now exercise the Zod schemas: identifier, studentIdentifiersSchema, subjectFormSchema), web `tsc` clean, brain `tsc` clean, eslint clean on changed files, `next build` OK. Real browser (Playwright Chromium, local copy, clean data): the same 22 checks as V-EDU-063 all pass, including the refused malformed UNEB code and the duplicate LIN. Local test data reset afterwards. VERIFIED (local).
+
+## 2026-12-21 · C-EDU-020 secondary only (local Postgres 16, migrations 0000 to 0025, demo seed with nursery and primary levels)
+- V-EDU-068 `npm test` 110 pass (onboarding tests now check: only O-Level and A-Level can be picked, levelPlan and subjectPlan skip nursery and primary, isOffered, subjectOffered). `tsc --noEmit` clean, eslint clean on web/src, `next build` OK. VERIFIED.
+- V-EDU-069 Real browser (Playwright Chromium against `next start`, admin with platform role on the local copy), 12 of 12 checks: home, features say "secondary schools" with no "primary" or "pupil" and the sample report card reads S4; /curriculum lists S1–S6 only with only O-Level and A-Level "Taught at" boxes; /attendance, /students/new and /timetable show no P or Baby classes; the platform's new-school form offers only O-Level and A-Level; /campus has no Nursery or Primary block. VERIFIED (local). Live database and production: NOT VERIFIED (not merged).
