@@ -123,3 +123,6 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 
 ## 2026-12-21 · Curriculum foundation go-live (owner: "Yes, put it live", 08:20 UTC)
 - V-EDU-065 A Neon snapshot was refused ("snapshots limit exceeded": the project holds one snapshot), so a backup branch was made instead now that the old ones are gone: br-autumn-lab-bbechm08 `backup-before-0025-curriculum-2026-12-21` (no compute). Migration 0025 applied by hand in one transaction with its drizzle row (sha256 6fd9cf3e…, when 1797840357052); live database now 26 migration rows and 0 levels on `lsc` (no backfill, as designed). VERIFIED. Merge and production check recorded after merge.
+
+## 2026-12-21 · C-EDU-019 Zod on every server input
+- V-EDU-066 `grep` for `fd.get(`/`formData.get(` outside a Zod parse in `web/src` finds none. `tsc --noEmit` clean, eslint clean on `web/src`, `next build` OK, `npm test` 116 pass (8 new form-reader tests: flags, ids, blank optional ids, multi-values, length caps, files refused as text, runtime versions). VERIFIED. Signed-in clicks through each changed form in a browser, and production: NOT VERIFIED.

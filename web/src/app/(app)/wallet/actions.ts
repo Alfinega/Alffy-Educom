@@ -15,6 +15,7 @@ import { capture, lockPurchase, move, returnStock } from "@/lib/market";
 import { spendCheck } from "@/lib/community-rules";
 import { balanceOf, clearTopup, ensureWallet, lockWallet, spentToday } from "@/lib/wallet";
 import type { FormState } from "@/components/action-form";
+import { flag, readField } from "@/lib/form";
 
 const done = () => { revalidatePath("/wallet"); revalidatePath("/market"); };
 
@@ -60,7 +61,7 @@ export async function confirmTopup(_: FormState, fd: FormData): Promise<FormStat
     if (!t) throw new UserError("Top-up not found");
     const w = await db.query.wallets.findFirst({ where: eq(s.wallets.id, t.walletId) });
     if (w?.userId === ctx.user.id) throw new Forbidden("Someone else must confirm a top-up to your own wallet.");
-    const fail = fd.get("fail") === "1";
+    const fail = readField(fd, "fail", flag);
     if (fail) {
       await db.update(s.walletTopups).set({ status: "failed", clearedBy: ctx.user.id, clearedAt: new Date() }).where(and(eq(s.walletTopups.id, t.id), eq(s.walletTopups.status, "pending")));
     } else if (!(await clearTopup(t.id, { id: ctx.user.id, role: "bursar" }))) throw new UserError("Already handled.");
@@ -77,9 +78,9 @@ export async function setControls(_: FormState, fd: FormData): Promise<FormState
     if (!asParent) throw new Forbidden("Only a parent can change a child's wallet controls.");
     const money = z.union([z.literal(""), z.coerce.number().int().min(0).max(10_000_000)]).transform((x) => (x === "" ? null : x));
     const v = z.object({ dailyLimit: money, approveAbove: money }).parse({ dailyLimit: fd.get("dailyLimit") ?? "", approveAbove: fd.get("approveAbove") ?? "" });
-    const frozen = fd.get("frozen") === "on";
-    await db.update(s.wallets).set({ dailyLimit: v.dailyLimit, approveAbove: v.approveAbove, sellingAllowed: fd.get("sellingAllowed") === "on", frozen, frozenReason: frozen ? "Frozen by a parent" : null }).where(eq(s.wallets.id, w.id));
-    await audit(ctx, "wallet.controls", "wallet", w.id, { ...v, sellingAllowed: fd.get("sellingAllowed") === "on", frozen });
+    const frozen = readField(fd, "frozen", flag);
+    await db.update(s.wallets).set({ dailyLimit: v.dailyLimit, approveAbove: v.approveAbove, sellingAllowed: readField(fd, "sellingAllowed", flag), frozen, frozenReason: frozen ? "Frozen by a parent" : null }).where(eq(s.wallets.id, w.id));
+    await audit(ctx, "wallet.controls", "wallet", w.id, { ...v, sellingAllowed: readField(fd, "sellingAllowed", flag), frozen });
     done();
     return "Controls saved.";
   });
@@ -90,7 +91,7 @@ export async function freezeWallet(_: FormState, fd: FormData): Promise<FormStat
     const ctx = await requirePerm("wallet.manage");
     const w = await db.query.wallets.findFirst({ where: and(eq(s.wallets.id, z.uuid().parse(fd.get("walletId"))), eq(s.wallets.schoolId, ctx.school.id)) });
     if (!w) throw new UserError("Wallet not found");
-    const freeze = fd.get("freeze") === "1";
+    const freeze = readField(fd, "freeze", flag);
     const reason = freeze ? z.string().trim().min(3, "Give a reason").parse(fd.get("reason")) : null;
     await db.update(s.wallets).set({ frozen: freeze, frozenReason: reason }).where(eq(s.wallets.id, w.id));
     await audit(ctx, freeze ? "wallet.freeze" : "wallet.unfreeze", "wallet", w.id, { reason });
@@ -105,7 +106,7 @@ export async function decidePurchase(_: FormState, fd: FormData): Promise<FormSt
     const ctx = await requirePerm("wallet.use");
     await assertFeature(ctx.school.id, "marketplace");
     const id = z.uuid().parse(fd.get("purchaseId"));
-    const approve = fd.get("approve") === "1";
+    const approve = readField(fd, "approve", flag);
     const pre = await db.query.purchases.findFirst({ where: eq(s.purchases.id, id) });
     if (!pre || pre.schoolId !== ctx.school.id) throw new UserError("Purchase not found");
     const buyerWallet = await ensureWallet(pre.buyerId, ctx.school.id);

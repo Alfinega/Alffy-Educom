@@ -10,6 +10,7 @@ import { audit } from "@/lib/audit";
 import { routeAssignSchema, routeSchema, vehicleSchema } from "@/lib/validation";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
+import { many, optionalId, readField } from "@/lib/form";
 
 export async function addVehicle(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
@@ -28,7 +29,7 @@ export async function addRoute(_: FormState, fd: FormData): Promise<FormState> {
     const ctx = await requirePerm("transport.manage");
     const v = routeSchema.parse(Object.fromEntries(fd));
     if (v.vehicleId && !(await db.query.vehicles.findFirst({ where: and(eq(s.vehicles.id, v.vehicleId), eq(s.vehicles.schoolId, ctx.school.id)) }))) throw new UserError("Choose a vehicle from this school");
-    const [r] = await db.insert(s.routes).values({ schoolId: ctx.school.id, name: v.name, vehicleId: v.vehicleId || null, campusId: await ownCampusId(ctx.school.id, fd.get("campusId")), stops: v.stops, termFee: v.termFee }).returning();
+    const [r] = await db.insert(s.routes).values({ schoolId: ctx.school.id, name: v.name, vehicleId: v.vehicleId || null, campusId: await ownCampusId(ctx.school.id, readField(fd, "campusId", optionalId) ?? null), stops: v.stops, termFee: v.termFee }).returning();
     await audit(ctx, "transport.route", "route", r.id, { name: v.name });
     revalidatePath("/transport");
     return `Route ${v.name} added.`;
@@ -60,7 +61,7 @@ export async function logRide(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requirePerm("transport.manage");
     const { routeId, event } = z.object({ routeId: z.uuid(), event: z.enum(["boarded_am", "dropped_am", "boarded_pm", "dropped_pm"]) }).parse(Object.fromEntries(fd));
-    const ids = fd.getAll("studentId").map(String);
+    const ids = readField(fd, "studentId", many(z.uuid("Tick students from the list"), 2000));
     const riders = new Set((await db.select({ id: s.routeAssignments.studentId }).from(s.routeAssignments).where(eq(s.routeAssignments.routeId, routeId))).map((r) => r.id));
     const valid = ids.filter((i) => riders.has(i));
     if (!valid.length) throw new UserError("Tick at least one student on this route");

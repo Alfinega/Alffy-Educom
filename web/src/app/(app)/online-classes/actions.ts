@@ -14,6 +14,7 @@ import { assertFeature } from "@/lib/safety";
 import { onOnlineClass } from "@/lib/notify-events";
 import { attendedEnough, audienceStudents, canStartNow, findClass, isSchoolLeader, seatFor } from "@/lib/online-classes";
 import type { FormState } from "@/components/action-form";
+import { flag, formId, readField } from "@/lib/form";
 
 const kampala = (local: string) => new Date(`${local}:00+03:00`); // the form gives Kampala wall-clock time
 
@@ -57,7 +58,7 @@ export async function scheduleClass(_: FormState, fd: FormData): Promise<FormSta
     }
 
     // "Start now" opens the lesson straight away instead of waiting for a set time.
-    const now = fd.get("now") === "1";
+    const now = readField(fd, "now", flag);
     const startsAt = now ? new Date() : kampala(v.startsAt);
     if (!now && startsAt.getTime() < Date.now() - 15 * 60_000) throw new UserError("That time has already passed.");
     const title = await moderate(ctx, "online class", v.title);
@@ -90,7 +91,7 @@ async function hostOf(id: unknown) {
 
 export async function cancelClass(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
-    const { ctx, c } = await hostOf(fd.get("id"));
+    const { ctx, c } = await hostOf(readField(fd, "id", formId));
     if (c.status !== "scheduled") throw new UserError("Only a lesson that hasn't started can be cancelled.");
     await db.update(s.onlineClasses).set({ status: "cancelled" }).where(eq(s.onlineClasses.id, c.id));
     await onOnlineClass(ctx, c, "cancelled", (await audienceStudents(c)).map((x) => x.studentId));
@@ -103,7 +104,7 @@ export async function cancelClass(_: FormState, fd: FormData): Promise<FormState
 
 export async function startClass(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
-    const { ctx, c } = await hostOf(fd.get("id"));
+    const { ctx, c } = await hostOf(readField(fd, "id", formId));
     await assertFeature(ctx.school.id, "online_classes");
     if (c.status === "live") return "The lesson is already live.";
     if (!canStartNow(c)) throw new UserError("A lesson can be started from 15 minutes before its time until 3 hours after.");
@@ -119,7 +120,7 @@ export async function startClass(_: FormState, fd: FormData): Promise<FormState>
 
 export async function endClass(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
-    const { ctx, c } = await hostOf(fd.get("id"));
+    const { ctx, c } = await hostOf(readField(fd, "id", formId));
     if (c.status !== "live") throw new UserError("This lesson isn't live.");
     const now = new Date();
     await db.update(s.onlineClasses).set({ status: "ended", endedAt: now }).where(eq(s.onlineClasses.id, c.id));
@@ -139,7 +140,7 @@ export async function endClass(_: FormState, fd: FormData): Promise<FormState> {
 /** Copies who attended into the day's register, only for students who have no mark for that day yet. */
 export async function markRegister(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
-    const { ctx, c } = await hostOf(fd.get("id"));
+    const { ctx, c } = await hostOf(readField(fd, "id", formId));
     if (!ctx.perms.has("attendance.mark")) throw new Forbidden("You can't mark the register.");
     if (c.status !== "ended") throw new UserError("End the lesson first.");
     const date = (c.startedAt ?? c.startsAt).toLocaleDateString("en-CA", { timeZone: "Africa/Kampala" });

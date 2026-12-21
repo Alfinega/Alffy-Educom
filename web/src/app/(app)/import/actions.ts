@@ -10,6 +10,8 @@ import { UserError } from "@/lib/errors";
 import { checkStaff, checkStudents, type RowError } from "@/lib/importer";
 import { createUserWithPassword } from "@/lib/credentials";
 import { activeYear, streamsOf } from "@/lib/queries";
+import { flag } from "@/lib/form";
+import { z } from "zod";
 
 export type ImportState = {
   error?: string;
@@ -34,18 +36,22 @@ async function run(fn: () => Promise<ImportState>): Promise<ImportState> {
 export async function importCsv(_: ImportState, fd: FormData): Promise<ImportState> {
   return run(async () => {
     const ctx = await requirePerm("import.run");
-    const kind = fd.get("kind") === "staff" ? "staff" : "students";
-    const text = String(fd.get("csv") ?? "");
-    if (!text.trim()) throw new UserError("Choose a CSV file or paste the rows first.");
-    if (text.length > 2_000_000) throw new UserError("That file is too big (2 MB max). Split it.");
-    const commit = fd.get("step") === "import";
+    const form = z.object({
+      kind: z.enum(["students", "staff"]).catch("students"),
+      csv: z.preprocess((v) => v ?? "", z.string("Paste the rows as text.").max(2_000_000, "That file is too big (2 MB max). Split it.").refine((v) => v.trim() !== "", "Choose a CSV file or paste the rows first.")),
+      step: z.enum(["preview", "import"]).catch("preview"),
+      consent: flag,
+    }).safeParse({ kind: fd.get("kind") ?? undefined, csv: fd.get("csv") ?? undefined, step: fd.get("step") ?? undefined, consent: fd.get("consent") ?? undefined });
+    if (!form.success) throw new UserError(form.error.issues[0]?.message ?? "Check the form.");
+    const { kind, csv: text } = form.data;
+    const commit = form.data.step === "import";
 
     if (kind === "students") {
       const { rows, errors } = checkStudents(text, await streamMap(ctx.school.id));
       const preview = { kind: "students" as const, count: rows.length, errors, sample: rows.slice(0, 8).map((r) => [String(r.line), `${r.first_name} ${r.last_name}`, r.gender, r.date_of_birth, r.class, r.guardian_name, r.guardian_phone]) };
       if (!commit || errors.length) return { preview, ...(commit ? { error: "Fix the rows with problems first. Nothing was imported." } : {}) };
       // Keep the preview on screen for problems the user can fix without re-checking the file.
-      if (fd.get("consent") !== "on") return { preview, error: "Confirm the school holds signed enrolment and data-privacy consent for every student." };
+      if (!form.data.consent) return { preview, error: "Confirm the school holds signed enrolment and data-privacy consent for every student." };
       const year = await activeYear(ctx.school.id);
       if (!year) return { preview, error: "Set an active academic year in Settings first." };
       const n = await db.transaction(async (tx) => {

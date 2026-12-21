@@ -2,13 +2,16 @@ import { and, eq } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { getCtx } from "@/lib/auth";
 import { audit } from "@/lib/audit";
+import { z } from "zod";
 
 /** Payment file for an approved payroll: one row per staff member paid by the chosen method. */
 export async function GET(req: Request, { params }: RouteContext<"/api/payroll/[runId]">) {
   const ctx = await getCtx();
   if (!ctx || !(ctx.perms.has("payroll.manage") || ctx.perms.has("payroll.approve"))) return new Response("Forbidden", { status: 403 });
-  const { runId } = await params;
-  const type = new URL(req.url).searchParams.get("type") === "mobile_money" ? "mobile_money" : "bank";
+  const id = z.uuid().safeParse((await params).runId);
+  if (!id.success) return new Response("Payroll not found", { status: 404 });
+  const runId = id.data;
+  const type = z.enum(["bank", "mobile_money"]).catch("bank").parse(new URL(req.url).searchParams.get("type"));
   const run = await db.query.payrollRuns.findFirst({ where: and(eq(s.payrollRuns.id, runId), eq(s.payrollRuns.schoolId, ctx.school.id)) });
   if (!run || !["approved", "paid"].includes(run.status)) return new Response("Payroll not approved", { status: 409 });
   const slips = await db.select().from(s.payslips).where(and(eq(s.payslips.runId, runId), eq(s.payslips.payMethod, type)));

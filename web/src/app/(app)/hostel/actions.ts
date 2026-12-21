@@ -10,12 +10,13 @@ import { audit } from "@/lib/audit";
 import { allocateSchema, hostelSchema, roomSchema } from "@/lib/validation";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
+import { optionalId, readField } from "@/lib/form";
 
 export async function addHostel(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requirePerm("hostel.manage");
     const v = hostelSchema.parse(Object.fromEntries(fd));
-    const [h] = await db.insert(s.hostels).values({ ...v, schoolId: ctx.school.id, campusId: await ownCampusId(ctx.school.id, fd.get("campusId")) }).returning();
+    const [h] = await db.insert(s.hostels).values({ ...v, schoolId: ctx.school.id, campusId: await ownCampusId(ctx.school.id, readField(fd, "campusId", optionalId) ?? null) }).returning();
     await audit(ctx, "hostel.add", "hostel", h.id, { name: v.name });
     revalidatePath("/hostel");
     return `${v.name} added.`;

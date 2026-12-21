@@ -9,6 +9,7 @@ import { destroySession, hasPendingTwoFactor, requireCtx } from "@/lib/auth";
 import { loginSchema } from "@/lib/validation";
 import { explainSignInCode } from "@/lib/two-factor";
 import type { FormState } from "@/components/action-form";
+import { formId, text, tryReadForm } from "@/lib/form";
 
 /** Better Auth's messages for the cases people actually hit, in EDUCOM's words. */
 function message(e: unknown, fallback: string) {
@@ -39,7 +40,7 @@ export async function login(_: FormState, fd: FormData): Promise<FormState> {
 /** Second step: a 6-digit code from the authenticator app, or a one-time backup code. */
 export async function verifyMfa(_: FormState, fd: FormData): Promise<FormState> {
   if (!(await hasPendingTwoFactor())) redirect("/login");
-  const code = String(fd.get("code") ?? "").replace(/\s/g, "");
+  const code = tryReadForm(fd, { code: text(40) })?.code.replace(/\s/g, "") ?? "";
   try {
     if (/^\d{6}$/.test(code)) await auth.api.verifyTOTP({ body: { code }, headers: await headers() });
     else await auth.api.verifyBackupCode({ body: { code }, headers: await headers() });
@@ -58,7 +59,9 @@ export async function logout() {
 /** One login, many schools (decision 22): switch the active school for this session. */
 export async function switchSchool(fd: FormData) {
   const ctx = await requireCtx();
-  const schoolId = String(fd.get("schoolId"));
+  const f = tryReadForm(fd, { schoolId: formId });
+  if (!f) return;
+  const { schoolId } = f;
   if (!ctx.allSchools.some((x) => x.id === schoolId) && !ctx.user.systemRole) return;
   await db.update(s.sessions).set({ activeSchoolId: schoolId }).where(eq(s.sessions.id, ctx.sessionId));
   redirect("/start");

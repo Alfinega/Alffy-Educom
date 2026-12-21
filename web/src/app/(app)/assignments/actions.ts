@@ -13,6 +13,7 @@ import { assertFeature } from "@/lib/safety";
 import type { FormState } from "@/components/action-form";
 import { onAssignmentSet, onWorkMarked, onWorkSubmitted } from "@/lib/notify-events";
 import { parseRubric, rubricMax, rubricScore } from "@/lib/rubric";
+import { readField, text } from "@/lib/form";
 
 const kampala = (local: string) => new Date(`${local}:00+03:00`); // form gives Kampala wall-clock time
 
@@ -29,14 +30,14 @@ export async function setAssignment(_: FormState, fd: FormData): Promise<FormSta
   return attempt(async () => {
     const ctx = await requirePerm("learning.teach");
     await assertFeature(ctx.school.id, "assignments");
-    const [streamId, subjectId] = String(fd.get("pair") ?? "").split("|");
+    const [streamId, subjectId] = readField(fd, "pair", text(80)).split("|");
     const v = setSchema.parse({ ...Object.fromEntries(fd), streamId, subjectId });
     if (!(await canTeach(ctx, v.streamId, v.subjectId))) throw new Forbidden("You can only set work for classes and subjects you teach.");
     const due = kampala(v.dueAt);
     if (due < new Date()) throw new UserError("The due date is in the past.");
     const title = await moderate(ctx, "assignment", v.title);
     const instructions = await moderate(ctx, "assignment", v.instructions);
-    const parsed = parseRubric(String(fd.get("rubric") ?? ""));
+    const parsed = parseRubric(readField(fd, "rubric", text(20_000)));
     if ("error" in parsed) throw new UserError(parsed.error);
     let rubric = parsed.rubric;
     if (rubric) rubric = { criteria: await Promise.all(rubric.criteria.map(async (c) => ({ name: await moderate(ctx, "rubric", c.name), levels: c.levels }))) };
@@ -81,7 +82,7 @@ export async function markWork(_: FormState, fd: FormData): Promise<FormState> {
     let picks: number[] | null = null;
     if (a.rubric) {
       // With a rubric the score is the sum of the chosen levels; a typed score is ignored.
-      picks = a.rubric.criteria.map((_, i) => { const v = fd.get(`pick-${i}`); return v === null || v === "" ? -1 : Number(v); });
+      picks = a.rubric.criteria.map((_, i) => { const v = readField(fd, `pick-${i}`, z.string().max(10).optional()); return v == null || v === "" ? -1 : Number(v); });
       const r = rubricScore(a.rubric, picks);
       if ("error" in r) throw new UserError(r.error);
       fd.set("score", String(r.score));

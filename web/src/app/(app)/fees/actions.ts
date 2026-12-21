@@ -13,13 +13,15 @@ import { formatUGX } from "@/lib/money";
 import type { FormState } from "@/components/action-form";
 import { onInvoicesGenerated } from "@/lib/notify-events";
 import { ownCampusId } from "@/lib/campuses";
+import { formId, isoDate, optionalId, readField, readForm, tryReadForm } from "@/lib/form";
+import { z } from "zod";
 
 export async function addFeeItem(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requirePerm("fees.manage");
     const v = feeItemSchema.parse(Object.fromEntries(fd));
     await assertTermEditable(v.termId, ctx.school.id);
-    const [row] = await db.insert(s.feeItems).values({ schoolId: ctx.school.id, termId: v.termId, levelId: v.levelId || null, campusId: await ownCampusId(ctx.school.id, fd.get("campusId")), studentType: v.studentType || null, name: v.name, amount: v.amount }).returning();
+    const [row] = await db.insert(s.feeItems).values({ schoolId: ctx.school.id, termId: v.termId, levelId: v.levelId || null, campusId: await ownCampusId(ctx.school.id, readField(fd, "campusId", optionalId) ?? null), studentType: v.studentType || null, name: v.name, amount: v.amount }).returning();
     await audit(ctx, "fees.item.add", "fee_item", row.id, { amount: v.amount });
     revalidatePath("/fees");
     return `Added ${v.name}.`;
@@ -28,7 +30,9 @@ export async function addFeeItem(_: FormState, fd: FormData): Promise<FormState>
 
 export async function removeFeeItem(fd: FormData) {
   const ctx = await requirePerm("fees.manage");
-  const id = String(fd.get("id"));
+  const f = tryReadForm(fd, { id: formId });
+  if (!f) return;
+  const { id } = f;
   await db.delete(s.feeItems).where(and(eq(s.feeItems.id, id), eq(s.feeItems.schoolId, ctx.school.id)));
   await audit(ctx, "fees.item.remove", "fee_item", id);
   revalidatePath("/fees");
@@ -37,10 +41,10 @@ export async function removeFeeItem(fd: FormData) {
 export async function generateTermInvoices(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requirePerm("fees.manage");
-    const termId = String(fd.get("termId"));
+    const { termId, dueOn } = readForm(fd, { termId: formId, dueOn: z.preprocess((v) => v || undefined, isoDate.optional()) });
     await assertTermEditable(termId, ctx.school.id);
     const since = new Date();
-    const n = await generateInvoices(ctx, termId, String(fd.get("dueOn") || new Date().toISOString().slice(0, 10)));
+    const n = await generateInvoices(ctx, termId, dueOn ?? new Date().toISOString().slice(0, 10));
     if (n) await onInvoicesGenerated((await db.select({ id: s.invoices.id }).from(s.invoices).where(and(eq(s.invoices.schoolId, ctx.school.id), eq(s.invoices.termId, termId), gte(s.invoices.createdAt, since)))).map((r) => r.id));
     revalidatePath("/fees");
     return n ? `Created ${n} invoices.` : "Every enrolled student already has an invoice for this term.";
@@ -66,8 +70,10 @@ export async function takePayment(_: FormState, fd: FormData): Promise<FormState
 
 export async function confirmPayment(fd: FormData) {
   const ctx = await requirePerm("fees.manage");
-  const id = String(fd.get("id"));
-  if (fd.get("outcome") === "fail") await failPayment(ctx, id);
+  const f = tryReadForm(fd, { id: formId, outcome: z.enum(["clear", "fail"]).optional() });
+  if (!f) return;
+  const { id } = f;
+  if (f.outcome === "fail") await failPayment(ctx, id);
   else await clearPayment(ctx, id);
   revalidatePath("/fees");
 }

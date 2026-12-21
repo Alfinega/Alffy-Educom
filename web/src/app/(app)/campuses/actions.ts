@@ -10,6 +10,7 @@ import { campusCode, campusLimit } from "@/lib/campus-rules";
 import { ownCampusId } from "@/lib/campuses";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
+import { optionalId, readField } from "@/lib/form";
 
 const text = (max: number) => z.string().trim().max(max).optional().transform((v) => v || null);
 const campusSchema = z.object({
@@ -104,7 +105,7 @@ export async function setStreamCampus(_: FormState, fd: FormData): Promise<FormS
     const ctx = await requirePerm("settings.manage");
     schoolWide(ctx);
     const streamId = z.uuid().parse(fd.get("streamId"));
-    const campusId = await ownCampusId(ctx.school.id, fd.get("campusId"));
+    const campusId = await ownCampusId(ctx.school.id, readField(fd, "campusId", optionalId) ?? null);
     const [row] = await db.update(s.streams).set({ campusId }).where(and(eq(s.streams.id, streamId), eq(s.streams.schoolId, ctx.school.id))).returning();
     if (!row) throw new UserError("Class not found.");
     await audit(ctx, "campus.stream", "stream", streamId, { campusId });
@@ -118,7 +119,7 @@ export async function setMemberCampus(_: FormState, fd: FormData): Promise<FormS
     const ctx = await requirePerm("members.manage");
     schoolWide(ctx);
     const membershipId = z.uuid().parse(fd.get("membershipId"));
-    const campusId = await ownCampusId(ctx.school.id, fd.get("campusId"));
+    const campusId = await ownCampusId(ctx.school.id, readField(fd, "campusId", optionalId) ?? null);
     const m = await db.query.memberships.findFirst({ where: and(eq(s.memberships.id, membershipId), eq(s.memberships.schoolId, ctx.school.id)) });
     if (!m) throw new UserError("Person not found.");
     if (m.role === "student" || m.role === "parent") throw new UserError("Students and parents follow their class's campus.");
@@ -133,7 +134,7 @@ export async function addDepartment(_: FormState, fd: FormData): Promise<FormSta
   return attempt(async () => {
     const ctx = await requirePerm("settings.manage");
     const v = deptSchema.parse(Object.fromEntries(fd));
-    const campusId = await ownCampusId(ctx.school.id, fd.get("campusId"));
+    const campusId = await ownCampusId(ctx.school.id, readField(fd, "campusId", optionalId) ?? null);
     const [row] = await db.insert(s.departments).values({ schoolId: ctx.school.id, name: v.name, kind: v.kind, campusId }).onConflictDoNothing().returning();
     if (!row) throw new UserError("That department already exists.");
     await audit(ctx, "department.add", "department", row.id, { name: v.name, kind: v.kind, campusId });
@@ -148,7 +149,7 @@ export async function renameDepartment(_: FormState, fd: FormData): Promise<Form
     const ctx = await requirePerm("settings.manage");
     const id = z.uuid().parse(fd.get("id"));
     const v = deptSchema.parse(Object.fromEntries(fd));
-    const campusId = await ownCampusId(ctx.school.id, fd.get("campusId"));
+    const campusId = await ownCampusId(ctx.school.id, readField(fd, "campusId", optionalId) ?? null);
     await db.transaction(async (tx) => {
       const d = await tx.query.departments.findFirst({ where: and(eq(s.departments.id, id), eq(s.departments.schoolId, ctx.school.id)) });
       if (!d) throw new UserError("Department not found.");

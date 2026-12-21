@@ -14,6 +14,7 @@ import { activeYear, visibleStreamIds } from "@/lib/queries";
 import { cleanIdentifier, indexMatchesCentre } from "@/lib/curriculum";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
+import { formId, readField, text, tryReadForm } from "@/lib/form";
 
 export async function enrolStudent(_: FormState, fd: FormData): Promise<FormState> {
   let id = "";
@@ -74,10 +75,10 @@ export async function enrolStudent(_: FormState, fd: FormData): Promise<FormStat
 
 export async function setStudentStatus(fd: FormData) {
   const ctx = await requirePerm("students.manage");
-  const status = String(fd.get("status"));
-  const id = String(fd.get("id"));
-  if (!["active", "suspended", "withdrawn"].includes(status)) return;
-  await db.update(s.students).set({ status: status as "active" }).where(and(eq(s.students.id, id), eq(s.students.schoolId, ctx.school.id)));
+  const f = tryReadForm(fd, { id: formId, status: z.enum(["active", "suspended", "withdrawn"]) });
+  if (!f) return;
+  const { id, status } = f;
+  await db.update(s.students).set({ status }).where(and(eq(s.students.id, id), eq(s.students.schoolId, ctx.school.id)));
   await audit(ctx, "students.status", "student", id, { status });
   revalidatePath(`/students/${id}`);
 }
@@ -93,8 +94,8 @@ export async function setStudentIdentifiers(_: FormState, fd: FormData): Promise
     const id = z.uuid().parse(fd.get("id"));
     let lin: string | null, unebIndexNo: string | null;
     try {
-      lin = cleanIdentifier(fd.get("lin"), "LIN");
-      unebIndexNo = cleanIdentifier(fd.get("unebIndexNo"), "UNEB index number");
+      lin = cleanIdentifier(readField(fd, "lin", text(60)), "LIN");
+      unebIndexNo = cleanIdentifier(readField(fd, "unebIndexNo", text(60)), "UNEB index number");
     } catch (e) { throw new UserError((e as Error).message); }
     const st = await db.query.students.findFirst({ where: and(eq(s.students.id, id), eq(s.students.schoolId, ctx.school.id)) });
     if (!st) throw new UserError("Student not found.");

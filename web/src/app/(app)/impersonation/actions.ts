@@ -15,6 +15,7 @@ import { endImpersonation, sweepImpersonations } from "@/lib/impersonation";
 import { approvalProblem, canRequest, MAX_MINUTES, MIN_MINUTES, REQUEST_VALID_HOURS, targetProblem } from "@/lib/impersonation-rules";
 import { loginBlock } from "@/lib/safety";
 import type { FormState } from "@/components/action-form";
+import { readField } from "@/lib/form";
 
 async function staff(): Promise<Ctx> {
   const ctx = await requireCtx();
@@ -60,7 +61,7 @@ export async function decideImpersonation(_: FormState, fd: FormData): Promise<F
     const ctx = await staff();
     await sweepImpersonations();
     const id = idOf(fd);
-    const approve = fd.get("decision") === "approve";
+    const approve = readField(fd, "decision", z.enum(["approve", "reject"])) === "approve";
     const note = z.string().trim().max(500).optional().parse(fd.get("note") || undefined);
     const r = await db.query.impersonations.findFirst({ where: eq(s.impersonations.id, id) });
     if (!r || r.status !== "pending") throw new UserError("This request is no longer waiting.");

@@ -10,6 +10,7 @@ import { campusLimit } from "@/lib/campus-rules";
 import { cataloguePlan, cleanIdentifier, curriculumChoices, type Curriculum } from "@/lib/curriculum";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
+import { flag, optionalId, readField, text } from "@/lib/form";
 
 /** The curriculum, subject list and centre numbers are school-wide: an admin tied to one campus can't change them. */
 async function schoolWideAdmin(): Promise<Ctx> {
@@ -86,12 +87,12 @@ const subjectSchema = z.object({
 export async function saveSubject(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await schoolWideAdmin();
-    const id = fd.get("id") ? z.uuid().parse(fd.get("id")) : null;
+    const id = readField(fd, "id", optionalId) ?? null;
     const v = subjectSchema.parse(Object.fromEntries(fd));
-    const unebCode = ident(fd.get("unebCode"), "UNEB code");
-    const lower = fd.get("lscCompulsoryLower") === "on";
-    const upper = fd.get("lscCompulsoryUpper") === "on";
-    const stages = STAGE_KEYS.filter((k) => fd.get(`stage_${k}`) === "on");
+    const unebCode = ident(readField(fd, "unebCode", text(60)), "UNEB code");
+    const lower = readField(fd, "lscCompulsoryLower", flag);
+    const upper = readField(fd, "lscCompulsoryUpper", flag);
+    const stages = STAGE_KEYS.filter((k) => readField(fd, `stage_${k}`, flag));
     const fields = {
       name: v.name, code: v.code, department: v.department, category: v.category, unebCode, stages,
       lscCompulsoryLower: lower, lscCompulsoryUpper: upper, lscElectiveGroup: upper ? null : v.lscElectiveGroup,
@@ -119,9 +120,9 @@ export async function saveSubject(_: FormState, fd: FormData): Promise<FormState
 export async function saveCentreNumbers(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await schoolWideAdmin();
-    const school = ident(fd.get("school"), "Centre number");
+    const school = ident(readField(fd, "school", text(60)), "Centre number");
     const campuses = await db.select({ id: s.campuses.id, name: s.campuses.name, unebCentreNo: s.campuses.unebCentreNo }).from(s.campuses).where(eq(s.campuses.schoolId, ctx.school.id));
-    const perCampus = campuses.filter((c) => fd.has(`campus_${c.id}`)).map((c) => ({ ...c, next: ident(fd.get(`campus_${c.id}`), `${c.name} centre number`) }));
+    const perCampus = campuses.filter((c) => fd.has(`campus_${c.id}`)).map((c) => ({ ...c, next: ident(readField(fd, `campus_${c.id}`, text(60)), `${c.name} centre number`) }));
     await db.transaction(async (tx) => {
       await tx.update(s.schools).set({ unebCentreNo: school }).where(eq(s.schools.id, ctx.school.id));
       for (const c of perCampus) await tx.update(s.campuses).set({ unebCentreNo: c.next }).where(eq(s.campuses.id, c.id));
