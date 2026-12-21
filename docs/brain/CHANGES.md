@@ -60,3 +60,7 @@
 ## C-EDU-015 · 2026-12-21 · Marking rubrics for assignments
 - Files: `web/src/lib/rubric.ts` (new: read a typed rubric, top total, score from chosen levels), `web/src/app/(app)/assignments/{actions.ts,page.tsx,rubric-view.tsx,[id]/page.tsx}` (optional rubric when setting work; teacher marks by picking a level per criterion; students see the rubric before handing in and their chosen levels after marking), `web/src/db/schema.ts` + `web/drizzle/0023_assignment_rubrics.sql` (assignments.rubric, submissions.rubric_picks), `web/tests/rubric.test.ts`.
 - With a rubric, the mark is the sum of the chosen levels and "marked out of" is the rubric's top total; a typed score is ignored. Assignments without a rubric work as before. Decision D-EDU-032. Verification V-EDU-056. Schema change: migration 0023 (two nullable columns) applied live after a backup.
+
+## C-EDU-016 · 2026-12-21 · Printable transcripts
+- Files: `web/src/lib/transcript.ts` (new: groups term results by year, year and overall averages and GPA), `web/src/app/(app)/reports/[studentId]/transcript/page.tsx` (new: every term on record with marks, grades, term average, GPA and position; print or save as PDF), links from the report card, the results list and the parent portal, `web/tests/transcript.test.ts`.
+- Same access as the report card: staff with student access (limited to students now in their classes), the student's own account and linked parents. Published results only. No schema change. Decision D-EDU-033. Verification V-EDU-058.
