@@ -28,6 +28,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { href: "/exams", label: "Exams", perms: ["learning.teach", "learning.study"] },
     { href: "/grading", label: "Grading", perms: ["grades.enter"] },
     { href: "/reports", label: "Report cards", perms: ["students.view"] },
+    { href: "/curriculum", label: "Curriculum and subjects", perms: ["settings.manage"] },
   ] },
   { label: "Money", items: [
     { href: "/fees", label: "Fees", perms: ["fees.view", "fees.record"] },

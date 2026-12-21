@@ -19,6 +19,8 @@ export const applicationStatus = pgEnum("application_status", [
   "payment_pending", "enrolled", "rejected",
 ]);
 export const subjectCategory = pgEnum("subject_category", ["core", "elective", "extra"]);
+/** Curriculum a class level follows (curriculum step 1): marks-based, or Uganda's competency-based Lower Secondary Curriculum. */
+export const curriculumModel = pgEnum("curriculum_model", ["marks", "lsc"]);
 export const assessmentStatus = pgEnum("assessment_status", ["draft", "submitted", "published"]);
 export const enrolmentStatus = pgEnum("enrolment_status", ["active", "promoted", "repeated", "graduated", "withdrawn"]);
 export const invoiceStatus = pgEnum("invoice_status", ["unpaid", "partial", "paid", "void"]);
@@ -182,6 +184,7 @@ export const schools = pgTable("schools", {
   phone: text(),
   email: text(),
   settings: jsonb().$type<SchoolSettings>().notNull(),
+  unebCentreNo: text(), // UNEB examination centre number
   createdAt: created(),
 });
 
@@ -286,6 +289,7 @@ export const campuses = pgTable("campuses", {
   phone: text(),
   district: text(), // Uganda: district, e.g. "Kampala", "Wakiso"
   isMain: boolean().notNull().default(false),
+  unebCentreNo: text(), // set when a campus is its own UNEB centre; otherwise the school's applies
   createdAt: created(),
 }, (t) => [
   uniqueIndex().on(t.schoolId, t.code), uniqueIndex().on(t.schoolId, t.name),
@@ -342,6 +346,7 @@ export const levels = pgTable("levels", {
   name: text().notNull(), // P1, S4 ...
   sortOrder: integer().notNull(),
   isFinal: boolean().notNull().default(false), // graduating level (e.g. P7, S6)
+  curriculum: curriculumModel().notNull().default("marks"),
 });
 
 export const streams = pgTable("streams", {
@@ -362,7 +367,11 @@ export const subjects = pgTable("subjects", {
   category: subjectCategory().notNull().default("core"),
   stages: stage().array().notNull().default([]), // empty = offered at every stage
   weight: numeric({ precision: 4, scale: 2 }).notNull().default("1"),
-});
+  unebCode: text(),
+  lscCompulsoryLower: boolean().notNull().default(false), // compulsory in S1 and S2
+  lscCompulsoryUpper: boolean().notNull().default(false), // compulsory in S3 and S4
+  lscElectiveGroup: text().$type<"practical" | "language" | "religious">(), // elective group in S3 and S4
+}, (t) => [check("subjects_lsc_elective_group", sql`${t.lscElectiveGroup} in ('practical', 'language', 'religious')`)]);
 
 export const teachingAssignments = pgTable("teaching_assignments", {
   membershipId: uuid().notNull().references(() => memberships.id, { onDelete: "cascade" }),
@@ -385,6 +394,8 @@ export const students = pgTable("students", {
   dateOfBirth: date().notNull(),
   nationality: text().notNull(),
   nationalId: text(),
+  lin: text(), // Learner Identification Number
+  unebIndexNo: text(), // UNEB candidate index number
   photoUrl: text(),
   phone: text(),
   schoolEmail: text(),
@@ -399,7 +410,11 @@ export const students = pgTable("students", {
   consents: jsonb().$type<Consents>(),
   createdAt: created(),
   deletedAt: ts(),
-}, (t) => [uniqueIndex().on(t.schoolId, t.studentNo), uniqueIndex().on(t.schoolId, t.admissionNo)]);
+}, (t) => [
+  uniqueIndex().on(t.schoolId, t.studentNo), uniqueIndex().on(t.schoolId, t.admissionNo),
+  uniqueIndex("students_school_lin").on(t.schoolId, t.lin).where(sql`${t.lin} is not null`),
+  uniqueIndex("students_school_uneb_index").on(t.schoolId, t.unebIndexNo).where(sql`${t.unebIndexNo} is not null`),
+]);
 
 export const guardians = pgTable("guardians", {
   id: uuid().primaryKey().defaultRandom(),

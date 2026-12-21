@@ -28,7 +28,7 @@ export async function currentTerm(schoolId: string) {
 export async function streamsOf(schoolId: string) {
   const [rows, campusList] = await Promise.all([
     db
-      .select({ id: s.streams.id, name: s.streams.name, capacity: s.streams.capacity, levelId: s.levels.id, level: s.levels.name, stage: s.levels.stage, sortOrder: s.levels.sortOrder, isFinal: s.levels.isFinal, campusId: s.streams.campusId })
+      .select({ id: s.streams.id, name: s.streams.name, capacity: s.streams.capacity, levelId: s.levels.id, level: s.levels.name, stage: s.levels.stage, sortOrder: s.levels.sortOrder, isFinal: s.levels.isFinal, curriculum: s.levels.curriculum, campusId: s.streams.campusId })
       .from(s.streams)
       .innerJoin(s.levels, eq(s.levels.id, s.streams.levelId))
       .where(eq(s.streams.schoolId, schoolId))

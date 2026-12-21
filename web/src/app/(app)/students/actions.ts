@@ -3,13 +3,15 @@ import { assertWithinPlan } from "@/lib/billing";
 import { sealId } from "@/lib/pii";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { and, count, eq, sql } from "drizzle-orm";
+import { and, count, eq, ne, sql } from "drizzle-orm";
+import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { requirePerm } from "@/lib/auth";
 import { attempt } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { enrolmentSchema } from "@/lib/validation";
-import { activeYear } from "@/lib/queries";
+import { activeYear, visibleStreamIds } from "@/lib/queries";
+import { cleanIdentifier, indexMatchesCentre } from "@/lib/curriculum";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
 
@@ -82,4 +84,41 @@ export async function setStudentStatus(fd: FormData) {
 
 function clean(o: Record<string, string | undefined>) {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v)) as Record<string, string>;
+}
+
+/** LIN and UNEB index number (curriculum step 1). Blank clears a number; each must be unique within the school. */
+export async function setStudentIdentifiers(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requirePerm("students.manage");
+    const id = z.uuid().parse(fd.get("id"));
+    let lin: string | null, unebIndexNo: string | null;
+    try {
+      lin = cleanIdentifier(fd.get("lin"), "LIN");
+      unebIndexNo = cleanIdentifier(fd.get("unebIndexNo"), "UNEB index number");
+    } catch (e) { throw new UserError((e as Error).message); }
+    const st = await db.query.students.findFirst({ where: and(eq(s.students.id, id), eq(s.students.schoolId, ctx.school.id)) });
+    if (!st) throw new UserError("Student not found.");
+    const visible = await visibleStreamIds(ctx);
+    if (visible) {
+      const mine = await db.select({ streamId: s.enrolments.streamId }).from(s.enrolments).where(eq(s.enrolments.studentId, id));
+      if (!mine.some((m) => visible.includes(m.streamId))) throw new UserError("Student not found.");
+    }
+    const clash = async (col: typeof s.students.lin | typeof s.students.unebIndexNo, v: string | null) =>
+      v ? db.query.students.findFirst({ where: and(eq(s.students.schoolId, ctx.school.id), eq(col, v), ne(s.students.id, id)) }) : null;
+    const [a, b] = await Promise.all([clash(s.students.lin, lin), clash(s.students.unebIndexNo, unebIndexNo)]);
+    if (a) throw new UserError(`LIN ${lin} is already on ${a.firstName} ${a.lastName}.`);
+    if (b) throw new UserError(`Index number ${unebIndexNo} is already on ${b.firstName} ${b.lastName}.`);
+    await db.update(s.students).set({ lin, unebIndexNo }).where(eq(s.students.id, id));
+    await audit(ctx, "students.identifiers", "student", id, { lin, unebIndexNo, before: { lin: st.lin, unebIndexNo: st.unebIndexNo } });
+    revalidatePath(`/students/${id}`);
+    // UNEB index numbers normally start with the centre number; warn, don't refuse (the format isn't confirmed).
+    const centres = [
+      (await db.query.schools.findFirst({ where: eq(s.schools.id, ctx.school.id), columns: { unebCentreNo: true } }))?.unebCentreNo ?? null,
+      ...(await db.select({ c: s.campuses.unebCentreNo }).from(s.campuses).where(eq(s.campuses.schoolId, ctx.school.id))).map((r) => r.c),
+    ].filter((c): c is string => !!c);
+    if (unebIndexNo && centres.length && !centres.some((c) => indexMatchesCentre(unebIndexNo, c))) {
+      return `Numbers saved. Check the index number: it doesn't start with the centre number (${centres.join(" or ")}).`;
+    }
+    return "Numbers saved.";
+  });
 }

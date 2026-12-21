@@ -6,6 +6,7 @@ import { startTrial } from "./billing";
 import { tempPassword } from "./authority";
 import { createUserWithPassword } from "./credentials";
 import { UserError } from "./errors";
+import { catalogueMatch, defaultCurriculum } from "./curriculum";
 import { defaultSettings } from "./grading";
 import { levelPlan, schoolCode, STARTER_DEPARTMENTS, subjectPlan, termPlan, type Stage } from "./onboarding-plan";
 
@@ -41,13 +42,17 @@ export async function createSchool(actor: Actor, v: NewSchool) {
       settings: defaultSettings,
     }).returning();
     const [campus] = await tx.insert(s.campuses).values({ schoolId: school.id, name: "Main campus", code: "MAIN", district: v.district ?? null, address: v.address ?? null, phone: v.phone ?? null, isMain: true }).returning();
-    const levelRows = await tx.insert(s.levels).values(levels.map((l) => ({ schoolId: school.id, ...l }))).returning();
+    const levelRows = await tx.insert(s.levels).values(levels.map((l) => ({ schoolId: school.id, ...l, curriculum: defaultCurriculum(l.stage) }))).returning();
     await tx.insert(s.streams).values(levelRows.map((l) => ({ schoolId: school.id, levelId: l.id, campusId: campus.id, name: "A", capacity: 50 })));
     const [year] = await tx.insert(s.academicYears).values({ schoolId: school.id, name: v.yearName.trim(), startsOn: v.yearStarts, endsOn: v.yearEnds, isActive: true }).returning();
     await tx.insert(s.terms).values(terms.map((t) => ({ schoolId: school.id, yearId: year.id, ...t })));
     await tx.insert(s.departments).values(STARTER_DEPARTMENTS.map((d) => ({ schoolId: school.id, ...d })));
     const subjects = subjectPlan(v.stages);
-    if (subjects.length) await tx.insert(s.subjects).values(subjects.map((x) => ({ schoolId: school.id, ...x, weight: "1" })));
+    if (subjects.length) await tx.insert(s.subjects).values(subjects.map((x) => {
+      // O-Level subjects that are on the NCDC list start with their compulsory and elective-group fields.
+      const c = x.stages.includes("lower_secondary") ? catalogueMatch(x.name) : null;
+      return { schoolId: school.id, ...x, weight: "1", ...(c ? { lscCompulsoryLower: c.lower, lscCompulsoryUpper: c.upper, lscElectiveGroup: c.upper ? null : c.group } : {}) };
+    }));
 
     const email = v.adminEmail.trim().toLowerCase();
     let admin = await tx.query.users.findFirst({ where: eq(s.users.email, email) });

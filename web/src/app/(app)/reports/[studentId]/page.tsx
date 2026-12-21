@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { termsOf, streamsOf, streamLabel, visibleStreamIds } from "@/lib/queries";
 import { classResults } from "@/lib/results";
 import { gradeFor } from "@/lib/grading";
+import { usesMarks } from "@/lib/curriculum";
 import { PrintButton } from "@/components/print-button";
 import { idParam } from "@/lib/ids";
 
@@ -43,6 +44,8 @@ export default async function ReportCard({ params, searchParams }: PageProps<"/r
   const results = await classResults(ctx.school.id, enrol.streamId, [term.id], term.yearId, scale);
   const me = results.find((r) => r.student.id === st.id)!;
   const ranked = results.filter((r) => r.position != null).length;
+  // Lower Secondary Curriculum: no position, GPA, pass mark or A to F grade (topic scores 1 to 3 come with the new gradebook).
+  const marks = usesMarks(stream.curriculum);
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -59,22 +62,30 @@ export default async function ReportCard({ params, searchParams }: PageProps<"/r
           <div><dt className="label">Student no.</dt><dd className="font-mono text-xs">{st.studentNo}</dd></div>
           <div><dt className="label">Class</dt><dd>{streamLabel(stream)}</dd></div>
           <div><dt className="label">House</dt><dd>{st.house ?? "–"}</dd></div>
+          {st.lin && <div><dt className="label">LIN</dt><dd className="font-mono text-xs">{st.lin}</dd></div>}
         </dl>
         <table className="table">
-          <thead><tr><th>Subject</th><th>Mark</th><th>Grade</th><th>Remark</th></tr></thead>
+          <thead><tr><th>Subject</th><th>Mark</th>{marks && <><th>Grade</th><th>Remark</th></>}</tr></thead>
           <tbody>
             {me.scores.map((x) => { const g = gradeFor(x.total, scale); return (
               <tr key={x.code}><td>{x.subjectName}{x.category === "extra" && <span className="text-xs text-stone-400"> (not counted)</span>}</td>
-                <td className={`tabular-nums ${x.total != null && x.total < passMark ? "text-red-600" : ""}`}>{x.total}</td><td className="font-medium">{g?.grade}</td><td>{g?.remark}</td></tr>
+                <td className={`tabular-nums ${marks && x.total != null && x.total < passMark ? "text-red-600" : ""}`}>{x.total}</td>{marks && <><td className="font-medium">{g?.grade}</td><td>{g?.remark}</td></>}</tr>
             ); })}
-            {!me.scores.length && <tr><td colSpan={4} className="py-6 text-center text-stone-500">No published results for this term yet.</td></tr>}
+            {!me.scores.length && <tr><td colSpan={marks ? 4 : 2} className="py-6 text-center text-stone-500">No published results for this term yet.</td></tr>}
           </tbody>
         </table>
-        <div className="grid grid-cols-3 gap-3 text-center text-sm">
-          <div className="rounded-lg bg-stone-50 p-3"><div className="label">Average</div><div className="text-lg font-semibold">{me.average ?? "–"}</div></div>
-          <div className="rounded-lg bg-stone-50 p-3"><div className="label">GPA</div><div className="text-lg font-semibold">{me.gpa ?? "–"}</div></div>
-          <div className="rounded-lg bg-stone-50 p-3"><div className="label">Position</div><div className="text-lg font-semibold">{me.position ? `${me.position} of ${ranked}` : "–"}</div></div>
-        </div>
+        {marks ? (
+          <div className="grid grid-cols-3 gap-3 text-center text-sm">
+            <div className="rounded-lg bg-stone-50 p-3"><div className="label">Average</div><div className="text-lg font-semibold">{me.average ?? "–"}</div></div>
+            <div className="rounded-lg bg-stone-50 p-3"><div className="label">GPA</div><div className="text-lg font-semibold">{me.gpa ?? "–"}</div></div>
+            <div className="rounded-lg bg-stone-50 p-3"><div className="label">Position</div><div className="text-lg font-semibold">{me.position ? `${me.position} of ${ranked}` : "–"}</div></div>
+          </div>
+        ) : (
+          <div className="space-y-2 text-sm">
+            <div className="rounded-lg bg-stone-50 p-3 text-center"><div className="label">Average mark</div><div className="text-lg font-semibold">{me.average ?? "–"}</div></div>
+            <p className="text-xs text-stone-500">Lower Secondary Curriculum: learners are assessed against learning outcomes, not against each other, so this report shows no class position, GPA or grade.</p>
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-8 pt-6 text-sm">
           <div className="border-t border-stone-300 pt-1 text-stone-500">Class teacher</div>
           <div className="border-t border-stone-300 pt-1 text-stone-500">Head teacher</div>
