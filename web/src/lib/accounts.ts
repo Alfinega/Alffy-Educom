@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db, schema as s, type Tx } from "@/db";
 import { Forbidden, refuseInSupportSession, requireCtx, type Ctx } from "./auth";
-import { addableRoles, staffAddProblem, studentAddProblem, systemAddProblem, type Adder } from "./add-user-rules";
+import { addableRoles, ownerEmails, staffAddProblem, studentAddProblem, systemAddProblem, type Adder } from "./add-user-rules";
 import { campusLimit } from "./campus-rules";
 import { ownCampusId } from "./campuses";
 import { assertWithinPlan } from "./billing";
@@ -23,7 +23,10 @@ import { quickStudentToEnrolment, type QuickStudentInput } from "./validation";
 
 export type AddCtx = Pick<Ctx, "user" | "school" | "memberships" | "impersonation" | "readOnly">;
 
-export const adderOf = (ctx: Pick<Ctx, "user" | "memberships">): Adder => ({ systemRole: ctx.user.systemRole, memberships: ctx.memberships });
+export const adderOf = (ctx: Pick<Ctx, "user" | "memberships">): Adder => ({
+  systemRole: ctx.user.systemRole, memberships: ctx.memberships,
+  isOwner: ctx.user.systemRole === "system_master" && ownerEmails(process.env.EDUCOM_OWNER_EMAILS).includes(ctx.user.email.toLowerCase()),
+});
 
 /** For actions: signed in, not read-only, not a support sign-in, and HOD or above. */
 export async function requireAdder(): Promise<Ctx> {

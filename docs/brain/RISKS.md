@@ -79,3 +79,7 @@
 - R-EDU-041 A System Master can add another System Master. Spec 3.1 expects two Masters for level 0 switches, but more than two widens who holds the platform key. Owner to confirm.
 - R-EDU-042 Many Ugandan secondary students have no email, and a student sign-in needs one (D-EDU-068). Usernames or school-issued addresses are not built.
 - R-EDU-043 Plan limits on staff and students are placeholders until the owner confirms plan prices and limits (R-EDU-009); Add user enforces whatever the school's plan row says, and nothing when a school has no plan row.
+
+## 2026-12-21 · C-EDU-028 (amendment, append-only)
+- R-EDU-040 resolved by D-EDU-070: System Operators can no longer add Institution Admins.
+- R-EDU-041 resolved by D-EDU-070, with a follow-up: only the owner's account adds System Masters, but EDUCOM_OWNER_EMAILS is not yet set on Vercel, so until it is, no one can add a System Master in the app. Setting it needs the owner's EDUCOM sign-in email.

@@ -78,3 +78,8 @@
 - [ ] Owner to confirm the level rule defaults: System Operators adding school admins (R-EDU-040), a Master adding Masters (R-EDU-041), HODs adding staff only in their department.
 - [ ] Decide how students without email sign in (R-EDU-042).
 - [ ] Not built: adding parents from Add user (they come with a student's guardians, or from Settings), and an emailed invite link in place of the temporary password.
+
+## 2026-12-21 · After C-EDU-028 (amendment, append-only)
+- [x] Level rule defaults confirmed by the owner, with System Master creation limited to his account and Institution Admin creation to System Admins and Masters (D-EDU-070).
+- [ ] Set EDUCOM_OWNER_EMAILS on the Vercel project to the owner's EDUCOM sign-in email (his step, or with his yes and the email).
+- [ ] Students without email still enrol with no sign-in (R-EDU-042); no username sign-in exists to reuse.

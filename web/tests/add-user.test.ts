@@ -1,15 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addableRoles, isHodOnly, staffAddProblem, studentAddProblem, systemAddProblem, type Adder } from "../src/lib/add-user-rules";
+import { addableRoles, isHodOnly, ownerEmails, staffAddProblem, studentAddProblem, systemAddProblem, type Adder } from "../src/lib/add-user-rules";
 import { addStaffAccountSchema, addSystemAccountSchema, quickStudentSchema, quickStudentToEnrolment, studentLoginSchema } from "../../brain/src/schemas";
 
 const sys = (r: Adder["systemRole"]): Adder => ({ systemRole: r, memberships: [] });
 const member = (role: Adder["memberships"][number]["role"], department: string | null = null, campusId: string | null = null): Adder => ({ systemRole: null, memberships: [{ role, department, campusId }] });
 
-test("each role adds only roles below its own level; a System Master adds any", () => {
-  assert.deepEqual(addableRoles(sys("system_master")), ["system_master", "system_admin", "system_operator", "institution_admin", "hod", "staff", "student"]);
+const owner: Adder = { systemRole: "system_master", memberships: [], isOwner: true };
+
+test("each role adds only roles below its own level; only the owner's Master account adds Masters", () => {
+  assert.deepEqual(addableRoles(owner), ["system_master", "system_admin", "system_operator", "institution_admin", "hod", "staff", "student"]);
+  assert.deepEqual(addableRoles(sys("system_master")), ["system_admin", "system_operator", "institution_admin", "hod", "staff", "student"], "another Master adds every role but Master");
+  assert.deepEqual(addableRoles({ systemRole: "system_admin", memberships: [], isOwner: true }), ["system_operator", "institution_admin", "hod", "staff", "student"], "the owner flag means nothing below Master");
   assert.deepEqual(addableRoles(sys("system_admin")), ["system_operator", "institution_admin", "hod", "staff", "student"]);
-  assert.deepEqual(addableRoles(sys("system_operator")), ["institution_admin", "hod", "staff", "student"], "an operator adds school roles, never platform roles");
+  assert.deepEqual(addableRoles(sys("system_operator")), ["hod", "staff", "student"], "an operator adds no platform role and no Institution Admin");
   assert.deepEqual(addableRoles(member("institution_admin")), ["hod", "staff", "student"]);
   assert.deepEqual(addableRoles(member("hod", "Sciences")), ["staff", "student"]);
 });
@@ -42,9 +46,12 @@ test("an Institution Admin adds HODs and staff but not another Institution Admin
   const admin = member("institution_admin");
   assert.deepEqual(staffAddProblem(admin, { role: "hod", department: "Sciences", campusId: null, finance: false }, null), { campusId: null });
   assert.deepEqual(staffAddProblem(admin, { role: "staff", department: "Finance", campusId: null, finance: true }, null), { campusId: null });
-  assert.equal((staffAddProblem(admin, { role: "institution_admin", department: null, campusId: null, finance: false }, null) as { error: string }).error, "You can't add an Institution Admin: you can only add roles below your own level.");
+  assert.equal((staffAddProblem(admin, { role: "institution_admin", department: null, campusId: null, finance: false }, null) as { error: string }).error, "Only a System Admin or System Master can add an Institution Admin.");
   assert.match((staffAddProblem(admin, { role: "hod", department: null, campusId: null, finance: false }, null) as { error: string }).error, /needs a department/);
   assert.deepEqual(staffAddProblem(sys("system_admin"), { role: "institution_admin", department: null, campusId: null, finance: false }, null), { campusId: null });
+  assert.deepEqual(staffAddProblem(sys("system_master"), { role: "institution_admin", department: null, campusId: null, finance: false }, null), { campusId: null });
+  assert.equal((staffAddProblem(sys("system_operator"), { role: "institution_admin", department: null, campusId: null, finance: false }, null) as { error: string }).error, "Only a System Admin or System Master can add an Institution Admin.");
+  assert.deepEqual(staffAddProblem(sys("system_operator"), { role: "hod", department: "Sciences", campusId: null, finance: false }, null), { campusId: null });
 });
 
 test("campus-limited adders keep new staff on their own campus", () => {
@@ -64,7 +71,8 @@ test("students: HOD and above, only in classes within reach", () => {
 
 test("platform accounts: only Masters and Admins, below their level, never over an existing platform role", () => {
   assert.equal(systemAddProblem(sys("system_master"), "system_admin", null), null);
-  assert.equal(systemAddProblem(sys("system_master"), "system_master", null), null);
+  assert.equal(systemAddProblem(owner, "system_master", null), null);
+  assert.equal(systemAddProblem(sys("system_master"), "system_master", null), "Only the platform owner's account can add a System Master.");
   assert.equal(systemAddProblem(sys("system_admin"), "system_operator", { systemRole: null }), null, "an existing account with no platform role can be raised");
   assert.match(systemAddProblem(sys("system_admin"), "system_admin", null)!, /below your own level/);
   assert.match(systemAddProblem(sys("system_admin"), "system_master", null)!, /below your own level/);
@@ -112,4 +120,10 @@ test("Zod: quick student form needs both consents and becomes a full enrolment",
   assert.equal(noPrivacy.error!.issues[0].path[0], "consentPrivacy");
   assert.equal(quickStudentSchema.parse({ ...form, email: "Irene@School.UG" }).email, "irene@school.ug");
   assert.equal(studentLoginSchema.safeParse({ studentId: "x", email: "a@b.co" }).success, false);
+});
+
+test("owner emails come from a comma-separated setting; blank means nobody", () => {
+  assert.deepEqual(ownerEmails(undefined), []);
+  assert.deepEqual(ownerEmails(" "), []);
+  assert.deepEqual(ownerEmails(" Owner@Example.org , second@x.co,"), ["owner@example.org", "second@x.co"]);
 });
