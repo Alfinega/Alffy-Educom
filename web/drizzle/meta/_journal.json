@@ -162,6 +162,13 @@
       "when": 1797713143244,
       "tag": "0022_school_events",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797837759189,
+      "tag": "0023_assignment_rubrics",
+      "breakpoints": true
     }
   ]
 }

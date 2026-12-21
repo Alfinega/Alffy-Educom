@@ -55,3 +55,6 @@
 
 ## 2026-12-20 · Events calendar
 - D-EDU-031 Events reuse the announcement permissions (announce.send to add or cancel, announce.view to see) and the announcement audiences, so no role needs editing. A repeating event shares one "will you come" answer for every date. Cancelling keeps the record. Reminders go out once per event day, the day before, from the nightly run at midnight Kampala time.
+
+## 2026-12-21 · Rubrics
+- D-EDU-032 Rubrics start on assignments, typed one criterion per line ("Spelling | Poor 0 | Good 4"), up to 10 criteria of 2 to 6 levels and 100 points in all. The rubric is fixed when the work is set (no editing after students may have read it). Rubrics for exams and term marks are not built yet.

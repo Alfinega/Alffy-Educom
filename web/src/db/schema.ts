@@ -1039,6 +1039,8 @@ export const assignments = pgTable("assignments", {
   dueAt: ts().notNull(),
   maxScore: integer().notNull().default(10),
   allowLate: boolean().notNull().default(true),
+  /** Marking rubric (C-EDU-015): criteria, each with levels worth points. When set, maxScore is the rubric's top total. */
+  rubric: jsonb().$type<{ criteria: { name: string; levels: { label: string; points: number }[] }[] }>(),
   createdBy: uuid().references(() => users.id),
   createdAt: created(),
 }, (t) => [index().on(t.streamId)]);
@@ -1052,6 +1054,8 @@ export const submissions = pgTable("submissions", {
   late: boolean().notNull().default(false),
   score: integer(),
   feedback: text(),
+  /** The level chosen for each rubric criterion, in order, when the assignment has a rubric. */
+  rubricPicks: jsonb().$type<number[]>(),
   markedBy: uuid().references(() => users.id),
   markedAt: ts(),
 }, (t) => [uniqueIndex().on(t.assignmentId, t.studentId)]);

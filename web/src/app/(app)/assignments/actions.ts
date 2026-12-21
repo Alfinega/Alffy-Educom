@@ -12,6 +12,7 @@ import { moderate } from "@/lib/moderation";
 import { assertFeature } from "@/lib/safety";
 import type { FormState } from "@/components/action-form";
 import { onAssignmentSet, onWorkMarked, onWorkSubmitted } from "@/lib/notify-events";
+import { parseRubric, rubricMax, rubricScore } from "@/lib/rubric";
 
 const kampala = (local: string) => new Date(`${local}:00+03:00`); // form gives Kampala wall-clock time
 
@@ -35,7 +36,12 @@ export async function setAssignment(_: FormState, fd: FormData): Promise<FormSta
     if (due < new Date()) throw new UserError("The due date is in the past.");
     const title = await moderate(ctx, "assignment", v.title);
     const instructions = await moderate(ctx, "assignment", v.instructions);
-    const [a] = await db.insert(s.assignments).values({ schoolId: ctx.school.id, streamId: v.streamId, subjectId: v.subjectId, title, instructions, dueAt: due, maxScore: v.maxScore, allowLate: v.allowLate === "on", createdBy: ctx.user.id }).returning();
+    const parsed = parseRubric(String(fd.get("rubric") ?? ""));
+    if ("error" in parsed) throw new UserError(parsed.error);
+    let rubric = parsed.rubric;
+    if (rubric) rubric = { criteria: await Promise.all(rubric.criteria.map(async (c) => ({ name: await moderate(ctx, "rubric", c.name), levels: c.levels }))) };
+    const maxScore = rubric ? rubricMax(rubric) : v.maxScore;
+    const [a] = await db.insert(s.assignments).values({ schoolId: ctx.school.id, streamId: v.streamId, subjectId: v.subjectId, title, instructions, dueAt: due, maxScore, rubric, allowLate: v.allowLate === "on", createdBy: ctx.user.id }).returning();
     await onAssignmentSet(ctx, { streamId: a.streamId, title: a.title, dueAt: a.dueAt });
     await audit(ctx, "assignment.set", "assignment", a.id, { streamId: v.streamId, subjectId: v.subjectId });
     revalidatePath("/assignments");
@@ -72,9 +78,17 @@ export async function markWork(_: FormState, fd: FormData): Promise<FormState> {
     const a = sub && await db.query.assignments.findFirst({ where: and(eq(s.assignments.id, sub.assignmentId), eq(s.assignments.schoolId, ctx.school.id)) });
     if (!sub || !a) throw new UserError("Not found");
     if (!(await canTeach(ctx, a.streamId, a.subjectId))) throw new Forbidden();
+    let picks: number[] | null = null;
+    if (a.rubric) {
+      // With a rubric the score is the sum of the chosen levels; a typed score is ignored.
+      picks = a.rubric.criteria.map((_, i) => { const v = fd.get(`pick-${i}`); return v === null || v === "" ? -1 : Number(v); });
+      const r = rubricScore(a.rubric, picks);
+      if ("error" in r) throw new UserError(r.error);
+      fd.set("score", String(r.score));
+    }
     const v = z.object({ score: z.coerce.number().int().min(0, "Score can't be negative").max(a.maxScore, `Out of ${a.maxScore}`), feedback: z.string().trim().max(4000).optional() }).parse(Object.fromEntries(fd));
     const feedback = v.feedback ? await moderate(ctx, "feedback", v.feedback) : null;
-    await db.update(s.submissions).set({ score: v.score, feedback, markedBy: ctx.user.id, markedAt: new Date() }).where(eq(s.submissions.id, sub.id));
+    await db.update(s.submissions).set({ score: v.score, feedback, rubricPicks: picks, markedBy: ctx.user.id, markedAt: new Date() }).where(eq(s.submissions.id, sub.id));
     await onWorkMarked(sub.assignmentId, sub.studentId);
     await audit(ctx, "assignment.mark", "submission", sub.id, { score: v.score });
     revalidatePath(`/assignments/${a.id}`);
