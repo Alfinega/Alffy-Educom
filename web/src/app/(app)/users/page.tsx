@@ -22,8 +22,8 @@ export default async function Users({ searchParams }: PageProps<"/users">) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="h1">Users</h1><p className="muted">{people.length} people in {ctx.school.name}. Add people in Settings; manage passwords, two-step sign-in, sessions and strikes here.</p></div>
-        <form className="flex gap-2"><input name="q" defaultValue={q} placeholder="Search name or email" className="input w-56" /><button className="btn-secondary">Search</button></form>
+        <div><h1 className="h1">Users</h1><p className="muted">{people.length} people in {ctx.school.name}. Add staff and students with Add user; manage passwords, two-step sign-in, sessions and strikes here.</p></div>
+        <form className="flex gap-2"><Link href="/users/new" className="btn">Add user</Link><input name="q" defaultValue={q} placeholder="Search name or email" className="input w-56" /><button className="btn-secondary">Search</button></form>
       </div>
       <div className="card overflow-x-auto p-0">
         <table className="table">

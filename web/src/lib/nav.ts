@@ -1,7 +1,7 @@
 import type { Perm } from "@/lib/rbac";
 
-/** systemOnly: System Masters and Admins. platform: any EDUCOM staff (Masters, Admins, Operators), whatever their perms. */
-export type NavItem = { href: string; label: string; perms: Perm[]; systemOnly?: boolean; platform?: boolean };
+/** systemOnly: System Masters and Admins. platform: any EDUCOM staff (Masters, Admins, Operators), whatever their perms. alsoPlatform: anyone with the perms, plus any EDUCOM staff. */
+export type NavItem = { href: string; label: string; perms: Perm[]; systemOnly?: boolean; platform?: boolean; alsoPlatform?: boolean };
 export type NavGroup = { label: string; items: NavItem[] };
 
 /** The app's pages, grouped the way schools think about them. The sidebar and the phone drawer read this. */
@@ -58,6 +58,7 @@ export const NAV_GROUPS: NavGroup[] = [
   { label: "Admin", items: [
     { href: "/safeguarding", label: "Safeguarding", perms: ["safeguarding.manage", "safeguarding.flag", "safeguarding.report"] },
     { href: "/users", label: "Users", perms: ["members.manage", "users.discipline"] },
+    { href: "/users/new", label: "Add user", perms: ["members.manage", "users.discipline"], alsoPlatform: true },
     { href: "/roles", label: "Roles", perms: ["roles.manage"] },
     { href: "/switches", label: "Safety controls", perms: ["switches.manage", "settings.manage"] },
     { href: "/impersonation", label: "Support sign-in", perms: ["switches.manage"], systemOnly: true },
@@ -75,7 +76,7 @@ export const NAV_GROUPS: NavGroup[] = [
 /** The groups and pages this person may open; empty groups are left out. */
 export function navFor(perms: Set<Perm>, systemRole: string | null): { label: string; items: { href: string; label: string }[] }[] {
   const systemStaff = systemRole === "system_master" || systemRole === "system_admin";
-  const show = (i: NavItem) => i.platform ? !!systemRole : i.perms.some((p) => perms.has(p)) && (!i.systemOnly || systemStaff);
+  const show = (i: NavItem) => i.platform ? !!systemRole : (i.perms.some((p) => perms.has(p)) || (!!i.alsoPlatform && !!systemRole)) && (!i.systemOnly || systemStaff);
   return NAV_GROUPS
     .map((g) => ({ label: g.label, items: g.items.filter(show).map(({ href, label }) => ({ href, label })) }))
     .filter((g) => g.items.length > 0);

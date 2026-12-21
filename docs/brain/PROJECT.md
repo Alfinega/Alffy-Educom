@@ -15,3 +15,7 @@
 
 ## 2026-12-21 · Status amendment
 - The Lower Secondary Curriculum work (gap list items 1 to 18, except UNEB's own file format and promotion by school policy) is live: curriculum per level and identifiers (C-EDU-018), topics and electives (C-EDU-021), competency gradebook and projects (C-EDU-023), LSC report card, transcripts and UNEB results (C-EDU-024), UNEB pack (C-EDU-025). Still open: UNEB's capture template (R-EDU-037), LSC promotion policy (R-EDU-032), checks with a real school (R-EDU-027, R-EDU-031, R-EDU-035).
+
+## 2026-12-21 · Add user (amendment, append-only)
+- Ask (Mr. Mullo Nashiifu, 21 Dec 11:00 UTC): "i need from system masters to hods to have a feature of adding a user(account) to the system". 11:02 UTC: "system admin to hod can add both staff and students". Standing rule for EDUCOM: put work live on the default branch, revert if it goes wrong.
+- Built as C-EDU-027: page `/users/new` ("Add user"). Level rule (D-EDU-065) is the default chosen for him; he can change it.

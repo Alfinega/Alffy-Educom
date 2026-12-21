@@ -43,3 +43,6 @@
 
 ## S-EDU-CURR-009 · 2026-12-21 10:10 UTC · Live backup before migration 0029
 - Neon backup branch br-gentle-moon-bbvt5kw4 (`backup-before-0029-uneb-submissions-2026-12-21`) from main at LSN 0/3595A48, no compute. Earlier backups kept (br-little-star-bbj3py46, br-frosty-tooth-bbylcj1k, br-old-meadow-bbvev2ba, br-lively-snow-bb424ds6, br-autumn-lab-bbechm08, snapshot snap-still-dew-bblskvfs). Seven backups now exist; the owner may want to prune old ones (ask first).
+
+## S-EDU-USERS-001 · 2026-12-21 · Before C-EDU-027
+- `alffy` at 0373778 (#95). Work branch `claude/add-user`. No schema change in this work, so no backup branch or snapshot was made.

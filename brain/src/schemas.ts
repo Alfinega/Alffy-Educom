@@ -181,6 +181,66 @@ export const memberSchema = z.object({
   password: z.union([z.literal(""), z.string().min(12, "Temporary password must be at least 12 characters")]).optional(),
 });
 
+/* Add user (C-EDU-027): accounts added from /users/new. Who may add which role is checked on the server. */
+const loginEmail = z.email("Enter a valid email").transform((v) => v.trim().toLowerCase());
+const optPhone = z.union([z.literal(""), ugPhone]).optional().transform((v) => (v ? v : undefined));
+
+export const addStaffAccountSchema = z.object({
+  name: req("Name").pipe(z.string().max(120)),
+  email: loginEmail,
+  phone: optPhone,
+  role: z.enum(["institution_admin", "hod", "staff"], "Choose a role"),
+  department: opt,
+  campusId: z.union([z.literal(""), z.uuid()]).optional().transform((v) => (v ? v : null)),
+  finance: checkbox,
+});
+
+export const addSystemAccountSchema = z.object({
+  name: req("Name").pipe(z.string().max(120)),
+  email: loginEmail,
+  role: z.enum(["system_master", "system_admin", "system_operator"], "Choose a platform role"),
+  systemFunction: z.union([z.literal(""), z.enum(["dba", "security", "support", "data_entry"])]).optional().transform((v) => (v ? v : null)),
+}).refine((v) => v.role !== "system_operator" || !!v.systemFunction, { message: "Choose the operator's job", path: ["systemFunction"] });
+
+/** Give a student who is already enrolled their own sign-in. */
+export const studentLoginSchema = z.object({
+  studentId: z.uuid("Choose a student"),
+  email: loginEmail,
+});
+
+/** Enrol a new student from the Add user page and give them a sign-in. Fills the enrolment record with safe defaults. */
+export const quickStudentSchema = z.object({
+  firstName: req("First name"),
+  lastName: req("Last name"),
+  gender: z.enum(["female", "male"], "Choose female or male"),
+  dateOfBirth: z.iso.date("Date of birth is required"),
+  nationality: req("Nationality"),
+  streamId: z.uuid("Choose a class and stream"),
+  studentType: z.enum(["day", "boarding"]),
+  admittedOn: z.iso.date("Admission date is required"),
+  guardianName: req("Parent or guardian name"),
+  guardianRelationship: req("Relationship"),
+  guardianPhone: ugPhone,
+  guardianEmail: z.union([z.email(), z.literal("")]).optional(),
+  consentEnrolment: checkbox.pipe(z.literal(true, "Enrolment consent is required")),
+  consentPrivacy: checkbox.pipe(z.literal(true, "The data privacy agreement must be accepted (Uganda DPPA 2019)")),
+  consentBy: req("Name of the parent or guardian giving consent"),
+  email: z.union([z.literal(""), loginEmail]).optional().transform((v) => (v ? v : null)),
+});
+export type QuickStudentInput = z.infer<typeof quickStudentSchema>;
+
+/** The full enrolment record a quick student form stands for (media and cross-border consent off, standard fees). */
+export function quickStudentToEnrolment(v: QuickStudentInput) {
+  return enrolmentSchema.parse({
+    basic: { firstName: v.firstName, lastName: v.lastName, gender: v.gender, dateOfBirth: v.dateOfBirth, nationality: v.nationality },
+    admission: { admittedOn: v.admittedOn, streamId: v.streamId, studentType: v.studentType },
+    guardians: [{ name: v.guardianName, relationship: v.guardianRelationship, phone: v.guardianPhone, email: v.guardianEmail ?? "", isPrimaryFeePayer: true }],
+    health: {},
+    logistics: { transport: "none", feePlan: "standard", scholarshipPct: 0, paymentFrequency: "termly" },
+    consent: { enrolment: true, dataPrivacy: true, media: false, crossBorderStorage: false, givenBy: v.consentBy },
+  });
+}
+
 /** Flatten Zod errors into { path: message } for forms. */
 export function fieldErrors(err: z.ZodError): Record<string, string> {
   const out: Record<string, string> = {};

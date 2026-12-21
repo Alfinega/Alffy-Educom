@@ -73,3 +73,8 @@
     - [ ] Parent consent: parents can see and withdraw consents, and the system enforces them (Uganda Data Protection and Privacy Act 2019).
     - [ ] Data protection controls: a cap on mass exports, a second approval for bulk deletes, a write-once audit log.
     - [ ] Promotion on the new curriculum for S1 to S3 (R-EDU-032).
+
+## 2026-12-21 · After C-EDU-027 (Add user)
+- [ ] Owner to confirm the level rule defaults: System Operators adding school admins (R-EDU-040), a Master adding Masters (R-EDU-041), HODs adding staff only in their department.
+- [ ] Decide how students without email sign in (R-EDU-042).
+- [ ] Not built: adding parents from Add user (they come with a student's guardians, or from Settings), and an emailed invite link in place of the temporary password.
