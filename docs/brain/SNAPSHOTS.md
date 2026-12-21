@@ -25,3 +25,6 @@
 
 ## S-EDU-CURR-004 · 2026-12-21 08:53 UTC · Live backup before migration 0026
 - Neon backup branch br-lively-snow-bb424ds6 (`backup-before-0026-topics-2026-12-21`) from main at LSN 0/34D15C8, no compute. Earlier backups kept: br-autumn-lab-bbechm08 (before 0025) and snapshot snap-still-dew-bblskvfs (before 0024).
+
+## S-EDU-PWD-001 · 2026-12-21 09:08 UTC · Live backup before the password reset
+- Neon backup branch br-old-meadow-bbvev2ba (`backup-before-password-reset-2026-12-21`) from main at LSN 0/350C950, no compute. Holds every account's previous password hash. Earlier backups kept.

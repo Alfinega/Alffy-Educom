@@ -52,3 +52,6 @@
 - R-EDU-028 Electives are recorded but not yet used: timetabling, the gradebook (step 3) and the UNEB pack (step 5) don't read them yet. A learner with no electives is simply "Not chosen".
 - R-EDU-029 Electives page lists learners by the active academic year's enrolment; if a school has no active year it shows none. Promotion from S3 to S4 keeps the electives (they belong to the learner, not the class).
 - R-EDU-004 applies again: migration 0026 must run on the live database before the deploy that ships this code.
+
+## 2026-12-21 · Password reset
+- R-EDU-030 Every live account, including the system_master, system_admin and system_operator accounts, now shares one password known to the owner. Only master@educom.test has TOTP on. Anyone who learns that one value can sign in to any of the other 20 accounts. Per R-EDU-022 these must be replaced (or the accounts removed) before the 1 Jan 2027 go-live; turning on TOTP for the system accounts would reduce the risk now. To undo the reset, copy accounts.password back from backup branch br-old-meadow-bbvev2ba.
