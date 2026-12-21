@@ -16,3 +16,9 @@
 ## 2026-12-19 (night)
 - [ ] Before full go-live on 1 Jan 2027: replace the shared development passwords and remove test accounts on the live database (R-EDU-022). The password reset itself is the owner's step.
 - [ ] Check the first nightly scheduled run (/api/cron/daily) in Vercel logs after 21:00 UTC on 19 Dec.
+
+## 2026-12-20 · Go-live list for 1 Jan 2027 (amendment)
+- [ ] Shared development passwords replaced and test accounts removed on the live database (R-EDU-022); the reset is the owner's step.
+- [ ] Encrypted chat switched on: a System Master creates the platform key on /platform, then the school creates its safeguarding key on /safeguarding (R-EDU-020). Until then chats stay in the old sealed mode.
+- [ ] Hosting plan before paid use: the Vercel project is on the Hobby plan (runtime logs kept 1 hour; Hobby is for non-commercial use), and the design plan proposed moving to Cloudflare. Owner to decide before schools pay.
+- [ ] Events calendar (PR 72) waits for the owner's yes; it adds migration 0022.

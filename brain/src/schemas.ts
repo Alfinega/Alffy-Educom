@@ -218,6 +218,28 @@ export const announcementSchema = z.object({
   email: checkbox,
 }).refine((v) => v.audience !== "stream" || !!v.streamId, { path: ["streamId"], message: "Choose the class" });
 
+/** A school event on the calendar (C-EDU-014). A blank start time means all day. */
+const hhmm = z.union([z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time like 14:30"), z.literal("")]).optional();
+export const eventSchema = z.object({
+  title: req("Title").pipe(z.string().max(120)),
+  details: z.string().trim().max(2000).optional().default(""),
+  location: z.string().trim().max(120).optional().default(""),
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose the day"),
+  startTime: hhmm,
+  endTime: hhmm,
+  audience: z.enum(["all", "staff", "parents", "students", "stream"]),
+  streamId: z.union([z.uuid(), z.literal("")]).optional(),
+  campusId: z.union([z.uuid(), z.literal("")]).optional(),
+  repeat: z.enum(["none", "weekly", "monthly"]).default("none"),
+  repeatUntil: z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.literal("")]).optional(),
+  askRsvp: checkbox,
+})
+  .refine((v) => v.audience !== "stream" || !!v.streamId, { path: ["streamId"], message: "Choose the class" })
+  .refine((v) => !v.endTime || !!v.startTime, { path: ["startTime"], message: "Give a start time with the end time" })
+  .refine((v) => !v.endTime || !v.startTime || v.endTime > v.startTime, { path: ["endTime"], message: "The end time is before the start" })
+  .refine((v) => !v.repeatUntil || v.repeat !== "none", { path: ["repeat"], message: "Choose how often it repeats" })
+  .refine((v) => !v.repeatUntil || v.repeatUntil >= v.day, { path: ["repeatUntil"], message: "The last day is before the first" });
+
 /* Batch 2 */
 /** "Housing: 300000, Transport: 100000" → [{ name, amount }]. */
 const payLines = z.string().optional().transform((v, ctx) => {
