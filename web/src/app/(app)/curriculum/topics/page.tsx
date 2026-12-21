@@ -5,6 +5,8 @@ import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
 import { canEditSubjects } from "@/lib/curriculum-access";
 import { topicsWithOutcomes } from "@/lib/curriculum-data";
+import { subjectOffered } from "@/lib/onboarding-plan";
+import { levelsOf } from "@/lib/queries";
 import { KIND_LABEL, OUTCOME_KINDS, type OutcomeKind } from "@/lib/curriculum-sheet";
 import { QuickForm, RowAction, type Field } from "@/components/quick-form";
 import { ImportTopicsForm } from "./import-form";
@@ -18,12 +20,13 @@ export default async function TopicsPage({ searchParams }: PageProps<"/curriculu
   const ctx = await requirePage("settings.manage", "grades.enter");
   const q = await searchParams;
   const pick = (v: string | string[] | undefined) => (typeof v === "string" && UUID.test(v) ? v : null);
-  const [subjects, allLevels, counts] = await Promise.all([
+  const [allSubjects, allLevels, counts] = await Promise.all([
     db.select().from(s.subjects).where(eq(s.subjects.schoolId, ctx.school.id)).orderBy(asc(s.subjects.name)),
-    db.select().from(s.levels).where(eq(s.levels.schoolId, ctx.school.id)).orderBy(asc(s.levels.sortOrder)),
+    levelsOf(ctx.school.id),
     db.select({ subjectId: s.curriculumTopics.subjectId, levelId: s.curriculumTopics.levelId, n: sql<number>`count(*)::int` })
       .from(s.curriculumTopics).where(eq(s.curriculumTopics.schoolId, ctx.school.id)).groupBy(s.curriculumTopics.subjectId, s.curriculumTopics.levelId),
   ]);
+  const subjects = allSubjects.filter((x) => subjectOffered(x.stages));
   // Topics follow the competency-based classes first; other classes can still hold topics.
   const lscLevels = allLevels.filter((l) => l.curriculum === "lsc");
   const levels = lscLevels.length ? [...lscLevels, ...allLevels.filter((l) => l.curriculum !== "lsc")] : allLevels;

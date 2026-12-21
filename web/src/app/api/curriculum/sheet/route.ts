@@ -1,9 +1,10 @@
-import { asc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import writeExcelFile from "write-excel-file/node";
 import { db, schema as s } from "@/db";
 import { getCtx } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { topicsWithOutcomes } from "@/lib/curriculum-data";
+import { levelsOf } from "@/lib/queries";
 import { KIND_LABEL, exportRows, templateRows } from "@/lib/curriculum-sheet";
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -20,7 +21,7 @@ export async function GET(req: Request) {
   const levelId = UUID.test(q.get("level") ?? "") ? q.get("level")! : null;
   const [subjects, levels] = await Promise.all([
     db.select({ id: s.subjects.id, code: s.subjects.code, unebCode: s.subjects.unebCode }).from(s.subjects).where(eq(s.subjects.schoolId, ctx.school.id)),
-    db.select({ id: s.levels.id, name: s.levels.name }).from(s.levels).where(eq(s.levels.schoolId, ctx.school.id)).orderBy(asc(s.levels.sortOrder)),
+    levelsOf(ctx.school.id),
   ]);
   const code = new Map(subjects.map((x) => [x.id, x.unebCode || x.code]));
   const levelName = new Map(levels.map((l) => [l.id, l.name]));

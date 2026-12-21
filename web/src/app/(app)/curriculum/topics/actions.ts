@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { and, asc, eq, inArray, max, sql } from "drizzle-orm";
+import { and, eq, inArray, max, sql } from "drizzle-orm";
 import { readSheet } from "read-excel-file/node";
 import { db, schema as s } from "@/db";
 import { attempt } from "@/lib/action";
@@ -9,6 +9,7 @@ import { Forbidden, requireCtx } from "@/lib/auth";
 import { canEditSubjects } from "@/lib/curriculum-access";
 import { checkSheet, type Cell, type SheetError } from "@/lib/curriculum-sheet";
 import { UserError } from "@/lib/errors";
+import { levelsOf } from "@/lib/queries";
 import { idFormSchema, outcomeFormSchema, topicFormSchema } from "@/lib/validation";
 import type { FormState } from "@/components/action-form";
 
@@ -120,7 +121,7 @@ export async function importTopicsSheet(_: SheetState, fd: FormData): Promise<Sh
 
     const [subjects, levels] = await Promise.all([
       db.select({ id: s.subjects.id, code: s.subjects.code, unebCode: s.subjects.unebCode, department: s.subjects.department, name: s.subjects.name }).from(s.subjects).where(eq(s.subjects.schoolId, ctx.school.id)),
-      db.select({ id: s.levels.id, name: s.levels.name }).from(s.levels).where(eq(s.levels.schoolId, ctx.school.id)).orderBy(asc(s.levels.sortOrder)),
+      levelsOf(ctx.school.id),
     ]);
     const { topics, errors, outcomeCount } = checkSheet(rows, subjects, levels);
     const subjectById = new Map(subjects.map((x) => [x.id, x]));
