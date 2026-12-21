@@ -292,3 +292,42 @@ export const supplierSchema = z.object({ name: req("Supplier name"), phone: opt,
 export const movementSchema = z.object({ itemId: z.uuid(), kind: z.enum(["received", "issued", "adjustment"]), qty: z.coerce.number().int().refine((n) => n !== 0, "Quantity can't be zero"), department: opt, note: opt });
 export const alumniSchema = z.object({ studentId: z.uuid(), email: opt, phone: opt, occupation: opt, contactOk: checkbox });
 export const transcriptSchema = z.object({ studentId: z.uuid("Choose a graduate"), purpose: req("Purpose") });
+
+/* Curriculum step 1 (C-EDU-018): curriculum per class level, subjects, LIN, UNEB index and centre numbers. */
+
+/** LIN, UNEB index, UNEB subject code or centre number: trimmed, spaces removed, upper-cased, blank = none.
+    Kept loose (3 to 30 letters, numbers, "/" or "-") because the official formats are unconfirmed. */
+export const identifier = (what: string) => z
+  .preprocess((v) => String(v ?? "").trim().toUpperCase().replace(/\s+/g, ""),
+    z.union([z.literal(""), z.string().regex(/^[A-Z0-9][A-Z0-9/-]{2,29}$/, `${what}: use 3 to 30 letters, numbers, "/" or "-".`)]))
+  .transform((v) => (v === "" ? null : v));
+
+export const levelCurriculumSchema = z.object({
+  levelId: z.uuid(),
+  curriculum: z.enum(["marks", "lsc"]),
+});
+
+export const subjectFormSchema = z.object({
+  id: z.union([z.uuid(), z.literal("")]).optional().transform((v) => v || null),
+  name: req("Name").pipe(z.string().min(2, "Give the subject a name").max(80)),
+  code: req("School code").pipe(z.string().max(12)).transform((v) => v.toUpperCase()),
+  unebCode: identifier("UNEB code"),
+  department: req("Department").pipe(z.string().min(2, "Give a department").max(60)),
+  category: z.enum(["core", "elective", "extra"]),
+  lscElectiveGroup: z.enum(["", "practical", "language", "religious"]).optional().transform((v) => v || null),
+  lscCompulsoryLower: checkbox,
+  lscCompulsoryUpper: checkbox,
+  stage_nursery: checkbox,
+  stage_primary: checkbox,
+  stage_lower_secondary: checkbox,
+  stage_upper_secondary: checkbox,
+});
+
+export const studentIdentifiersSchema = z.object({
+  id: z.uuid(),
+  lin: identifier("LIN"),
+  unebIndexNo: identifier("UNEB index number"),
+});
+
+/** The school's centre number, plus campus_<uuid> fields for campuses that are their own UNEB centre. */
+export const centreNumbersSchema = z.object({ school: identifier("Centre number") }).catchall(z.unknown());

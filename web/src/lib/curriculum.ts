@@ -117,16 +117,7 @@ export function cataloguePlan(existing: Existing[]): CataloguePlan {
   return plan;
 }
 
-/* Identifiers. Formats are kept loose on purpose: the exact LIN and index number layouts were not confirmed. */
-const ID = /^[A-Z0-9][A-Z0-9/-]{2,29}$/;
-
-/** Upper-cased and trimmed, or null when blank. Throws a readable message when it can't be an identifier. */
-export function cleanIdentifier(raw: unknown, what: string): string | null {
-  const v = String(raw ?? "").trim().toUpperCase().replace(/\s+/g, "");
-  if (!v) return null;
-  if (!ID.test(v)) throw new Error(`${what}: use 3 to 30 letters, numbers, "/" or "-".`);
-  return v;
-}
+/* Identifiers are checked by the Zod schema `identifier` in brain/src/schemas.ts. */
 
 /** A learner's UNEB index number starts with the school's (or campus's) centre number when both are known. */
 export function indexMatchesCentre(indexNo: string | null, centreNo: string | null): boolean {

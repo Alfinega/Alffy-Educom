@@ -1,13 +1,13 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { and, eq, ne } from "drizzle-orm";
-import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { attempt } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { Forbidden, requirePerm, type Ctx } from "@/lib/auth";
 import { campusLimit } from "@/lib/campus-rules";
-import { cataloguePlan, cleanIdentifier, curriculumChoices, type Curriculum } from "@/lib/curriculum";
+import { cataloguePlan, curriculumChoices } from "@/lib/curriculum";
+import { centreNumbersSchema, identifier, levelCurriculumSchema, subjectFormSchema } from "@/lib/validation";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
 
@@ -19,13 +19,11 @@ async function schoolWideAdmin(): Promise<Ctx> {
 }
 
 const done = () => { revalidatePath("/curriculum"); revalidatePath("/reports"); };
-const ident = (raw: unknown, what: string) => { try { return cleanIdentifier(raw, what); } catch (e) { throw new UserError((e as Error).message); } };
 
 export async function setLevelCurriculum(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await schoolWideAdmin();
-    const levelId = z.uuid().parse(fd.get("levelId"));
-    const curriculum = z.enum(["marks", "lsc"]).parse(fd.get("curriculum")) as Curriculum;
+    const { levelId, curriculum } = levelCurriculumSchema.parse(Object.fromEntries(fd));
     const level = await db.query.levels.findFirst({ where: and(eq(s.levels.id, levelId), eq(s.levels.schoolId, ctx.school.id)) });
     if (!level) throw new UserError("Class level not found.");
     if (!curriculumChoices(level.stage).includes(curriculum)) throw new UserError(`${level.name} can only follow the marks-based model for now.`);
@@ -46,7 +44,7 @@ export async function useLscForOLevel(): Promise<FormState> {
     if (!rows.length) return "Every O-Level class already follows the Lower Secondary Curriculum.";
     await audit(ctx, "curriculum.olevel", "school", ctx.school.id, { levels: rows.map((r) => r.name) });
     done();
-    return `${rows.map((r) => r.name).join(", ")} now follow the Lower Secondary Curriculum.`;
+    return `${rows.map((r) => r.name).join(", ")} now ${rows.length === 1 ? "follows" : "follow"} the Lower Secondary Curriculum.`;
   });
 }
 
@@ -74,27 +72,17 @@ export async function addLscCatalogue(): Promise<FormState> {
 }
 
 const STAGE_KEYS = ["nursery", "primary", "lower_secondary", "upper_secondary"] as const;
-const subjectSchema = z.object({
-  name: z.string().trim().min(2, "Give the subject a name").max(80),
-  code: z.string().trim().min(1, "Give the subject a code").max(12).transform((v) => v.toUpperCase()),
-  department: z.string().trim().min(2, "Give a department").max(60),
-  category: z.enum(["core", "elective", "extra"]),
-  lscElectiveGroup: z.enum(["", "practical", "language", "religious"]).optional().transform((v) => v || null),
-});
 
 /** Adds a subject (no id) or saves one. A new department name becomes a department record. */
 export async function saveSubject(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await schoolWideAdmin();
-    const id = fd.get("id") ? z.uuid().parse(fd.get("id")) : null;
-    const v = subjectSchema.parse(Object.fromEntries(fd));
-    const unebCode = ident(fd.get("unebCode"), "UNEB code");
-    const lower = fd.get("lscCompulsoryLower") === "on";
-    const upper = fd.get("lscCompulsoryUpper") === "on";
-    const stages = STAGE_KEYS.filter((k) => fd.get(`stage_${k}`) === "on");
+    const v = subjectFormSchema.parse(Object.fromEntries(fd));
+    const id = v.id;
+    const stages = STAGE_KEYS.filter((k) => v[`stage_${k}`]);
     const fields = {
-      name: v.name, code: v.code, department: v.department, category: v.category, unebCode, stages,
-      lscCompulsoryLower: lower, lscCompulsoryUpper: upper, lscElectiveGroup: upper ? null : v.lscElectiveGroup,
+      name: v.name, code: v.code, department: v.department, category: v.category, unebCode: v.unebCode, stages,
+      lscCompulsoryLower: v.lscCompulsoryLower, lscCompulsoryUpper: v.lscCompulsoryUpper, lscElectiveGroup: v.lscCompulsoryUpper ? null : v.lscElectiveGroup,
     };
     const dup = await db.query.subjects.findFirst({ where: and(eq(s.subjects.schoolId, ctx.school.id), eq(s.subjects.code, v.code), ...(id ? [ne(s.subjects.id, id)] : [])) });
     if (dup) throw new UserError(`${dup.name} already uses the code ${v.code}.`);
@@ -119,9 +107,14 @@ export async function saveSubject(_: FormState, fd: FormData): Promise<FormState
 export async function saveCentreNumbers(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await schoolWideAdmin();
-    const school = ident(fd.get("school"), "Centre number");
+    const raw = centreNumbersSchema.parse(Object.fromEntries(fd));
+    const school = raw.school;
     const campuses = await db.select({ id: s.campuses.id, name: s.campuses.name, unebCentreNo: s.campuses.unebCentreNo }).from(s.campuses).where(eq(s.campuses.schoolId, ctx.school.id));
-    const perCampus = campuses.filter((c) => fd.has(`campus_${c.id}`)).map((c) => ({ ...c, next: ident(fd.get(`campus_${c.id}`), `${c.name} centre number`) }));
+    const perCampus = campuses.filter((c) => fd.has(`campus_${c.id}`)).map((c) => {
+      const r = identifier(`${c.name} centre number`).safeParse(raw[`campus_${c.id}`]);
+      if (!r.success) throw new UserError(r.error.issues[0].message);
+      return { ...c, next: r.data };
+    });
     await db.transaction(async (tx) => {
       await tx.update(s.schools).set({ unebCentreNo: school }).where(eq(s.schools.id, ctx.school.id));
       for (const c of perCampus) await tx.update(s.campuses).set({ unebCentreNo: c.next }).where(eq(s.campuses.id, c.id));
