@@ -58,3 +58,6 @@
 
 ## 2026-12-21 · Rubrics
 - D-EDU-032 Rubrics start on assignments, typed one criterion per line ("Spelling | Poor 0 | Good 4"), up to 10 criteria of 2 to 6 levels and 100 points in all. The rubric is fixed when the work is set (no editing after students may have read it). Rubrics for exams and term marks are not built yet.
+
+## 2026-12-21 · Transcripts
+- D-EDU-033 A transcript is built live from published results (no stored copy), using the class the student was in at the end of each year. Each term with results counts once in year and overall averages; terms with no published results are listed but left out of the sums. A stored, signed and numbered transcript (for leavers) is not built yet.

@@ -38,7 +38,7 @@ export default async function Reports({ searchParams }: PageProps<"/reports">) {
                 {subjects.map((c) => { const sc = r.scores.find((x) => x.code === c); return <td key={c} className="tabular-nums">{sc?.total ?? "–"}</td>; })}
                 <td className="font-medium">{r.average ?? "–"} {r.average != null && <span className="text-xs text-stone-500">({gradeFor(r.average, ctx.school.settings.grading.scale)?.grade})</span>}</td>
                 <td>{r.gpa ?? "–"}</td>
-                <td><Link className="text-sm text-brand-700 underline" href={`/reports/${r.student.id}?term=${termId}`}>Report card</Link></td>
+                <td className="whitespace-nowrap"><Link className="text-sm text-brand-700 underline" href={`/reports/${r.student.id}?term=${termId}`}>Report card</Link> · <Link className="text-sm text-brand-700 underline" href={`/reports/${r.student.id}/transcript`}>Transcript</Link></td>
               </tr>
             ))}
             {!results.length && <tr><td colSpan={subjects.length + 5} className="py-8 text-center text-stone-500">No results.</td></tr>}
