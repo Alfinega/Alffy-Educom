@@ -40,3 +40,9 @@
 - [ ] After go-live: each school loads its syllabus from Excel (template on Topics and competencies) and records S3 electives.
 - [ ] Step 3: gradebook scoring learners 1 to 3 against these topics.
 - [x] 2026-12-21 C-EDU-021 live (V-EDU-075, V-EDU-076).
+
+## 2026-12-21 · Curriculum step 3 (C-EDU-023)
+- [x] Step 3 built (V-EDU-080 (C-EDU-023), V-EDU-081) and live (V-EDU-083, V-EDU-084, V-EDU-085).
+- [ ] After go-live: teachers fill Teaching > Competency scores per class, subject and term; admins publish.
+- [ ] Step 4: LSC report card, transcripts reworked for LSC classes, UNEB results record (gap items 12 to 14).
+- [ ] Step 5: UNEB pack: CA scores, completeness check, deadline reminders and locking, score export (gap items 15 to 18; UNEB's own upload format is still unconfirmed).
