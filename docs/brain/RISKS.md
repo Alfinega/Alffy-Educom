@@ -73,3 +73,13 @@
 - R-EDU-038 A learner who moved class during the year appears in the class they were enrolled in; the pack reads only that class's sheets.
 - R-EDU-039 Reminders reach Institution Admins in the app only (no SMS or email), and only if a school has entered its deadlines.
 - R-EDU-004 applies again: migration 0029 must run on the live database before the deploy that ships this code.
+
+## 2026-12-21 · C-EDU-027
+- R-EDU-040 System Operators (ranked 80) can now add Institution Admins and other school roles in any school, which is more power than their read-only console role had. It follows the owner's rule literally; tighten it if operators should only load data (for example only Data Entry operators, or staff and students only). Owner to confirm.
+- R-EDU-041 A System Master can add another System Master. Spec 3.1 expects two Masters for level 0 switches, but more than two widens who holds the platform key. Owner to confirm.
+- R-EDU-042 Many Ugandan secondary students have no email, and a student sign-in needs one (D-EDU-068). Usernames or school-issued addresses are not built.
+- R-EDU-043 Plan limits on staff and students are placeholders until the owner confirms plan prices and limits (R-EDU-009); Add user enforces whatever the school's plan row says, and nothing when a school has no plan row.
+
+## 2026-12-21 · C-EDU-028 (amendment, append-only)
+- R-EDU-040 resolved by D-EDU-070: System Operators can no longer add Institution Admins.
+- R-EDU-041 resolved by D-EDU-070, with a follow-up: only the owner's account adds System Masters, but EDUCOM_OWNER_EMAILS is not yet set on Vercel, so until it is, no one can add a System Master in the app. Setting it needs the owner's EDUCOM sign-in email.

@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
-import { requirePerm } from "@/lib/auth";
+import { Forbidden, requirePerm } from "@/lib/auth";
+import { addableRoles } from "@/lib/add-user-rules";
 import { attempt } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { settingsSchema, memberSchema } from "@/lib/validation";
@@ -38,6 +39,8 @@ export async function addMember(_: FormState, fd: FormData): Promise<FormState> 
     const ctx = await requirePerm("members.manage");
     const v = memberSchema.parse({ ...Object.fromEntries(fd), finance: fd.has("finance") ? "1" : "" });
     if (v.role === "hod" && !v.department) throw new UserError("An HOD needs a department");
+    // Same level rule as Add user (C-EDU-027): only roles below your own. Parents are added here as before.
+    if (v.role !== "parent" && !addableRoles({ systemRole: ctx.user.systemRole, memberships: ctx.memberships }).includes(v.role)) throw new Forbidden("You can only add roles below your own level.");
     let user = await db.query.users.findFirst({ where: eq(s.users.email, v.email) });
     // One login across schools (decision 22): reuse an existing account, otherwise create one.
     let temp: string | null = null;

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { asc, desc, eq } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
-import { ROLE_LABEL } from "@/lib/rbac";
+import { ROLE_LABEL, type Role } from "@/lib/rbac";
+import { addableRoles } from "@/lib/add-user-rules";
 import { campusesOf, departmentsOf } from "@/lib/queries";
 import { ActionForm, Submit } from "@/components/action-form";
 import { saveSettings, saveReceiptSettings, addMember, removeMember, addYear, activateYear } from "./actions";
@@ -20,6 +21,8 @@ export default async function Settings() {
     campusesOf(ctx.school.id),
     departmentsOf(ctx.school.id),
   ]);
+  const addable = new Set<string>([...addableRoles({ systemRole: ctx.user.systemRole, memberships: ctx.memberships }), "parent"]);
+  const roleChoices = (Object.entries(ROLE_LABEL) as [Role, string][]).filter(([k]) => addable.has(k));
   const num = (name: string, label: string, value: number, extra: Record<string, number> = {}) => (
     <div><label className="label">{label}</label><input type="number" name={name} defaultValue={value} className="input" {...extra} /></div>
   );
@@ -107,7 +110,7 @@ export default async function Settings() {
         <ActionForm action={addMember} resetOnSuccess className="grid gap-3 sm:grid-cols-3">
           <div><label className="label">Name</label><input name="name" className="input" required /></div>
           <div><label className="label">Email</label><input name="email" type="email" className="input" required /></div>
-          <div><label className="label">Role</label><select name="role" className="input">{Object.entries(ROLE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
+          <div><label className="label">Role</label><select name="role" className="input">{roleChoices.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
           <div><label className="label">Department</label><input name="department" className="input" list="dept-list" placeholder="Sciences, Finance…" /><datalist id="dept-list">{departments.map((d) => <option key={d.id} value={d.name} />)}</datalist></div>
           {campuses.length > 1 && <div><label className="label">Campus (staff only)</label><select name="campusId" className="input"><option value="">Every campus</option>{campuses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>}
           <div><label className="label">Temporary password (blank = generate one)</label><input name="password" type="text" minLength={12} className="input" autoComplete="off" /></div>
