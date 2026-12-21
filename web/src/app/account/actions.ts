@@ -15,6 +15,7 @@ import { notify } from "@/lib/notifications";
 import { confirmSetup, ensurePendingTwoFactor, restartSetup } from "@/lib/two-factor";
 import type { FormState } from "@/components/action-form";
 import { mutedFromForm } from "@/lib/notice-topics";
+import { readField, text } from "@/lib/form";
 
 /** Runs a Better Auth call and turns its errors into messages people can act on. */
 async function ba<T>(fn: () => Promise<T>, wrongPassword = "Your password isn't right."): Promise<T> {
@@ -73,7 +74,7 @@ export async function confirmMfa(_: FormState, fd: FormData): Promise<FormState>
   return attempt(async () => {
     const ctx = await requireCtx();
     refuseInSupportSession(ctx);
-    const code = String(fd.get("code") ?? "").replace(/\s/g, "");
+    const code = readField(fd, "code", text(40)).replace(/\s/g, "");
     if (!/^\d{6}$/.test(code)) throw new UserError("Type the 6-digit code your authenticator app shows for EDUCOM.");
     // Turning it on by choice also needs the password; when the role requires it right after sign-in, the code is enough.
     if (!ctx.needsMfaSetup) await ba(async () => auth.api.verifyPassword({ body: { password: pw(fd) }, headers: await headers() }));
@@ -141,7 +142,7 @@ export async function endSession(_: FormState, fd: FormData): Promise<FormState>
   return attempt(async () => {
     const ctx = await requireCtx();
     refuseInSupportSession(ctx);
-    const id = String(fd.get("id"));
+    const id = readField(fd, "id", z.string().trim().min(1).max(200));
     if (id === "others") await endSessions(ctx.user.id, ctx.sessionId);
     else await db.delete(s.sessions).where(and(eq(s.sessions.id, id), eq(s.sessions.userId, ctx.user.id)));
     await audit(ctx, "account.session_ended", "user", ctx.user.id);

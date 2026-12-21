@@ -11,6 +11,7 @@ import { moderate } from "@/lib/moderation";
 import { assertFeature } from "@/lib/safety";
 import { eligible, parseOptions, pollState } from "@/lib/voting";
 import type { FormState } from "@/components/action-form";
+import { flag, readField } from "@/lib/form";
 
 const kampala = (local: string) => new Date(`${local}:00+03:00`); // form gives Kampala wall-clock time
 const done = () => revalidatePath("/voting");
@@ -55,7 +56,7 @@ export async function createPoll(_: FormState, fd: FormData): Promise<FormState>
     const title = await mod(v.title, "poll title");
     const description = await mod(v.description, "poll description");
     const cleanOpts = await Promise.all(opts.map(async (o) => ({ label: await mod(o.label, "poll choice"), detail: await mod(o.detail, "candidate statement") })));
-    const anonymous = v.kind === "election" ? true : fd.get("anonymous") === "on";
+    const anonymous = v.kind === "election" ? true : readField(fd, "anonymous", flag);
     const p = await db.transaction(async (tx) => {
       const [p] = await tx.insert(s.polls).values({
         schoolId: ctx.school.id, kind: v.kind, title, description, audience: v.audience, opensAt, closesAt, anonymous, showResults: v.showResults, createdBy: ctx.user.id,

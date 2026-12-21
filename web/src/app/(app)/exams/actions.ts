@@ -14,6 +14,7 @@ import { moderate } from "@/lib/moderation";
 import { assertFeature } from "@/lib/safety";
 import type { FormState } from "@/components/action-form";
 import { onExamStatus } from "@/lib/notify-events";
+import { readField, text } from "@/lib/form";
 
 const kampala = (local: string) => new Date(`${local}:00+03:00`);
 const dt = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "Choose a date and time");
@@ -31,7 +32,7 @@ export async function createExam(_: FormState, fd: FormData): Promise<FormState>
   return attempt(async () => {
     const ctx = await requirePerm("learning.teach");
     await assertFeature(ctx.school.id, "exams");
-    const [streamId, subjectId] = String(fd.get("pair") ?? "").split("|");
+    const [streamId, subjectId] = readField(fd, "pair", text(80)).split("|");
     const v = z.object({
       streamId: z.uuid("Choose a class"), subjectId: z.uuid("Choose a subject"), title: z.string().trim().min(3, "Give it a title").max(120),
       instructions: z.string().trim().max(4000).optional(), opensAt: dt, closesAt: dt,
@@ -135,7 +136,7 @@ export async function markShort(_: FormState, fd: FormData): Promise<FormState> 
     const qs = await db.select().from(s.examQuestions).where(eq(s.examQuestions.examId, e.id));
     const manual = { ...a.manualScores };
     for (const q of qs.filter((x) => x.kind === "short")) {
-      const raw = fd.get(`q_${q.id}`);
+      const raw = readField(fd, `q_${q.id}`, z.string().max(10).optional());
       if (raw == null || raw === "") continue;
       const m = Number(raw);
       if (!Number.isInteger(m) || m < 0 || m > q.marks) throw new UserError(`Question ${q.position} is out of ${q.marks}.`);
@@ -194,7 +195,7 @@ export async function saveAnswers(attemptId: string, answers: Record<string, str
       await finalizeAttempt(a, true);
       return { ok: false, submitted: true, error: "Time is up. Your last saved answers were submitted." };
     }
-    await db.update(s.examAttempts).set({ answers: valid, savedAt: now, lastSeenAt: now, focusLost: a.focusLost + Math.max(0, Math.min(50, focusLost | 0)) })
+    await db.update(s.examAttempts).set({ answers: valid, savedAt: now, lastSeenAt: now, focusLost: a.focusLost + z.number().catch(0).transform((n) => Math.max(0, Math.min(50, n | 0))).parse(focusLost) })
       .where(and(eq(s.examAttempts.id, a.id), isNull(s.examAttempts.submittedAt)));
     return { ok: true, savedAt: now.toISOString(), deadline: deadline(e, a).toISOString() };
   } catch (err) {

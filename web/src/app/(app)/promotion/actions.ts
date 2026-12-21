@@ -8,20 +8,22 @@ import { audit } from "@/lib/audit";
 import { proposePromotion } from "@/lib/promotion";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
+import { formId, readField } from "@/lib/form";
+import { z } from "zod";
 
 const DECISIONS = ["promote", "repeat", "graduate"] as const;
 
 export async function applyPromotion(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requirePerm("promotion.run");
-    const streamId = String(fd.get("streamId"));
+    const streamId = readField(fd, "streamId", formId);
     const p = await proposePromotion(ctx.school.id, streamId, ctx.school.settings);
     if (!p) throw new UserError("Class or active year not found");
     if (!p.nextYear) throw new UserError("Create next academic year in Settings before promoting.");
     const repeatStreamId = p.stream.id;
     let moved = 0;
     const results = p.decisions.map((d) => {
-      const chosen = DECISIONS.find((x) => x === fd.get(`decision.${d.studentId}`));
+      const chosen = readField(fd, `decision.${d.studentId}`, z.enum(DECISIONS).optional().catch(undefined));
       if (!chosen || chosen === d.decision) return d;
       // A carried list only means something on a promotion.
       const { carried, ...rest } = d;

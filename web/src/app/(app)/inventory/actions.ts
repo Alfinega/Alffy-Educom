@@ -10,6 +10,7 @@ import { audit } from "@/lib/audit";
 import { itemSchema, movementSchema, supplierSchema } from "@/lib/validation";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
+import { optionalId, readField } from "@/lib/form";
 
 export async function addSupplier(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
@@ -25,7 +26,7 @@ export async function addItem(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requirePerm("inventory.manage");
     const v = itemSchema.parse(Object.fromEntries(fd));
-    const [it] = await db.insert(s.inventoryItems).values({ schoolId: ctx.school.id, name: v.name, unit: v.unit, reorderLevel: v.reorderLevel, supplierId: v.supplierId || null, campusId: await campusForRecord(ctx, fd.get("campusId")) }).returning();
+    const [it] = await db.insert(s.inventoryItems).values({ schoolId: ctx.school.id, name: v.name, unit: v.unit, reorderLevel: v.reorderLevel, supplierId: v.supplierId || null, campusId: await campusForRecord(ctx, readField(fd, "campusId", optionalId) ?? null) }).returning();
     if (v.openingStock) await db.insert(s.stockMovements).values({ schoolId: ctx.school.id, itemId: it.id, qty: v.openingStock, kind: "received", note: "Opening stock", by: ctx.user.id });
     await audit(ctx, "inventory.item", "item", it.id, { name: v.name });
     revalidatePath("/inventory");

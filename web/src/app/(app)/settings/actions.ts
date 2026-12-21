@@ -14,6 +14,7 @@ import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
 import { ownCampusId } from "@/lib/campuses";
 import { cleanPrefix } from "@/lib/receipt-rules";
+import { formId, optionalId, readField, tryReadForm } from "@/lib/form";
 
 export async function saveSettings(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
@@ -50,7 +51,7 @@ export async function addMember(_: FormState, fd: FormData): Promise<FormState> 
       const staffAlready = await db.query.memberships.findFirst({ where: and(eq(s.memberships.userId, user.id), eq(s.memberships.schoolId, ctx.school.id), inArray(s.memberships.role, ["institution_admin", "hod", "staff"])) });
       if (!staffAlready) await assertWithinPlan(ctx.school.id, "staff", 1);
     }
-    const [m] = await db.insert(s.memberships).values({ userId: user.id, schoolId: ctx.school.id, role: v.role, department: v.department ?? null, campusId: v.role === "student" || v.role === "parent" ? null : await ownCampusId(ctx.school.id, fd.get("campusId")), attributes: v.finance ? { finance: true } : {} }).returning();
+    const [m] = await db.insert(s.memberships).values({ userId: user.id, schoolId: ctx.school.id, role: v.role, department: v.department ?? null, campusId: v.role === "student" || v.role === "parent" ? null : await ownCampusId(ctx.school.id, readField(fd, "campusId", optionalId) ?? null), attributes: v.finance ? { finance: true } : {} }).returning();
     if (v.department) await db.insert(s.departments).values({ schoolId: ctx.school.id, name: v.department }).onConflictDoNothing();
     await audit(ctx, "members.add", "membership", m.id, { email: v.email, role: v.role, department: v.department });
     revalidatePath("/settings");
@@ -60,7 +61,9 @@ export async function addMember(_: FormState, fd: FormData): Promise<FormState> 
 
 export async function removeMember(fd: FormData) {
   const ctx = await requirePerm("members.manage");
-  const id = String(fd.get("id"));
+  const f = tryReadForm(fd, { id: formId });
+  if (!f) return;
+  const { id } = f;
   const m = await db.query.memberships.findFirst({ where: and(eq(s.memberships.id, id), eq(s.memberships.schoolId, ctx.school.id)) });
   if (!m || m.userId === ctx.user.id) return; // can't remove yourself
   if (m.role === "institution_admin") {
@@ -90,7 +93,9 @@ export async function addYear(_: FormState, fd: FormData): Promise<FormState> {
 
 export async function activateYear(fd: FormData) {
   const ctx = await requirePerm("settings.manage");
-  const id = String(fd.get("id"));
+  const f = tryReadForm(fd, { id: formId });
+  if (!f) return;
+  const { id } = f;
   await db.transaction(async (tx) => {
     const y = await tx.query.academicYears.findFirst({ where: and(eq(s.academicYears.id, id), eq(s.academicYears.schoolId, ctx.school.id)) });
     if (!y) return;

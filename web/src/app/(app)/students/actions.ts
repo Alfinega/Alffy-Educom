@@ -13,6 +13,8 @@ import { activeYear, visibleStreamIds } from "@/lib/queries";
 import { indexMatchesCentre } from "@/lib/curriculum";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
+import { formId, tryReadForm } from "@/lib/form";
+import { z } from "zod";
 
 export async function enrolStudent(_: FormState, fd: FormData): Promise<FormState> {
   let id = "";
@@ -73,10 +75,10 @@ export async function enrolStudent(_: FormState, fd: FormData): Promise<FormStat
 
 export async function setStudentStatus(fd: FormData) {
   const ctx = await requirePerm("students.manage");
-  const status = String(fd.get("status"));
-  const id = String(fd.get("id"));
-  if (!["active", "suspended", "withdrawn"].includes(status)) return;
-  await db.update(s.students).set({ status: status as "active" }).where(and(eq(s.students.id, id), eq(s.students.schoolId, ctx.school.id)));
+  const f = tryReadForm(fd, { id: formId, status: z.enum(["active", "suspended", "withdrawn"]) });
+  if (!f) return;
+  const { id, status } = f;
+  await db.update(s.students).set({ status }).where(and(eq(s.students.id, id), eq(s.students.schoolId, ctx.school.id)));
   await audit(ctx, "students.status", "student", id, { status });
   revalidatePath(`/students/${id}`);
 }

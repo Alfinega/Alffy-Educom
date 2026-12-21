@@ -10,6 +10,7 @@ import { UserError } from "@/lib/errors";
 import { FEATURES } from "@/lib/rbac";
 import { wideLiftStep, wideSwitchApprovalProblem, wideSwitchRequestProblem } from "@/lib/chain-rules";
 import type { FormState } from "@/components/action-form";
+import { flag, readField } from "@/lib/form";
 
 const sys = (r: string | null) => r === "system_master" || r === "system_admin";
 
@@ -80,7 +81,7 @@ export async function saveSecurity(_: FormState, fd: FormData): Promise<FormStat
       maxSessions: z.coerce.number().int().min(1, "At least 1").max(5, "EDUCOM allows at most 5 devices at once"),
       filterStrict: z.boolean(),
       filterExtraWords: z.string().max(2000).transform((x) => [...new Set(x.split(/[,\n]/).map((w) => w.trim().toLowerCase()).filter(Boolean))].slice(0, 200)),
-    }).parse({ mfaRoles: fd.getAll("mfaRoles"), maxSessions: fd.get("maxSessions"), filterStrict: fd.get("filterStrict") === "on", filterExtraWords: fd.get("filterExtraWords") ?? "" });
+    }).parse({ mfaRoles: fd.getAll("mfaRoles"), maxSessions: fd.get("maxSessions"), filterStrict: readField(fd, "filterStrict", flag), filterExtraWords: fd.get("filterExtraWords") ?? "" });
     const before = ctx.school.settings.security;
     await db.update(s.schools).set({ settings: sql`${s.schools.settings} || ${JSON.stringify({ security: v })}::jsonb` }).where(eq(s.schools.id, ctx.school.id));
     await audit(ctx, "settings.security", "school", ctx.school.id, { before, after: v });

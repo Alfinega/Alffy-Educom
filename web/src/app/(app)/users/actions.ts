@@ -14,6 +14,7 @@ import { primaryContacts } from "@/lib/queries";
 import { FEATURES, STRIKES } from "@/lib/rbac";
 import type { FormState } from "@/components/action-form";
 import { onSanction } from "@/lib/notify-events";
+import { flag, readField } from "@/lib/form";
 
 const uid = () => z.uuid();
 const done = (id: string) => { revalidatePath("/users"); revalidatePath(`/users/${id}`); };
@@ -139,7 +140,7 @@ export async function setSafeguardingLead(_: FormState, fd: FormData): Promise<F
     const ctx = await requirePerm("members.manage");
     const m = await db.query.memberships.findFirst({ where: and(eq(s.memberships.id, uid().parse(fd.get("membershipId"))), eq(s.memberships.schoolId, ctx.school.id)) });
     if (!m || !["staff", "hod"].includes(m.role)) throw new UserError("Only staff and HODs can be safeguarding leads.");
-    const on = fd.get("on") === "1";
+    const on = readField(fd, "on", flag);
     await db.update(s.memberships).set({ attributes: { ...m.attributes, safeguardingLead: on } }).where(eq(s.memberships.id, m.id));
     await audit(ctx, "user.safeguarding_lead", "membership", m.id, { on });
     done(m.userId);

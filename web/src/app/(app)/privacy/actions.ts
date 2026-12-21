@@ -8,9 +8,10 @@ import { audit } from "@/lib/audit";
 import { Forbidden, requirePerm, type Ctx } from "@/lib/auth";
 import { isSystemStaff } from "@/lib/chain-rules";
 import { UserError } from "@/lib/errors";
-import { DEFAULT_REQUEST_DAYS, dueOn } from "@/lib/privacy-rules";
+import { DEFAULT_REQUEST_DAYS, dueOn, DATA_KINDS } from "@/lib/privacy-rules";
 import { todayUG } from "@/lib/queries";
 import type { FormState } from "@/components/action-form";
+import { many, readField } from "@/lib/form";
 
 const txt = (min: number, max: number, msg: string) => z.string().trim().min(min, msg).max(max);
 const opt = (max: number) => z.string().trim().max(max).optional().transform((v) => v || null);
@@ -19,7 +20,7 @@ const kampala = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "Pick a date
 
 /** "platform" scope (records about EDUCOM itself) is for EDUCOM System Admins and Masters only. */
 function scopeOf(ctx: Ctx, fd: FormData): string | null {
-  if (fd.get("scope") === "platform") {
+  if (readField(fd, "scope", z.string().max(100).optional()) === "platform") {
     if (!isSystemStaff(ctx.user.systemRole)) throw new Forbidden("Only EDUCOM staff keep platform-wide records.");
     return null;
   }
@@ -83,7 +84,7 @@ export async function addBreach(_: FormState, fd: FormData): Promise<FormState> 
       discoveredAt: kampala, summary: txt(10, 2000, "Say what happened"), containment: opt(2000),
       peopleAffected: z.string().trim().optional().transform((x) => (x ? Number(x) : null)).pipe(z.number().int().min(0).nullable()),
     }).parse(Object.fromEntries(fd));
-    const dataKinds = fd.getAll("dataKinds").map(String).filter(Boolean).slice(0, 12);
+    const dataKinds = readField(fd, "dataKinds", many(z.enum(DATA_KINDS, "Choose kinds of data from the list"), DATA_KINDS.length));
     if (v.discoveredAt.getTime() > Date.now() + 5 * 60_000) throw new UserError("The time found can't be in the future.");
     const [b] = await db.insert(s.dataBreaches).values({ ...v, dataKinds, schoolId, recordedBy: ctx.user.id }).returning();
     await audit({ ...ctx, school: schoolId ? ctx.school : null }, "privacy.breach.add", "data_breach", b.id, { dataKinds, peopleAffected: v.peopleAffected });

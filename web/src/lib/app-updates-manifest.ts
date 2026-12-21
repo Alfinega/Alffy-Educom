@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { createHash } from "node:crypto";
 
 /** Builds Expo Updates (Android) and desktop update manifests from an exported app. No server-only imports, so tests can use it. */
@@ -29,6 +30,9 @@ export function uuidFromTag(tag: string) {
 }
 
 const fileUrl = (tag: string, path: string) => `${SITE}/updates/files/${encodeURIComponent(tag)}/${path.split("/").map(encodeURIComponent).join("/")}`;
+/** An app runtime version as the apps send it (for example "1.2.0" or "0.4.0-exp"). */
+export const runtimeVersion = z.string().trim().min(1).max(40).regex(/^[\w.-]+$/);
+
 export const manifestKey = (platform: "android" | "web", runtime: string) => `ota/${platform}-${runtime.replace(/[^\w.-]/g, "_")}.json`;
 
 /** Builds the Android manifest from Expo's export metadata. Exported for tests. */

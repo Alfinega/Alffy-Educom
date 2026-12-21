@@ -12,6 +12,7 @@ import { UserError } from "@/lib/errors";
 import { levelsOf } from "@/lib/queries";
 import { idFormSchema, outcomeFormSchema, topicFormSchema } from "@/lib/validation";
 import type { FormState } from "@/components/action-form";
+import { z } from "zod";
 
 async function editor(subjectId: string) {
   const ctx = await requireCtx();
@@ -111,10 +112,15 @@ export async function importTopicsSheet(_: SheetState, fd: FormData): Promise<Sh
     const ctx = await requireCtx();
     if (ctx.readOnly) throw new Forbidden(ctx.readOnly);
     const can = canEditSubjects(ctx);
-    const file = fd.get("file");
-    if (!(file instanceof File) || file.size === 0) throw new UserError("Choose an Excel file (.xlsx) first.");
-    if (!/\.xlsx$/i.test(file.name)) throw new UserError("Save the file as an Excel workbook (.xlsx) and try again.");
-    if (file.size > MAX_BYTES) throw new UserError("That file is over 900 KB. Split it by subject.");
+    const picked = z.object({
+      file: z.instanceof(File, { error: "Choose an Excel file (.xlsx) first." })
+        .refine((f) => f.size > 0, "Choose an Excel file (.xlsx) first.")
+        .refine((f) => /\.xlsx$/i.test(f.name), "Save the file as an Excel workbook (.xlsx) and try again.")
+        .refine((f) => f.size <= MAX_BYTES, "That file is over 900 KB. Split it by subject."),
+      step: z.enum(["preview", "import"]).catch("preview"),
+    }).safeParse({ file: fd.get("file"), step: fd.get("step") ?? undefined });
+    if (!picked.success) throw new UserError(picked.error.issues[0]?.message ?? "Choose an Excel file (.xlsx) first.");
+    const { file, step } = picked.data;
     let rows: Cell[][];
     try { rows = (await readSheet(Buffer.from(await file.arrayBuffer()))) as Cell[][]; }
     catch { throw new UserError("That file couldn't be read as an Excel workbook. Open it in Excel, save as .xlsx and try again."); }
@@ -134,7 +140,7 @@ export async function importTopicsSheet(_: SheetState, fd: FormData): Promise<Sh
       topics: topics.length, outcomes: outcomeCount, errors: errors.sort((a, b) => a.line - b.line).slice(0, 200),
       sample: topics.slice(0, 8).map((t) => [subjectById.get(t.subjectId)!.code, levelName.get(t.levelId) ?? "", `Term ${t.term}`, t.title, `${t.outcomes.length} outcome${t.outcomes.length === 1 ? "" : "s"}`]),
     };
-    if (fd.get("step") !== "import") return { preview };
+    if (step !== "import") return { preview };
     if (errors.length) return { preview, error: "Fix the rows with problems first. Nothing was imported." };
 
     const res = await db.transaction(async (tx) => {

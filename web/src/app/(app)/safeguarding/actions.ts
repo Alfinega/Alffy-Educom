@@ -12,6 +12,7 @@ import { openCase } from "@/lib/moderation";
 import { myStudents } from "@/lib/queries";
 import { CASE_CATEGORIES, type CaseCategory } from "@/lib/safeguarding";
 import type { FormState } from "@/components/action-form";
+import { flag, readField, text as textField } from "@/lib/form";
 
 const cat = z.enum(Object.keys(CASE_CATEGORIES) as [CaseCategory, ...CaseCategory[]]);
 
@@ -79,9 +80,9 @@ export async function updateCase(_: FormState, fd: FormData): Promise<FormState>
 export async function testFilter(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requirePerm("safeguarding.manage");
-    const text = String(fd.get("text") ?? "");
+    const text = readField(fd, "text", textField(5000));
     const sec = ctx.school.settings.security;
-    const r = screen(text, { strict: sec?.filterStrict, extraWords: sec?.filterExtraWords, minor: fd.get("minor") === "on" });
+    const r = screen(text, { strict: sec?.filterStrict, extraWords: sec?.filterExtraWords, minor: readField(fd, "minor", flag) });
     const verdict = { allow: "Allowed", mask: "Allowed with words hidden", block: "Blocked" }[r.action];
     return `${verdict}${r.categories.length ? ` (${r.categories.join(", ")})` : ""}${r.flag ? `. Would open a ${r.flag.severity} safeguarding case.` : "."}${r.action === "mask" ? ` Shown as: “${r.text}”` : ""}`;
   });

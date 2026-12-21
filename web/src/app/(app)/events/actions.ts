@@ -13,6 +13,8 @@ import { campusLimit, inCampus } from "@/lib/campus-rules";
 import { eventVisible, fromKampala, kampalaTime } from "@/lib/events";
 import { eventScope, notifyEvent } from "@/lib/school-events";
 import type { FormState } from "@/components/action-form";
+import { formId, optionalId, readField, tryReadForm } from "@/lib/form";
+import { z } from "zod";
 
 /** Adds an event to the school calendar and tells its audience in the app. */
 export async function addEvent(_: FormState, fd: FormData): Promise<FormState> {
@@ -25,7 +27,7 @@ export async function addEvent(_: FormState, fd: FormData): Promise<FormState> {
       const ok = await db.query.streams.findFirst({ where: and(eq(s.streams.id, v.streamId), eq(s.streams.schoolId, ctx.school.id)) });
       if (!ok) throw new UserError("Choose a class from this school");
     }
-    const campusId = await campusForRecord(ctx, fd.get("campusId"));
+    const campusId = await campusForRecord(ctx, readField(fd, "campusId", optionalId) ?? null);
     const [ev] = await db.insert(s.schoolEvents).values({
       schoolId: ctx.school.id, campusId, title: v.title, details: v.details ?? "", location: v.location ?? "",
       startsAt: fromKampala(v.day, v.startTime || "00:00"), endsAt: v.endTime ? fromKampala(v.day, v.endTime) : null, allDay: !v.startTime,
@@ -43,8 +45,9 @@ export async function addEvent(_: FormState, fd: FormData): Promise<FormState> {
 /** Cancels an event (kept on record, shown as cancelled) and tells its audience. */
 export async function cancelEvent(fd: FormData) {
   const ctx = await requirePerm("announce.send");
-  const id = String(fd.get("id") ?? "");
-  const ev = await db.query.schoolEvents.findFirst({ where: and(eq(s.schoolEvents.id, id), eq(s.schoolEvents.schoolId, ctx.school.id)) });
+  const f = tryReadForm(fd, { id: formId });
+  if (!f) return;
+  const ev = await db.query.schoolEvents.findFirst({ where: and(eq(s.schoolEvents.id, f.id), eq(s.schoolEvents.schoolId, ctx.school.id)) });
   if (!ev || ev.cancelledAt || !inCampus(ev.campusId, campusLimit(ctx.memberships, ctx.user.systemRole))) return;
   await db.update(s.schoolEvents).set({ cancelledAt: new Date() }).where(eq(s.schoolEvents.id, ev.id));
   await audit(ctx, "event.cancel", "school_event", ev.id, {});
@@ -55,10 +58,10 @@ export async function cancelEvent(fd: FormData) {
 /** Records whether the person will come. */
 export async function rsvpEvent(fd: FormData) {
   const ctx = await requirePerm("announce.view", "announce.send");
-  const id = String(fd.get("id") ?? "");
-  const response = String(fd.get("response") ?? "");
-  if (response !== "yes" && response !== "maybe" && response !== "no") return;
-  const ev = await db.query.schoolEvents.findFirst({ where: and(eq(s.schoolEvents.id, id), eq(s.schoolEvents.schoolId, ctx.school.id)) });
+  const f = tryReadForm(fd, { id: formId, response: z.enum(["yes", "maybe", "no"]) });
+  if (!f) return;
+  const { response } = f;
+  const ev = await db.query.schoolEvents.findFirst({ where: and(eq(s.schoolEvents.id, f.id), eq(s.schoolEvents.schoolId, ctx.school.id)) });
   if (!ev || ev.cancelledAt || !ev.askRsvp || !eventVisible(ev, await eventScope(ctx))) return;
   await db.insert(s.eventRsvps).values({ eventId: ev.id, userId: ctx.user.id, response })
     .onConflictDoUpdate({ target: [s.eventRsvps.eventId, s.eventRsvps.userId], set: { response, updatedAt: new Date() } });

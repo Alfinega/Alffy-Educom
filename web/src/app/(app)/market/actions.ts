@@ -14,6 +14,7 @@ import { feeOf, sellerRule, spendCheck } from "@/lib/community-rules";
 import { capture, lockPurchase, move, refund, returnStock, settle } from "@/lib/market";
 import { ageOfStudent, balanceOf, ensureWallet, lockWallet, spentToday, studentOf } from "@/lib/wallet";
 import type { FormState } from "@/components/action-form";
+import { flag, readField, text } from "@/lib/form";
 
 const CATEGORIES = ["books", "uniform", "stationery", "tutoring", "sports", "other"] as const;
 const done = (id?: string) => { revalidatePath("/market"); revalidatePath("/wallet"); if (id) revalidatePath(`/market/orders/${id}`); };
@@ -56,8 +57,8 @@ export async function reviewListing(_: FormState, fd: FormData): Promise<FormSta
     const ctx = await requirePerm("market.manage");
     const l = await db.query.listings.findFirst({ where: and(eq(s.listings.id, z.uuid().parse(fd.get("listingId"))), eq(s.listings.schoolId, ctx.school.id)) });
     if (!l || l.status !== "pending_review") throw new UserError("Nothing to review.");
-    const ok = fd.get("approve") === "1";
-    const note = String(fd.get("note") ?? "").trim() || null;
+    const ok = readField(fd, "approve", flag);
+    const note = readField(fd, "note", text(1000)).trim() || null;
     if (!ok && !note) throw new UserError("Say why it was rejected, so the seller can fix it.");
     await db.update(s.listings).set({ status: ok ? "live" : "rejected", reviewedBy: ctx.user.id, reviewNote: note }).where(eq(s.listings.id, l.id));
     await audit(ctx, ok ? "market.approve" : "market.reject", "listing", l.id, { note });

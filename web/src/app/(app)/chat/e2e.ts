@@ -134,7 +134,7 @@ export async function setUpSchoolKey(input: { publicKey: string; platformWrap: W
 export async function holderCandidates(scope: "school" | "platform") {
   return run(async () => {
     const ctx = await requireCtx();
-    const key = scope === "platform" ? "platform" : ctx.school?.id;
+    const key = z.enum(["school", "platform"]).parse(scope) === "platform" ? "platform" : ctx.school?.id;
     if (!key) throw new Forbidden();
     const mine = await db.query.chatKeyHolders.findFirst({ where: and(eq(s.chatKeyHolders.scope, key), eq(s.chatKeyHolders.userId, ctx.user.id)) });
     if (!mine) throw new Forbidden("You don't hold this key.");
@@ -279,6 +279,7 @@ export async function startKeyVersion(conversationId: string, version: number, i
     await assertFeature(ctx.school!.id, "chat");
     const { c } = await memberOrThrow(ctx, z.uuid().parse(conversationId));
     const wraps = wrapsZ.parse(input);
+    version = z.number().int().min(1).parse(version);
     if (version !== (c.keyVersion ?? 0) + 1) throw new UserError("This chat's key just changed. Reload and try again.");
     if (!wraps.some((w) => w.userId === null)) throw new UserError("A safeguarding copy is required.");
     if (!wraps.some((w) => w.userId === ctx.user.id)) throw new UserError("Your own copy is missing.");
@@ -321,7 +322,8 @@ export async function sendEncrypted(conversationId: string, version: number, sea
     await assertFeature(ctx.school!.id, "chat");
     const { c, m } = await memberOrThrow(ctx, z.uuid().parse(conversationId));
     if (!m.canPost) throw new Forbidden("You can read this chat but not post in it.");
-    if (!isSealed(sealed)) throw new UserError("That message couldn't be sent.");
+    if (!z.custom(isSealed).safeParse(sealed).success) throw new UserError("That message couldn't be sent.");
+    version = z.number().int().min(1).parse(version);
     if (c.keyVersion !== version) throw new UserError("This chat's key just changed. Reload and send again.");
     const [{ n }] = await db.select({ n: count() }).from(s.messages).where(and(eq(s.messages.senderId, ctx.user.id), gt(s.messages.createdAt, new Date(Date.now() - 60_000))));
     if (n >= 20) throw new UserError("You're sending messages too fast. Wait a minute.");

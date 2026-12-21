@@ -3,7 +3,7 @@ import { unzipSync } from "fflate";
 import { BLOB_HOST } from "./downloads";
 import { pruneFiles, putFile } from "./file-store";
 import { buildExpoManifest, buildWebManifest, manifestKey, mime, type Info } from "./app-updates-manifest";
-export { manifestKey, type ExpoManifest, type WebManifest } from "./app-updates-manifest";
+export { manifestKey, runtimeVersion, type ExpoManifest, type WebManifest } from "./app-updates-manifest";
 
 /*
  * Over-the-air updates for the EDUCOM apps, served from this domain.

@@ -5,7 +5,7 @@ import { db, schema as s } from "@/db";
 import { requirePerm, Forbidden } from "@/lib/auth";
 import { attempt } from "@/lib/action";
 import { audit } from "@/lib/audit";
-import { nest } from "@/lib/form";
+import { nest, formId, readForm } from "@/lib/form";
 import { scoresSchema, correctionSchema } from "@/lib/validation";
 import { weightedTotal, gradeFor } from "@/lib/grading";
 import { assertTermEditable } from "@/lib/queries";
@@ -66,7 +66,7 @@ export async function saveScores(_: FormState, fd: FormData): Promise<FormState>
 export async function publishSheet(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requirePerm("grades.publish");
-    const termId = String(fd.get("termId")), streamId = String(fd.get("streamId")), subjectId = String(fd.get("subjectId"));
+    const { termId, streamId, subjectId } = readForm(fd, { termId: formId, streamId: formId, subjectId: formId });
     if (!(await canApproveGrades(ctx, subjectId))) throw new Forbidden("Only the department's HOD or an Institution Admin can publish.");
     await assertTermEditable(termId, ctx.school.id);
     const rows = await db.update(s.assessments).set({ status: "published", updatedAt: new Date() }).where(and(

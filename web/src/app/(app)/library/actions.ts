@@ -13,12 +13,13 @@ import { libraryFine } from "@/lib/payroll";
 import { todayUG } from "@/lib/queries";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
+import { optionalId, readField } from "@/lib/form";
 
 export async function addBook(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requirePerm("library.manage");
     const v = bookSchema.parse(Object.fromEntries(fd));
-    await db.insert(s.books).values({ ...v, schoolId: ctx.school.id, campusId: await campusForRecord(ctx, fd.get("campusId")) });
+    await db.insert(s.books).values({ ...v, schoolId: ctx.school.id, campusId: await campusForRecord(ctx, readField(fd, "campusId", optionalId) ?? null) });
     revalidatePath("/library");
     return `“${v.title}” added (${v.copies} ${v.copies === 1 ? "copy" : "copies"}).`;
   });

@@ -11,6 +11,7 @@ import { moderate } from "@/lib/moderation";
 import { assertFeature } from "@/lib/safety";
 import { studentOf } from "@/lib/wallet";
 import type { FormState } from "@/components/action-form";
+import { flag, readField } from "@/lib/form";
 
 /** Reports from this many different people hide a post or comment until the school reviews it. */
 const HIDE_AFTER_REPORTS = 3;
@@ -94,7 +95,7 @@ export async function moderateItem(_: FormState, fd: FormData): Promise<FormStat
     const ctx = await requirePerm("feed.manage");
     const kind = z.enum(["post", "comment"]).parse(fd.get("kind"));
     const targetId = z.uuid().parse(fd.get("targetId"));
-    const hide = fd.get("hide") === "1";
+    const hide = readField(fd, "hide", flag);
     const reason = hide ? z.string().trim().min(3, "Give a reason").parse(fd.get("reason") || "Hidden by the school") : null;
     if (kind === "post") {
       const p = await db.query.posts.findFirst({ where: and(eq(s.posts.id, targetId), eq(s.posts.schoolId, ctx.school.id)) });
