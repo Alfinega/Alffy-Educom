@@ -61,3 +61,9 @@
 - R-EDU-032 Promotion still uses marks and the pass mark; for LSC classes it has no marks to use. Promotion for S1–S3 on the LSC should become a school policy (gap item 10); until then promote LSC learners by hand.
 - R-EDU-033 Report cards and the parent portal don't show competency scores yet (step 4, next).
 - R-EDU-004 applies again: migration 0027 must run on the live database before the deploy that ships this code.
+
+## 2026-12-21 · C-EDU-024
+- R-EDU-034 A transcript year is shown the LSC way or the marks way by the level's curriculum today, not when the year was taught. A school that switched S1–S4 to the LSC after a year of marks will see that older year without marks. Add a per-year curriculum record if a school needs both.
+- R-EDU-035 The card's layout follows a widely shared sample report card and press reports, not an official NCDC template (none found). Check with a school before the first Term 1 2027 reports; the layout is one file (`lsc-card.tsx`).
+- R-EDU-036 UNEB grades are typed by hand from UNEB's release; there is no import from UNEB's results file yet (format not known). A typo is caught only by the warnings and the audit log.
+- R-EDU-004 applies again: migration 0028 must run on the live database before the deploy that ships this code.

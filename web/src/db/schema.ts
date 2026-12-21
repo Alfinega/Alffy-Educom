@@ -481,6 +481,29 @@ export const learnerProjects = pgTable("learner_projects", {
   check("learner_projects_scores", sql`coalesce(${t.implementation}, 0) between 0 and 3 and coalesce(${t.reporting}, 0) between 0 and 3 and coalesce(${t.dissemination}, 0) between 0 and 3 and coalesce(${t.score}, 0) between 0 and 3`),
 ]);
 
+/**
+ * What UNEB awarded a UCE candidate (curriculum step 4, gap item 14): A to E per subject, the project grade on its own,
+ * and Result 1, 2 or 3. Typed in by the school from UNEB's release; EDUCOM never works these out (cut-offs aren't public).
+ * grades holds the subject's code and name as they were, so the record still reads if a subject is renamed later.
+ */
+export const unebResults = pgTable("uneb_results", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  studentId: uuid().notNull().references(() => students.id, { onDelete: "cascade" }),
+  yearId: uuid().notNull().references(() => academicYears.id, { onDelete: "cascade" }), // the S4 year the candidate sat UCE
+  indexNo: text(),
+  result: integer(),
+  projectGrade: text(),
+  grades: jsonb().$type<{ subjectId: string; code: string; name: string; grade: string }[]>().notNull().default([]),
+  enteredBy: uuid().references(() => users.id),
+  updatedAt: created(),
+}, (t) => [
+  uniqueIndex("uneb_results_unique").on(t.studentId, t.yearId),
+  index().on(t.schoolId, t.yearId),
+  check("uneb_results_result", sql`${t.result} is null or ${t.result} between 1 and 3`),
+  check("uneb_results_project", sql`${t.projectGrade} is null or ${t.projectGrade} in ('A', 'B', 'C', 'D', 'E')`),
+]);
+
 export const teachingAssignments = pgTable("teaching_assignments", {
   membershipId: uuid().notNull().references(() => memberships.id, { onDelete: "cascade" }),
   streamId: uuid().notNull().references(() => streams.id, { onDelete: "cascade" }),
