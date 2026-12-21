@@ -331,3 +331,40 @@ export const studentIdentifiersSchema = z.object({
 
 /** The school's centre number, plus campus_<uuid> fields for campuses that are their own UNEB centre. */
 export const centreNumbersSchema = z.object({ school: identifier("Centre number") }).catchall(z.unknown());
+
+/* Curriculum step 2 (C-EDU-020): topics, learning outcomes and S3–S4 electives. */
+const outcomeKinds = z.array(z.enum(["k", "u", "s", "v", "gs"]));
+
+export const topicFormSchema = z.object({
+  id: z.union([z.uuid(), z.literal("")]).optional().transform((v) => v || null),
+  subjectId: z.uuid("Choose a subject"),
+  levelId: z.uuid("Choose a class"),
+  term: z.coerce.number().int().min(1, "Term 1, 2 or 3").max(3, "Term 1, 2 or 3"),
+  theme: z.string().trim().max(200).optional().transform((v) => v || null),
+  title: req("Topic").pipe(z.string().max(200)),
+  competency: req("Competency").pipe(z.string().max(1000)),
+  periods: z.union([z.literal(""), z.coerce.number().int().min(1, "1 to 200 periods").max(200, "1 to 200 periods")]).optional().transform((v) => (v === "" || v == null ? null : v)),
+});
+
+/** Kind checkboxes arrive as kind_k, kind_u, … = "on". */
+export const outcomeFormSchema = z.object({
+  topicId: z.uuid(),
+  subtopic: z.string().trim().max(200).optional().transform((v) => v || null),
+  text: req("Learning outcome").pipe(z.string().max(1000)),
+  kind_k: checkbox, kind_u: checkbox, kind_s: checkbox, kind_v: checkbox, kind_gs: checkbox,
+}).transform(({ kind_k, kind_u, kind_s, kind_v, kind_gs, ...rest }) => ({
+  ...rest,
+  kinds: outcomeKinds.parse(([["k", kind_k], ["u", kind_u], ["s", kind_s], ["v", kind_v], ["gs", kind_gs]] as const).filter(([, on]) => on).map(([k]) => k)),
+}));
+
+export const idFormSchema = z.object({ id: z.uuid() });
+
+/** Elective subjects ticked for one learner (subject_<uuid> = "on"); a reason is needed for a change in the exam year. */
+export const electivesFormSchema = z.object({
+  studentId: z.uuid(),
+  reason: z.string().trim().max(300).optional().transform((v) => v || null),
+}).catchall(z.unknown()).transform((v) => ({
+  studentId: v.studentId,
+  reason: v.reason,
+  subjectIds: Object.entries(v).filter(([k, on]) => k.startsWith("subject_") && on === "on").map(([k]) => z.uuid().parse(k.slice(8))),
+}));

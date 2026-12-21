@@ -46,3 +46,9 @@
 - R-EDU-025 On LSC classes the grading sheet still shows A to F grades to teachers and the parent portal still lists recent letter grades; promotion still uses the pass mark. These move with the new gradebook (step 3).
 - R-EDU-026 The held transcript branch (educom/transcripts, C-EDU-016) edits the same report pages; merging it later needs a careful merge and its own LSC rework (step 4).
 - R-EDU-004 applies again: migration 0025 must run on the live database before the deploy that ships this code.
+
+## 2026-12-21 · C-EDU-021
+- R-EDU-027 The sheet layout (one row per outcome, k/u/s/v/gs types) follows NCDC's syllabus layout as described in the research, not an official NCDC file; schools' own syllabus files will need copying into the template. Confirm with a school before 1 Jan.
+- R-EDU-028 Electives are recorded but not yet used: timetabling, the gradebook (step 3) and the UNEB pack (step 5) don't read them yet. A learner with no electives is simply "Not chosen".
+- R-EDU-029 Electives page lists learners by the active academic year's enrolment; if a school has no active year it shows none. Promotion from S3 to S4 keeps the electives (they belong to the learner, not the class).
+- R-EDU-004 applies again: migration 0026 must run on the live database before the deploy that ships this code.

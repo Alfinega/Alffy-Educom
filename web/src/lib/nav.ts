@@ -29,6 +29,8 @@ export const NAV_GROUPS: NavGroup[] = [
     { href: "/grading", label: "Grading", perms: ["grades.enter"] },
     { href: "/reports", label: "Report cards", perms: ["students.view"] },
     { href: "/curriculum", label: "Curriculum and subjects", perms: ["settings.manage"] },
+    { href: "/curriculum/topics", label: "Topics and competencies", perms: ["settings.manage", "grades.enter"] },
+    { href: "/curriculum/electives", label: "S3 and S4 electives", perms: ["students.view", "students.manage"] },
   ] },
   { label: "Money", items: [
     { href: "/fees", label: "Fees", perms: ["fees.view", "fees.record"] },
@@ -77,3 +79,6 @@ export function navFor(perms: Set<Perm>, systemRole: string | null): { label: st
 }
 
 export const isHere = (path: string, href: string) => path === href || path.startsWith(href + "/");
+/** The current page among a menu's items: the closest match wins, so /curriculum/topics doesn't also mark /curriculum. */
+export const isCurrent = (path: string, href: string, siblings: { href: string }[]) =>
+  isHere(path, href) && !siblings.some((o) => o.href.length > href.length && o.href.startsWith(href + "/") && isHere(path, o.href));
