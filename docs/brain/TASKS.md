@@ -83,3 +83,4 @@
 - [x] Level rule defaults confirmed by the owner, with System Master creation limited to his account and Institution Admin creation to System Admins and Masters (D-EDU-070).
 - [ ] Set EDUCOM_OWNER_EMAILS on the Vercel project to the owner's EDUCOM sign-in email (his step, or with his yes and the email).
 - [ ] Students without email still enrol with no sign-in (R-EDU-042); no username sign-in exists to reuse.
+- [ ] 2026-12-21 Any future bulk delete of personal records must go through a second person's approval (gap item; none exists today, C-EDU-030).

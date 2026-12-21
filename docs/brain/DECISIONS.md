@@ -115,3 +115,6 @@
 
 ## 2026-12-21 · C-EDU-028 (amends D-EDU-065 and D-EDU-066, append-only)
 - D-EDU-070 Owner's choice ("Tighten, then merge", 14:43 UTC): only the platform owner's own System Master account adds a System Master, and only System Masters and System Admins add Institution Admins. System Operators still add HODs, staff and students. The owner's account is named by email in the server setting EDUCOM_OWNER_EMAILS (comma separated, kept out of the public repository). While it is not set, nobody can add a System Master through the app.
+
+## 2026-12-21 · Data protection controls
+- D-EDU-072 The audit log is made write-once in the database itself (triggers), so no code path or admin can quietly change history; a school that is deleted keeps its audit rows. The download cap counts files with personal data (UNEB pack, payroll payment file) per person over a rolling 24 hours, default 20, set by the school between 1 and 500.
