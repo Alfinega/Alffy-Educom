@@ -63,3 +63,13 @@
 - [x] 2026-12-21 C-EDU-025 live (V-EDU-094, V-EDU-095). Curriculum steps 1 to 5 are all live.
 - [ ] Check the first nightly uneb_deadlines job result in the logs after 21:00 UTC (only sends when a school has deadlines set).
 - [x] 2026-12-21 C-EDU-026 live: the UNEB pack downloads as .xlsx (V-EDU-098).
+
+## 2026-12-21 · Gap check against the master specification (read-only, no code changed)
+- Ask (Mr. Mullo Nashiifu, 10:26 UTC): list what isn't built yet, leaving out technology choices; build nothing. He chose (10:37 UTC) to keep only this summary here, since the repository is public; the full list is in his private Claude Doc "EDUCOM: what's not yet built against Master Specification V5.0".
+- Result at commit 7b4ec5e: 82 features not fully built: 38 not built, 38 partly built, 6 waiting on his decisions (uploads, secondary only, Uganda first).
+- [ ] Before 1 Jan 2027, the gaps that matter most:
+    - [ ] Real fee payments: MTN MoMo and Airtel Money tested with real sandbox keys, and the licensing route for holding fees settled (R-EDU-014, R-EDU-015).
+    - [ ] Charging schools: confirmed plan prices and VAT, plan limits on features, paying EDUCOM in the app (R-EDU-009, R-EDU-010, D-EDU-017).
+    - [ ] Parent consent: parents can see and withdraw consents, and the system enforces them (Uganda Data Protection and Privacy Act 2019).
+    - [ ] Data protection controls: a cap on mass exports, a second approval for bulk deletes, a write-once audit log.
+    - [ ] Promotion on the new curriculum for S1 to S3 (R-EDU-032).
