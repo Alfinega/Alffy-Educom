@@ -102,3 +102,6 @@
 - D-EDU-061 A candidate is complete when they have a UNEB index number, a LIN, a published score in every counted term of every subject they sit (S3–S4 compulsory plus their electives), and a scored project marked for UNEB. The list names every gap per candidate.
 - D-EDU-062 "Mark as sent to UNEB" (school-wide admin) locks that class's counted-term sheets (no save, no reopen) and its learners' UNEB projects (no change, no removal, no new UNEB project) for the year. Unlocking needs a reason of 10 characters or more. Submit, unlock, settings and every CSV download are audited. HODs can view and download; teachers can't open the page.
 - D-EDU-063 Deadlines come from the school (up to four, name and date). The daily job reminds Institution Admins in the app 14, 7 and 1 days before each one (notice topic "results"), with a link to the pack.
+
+## 2026-12-21 · C-EDU-026
+- D-EDU-064 Every file EDUCOM's curriculum work imports or exports is an Excel workbook (.xlsx), never CSV: the owner asked for xlsx for the syllabus import (21 Dec 08:31 UTC) and repeated it for the UNEB pack (10:14 UTC). New imports and exports follow the same rule. Older modules that still use CSV (for example bulk import) are unchanged until the owner asks.
