@@ -55,3 +55,9 @@
 
 ## 2026-12-21 · Password reset
 - R-EDU-030 Every live account, including the system_master, system_admin and system_operator accounts, now shares one password known to the owner. Only master@educom.test has TOTP on. Anyone who learns that one value can sign in to any of the other 20 accounts. Per R-EDU-022 these must be replaced (or the accounts removed) before the 1 Jan 2027 go-live; turning on TOTP for the system accounts would reduce the risk now. To undo the reset, copy accounts.password back from backup branch br-old-meadow-bbvev2ba.
+
+## 2026-12-21 · C-EDU-023
+- R-EDU-031 The 0–3 bands and the scaling of raw marks come from press reports and a sample report card, not NCDC's assessment guidelines. Check with a school before 1 Jan; the bands live in one file (`web/src/lib/lsc-scores.ts`).
+- R-EDU-032 Promotion still uses marks and the pass mark; for LSC classes it has no marks to use. Promotion for S1–S3 on the LSC should become a school policy (gap item 10); until then promote LSC learners by hand.
+- R-EDU-033 Report cards and the parent portal don't show competency scores yet (step 4, next).
+- R-EDU-004 applies again: migration 0027 must run on the live database before the deploy that ships this code.

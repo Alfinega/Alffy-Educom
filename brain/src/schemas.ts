@@ -368,3 +368,87 @@ export const electivesFormSchema = z.object({
   reason: v.reason,
   subjectIds: Object.entries(v).filter(([k, on]) => k.startsWith("subject_") && on === "on").map(([k]) => z.uuid().parse(k.slice(8))),
 }));
+
+/* ───────── Competency gradebook (curriculum step 3) ───────── */
+
+const round1 = (n: number) => Math.round(n * 10 + Number.EPSILON * 10) / 10;
+
+/**
+ * A score box on NCDC's 0 to 3 scale: "2.4" as typed, or a raw mark "7/10" scaled to 3 (→ 2.1). Blank is null.
+ * Returns an error message instead of a score when the text can't be read or falls outside 0 to 3.
+ */
+export function parseCompetencyScore(raw: string): { score: number | null; error?: string } {
+  const t = raw.trim().replace(",", ".");
+  if (t === "") return { score: null };
+  const frac = t.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);
+  if (frac) {
+    const got = Number(frac[1]), outOf = Number(frac[2]);
+    if (!(outOf > 0)) return { score: null, error: `"${raw}": the mark must be out of more than 0` };
+    if (got > outOf) return { score: null, error: `"${raw}": the mark is more than it is out of` };
+    return { score: round1((got / outOf) * 3) };
+  }
+  if (!/^\d+(\.\d+)?$/.test(t)) return { score: null, error: `"${raw}" is not a score: type 0 to 3 (like 2.4) or a mark like 7/10` };
+  const n = Number(t);
+  if (n > 3) return { score: null, error: `"${raw}" is above 3: type a mark like ${n}/10 to scale it` };
+  return { score: round1(n) };
+}
+
+const competencyScore = z.string().max(20).transform((raw, ctx) => {
+  const r = parseCompetencyScore(raw);
+  if (r.error) { ctx.addIssue({ code: "custom", message: r.error }); return z.NEVER; }
+  return r.score;
+});
+
+/**
+ * The competency sheet for one subject, class and term. Score boxes are named s:<studentId>:<topicId>; the generic
+ * skills comment g:<studentId>, the remark r:<studentId> and the end-of-year assessment e:<studentId>.
+ */
+export const lscSheetFormSchema = z.object({
+  termId: z.uuid(),
+  streamId: z.uuid(),
+  subjectId: z.uuid(),
+  intent: z.enum(["save", "submit"]),
+}).catchall(z.unknown()).transform((v, ctx) => {
+  const cells: { studentId: string; topicId: string; score: number | null }[] = [];
+  const notes = new Map<string, { genericSkills: string | null; remark: string | null; endOfYear: number | null }>();
+  const note = (id: string) => notes.get(id) ?? notes.set(id, { genericSkills: null, remark: null, endOfYear: null }).get(id)!;
+  for (const [k, val] of Object.entries(v)) {
+    const m = k.match(/^([sgre]):([0-9a-f-]{36})(?::([0-9a-f-]{36}))?$/i);
+    if (!m || typeof val !== "string") continue;
+    const [, kind, studentId, topicId] = m;
+    if (kind === "s" && topicId) {
+      const r = competencyScore.safeParse(val);
+      if (!r.success) { ctx.addIssue({ code: "custom", path: [k], message: r.error.issues[0].message }); continue; }
+      cells.push({ studentId, topicId, score: r.data });
+    } else if (kind === "e") {
+      const r = competencyScore.safeParse(val);
+      if (!r.success) { ctx.addIssue({ code: "custom", path: [k], message: r.error.issues[0].message }); continue; }
+      note(studentId).endOfYear = r.data;
+    } else if (kind === "g" || kind === "r") {
+      const text = val.trim().slice(0, 500) || null;
+      if (kind === "g") note(studentId).genericSkills = text; else note(studentId).remark = text;
+    }
+  }
+  return { termId: v.termId, streamId: v.streamId, subjectId: v.subjectId, intent: v.intent, cells, notes: [...notes].map(([studentId, n]) => ({ studentId, ...n })) };
+});
+
+/** Reopening a published sheet for correction needs a reason (decision 11). */
+export const lscReopenSchema = z.object({
+  sheetId: z.uuid(),
+  reason: z.string().trim().min(10, "Give a reason of at least 10 characters").max(500),
+});
+
+const projectPart = z.union([z.literal(""), z.coerce.number().min(0, "0 to 3").max(3, "0 to 3")]).optional().transform((v) => (v === "" || v == null ? null : round1(v)));
+
+/** A learner's project: title, term, optional subject, and the three competencies scored 0 to 3. */
+export const projectFormSchema = z.object({
+  id: z.union([z.uuid(), z.literal("")]).optional().transform((v) => v || null),
+  studentId: z.uuid(),
+  termId: z.uuid("Choose a term"),
+  subjectId: z.union([z.uuid(), z.literal("")]).optional().transform((v) => v || null),
+  title: req("Project title").pipe(z.string().max(200)),
+  implementation: projectPart,
+  reporting: projectPart,
+  dissemination: projectPart,
+  forUneb: checkbox,
+});
