@@ -99,6 +99,7 @@ export default async function Portal() {
                 </>);
               })()}
               {term && <Link className="btn-secondary" href={`/reports/${st.id}?term=${term.id}`}>View report card</Link>}
+              <Link className="btn-secondary" href={`/reports/${st.id}/transcript`}>Transcript</Link>
             </div>
           );
         }))}

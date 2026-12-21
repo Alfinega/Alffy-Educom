@@ -452,3 +452,37 @@ export const projectFormSchema = z.object({
   dissemination: projectPart,
   forUneb: checkbox,
 });
+
+/* ───────── UNEB results (curriculum step 4, C-EDU-024) ───────── */
+
+const unebGrade = z.enum(["A", "B", "C", "D", "E"], "Grades are A to E");
+
+/**
+ * UNEB's UCE results for one class and year, typed from UNEB's release. Boxes: g:<studentId>:<subjectId> (A to E),
+ * p:<studentId> (project grade A to E) and r:<studentId> (Result 1, 2 or 3). Blank boxes mean "not recorded".
+ */
+export const unebResultsFormSchema = z.object({
+  yearId: z.uuid(),
+  streamId: z.uuid(),
+}).catchall(z.unknown()).transform((v, ctx) => {
+  const rows = new Map<string, { grades: { subjectId: string; grade: string }[]; projectGrade: string | null; result: 1 | 2 | 3 | null }>();
+  const row = (id: string) => rows.get(id) ?? rows.set(id, { grades: [], projectGrade: null, result: null }).get(id)!;
+  for (const [k, raw] of Object.entries(v)) {
+    const m = k.match(/^([gpr]):([0-9a-f-]{36})(?::([0-9a-f-]{36}))?$/i);
+    if (!m || typeof raw !== "string") continue;
+    const [, kind, studentId, subjectId] = m;
+    const val = raw.trim().toUpperCase();
+    const r = row(studentId);
+    if (val === "") continue;
+    if (kind === "r") {
+      if (!["1", "2", "3"].includes(val)) { ctx.addIssue({ code: "custom", path: [k], message: "Result is 1, 2 or 3" }); continue; }
+      r.result = Number(val) as 1 | 2 | 3;
+      continue;
+    }
+    const g = unebGrade.safeParse(val);
+    if (!g.success) { ctx.addIssue({ code: "custom", path: [k], message: "Grades are A to E" }); continue; }
+    if (kind === "p") r.projectGrade = g.data;
+    else if (subjectId) r.grades.push({ subjectId, grade: g.data });
+  }
+  return { yearId: v.yearId, streamId: v.streamId, rows: [...rows].map(([studentId, r]) => ({ studentId, ...r })) };
+});

@@ -8,7 +8,10 @@ import { termsOf, streamsOf, streamLabel, visibleStreamIds } from "@/lib/queries
 import { classResults } from "@/lib/results";
 import { gradeFor } from "@/lib/grading";
 import { usesMarks } from "@/lib/curriculum";
+import Link from "next/link";
 import { PrintButton } from "@/components/print-button";
+import { lscReportCard } from "@/lib/lsc-report-data";
+import { LscCard } from "./lsc-card";
 import { idParam } from "@/lib/ids";
 
 export const metadata: Metadata = { title: "Report card" };
@@ -41,15 +44,17 @@ export default async function ReportCard({ params, searchParams }: PageProps<"/r
   }
   const stream = (await streamsOf(ctx.school.id)).find((x) => x.id === enrol.streamId)!;
   const { scale, passMark } = ctx.school.settings.grading;
-  const results = await classResults(ctx.school.id, enrol.streamId, [term.id], term.yearId, scale);
-  const me = results.find((r) => r.student.id === st.id)!;
-  const ranked = results.filter((r) => r.position != null).length;
-  // Lower Secondary Curriculum: no position, GPA, pass mark or A to F grade (topic scores 1 to 3 come with the new gradebook).
+  // Lower Secondary Curriculum: no position, GPA, pass mark or A to F grade; topic scores 0 to 3 from the competency gradebook.
   const marks = usesMarks(stream.curriculum);
+  const courseworkWeight = ctx.school.settings.lsc?.courseworkWeight ?? 20;
+  const results = marks ? await classResults(ctx.school.id, enrol.streamId, [term.id], term.yearId, scale) : [];
+  const me = results.find((r) => r.student.id === st.id) ?? { scores: [], average: null, gpa: null, position: null };
+  const ranked = results.filter((r) => r.position != null).length;
+  const lsc = marks ? null : await lscReportCard({ schoolId: ctx.school.id, studentId: st.id, streamId: stream.id, levelId: stream.levelId, term, courseworkWeight });
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <div className="flex justify-end print:hidden"><PrintButton /></div>
+      <div className="flex justify-end gap-2 print:hidden"><Link className="btn-secondary" href={`/reports/${st.id}/transcript`}>Transcript</Link><PrintButton /></div>
       <article className="card space-y-5 print:border-0 print:shadow-none">
         <header className="border-b border-stone-200 pb-4 text-center">
           <h1 className="text-xl font-bold uppercase tracking-wide">{ctx.school.name}</h1>
@@ -64,6 +69,8 @@ export default async function ReportCard({ params, searchParams }: PageProps<"/r
           <div><dt className="label">House</dt><dd>{st.house ?? "–"}</dd></div>
           {st.lin && <div><dt className="label">LIN</dt><dd className="font-mono text-xs">{st.lin}</dd></div>}
         </dl>
+        {lsc ? <LscCard {...lsc} courseworkWeight={courseworkWeight} /> : (
+          <>
         <table className="table">
           <thead><tr><th>Subject</th><th>Mark</th>{marks && <><th>Grade</th><th>Remark</th></>}</tr></thead>
           <tbody>
@@ -74,17 +81,12 @@ export default async function ReportCard({ params, searchParams }: PageProps<"/r
             {!me.scores.length && <tr><td colSpan={marks ? 4 : 2} className="py-6 text-center text-stone-500">No published results for this term yet.</td></tr>}
           </tbody>
         </table>
-        {marks ? (
           <div className="grid grid-cols-3 gap-3 text-center text-sm">
             <div className="rounded-lg bg-stone-50 p-3"><div className="label">Average</div><div className="text-lg font-semibold">{me.average ?? "–"}</div></div>
             <div className="rounded-lg bg-stone-50 p-3"><div className="label">GPA</div><div className="text-lg font-semibold">{me.gpa ?? "–"}</div></div>
             <div className="rounded-lg bg-stone-50 p-3"><div className="label">Position</div><div className="text-lg font-semibold">{me.position ? `${me.position} of ${ranked}` : "–"}</div></div>
           </div>
-        ) : (
-          <div className="space-y-2 text-sm">
-            <div className="rounded-lg bg-stone-50 p-3 text-center"><div className="label">Average mark</div><div className="text-lg font-semibold">{me.average ?? "–"}</div></div>
-            <p className="text-xs text-stone-500">Lower Secondary Curriculum: learners are assessed against learning outcomes, not against each other, so this report shows no class position, GPA or grade.</p>
-          </div>
+          </>
         )}
         <div className="grid grid-cols-2 gap-8 pt-6 text-sm">
           <div className="border-t border-stone-300 pt-1 text-stone-500">Class teacher</div>

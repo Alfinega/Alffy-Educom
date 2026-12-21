@@ -46,3 +46,9 @@
 - [ ] After go-live: teachers fill Teaching > Competency scores per class, subject and term; admins publish.
 - [ ] Step 4: LSC report card, transcripts reworked for LSC classes, UNEB results record (gap items 12 to 14).
 - [ ] Step 5: UNEB pack: CA scores, completeness check, deadline reminders and locking, score export (gap items 15 to 18; UNEB's own upload format is still unconfirmed).
+
+## 2026-12-21 · Curriculum step 4 (C-EDU-024)
+- [x] Step 4 built: LSC report card, transcripts (PR 76 folded in) and UNEB results.
+- [ ] Put C-EDU-024 live: Neon backup branch, migration 0028 by hand with its drizzle row, merge, check.
+- [ ] PR 76 (held transcripts) is superseded by C-EDU-024; close it once C-EDU-024 is merged (owner's PR, left open).
+- [ ] Print an LSC report card in a real browser and show it to a school (R-EDU-035).
