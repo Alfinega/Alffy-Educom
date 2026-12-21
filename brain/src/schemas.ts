@@ -486,3 +486,36 @@ export const unebResultsFormSchema = z.object({
   }
   return { yearId: v.yearId, streamId: v.streamId, rows: [...rows].map(([studentId, r]) => ({ studentId, ...r })) };
 });
+
+/* ───────── UNEB continuous assessment pack (curriculum step 5, C-EDU-025) ───────── */
+
+/**
+ * Which terms count for S3 and S4 (boxes s3_1…s3_3, s4_1…s4_3) and up to four deadlines from UNEB's circular
+ * (dl_<n> label, dd_<n> date as YYYY-MM-DD). A deadline needs both a label and a date.
+ */
+export const unebSettingsFormSchema = z.object({}).catchall(z.unknown()).transform((v, ctx) => {
+  const on = (k: string) => v[k] === "on";
+  const termsS3 = [1, 2, 3].filter((t) => on(`s3_${t}`));
+  const termsS4 = [1, 2, 3].filter((t) => on(`s4_${t}`));
+  if (!termsS3.length) ctx.addIssue({ code: "custom", path: ["s3_1"], message: "Tick at least one S3 term" });
+  if (!termsS4.length) ctx.addIssue({ code: "custom", path: ["s4_1"], message: "Tick at least one S4 term" });
+  const deadlines: { label: string; date: string }[] = [];
+  for (let i = 0; i < 4; i++) {
+    const label = typeof v[`dl_${i}`] === "string" ? (v[`dl_${i}`] as string).trim().slice(0, 80) : "";
+    const date = typeof v[`dd_${i}`] === "string" ? (v[`dd_${i}`] as string).trim() : "";
+    if (!label && !date) continue;
+    if (!label) { ctx.addIssue({ code: "custom", path: [`dl_${i}`], message: "Give the deadline a name" }); continue; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) { ctx.addIssue({ code: "custom", path: [`dd_${i}`], message: `Pick a date for "${label}"` }); continue; }
+    deadlines.push({ label, date });
+  }
+  return { termsS3, termsS4, deadlines: deadlines.sort((a, b) => a.date.localeCompare(b.date)) };
+});
+
+/** Marking a class's scores as sent to UNEB. */
+export const unebSubmitSchema = z.object({ yearId: z.uuid(), streamId: z.uuid() });
+
+/** Unlocking a class's scores after they were marked as sent to UNEB needs a reason. */
+export const unebUnlockSchema = z.object({
+  id: z.uuid(),
+  reason: z.string().trim().min(10, "Give a reason of at least 10 characters").max(500),
+});

@@ -11,6 +11,8 @@ import { isSealed, sealId } from "./pii";
 import { reconcilePending } from "./payment-results";
 import { addDays, fromKampala, kampalaDay, kampalaTime, occurrences } from "./events";
 import { notifyEvent } from "./school-events";
+import { notifyMany, schoolPeople } from "./notify-events";
+import { dueReminders, unebSettings } from "./uneb-pack";
 
 /* The daily jobs (R-002): work that used to happen only when someone opened a page. Each job is independent, so one failing
    doesn't stop the others; the summary says which failed. Every job is safe to run twice. */
@@ -67,6 +69,22 @@ export async function runDailyJobs(now = new Date()): Promise<JobResult[]> {
       n++;
     }
     return `${n} event reminders sent for ${day}`;
+  }));
+  results.push(await run("uneb_deadlines", async () => {
+    // Runs at midnight Kampala time: admins hear two weeks, one week and one day before each UNEB deadline (C-EDU-025).
+    const today = kampalaDay(now);
+    const withUneb = await db.select({ id: s.schools.id, settings: s.schools.settings }).from(s.schools).where(sql`${s.schools.settings} ? 'uneb'`);
+    let n = 0;
+    for (const sc of withUneb) {
+      const due = dueReminders(unebSettings(sc.settings.uneb).deadlines, today);
+      if (!due.length) continue;
+      const admins = await schoolPeople(sc.id, ["institution_admin"]);
+      for (const d of due) {
+        await notifyMany(admins, { kind: "school", topic: "results", title: `UNEB deadline in ${d.daysLeft} day${d.daysLeft === 1 ? "" : "s"}: ${d.label}`, body: `Due ${d.date}. Check the UNEB pack for candidates with missing scores.`, href: "/gradebook/uneb-pack" });
+        n++;
+      }
+    }
+    return `${n} UNEB deadline reminders sent`;
   }));
   results.push(await run("support_sign_in", async () => { await sweepImpersonations(); return "expired requests and sessions closed"; }));
   results.push(await run("seal_ids", async () => {

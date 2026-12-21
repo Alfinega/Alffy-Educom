@@ -37,3 +37,6 @@
 
 ## S-EDU-CURR-007 · 2026-12-21 09:54 UTC · Live backup before migration 0028
 - Neon backup branch br-little-star-bbj3py46 (`backup-before-0028-uneb-results-2026-12-21`) from main at LSN 0/3577748, no compute. Earlier backups kept (br-frosty-tooth-bbylcj1k, br-old-meadow-bbvev2ba, br-lively-snow-bb424ds6, br-autumn-lab-bbechm08, snapshot snap-still-dew-bblskvfs).
+
+## S-EDU-CURR-008 · 2026-12-21 · Before C-EDU-025
+- `alffy` at the go-live record of C-EDU-024 (#90). Work branch `claude/uneb-pack`. Live schema at migration 0028 (29 drizzle rows). A backup branch is to be made right before 0029 is applied.

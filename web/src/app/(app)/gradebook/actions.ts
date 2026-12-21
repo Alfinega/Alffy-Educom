@@ -7,13 +7,20 @@ import { audit } from "@/lib/audit";
 import { Forbidden, requirePerm } from "@/lib/auth";
 import { UserError } from "@/lib/errors";
 import { learnersTaking, upperLevelIds } from "@/lib/gradebook";
+import { lockFor, openSubmission } from "@/lib/uneb";
 import { projectScore } from "@/lib/lsc-scores";
 import { assertTermEditable } from "@/lib/queries";
 import { canApproveGrades, canEnterGrades, gradableScope } from "@/lib/scope";
 import { idFormSchema, lscReopenSchema, lscSheetFormSchema, projectFormSchema } from "@/lib/validation";
 import type { FormState } from "@/components/action-form";
 
-const done = () => { revalidatePath("/gradebook"); revalidatePath("/gradebook/projects"); };
+const done = () => { revalidatePath("/gradebook"); revalidatePath("/gradebook/projects"); revalidatePath("/gradebook/uneb-pack"); };
+
+/** Scores of a class's counted terms lock once an admin marks them as sent to UNEB (C-EDU-025). */
+async function assertNotSentToUneb(streamId: string, yearId: string, termNumber: number) {
+  const lock = await lockFor(streamId, yearId, termNumber);
+  if (lock) throw new UserError(`These scores were marked as sent to UNEB on ${lock.submittedAt.toISOString().slice(0, 10)}. An admin can unlock them on the UNEB pack page, with a reason.`);
+}
 const sqlExcluded = (col: string) => sql.raw(`excluded."${col}"`);
 const str = (n: number | null) => (n == null ? null : n.toFixed(1));
 
@@ -38,6 +45,7 @@ export async function saveLscSheet(_: FormState, fd: FormData): Promise<FormStat
     const term = await db.query.terms.findFirst({ where: and(eq(s.terms.id, v.termId), eq(s.terms.schoolId, ctx.school.id)) });
     const subject = await db.query.subjects.findFirst({ where: and(eq(s.subjects.id, v.subjectId), eq(s.subjects.schoolId, ctx.school.id)) });
     if (!term || !subject) throw new UserError("Term or subject not found.");
+    await assertNotSentToUneb(stream.id, term.yearId, term.number);
     const topics = new Set((await db.select({ id: s.curriculumTopics.id }).from(s.curriculumTopics).where(and(
       eq(s.curriculumTopics.subjectId, subject.id), eq(s.curriculumTopics.levelId, stream.levelId), eq(s.curriculumTopics.term, term.number),
     ))).map((t) => t.id));
@@ -96,6 +104,8 @@ export async function reopenLscSheet(_: FormState, fd: FormData): Promise<FormSt
     if (!(await canApproveGrades(ctx, sheet.subjectId))) throw new Forbidden("Only the department's HOD or an admin can reopen scores.");
     await assertTermEditable(sheet.termId, ctx.school.id);
     if (sheet.status === "draft") throw new UserError("This sheet is already open.");
+    const sheetTerm = await db.query.terms.findFirst({ where: eq(s.terms.id, sheet.termId) });
+    if (sheetTerm) await assertNotSentToUneb(sheet.streamId, sheetTerm.yearId, sheetTerm.number);
     await db.update(s.lscSheets).set({ status: "draft", publishedAt: null, updatedBy: ctx.user.id, updatedAt: new Date() }).where(eq(s.lscSheets.id, sheet.id));
     await audit(ctx, "competency.reopen", "lsc_sheet", sheet.id, { from: sheet.status, reason: v.reason });
     done();
@@ -116,7 +126,14 @@ async function learnerStream(schoolId: string, studentId: string, termId: string
     .from(s.enrolments).innerJoin(s.streams, eq(s.streams.id, s.enrolments.streamId)).innerJoin(s.levels, eq(s.levels.id, s.streams.levelId))
     .where(and(eq(s.enrolments.studentId, studentId), eq(s.enrolments.yearId, term.yearId), eq(s.enrolments.schoolId, schoolId)));
   if (!row) throw new UserError("This learner isn't in a class in that term's year.");
-  return row;
+  return { ...row, yearId: term.yearId };
+}
+
+/** A learner's UNEB project locks with their class's UNEB mark for the year the project was done in. */
+async function assertProjectsOpen(studentId: string, termId: string, schoolId: string) {
+  const where = await learnerStream(schoolId, studentId, termId);
+  const lock = await openSubmission(where.streamId, where.yearId);
+  if (lock) throw new UserError(`This learner's UNEB project was marked as sent to UNEB on ${lock.submittedAt.toISOString().slice(0, 10)}. An admin can unlock it on the UNEB pack page, with a reason.`);
 }
 
 export async function saveProject(_: FormState, fd: FormData): Promise<FormState> {
@@ -130,6 +147,12 @@ export async function saveProject(_: FormState, fd: FormData): Promise<FormState
     if (!(await canRecordProjects(ctx, where.streamId))) throw new Forbidden("You can only record projects for learners in your own classes.");
     if (v.subjectId && !(await db.query.subjects.findFirst({ where: and(eq(s.subjects.id, v.subjectId), eq(s.subjects.schoolId, ctx.school.id)) }))) throw new UserError("Subject not found.");
     if (v.forUneb && !(await upperLevelIds(ctx.school.id)).has(where.levelId)) throw new UserError("Only an S3 or S4 project can be the one sent to UNEB.");
+    const before = v.id ? await db.query.learnerProjects.findFirst({ where: and(eq(s.learnerProjects.id, v.id), eq(s.learnerProjects.schoolId, ctx.school.id)) }) : null;
+    const unebProject = await db.query.learnerProjects.findFirst({ where: and(eq(s.learnerProjects.studentId, v.studentId), eq(s.learnerProjects.forUneb, true)) });
+    if (v.forUneb || before?.forUneb) {
+      await assertProjectsOpen(v.studentId, v.termId, ctx.school.id);
+      if (unebProject && unebProject.termId !== v.termId) await assertProjectsOpen(v.studentId, unebProject.termId, ctx.school.id);
+    }
     const score = projectScore(v);
     const fields = { termId: v.termId, subjectId: v.subjectId, title: v.title, implementation: v.implementation?.toFixed(1) ?? null, reporting: v.reporting?.toFixed(1) ?? null, dissemination: v.dissemination?.toFixed(1) ?? null, score: score?.toFixed(1) ?? null, forUneb: v.forUneb };
     await db.transaction(async (tx) => {
@@ -159,6 +182,7 @@ export async function removeProject(_: FormState, fd: FormData): Promise<FormSta
     await assertTermEditable(p.termId, ctx.school.id);
     const where = await learnerStream(ctx.school.id, p.studentId, p.termId);
     if (!(await canRecordProjects(ctx, where.streamId))) throw new Forbidden("You can only change projects for learners in your own classes.");
+    if (p.forUneb) await assertProjectsOpen(p.studentId, p.termId, ctx.school.id);
     await db.delete(s.learnerProjects).where(eq(s.learnerProjects.id, id));
     await audit(ctx, "project.remove", "student", p.studentId, { title: p.title });
     done();
