@@ -142,3 +142,6 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 
 ## 2026-12-21 · C-EDU-020 go-live (recorded here so the IDs don't collide)
 - V-EDU-074 Owner said yes on the card for PR 82 (secondary only). Squash-merged as 9ef67ff at about 08:47 UTC; production deployment dpl_DzDNT74L7NpNJRquwHPL59TJfeG5 READY, as checked by the thread that merged it through the Vercel MCP. No schema change. Recorded from that thread's notes; not re-checked by this change. PARTIALLY VERIFIED.
+
+## 2026-12-21 · C-EDU-021 go-live (owner: "Yes, put it live", 08:53 UTC)
+- V-EDU-075 Backup branch br-lively-snow-bb424ds6 made first (S-EDU-CURR-004). Migration 0026 applied by hand in one transaction with its drizzle row (sha256 32bb555a…, when 1797841930404); live database now 27 migration rows and the three new tables exist. VERIFIED. Merge and production check recorded after merge.

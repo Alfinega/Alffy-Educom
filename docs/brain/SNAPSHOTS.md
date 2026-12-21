@@ -22,3 +22,6 @@
 
 ## S-EDU-CURR-003 · 2026-12-21 · Before C-EDU-021
 - `alffy` at 9ef67ff (#82). Work branch `claude/project-thread-gk5ax0`. Live schema at migration 0025 (26 drizzle rows). A backup branch is to be made right before 0026 is applied.
+
+## S-EDU-CURR-004 · 2026-12-21 08:53 UTC · Live backup before migration 0026
+- Neon backup branch br-lively-snow-bb424ds6 (`backup-before-0026-topics-2026-12-21`) from main at LSN 0/34D15C8, no compute. Earlier backups kept: br-autumn-lab-bbechm08 (before 0025) and snapshot snap-still-dew-bblskvfs (before 0024).
