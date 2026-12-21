@@ -34,3 +34,6 @@
 
 ## S-EDU-CURR-006 · 2026-12-21 · Before C-EDU-024
 - `alffy` at c57e554 (#88). Work branch `claude/lsc-report-card`. Live schema at migration 0027 (28 drizzle rows). A backup branch is to be made right before 0028 is applied.
+
+## S-EDU-CURR-007 · 2026-12-21 09:54 UTC · Live backup before migration 0028
+- Neon backup branch br-little-star-bbj3py46 (`backup-before-0028-uneb-results-2026-12-21`) from main at LSN 0/3577748, no compute. Earlier backups kept (br-frosty-tooth-bbylcj1k, br-old-meadow-bbvev2ba, br-lively-snow-bb424ds6, br-autumn-lab-bbechm08, snapshot snap-still-dew-bblskvfs).
