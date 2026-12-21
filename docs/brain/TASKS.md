@@ -23,3 +23,5 @@
 - [ ] Hosting plan before paid use: the Vercel project is on the Hobby plan (runtime logs kept 1 hour; Hobby is for non-commercial use), and the design plan proposed moving to Cloudflare. Owner to decide before schools pay.
 - [ ] Events calendar (PR 72) waits for the owner's yes; it adds migration 0022.
 - 2026-12-21 amendment: hosting item above is settled by the owner ("i already have a hosing plan to place it on"); the move itself is still to be planned with him. Events calendar is live (V-EDU-055).
+- [ ] 2026-12-21 Owner to decide which old Neon backup branches can be deleted (R-EDU-023).
+- [ ] 2026-12-21 Rework the report card (live) and the held transcript for the new curriculum once the research task reports (scores 1 to 3 per topic, no ranking; claim from the research, to check).
