@@ -145,3 +145,4 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 
 ## 2026-12-21 · C-EDU-021 go-live (owner: "Yes, put it live", 08:53 UTC)
 - V-EDU-075 Backup branch br-lively-snow-bb424ds6 made first (S-EDU-CURR-004). Migration 0026 applied by hand in one transaction with its drizzle row (sha256 32bb555a…, when 1797841930404); live database now 27 migration rows and the three new tables exist. VERIFIED. Merge and production check recorded after merge.
+- V-EDU-076 (after merge) PR 83 squash-merged as 424cdb1; production deployment dpl_5AmXiuxia5xDSszNFBS6PGuwd7Qr READY on that commit; runtime errors in the 15 minutes after are only the old pg SSL-mode warning. VERIFIED (Vercel MCP). Direct HTTP to educom.alfinega.com: BLOCKED (sandbox network). Signed-in use of the new pages on live: NOT VERIFIED.

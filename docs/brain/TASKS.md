@@ -39,3 +39,4 @@
 - [ ] Owner's yes to put C-EDU-021 live; then a Neon backup branch, migration 0026 by hand with its drizzle row, merge, check.
 - [ ] After go-live: each school loads its syllabus from Excel (template on Topics and competencies) and records S3 electives.
 - [ ] Step 3: gradebook scoring learners 1 to 3 against these topics.
+- [x] 2026-12-21 C-EDU-021 live (V-EDU-075, V-EDU-076).
