@@ -58,6 +58,10 @@ export default async function Assignments() {
             <div><label className="label" htmlFor="maxScore">Marked out of</label><input id="maxScore" name="maxScore" type="number" min={1} max={100} defaultValue={10} className="input" /></div>
             <div className="sm:col-span-4"><label className="label" htmlFor="title">Title</label><input id="title" name="title" className="input" required /><FormFieldError name="title" /></div>
             <div className="sm:col-span-4"><label className="label" htmlFor="instructions">Instructions</label><textarea id="instructions" name="instructions" className="input min-h-28" required /><FormFieldError name="instructions" /></div>
+            <div className="sm:col-span-4"><label className="label" htmlFor="rubric">Rubric (optional, one criterion per line)</label>
+              <textarea id="rubric" name="rubric" className="input min-h-20 font-mono text-xs" placeholder={"Spelling | Poor 0 | Fair 2 | Good 4\nArgument | Weak 1 | Clear 3 | Strong 6"} />
+              <p className="text-xs text-stone-500">Each line: the criterion, then each level and its points, separated by |. With a rubric, the mark is the total of the levels you pick, and &quot;Marked out of&quot; becomes the rubric&apos;s top total.</p>
+              <FormFieldError name="rubric" /></div>
           </div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="allowLate" defaultChecked /> Accept late work (marked as late)</label>
           <Submit>Set assignment</Submit>

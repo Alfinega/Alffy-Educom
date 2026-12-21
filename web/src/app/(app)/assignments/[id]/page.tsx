@@ -9,6 +9,7 @@ import { activeYear, roster } from "@/lib/queries";
 import { ActionForm, FormFieldError, Submit } from "@/components/action-form";
 import { markWork, submitWork } from "../actions";
 import { idParam } from "@/lib/ids";
+import { RubricTable } from "../rubric-view";
 
 export const metadata: Metadata = { title: "Assignment" };
 const when = (d: Date) => d.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" });
@@ -23,6 +24,7 @@ export default async function AssignmentPage({ params }: PageProps<"/assignments
     <Link href="/assignments" className="text-sm text-stone-500">← Assignments</Link>
     <div><h1 className="h1">{a.title}</h1><p className="muted">{subject?.name} · due {when(a.dueAt)} · out of {a.maxScore}{a.allowLate ? "" : " · no late work"}</p></div>
     <div className="card whitespace-pre-wrap text-sm">{a.instructions}</div>
+    {a.rubric && <div className="card space-y-2"><h2 className="font-semibold">How it will be marked</h2><RubricTable rubric={a.rubric} /></div>}
   </>);
 
   if (ctx.perms.has("learning.teach") && await canTeach(ctx, a.streamId, a.subjectId)) {
@@ -43,7 +45,11 @@ export default async function AssignmentPage({ params }: PageProps<"/assignments
                   <p className="whitespace-pre-wrap rounded-lg bg-stone-50 p-3">{sub.body}</p>
                   <ActionForm action={markWork} className="flex flex-wrap items-end gap-2">
                     <input type="hidden" name="submissionId" value={sub.id} />
-                    <div><label className="label" htmlFor={`score-${sub.id}`}>Score /{a.maxScore}</label><input id={`score-${sub.id}`} name="score" type="number" min={0} max={a.maxScore} defaultValue={sub.score ?? ""} className="input w-24" required /><FormFieldError name="score" /></div>
+                    {a.rubric ? (
+                      <div className="w-full"><RubricTable rubric={a.rubric} picks={sub.rubricPicks} name="pick" />{sub.markedAt && <p className="mt-1 text-xs text-stone-500">Current mark {sub.score}/{a.maxScore}</p>}</div>
+                    ) : (
+                      <div><label className="label" htmlFor={`score-${sub.id}`}>Score /{a.maxScore}</label><input id={`score-${sub.id}`} name="score" type="number" min={0} max={a.maxScore} defaultValue={sub.score ?? ""} className="input w-24" required /><FormFieldError name="score" /></div>
+                    )}
                     <div className="min-w-64 flex-1"><label className="label" htmlFor={`fb-${sub.id}`}>Feedback</label><input id={`fb-${sub.id}`} name="feedback" defaultValue={sub.feedback ?? ""} className="input" /></div>
                     <Submit className="btn-secondary">{sub.markedAt ? "Update mark" : "Save mark"}</Submit>
                   </ActionForm>
@@ -63,7 +69,7 @@ export default async function AssignmentPage({ params }: PageProps<"/assignments
   return (
     <div className="space-y-6">{head}
       {sub?.markedAt ? (
-        <div className="card space-y-2 text-sm"><h2 className="font-semibold">Marked: {sub.score}/{a.maxScore}</h2>{sub.feedback && <p>Feedback: {sub.feedback}</p>}<p className="whitespace-pre-wrap rounded-lg bg-stone-50 p-3">{sub.body}</p></div>
+        <div className="card space-y-2 text-sm"><h2 className="font-semibold">Marked: {sub.score}/{a.maxScore}</h2>{a.rubric && <RubricTable rubric={a.rubric} picks={sub.rubricPicks} />}{sub.feedback && <p>Feedback: {sub.feedback}</p>}<p className="whitespace-pre-wrap rounded-lg bg-stone-50 p-3">{sub.body}</p></div>
       ) : closed && !sub ? <p className="card muted">The deadline has passed.</p> : (
         <ActionForm action={submitWork} className="card space-y-3">
           <input type="hidden" name="assignmentId" value={a.id} />
