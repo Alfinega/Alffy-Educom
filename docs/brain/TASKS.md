@@ -52,3 +52,5 @@
 - [ ] Put C-EDU-024 live: Neon backup branch, migration 0028 by hand with its drizzle row, merge, check.
 - [ ] PR 76 (held transcripts) is superseded by C-EDU-024; close it once C-EDU-024 is merged (owner's PR, left open).
 - [ ] Print an LSC report card in a real browser and show it to a school (R-EDU-035).
+- [x] 2026-12-21 C-EDU-024 live (V-EDU-089, V-EDU-090).
+- [ ] Step 5: UNEB pack (C-EDU-025).
