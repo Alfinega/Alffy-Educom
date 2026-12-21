@@ -35,9 +35,9 @@ const TOPICS: { test: RegExp; line: string }[] = [
 
 function sizeLine(n: number | null | undefined) {
   if (!n) return null;
-  if (n < 300) return `With about ${n.toLocaleString("en-UG")} pupils getting started is quick, and we'll help your team set up classes and fees.`;
-  if (n < 1500) return `For a school of about ${n.toLocaleString("en-UG")} pupils, we'll plan the move class by class so nothing gets lost during term.`;
-  return `With around ${n.toLocaleString("en-UG")} pupils, we'll plan a staged roll-out with your team and help bring your existing records across.`;
+  if (n < 300) return `With about ${n.toLocaleString("en-UG")} students getting started is quick, and we'll help your team set up classes and fees.`;
+  if (n < 1500) return `For a school of about ${n.toLocaleString("en-UG")} students, we'll plan the move class by class so nothing gets lost during term.`;
+  return `With around ${n.toLocaleString("en-UG")} students, we'll plan a staged roll-out with your team and help bring your existing records across.`;
 }
 
 export function demoAutoReply(r: DemoRequest) {

@@ -3,6 +3,7 @@ import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { UserError } from "./errors";
 import { campusLimit, inCampus } from "./campus-rules";
+import { OFFERED_STAGES } from "./onboarding-plan";
 
 export async function activeYear(schoolId: string) {
   return db.query.academicYears.findFirst({ where: and(eq(s.academicYears.schoolId, schoolId), eq(s.academicYears.isActive, true)) });
@@ -24,14 +25,14 @@ export async function currentTerm(schoolId: string) {
   return all.find((t) => t.startsOn <= today) ?? all[all.length - 1];
 }
 
-/** Every class (stream) of a school. campus is the campus name, set only when the school has more than one campus. */
+/** Every class (stream) of a school at the stages EDUCOM serves (secondary for now). campus is the campus name, set only when the school has more than one campus. */
 export async function streamsOf(schoolId: string) {
   const [rows, campusList] = await Promise.all([
     db
       .select({ id: s.streams.id, name: s.streams.name, capacity: s.streams.capacity, levelId: s.levels.id, level: s.levels.name, stage: s.levels.stage, sortOrder: s.levels.sortOrder, isFinal: s.levels.isFinal, curriculum: s.levels.curriculum, campusId: s.streams.campusId })
       .from(s.streams)
       .innerJoin(s.levels, eq(s.levels.id, s.streams.levelId))
-      .where(eq(s.streams.schoolId, schoolId))
+      .where(and(eq(s.streams.schoolId, schoolId), inArray(s.levels.stage, [...OFFERED_STAGES])))
       .orderBy(asc(s.levels.sortOrder), asc(s.streams.name)),
     campusesOf(schoolId),
   ]);
@@ -52,8 +53,9 @@ export async function departmentsOf(schoolId: string) {
   return db.select().from(s.departments).where(eq(s.departments.schoolId, schoolId)).orderBy(asc(s.departments.name));
 }
 
+/** A school's levels at the stages EDUCOM serves (secondary for now), in order. */
 export async function levelsOf(schoolId: string) {
-  return db.select().from(s.levels).where(eq(s.levels.schoolId, schoolId)).orderBy(asc(s.levels.sortOrder));
+  return db.select().from(s.levels).where(and(eq(s.levels.schoolId, schoolId), inArray(s.levels.stage, [...OFFERED_STAGES]))).orderBy(asc(s.levels.sortOrder));
 }
 
 /** Context rule: past academic years stay readable but are locked for edits (decision 13). */

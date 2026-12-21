@@ -117,19 +117,37 @@ export function cataloguePlan(existing: Existing[]): CataloguePlan {
   return plan;
 }
 
-/* Identifiers. Formats are kept loose on purpose: the exact LIN and index number layouts were not confirmed. */
-const ID = /^[A-Z0-9][A-Z0-9/-]{2,29}$/;
-
-/** Upper-cased and trimmed, or null when blank. Throws a readable message when it can't be an identifier. */
-export function cleanIdentifier(raw: unknown, what: string): string | null {
-  const v = String(raw ?? "").trim().toUpperCase().replace(/\s+/g, "");
-  if (!v) return null;
-  if (!ID.test(v)) throw new Error(`${what}: use 3 to 30 letters, numbers, "/" or "-".`);
-  return v;
-}
+/* Identifiers are checked by the Zod schema `identifier` in brain/src/schemas.ts. */
 
 /** A learner's UNEB index number starts with the school's (or campus's) centre number when both are known. */
 export function indexMatchesCentre(indexNo: string | null, centreNo: string | null): boolean {
   if (!indexNo || !centreNo) return true;
   return indexNo.startsWith(centreNo);
+}
+
+/* Elective registration for S3 and S4 (curriculum step 2). */
+export type ElectiveSubject = { id: string; name: string; lscCompulsoryUpper: boolean; lscElectiveGroup: string | null };
+
+/**
+ * A learner in S3 or S4 takes the compulsory subjects plus 1 or 2 electives (8 or 9 subjects for UNEB). No choice at all
+ * clears the registration. A total other than 8 or 9 is allowed with a warning, because a school's compulsory list may differ.
+ */
+export function electiveCheck(chosen: ElectiveSubject[], compulsoryCount: number): { error?: string; warning?: string } {
+  const wrong = chosen.filter((c) => c.lscCompulsoryUpper || !c.lscElectiveGroup);
+  if (wrong.length) return { error: `${wrong.map((w) => w.name).join(", ")} ${wrong.length > 1 ? "are" : "is"} not an S3 and S4 elective. Set its elective group on the Curriculum page first.` };
+  if (chosen.length > 2) return { error: "Choose at most 2 electives." };
+  const total = compulsoryCount + chosen.length;
+  if (chosen.length && (total < 8 || total > 9)) return { warning: `That makes ${total} subjects; UNEB expects 8 or 9.` };
+  return {};
+}
+
+/** O-Level levels in order; the last one (S4) is the exam year, where a change of elective needs an admin and a reason. */
+export function isExamYear(levelId: string, oLevels: { id: string; sortOrder: number }[]): boolean {
+  const sorted = [...oLevels].sort((a, b) => a.sortOrder - b.sortOrder);
+  return sorted.length > 0 && sorted[sorted.length - 1].id === levelId;
+}
+
+/** S3 and S4: the last two O-Level levels. */
+export function electiveLevels<T extends { id: string; sortOrder: number }>(oLevels: T[]): T[] {
+  return [...oLevels].sort((a, b) => a.sortOrder - b.sortOrder).slice(-2);
 }

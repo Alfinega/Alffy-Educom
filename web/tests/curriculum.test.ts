@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LSC_CATALOGUE, catalogueMatch, cataloguePlan, cleanIdentifier, curriculumChoices, defaultCurriculum, indexMatchesCentre, usesMarks } from "../src/lib/curriculum";
+import { identifier, studentIdentifiersSchema, subjectFormSchema } from "../../brain/src/schemas";
+import { LSC_CATALOGUE, catalogueMatch, cataloguePlan, curriculumChoices, defaultCurriculum, indexMatchesCentre, usesMarks } from "../src/lib/curriculum";
 
 test("only O-Level can follow the Lower Secondary Curriculum; it is the default there", () => {
   assert.deepEqual(curriculumChoices("lower_secondary"), ["lsc", "marks"]);
@@ -53,13 +54,27 @@ test("catalogue plan marks what exists, adds the rest, never reuses a code", () 
   assert.equal(cataloguePlan([...plan.insert.map((x, i) => ({ id: `n${i}`, ...x })), { id: "1", name: "English", code: "ENG", stages: [] }, { id: "2", name: "Maths", code: "MTC", stages: [] }, { id: "4", name: "Physics", code: "PE", stages: [] }, { id: "5", name: "Kiswahili", code: "KIS", stages: [] }]).insert.length, 0, "running it again adds nothing");
 });
 
-test("identifiers are trimmed, upper-cased and checked", () => {
-  assert.equal(cleanIdentifier("  u0001/023 ", "Index"), "U0001/023");
-  assert.equal(cleanIdentifier("", "LIN"), null);
-  assert.equal(cleanIdentifier(null, "LIN"), null);
-  assert.throws(() => cleanIdentifier("ab", "LIN"), /LIN/);
-  assert.throws(() => cleanIdentifier("A1;drop", "LIN"));
+test("identifiers (Zod) are trimmed, upper-cased and checked", () => {
+  assert.equal(identifier("Index").parse("  u0001/023 "), "U0001/023");
+  assert.equal(identifier("LIN").parse(""), null);
+  assert.equal(identifier("LIN").parse(undefined), null);
+  assert.throws(() => identifier("LIN").parse("ab"), /LIN/);
+  assert.throws(() => identifier("LIN").parse("A1;drop"));
+  assert.throws(() => studentIdentifiersSchema.parse({ id: "not-a-uuid", lin: "CM123" }));
+  assert.deepEqual(studentIdentifiersSchema.parse({ id: "6f1c2a3e-1b2c-4d5e-8f90-1a2b3c4d5e6f", lin: " cm 123 " }), { id: "6f1c2a3e-1b2c-4d5e-8f90-1a2b3c4d5e6f", lin: "CM123", unebIndexNo: null });
   assert.ok(indexMatchesCentre("U0001/023", "U0001"));
   assert.ok(!indexMatchesCentre("U0002/023", "U0001"));
   assert.ok(indexMatchesCentre(null, "U0001"));
+});
+
+test("subject form (Zod): checkboxes, codes and elective group", () => {
+  const v = subjectFormSchema.parse({ name: "Agriculture", code: "agr", department: "Practical subjects", category: "elective", lscElectiveGroup: "practical", stage_lower_secondary: "on", unebCode: "" });
+  assert.equal(v.id, null);
+  assert.equal(v.code, "AGR");
+  assert.equal(v.unebCode, null);
+  assert.equal(v.lscCompulsoryLower, false);
+  assert.equal(v.stage_lower_secondary, true);
+  assert.equal(v.stage_primary, false);
+  assert.throws(() => subjectFormSchema.parse({ name: "X", code: "X", department: "Sciences", category: "core" }), /name/);
+  assert.throws(() => subjectFormSchema.parse({ name: "Art", code: "ART", department: "Arts", category: "core", lscElectiveGroup: "sports" }));
 });

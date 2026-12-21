@@ -373,6 +373,49 @@ export const subjects = pgTable("subjects", {
   lscElectiveGroup: text().$type<"practical" | "language" | "religious">(), // elective group in S3 and S4
 }, (t) => [check("subjects_lsc_elective_group", sql`${t.lscElectiveGroup} in ('practical', 'language', 'religious')`)]);
 
+/* Curriculum step 2 (C-EDU-020): each subject's syllabus as topics per class level and term, each with a competency and
+   learning outcomes tagged k (knowledge), u (understanding), s (skills), v (values), gs (generic skills). */
+export const curriculumTopics = pgTable("curriculum_topics", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  subjectId: uuid().notNull().references(() => subjects.id, { onDelete: "cascade" }),
+  levelId: uuid().notNull().references(() => levels.id, { onDelete: "cascade" }),
+  term: integer().notNull(), // 1 to 3
+  theme: text(),
+  title: text().notNull(),
+  competency: text().notNull(),
+  periods: integer(),
+  sortOrder: integer().notNull().default(0),
+  createdAt: created(),
+}, (t) => [
+  uniqueIndex("curriculum_topics_unique").on(t.subjectId, t.levelId, t.term, t.title),
+  index().on(t.schoolId, t.subjectId, t.levelId),
+  check("curriculum_topics_term", sql`${t.term} between 1 and 3`),
+  check("curriculum_topics_periods", sql`${t.periods} is null or ${t.periods} between 1 and 200`),
+]);
+
+export const learningOutcomes = pgTable("learning_outcomes", {
+  id: uuid().primaryKey().defaultRandom(),
+  topicId: uuid().notNull().references(() => curriculumTopics.id, { onDelete: "cascade" }),
+  subtopic: text(),
+  text: text().notNull(),
+  kinds: text().array().notNull().default([]), // subset of k, u, s, v, gs
+  sortOrder: integer().notNull().default(0),
+}, (t) => [
+  uniqueIndex("learning_outcomes_unique").on(t.topicId, t.text),
+  check("learning_outcomes_kinds", sql`${t.kinds} <@ array['k','u','s','v','gs']::text[]`),
+]);
+
+/* Elective subjects a learner takes in S3 and S4 (UNEB needs the same subjects from S3 to the exam). Compulsory subjects
+   are implied by the subject list. Changing a choice once the learner is in S4 needs an admin and a reason. */
+export const studentElectives = pgTable("student_electives", {
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  studentId: uuid().notNull().references(() => students.id, { onDelete: "cascade" }),
+  subjectId: uuid().notNull().references(() => subjects.id, { onDelete: "cascade" }),
+  chosenBy: uuid().references(() => users.id),
+  createdAt: created(),
+}, (t) => [primaryKey({ columns: [t.studentId, t.subjectId] }), index().on(t.schoolId)]);
+
 export const teachingAssignments = pgTable("teaching_assignments", {
   membershipId: uuid().notNull().references(() => memberships.id, { onDelete: "cascade" }),
   streamId: uuid().notNull().references(() => streams.id, { onDelete: "cascade" }),

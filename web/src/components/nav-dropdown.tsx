@@ -61,7 +61,9 @@ export function NavDropdown({ label, items, active, classes, align = "left" }: {
       </button>
       <ul id={id} hidden={!open} className={`${classes.panel} ${align === "right" ? "right-0" : "left-0"}`}>
         {items.map((i) => {
-          const here = i.href === path || (!i.href.includes("#") && path.startsWith(i.href + "/"));
+          const under = (h: string) => h === path || (!h.includes("#") && path.startsWith(h + "/"));
+          // The closest match wins, so /curriculum/topics doesn't also mark /curriculum.
+          const here = under(i.href) && !items.some((o) => o.href.length > i.href.length && o.href.startsWith(i.href + "/") && under(o.href));
           return (
             <li key={i.href}>
               {/* API files are not pages, so they get a plain link */}

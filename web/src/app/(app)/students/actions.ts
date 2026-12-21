@@ -4,17 +4,17 @@ import { sealId } from "@/lib/pii";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { and, count, eq, ne, sql } from "drizzle-orm";
-import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { requirePerm } from "@/lib/auth";
 import { attempt } from "@/lib/action";
 import { audit } from "@/lib/audit";
-import { enrolmentSchema } from "@/lib/validation";
+import { enrolmentSchema, studentIdentifiersSchema } from "@/lib/validation";
 import { activeYear, visibleStreamIds } from "@/lib/queries";
-import { cleanIdentifier, indexMatchesCentre } from "@/lib/curriculum";
+import { indexMatchesCentre } from "@/lib/curriculum";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
-import { formId, readField, text, tryReadForm } from "@/lib/form";
+import { formId, tryReadForm } from "@/lib/form";
+import { z } from "zod";
 
 export async function enrolStudent(_: FormState, fd: FormData): Promise<FormState> {
   let id = "";
@@ -91,12 +91,7 @@ function clean(o: Record<string, string | undefined>) {
 export async function setStudentIdentifiers(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requirePerm("students.manage");
-    const id = z.uuid().parse(fd.get("id"));
-    let lin: string | null, unebIndexNo: string | null;
-    try {
-      lin = cleanIdentifier(readField(fd, "lin", text(60)), "LIN");
-      unebIndexNo = cleanIdentifier(readField(fd, "unebIndexNo", text(60)), "UNEB index number");
-    } catch (e) { throw new UserError((e as Error).message); }
+    const { id, lin, unebIndexNo } = studentIdentifiersSchema.parse(Object.fromEntries(fd));
     const st = await db.query.students.findFirst({ where: and(eq(s.students.id, id), eq(s.students.schoolId, ctx.school.id)) });
     if (!st) throw new UserError("Student not found.");
     const visible = await visibleStreamIds(ctx);

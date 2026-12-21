@@ -32,3 +32,11 @@
 - [ ] After go-live: the school admin presses "Put S1 to S4 on the Lower Secondary Curriculum" and "Add the NCDC lower secondary subjects", and fills UNEB codes and the centre number.
 - [ ] Step 2: topics, competencies and learning outcomes per subject, class and term (CSV import); elective registration fixed from S3.
 - [ ] Ask a school for NCDC's assessment guidelines and UNEB's capture template (bands and export format).
+
+## 2026-12-21 · Curriculum step 2 (C-EDU-021)
+- [x] Step 1 (C-EDU-018, C-EDU-019) live.
+- [x] Step 2 built: topics, competencies and learning outcomes with Excel import and export; S3 and S4 electives fixed from S3.
+- [ ] Owner's yes to put C-EDU-021 live; then a Neon backup branch, migration 0026 by hand with its drizzle row, merge, check.
+- [ ] After go-live: each school loads its syllabus from Excel (template on Topics and competencies) and records S3 electives.
+- [ ] Step 3: gradebook scoring learners 1 to 3 against these topics.
+- [x] 2026-12-21 C-EDU-021 live (V-EDU-075, V-EDU-076).

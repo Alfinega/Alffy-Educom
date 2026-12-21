@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { isHere } from "@/lib/nav";
+import { isCurrent, isHere } from "@/lib/nav";
 
 type Groups = { label: string; items: { href: string; label: string }[] }[];
 
@@ -34,7 +34,7 @@ export function SideNav({ groups }: { groups: Groups }) {
             </button>
             <ul id={id} hidden={!open} className="mb-1 ml-3 border-l border-stone-200 pl-2">
               {g.items.map((i) => {
-                const here = isHere(path, i.href);
+                const here = isCurrent(path, i.href, g.items);
                 return (
                   <li key={i.href}>
                     <Link href={i.href} aria-current={here ? "page" : undefined}

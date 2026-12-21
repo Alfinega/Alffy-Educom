@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { and, desc, eq, gte, inArray, or } from "drizzle-orm";
+import { OFFERED_STAGES, subjectOffered } from "@/lib/onboarding-plan";
 import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
 import { teachScope } from "@/lib/learning";
@@ -83,8 +84,8 @@ export default async function OnlineClasses() {
     const scope = await teachScope(ctx); // null = admin (everything)
     const [allStreams, allSubjects] = await Promise.all([
       db.select({ id: s.streams.id, name: s.streams.name, levelId: s.levels.id, level: s.levels.name, sort: s.levels.sortOrder }).from(s.streams)
-        .innerJoin(s.levels, eq(s.levels.id, s.streams.levelId)).where(eq(s.streams.schoolId, ctx.school.id)),
-      db.select({ id: s.subjects.id, name: s.subjects.name, department: s.subjects.department }).from(s.subjects).where(eq(s.subjects.schoolId, ctx.school.id)),
+        .innerJoin(s.levels, eq(s.levels.id, s.streams.levelId)).where(and(eq(s.streams.schoolId, ctx.school.id), inArray(s.levels.stage, [...OFFERED_STAGES]))),
+      db.select({ id: s.subjects.id, name: s.subjects.name, department: s.subjects.department, stages: s.subjects.stages }).from(s.subjects).where(eq(s.subjects.schoolId, ctx.school.id)).then((r) => r.filter((x) => subjectOffered(x.stages))),
     ]);
     // Teachers see the subjects and streams they teach; HODs their department's subjects everywhere; admins everything.
     const subjects = allSubjects.filter((sb) => !scope || scope.departments.includes(sb.department) || scope.pairs.some((p) => p.subjectId === sb.id)).sort((a, b) => a.name.localeCompare(b.name));
