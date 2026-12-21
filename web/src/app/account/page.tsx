@@ -10,7 +10,8 @@ import { ActionForm, Submit } from "@/components/action-form";
 import { RowAction } from "@/components/quick-form";
 import { STRIKES } from "@/lib/rbac";
 import { activeSanctions } from "@/lib/safety";
-import { cancelMfaSetup, changePassword, confirmMfa, disableMfa, endSession, newMfaKey, newRecoveryCodes, startMfa } from "./actions";
+import { cancelMfaSetup, changePassword, confirmMfa, disableMfa, endSession, newMfaKey, newRecoveryCodes, saveNoticeSettings, startMfa } from "./actions";
+import { NOTICE_TOPICS, cleanMuted } from "@/lib/notice-topics";
 import { logout } from "../login/actions";
 import { SupportBanner } from "@/components/support-banner";
 
@@ -24,6 +25,7 @@ const withinTenMinutes = (d: Date) => Date.now() - d.getTime() < 10 * 60_000;
 export default async function Account() {
   const ctx = await requireCtx();
   const forced = !ctx.impersonation && (ctx.mustChangePassword || ctx.needsMfaSetup);
+  const muted = cleanMuted((await db.query.users.findFirst({ where: eq(s.users.id, ctx.user.id), columns: { mutedTopics: true } }))?.mutedTopics);
   // Required for this role and not set up yet: start setup now so the QR code and key show straight away.
   if (!ctx.impersonation && !ctx.mustChangePassword && ctx.needsMfaSetup) await ensurePendingTwoFactor(ctx.user.id);
   const [u, sessions, sanctions, tf] = await Promise.all([
@@ -72,6 +74,19 @@ export default async function Account() {
         </div>
         <Submit>Change password</Submit>
       </ActionForm>}
+
+      {!forced && (
+        <ActionForm action={saveNoticeSettings} className="card space-y-3">
+          <h2 className="font-semibold">Notifications</h2>
+          <p className="text-sm text-stone-500">Choose which school notices you get in EDUCOM. Notices about your account&apos;s safety and things waiting for your approval always arrive.</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {NOTICE_TOPICS.map((t) => (
+              <label key={t.key} className="flex items-center gap-2 text-sm"><input type="checkbox" name={`topic-${t.key}`} defaultChecked={!muted.includes(t.key)} /> {t.label}</label>
+            ))}
+          </div>
+          <Submit className="btn-secondary">Save notification settings</Submit>
+        </ActionForm>
+      )}
 
       {!ctx.mustChangePassword && (
         <section className="card space-y-3">

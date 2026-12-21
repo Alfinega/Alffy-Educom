@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "muted_topics" text[] DEFAULT '{}' NOT NULL;

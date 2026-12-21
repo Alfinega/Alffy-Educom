@@ -14,6 +14,7 @@ import { UserError } from "@/lib/errors";
 import { notify } from "@/lib/notifications";
 import { confirmSetup, ensurePendingTwoFactor, restartSetup } from "@/lib/two-factor";
 import type { FormState } from "@/components/action-form";
+import { mutedFromForm } from "@/lib/notice-topics";
 
 /** Runs a Better Auth call and turns its errors into messages people can act on. */
 async function ba<T>(fn: () => Promise<T>, wrongPassword = "Your password isn't right."): Promise<T> {
@@ -147,5 +148,18 @@ export async function endSession(_: FormState, fd: FormData): Promise<FormState>
     if (id === ctx.sessionId) redirect("/login");
     revalidatePath("/account");
     return "Signed out.";
+  });
+}
+
+/** Saves which school notice topics this person gets in the app (C-EDU-017). Safety and approval notices always arrive. */
+export async function saveNoticeSettings(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requireCtx();
+    refuseInSupportSession(ctx);
+    const muted = mutedFromForm(fd);
+    await db.update(s.users).set({ mutedTopics: muted }).where(eq(s.users.id, ctx.user.id));
+    await audit(ctx, "account.notice_settings", "user", ctx.user.id, { muted });
+    revalidatePath("/account");
+    return muted.length ? `Saved. You won't get ${muted.length} kind${muted.length === 1 ? "" : "s"} of notice.` : "Saved. You get every kind of notice.";
   });
 }
