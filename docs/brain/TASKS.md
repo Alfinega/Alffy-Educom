@@ -25,3 +25,10 @@
 - 2026-12-21 amendment: hosting item above is settled by the owner ("i already have a hosing plan to place it on"); the move itself is still to be planned with him. Events calendar is live (V-EDU-055).
 - [ ] 2026-12-21 Owner to decide which old Neon backup branches can be deleted (R-EDU-023).
 - [ ] 2026-12-21 Rework the report card (live) and the held transcript for the new curriculum once the research task reports (scores 1 to 3 per topic, no ranking; claim from the research, to check).
+- [x] 2026-12-21 Old Neon backup branches: owner chose to delete all 9 and keep today's snapshot; done (V-EDU-061).
+
+## 2026-12-21 · Curriculum
+- [ ] Owner's yes to put C-EDU-018 live; then Neon snapshot, migration 0025 by hand with its drizzle row, merge, check.
+- [ ] After go-live: the school admin presses "Put S1 to S4 on the Lower Secondary Curriculum" and "Add the NCDC lower secondary subjects", and fills UNEB codes and the centre number.
+- [ ] Step 2: topics, competencies and learning outcomes per subject, class and term (CSV import); elective registration fixed from S3.
+- [ ] Ask a school for NCDC's assessment guidelines and UNEB's capture template (bands and export format).

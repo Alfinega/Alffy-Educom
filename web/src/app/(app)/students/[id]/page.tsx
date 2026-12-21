@@ -8,7 +8,8 @@ import { requirePage } from "@/lib/auth";
 import { streamsOf, streamLabel, visibleStreamIds, termsOf } from "@/lib/queries";
 import { paidByInvoice } from "@/lib/fees";
 import { formatUGX } from "@/lib/money";
-import { setStudentStatus } from "../actions";
+import { setStudentIdentifiers, setStudentStatus } from "../actions";
+import { QuickForm } from "@/components/quick-form";
 import { idParam } from "@/lib/ids";
 
 export const metadata: Metadata = { title: "Student record" };
@@ -60,7 +61,7 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
           <Link key={t} href={`?tab=${t}`} className={`whitespace-nowrap border-b-2 px-3 py-2 text-sm ${t === tab ? "border-brand-600 font-medium text-brand-700" : "border-transparent text-stone-500"}`}>{TAB_LABEL[t]}</Link>
         ))}
       </nav>
-      {tab === "bio" && <Bio st={st} enrols={enrols.map((x) => ({ year: x.year, stream: label.get(x.e.streamId) ?? "", status: x.e.status, admittedOn: x.e.admittedOn }))} />}
+      {tab === "bio" && <Bio st={st} enrols={enrols.map((x) => ({ year: x.year, stream: label.get(x.e.streamId) ?? "", status: x.e.status, admittedOn: x.e.admittedOn }))}  canEdit={ctx.perms.has("students.manage")} />}
       {tab === "family" && <Family studentId={st.id} />}
       {tab === "academics" && <Academics studentId={st.id} schoolId={ctx.school.id} />}
       {tab === "medical" && <KV data={st.health} empty="No medical information recorded." />}
@@ -94,10 +95,25 @@ function KV({ data, empty }: { data: Record<string, unknown>; empty: string }) {
   );
 }
 
-function Bio({ st, enrols }: { st: typeof s.students.$inferSelect; enrols: { year: string; stream: string; status: string; admittedOn: string }[] }) {
+function Bio({ st, enrols, canEdit }: { st: typeof s.students.$inferSelect; enrols: { year: string; stream: string; status: string; admittedOn: string }[]; canEdit: boolean }) {
   return (
     <div className="space-y-4">
       <KV empty="" data={{ gender: st.gender, dateOfBirth: st.dateOfBirth, nationality: st.nationality, nationalId: openId(st.nationalId), phone: st.phone, studentType: st.studentType, house: st.house, previousSchool: st.previousSchool, transferReason: st.transferReason }} />
+      <div className="card space-y-2">
+        <h2 className="font-semibold">Learner numbers</h2>
+        <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-3 text-sm">
+          <div><dt className="label">LIN (Learner Identification Number)</dt><dd className="font-mono">{st.lin ?? "–"}</dd></div>
+          <div><dt className="label">UNEB index number</dt><dd className="font-mono">{st.unebIndexNo ?? "–"}</dd></div>
+        </dl>
+        {canEdit && (
+          <details className="text-sm"><summary className="cursor-pointer">Edit numbers</summary>
+            <QuickForm action={setStudentIdentifiers} reset={false} hidden={{ id: st.id }} cols={2} submit="Save numbers" fields={[
+              { name: "lin", label: "LIN", defaultValue: st.lin ?? "" },
+              { name: "unebIndexNo", label: "UNEB index number (S3 and S4 candidates)", defaultValue: st.unebIndexNo ?? "" },
+            ]} />
+          </details>
+        )}
+      </div>
       <div className="card p-0">
         <table className="table"><thead><tr><th>Year</th><th>Class</th><th>Admitted</th><th>Status</th></tr></thead>
           <tbody>{enrols.map((e) => <tr key={e.year}><td>{e.year}</td><td>{e.stream}</td><td>{e.admittedOn}</td><td className="capitalize">{e.status}</td></tr>)}</tbody>

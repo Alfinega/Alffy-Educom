@@ -10,3 +10,9 @@
 
 ## S-EDU-CAMPUS-001 · 2026-12-19 · Before C-EDU-002
 - `alffy` at d22de85 (production deployment dpl_2Fz4LDLmjXjxpmHmxtDFiUpvwSjS per the design brain, 18 Dec). Work branch `educom/multi-campus`. Live schema at migration 0015.
+
+## 2026-12-21 · Backups held after the clean-up
+- Neon: branch `main` only, plus snapshot snap-still-dew-bblskvfs (main before migration 0024, 21 Dec 07:46 UTC). Old backup branches deleted at the owner's request (V-EDU-061).
+
+## S-EDU-CURR-001 · 2026-12-21 · Before C-EDU-018
+- `alffy` at b65941b (#78). Work branch `claude/project-thread-gk5ax0`. Live schema at migration 0024 (25 drizzle rows). Live backup available: snapshot snap-still-dew-bblskvfs; a new snapshot is to be taken right before 0025.

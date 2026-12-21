@@ -61,3 +61,10 @@
 
 ## 2026-12-21 · Notification settings
 - D-EDU-034 People can switch off school notice topics, not safety ones: warnings about their own account, sanctions and approvals waiting on them always arrive. Everything is on by default, so nothing changes for anyone until they choose. A support session can't change someone's settings.
+
+## 2026-12-21 · C-EDU-018 curriculum foundation (curriculum step 1)
+- D-EDU-035 The curriculum belongs to the class level (levels.curriculum: `marks` or `lsc`), so one school runs the new O-Level beside marks-based A-Level and primary. Only O-Level levels may choose `lsc` for now (A-Level's competency-based curriculum is planned for 2028, primary from 2027 pilots).
+- D-EDU-036 No backfill: existing levels stay `marks` when migration 0025 runs, so nothing changes on live until a school admin switches S1 to S4 on the new Curriculum page (one button). New schools from onboarding start O-Level on `lsc`.
+- D-EDU-037 Classes on `lsc` show no class position, GPA, A to F grade or pass-mark colouring on the results list and report card; learners are listed by name. Marks out of 100 still show until the new gradebook (step 3) replaces them. The grading sheet, promotion and the parent portal's recent grades are unchanged in this step.
+- D-EDU-038 The NCDC subject list is a starting point the school edits: compulsory in S1–S2, compulsory in S3–S4 and the S3–S4 elective group are fields on each subject. Religious Education is two subjects (CRE, IRE) in the "religious" group, one of which a learner takes. UNEB subject codes are left blank (not in the research); the school fills them. Adding the list never removes or renames a school's subject; a taken code gets a number (PE2).
+- D-EDU-039 LIN and UNEB index numbers are unique within a school, stored upper-case, and checked loosely (3 to 30 letters, numbers, "/" or "-") because the official formats are unconfirmed. An index number that doesn't start with the school's or a campus's centre number is saved with a warning, not refused.
