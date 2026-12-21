@@ -22,3 +22,4 @@
 - [ ] Encrypted chat switched on: a System Master creates the platform key on /platform, then the school creates its safeguarding key on /safeguarding (R-EDU-020). Until then chats stay in the old sealed mode.
 - [ ] Hosting plan before paid use: the Vercel project is on the Hobby plan (runtime logs kept 1 hour; Hobby is for non-commercial use), and the design plan proposed moving to Cloudflare. Owner to decide before schools pay.
 - [ ] Events calendar (PR 72) waits for the owner's yes; it adds migration 0022.
+- 2026-12-21 amendment: hosting item above is settled by the owner ("i already have a hosing plan to place it on"); the move itself is still to be planned with him. Events calendar is live (V-EDU-055).
