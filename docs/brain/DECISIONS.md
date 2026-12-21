@@ -115,3 +115,6 @@
 
 ## 2026-12-21 · C-EDU-028 (amends D-EDU-065 and D-EDU-066, append-only)
 - D-EDU-070 Owner's choice ("Tighten, then merge", 14:43 UTC): only the platform owner's own System Master account adds a System Master, and only System Masters and System Admins add Institution Admins. System Operators still add HODs, staff and students. The owner's account is named by email in the server setting EDUCOM_OWNER_EMAILS (comma separated, kept out of the public repository). While it is not set, nobody can add a System Master through the app.
+
+## 2026-12-21 · Parent consent
+- D-EDU-071 Parents act on consent from the portal, but only media consent switches by itself: withdrawing consent to the school keeping records, or to storage outside Uganda, can clash with the school's legal duties and EDUCOM's hosting, so it becomes a data protection request that the school must answer by its set deadline. Every change is kept in consent_changes. EDUCOM does not yet hide or remove anything when consent is withdrawn (there are no photo or media uploads yet); staff see warnings on the student's record.
