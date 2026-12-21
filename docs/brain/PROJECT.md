@@ -12,3 +12,6 @@
 ## 2026-12-21 · Curriculum work (amendment, append-only)
 - Ask (Mr. Mullo Nashiifu, 21 Dec 08:00 UTC): pick up EDUCOM for full go-live on 1 January 2027; next big piece is Uganda's lower secondary competency-based curriculum (research and an 18-item gap list in the Claude doc "Uganda's competency-based curriculum and what EDUCOM needs"). Report first, then work in order. He chose (08:03 UTC) to start step 1: curriculum per class level, the NCDC subject catalogue, and LIN, UNEB index and centre numbers.
 - Plan agreed: 1 foundation, 2 topics and competencies plus elective registration, 3 gradebook (AOIs on the 1 to 3 scale, projects, no ranking), 4 new report card and reworked transcripts, 5 UNEB continuous-assessment pack. Each step on its own branch; the owner says yes before each goes live.
+
+## 2026-12-21 · Status amendment
+- The Lower Secondary Curriculum work (gap list items 1 to 18, except UNEB's own file format and promotion by school policy) is live: curriculum per level and identifiers (C-EDU-018), topics and electives (C-EDU-021), competency gradebook and projects (C-EDU-023), LSC report card, transcripts and UNEB results (C-EDU-024), UNEB pack (C-EDU-025). Still open: UNEB's capture template (R-EDU-037), LSC promotion policy (R-EDU-032), checks with a real school (R-EDU-027, R-EDU-031, R-EDU-035).

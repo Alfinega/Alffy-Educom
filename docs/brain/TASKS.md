@@ -60,3 +60,5 @@
 - [ ] Put C-EDU-025 live: Neon backup branch, migration 0029 by hand with its drizzle row, merge, check.
 - [ ] After go-live: each school sets UNEB's counted terms and deadlines from the next circular on Teaching > UNEB pack.
 - [ ] Get UNEB's capture template from a school and match the CSV (R-EDU-037).
+- [x] 2026-12-21 C-EDU-025 live (V-EDU-094, V-EDU-095). Curriculum steps 1 to 5 are all live.
+- [ ] Check the first nightly uneb_deadlines job result in the logs after 21:00 UTC (only sends when a school has deadlines set).
