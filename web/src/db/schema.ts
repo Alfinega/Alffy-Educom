@@ -504,6 +504,26 @@ export const unebResults = pgTable("uneb_results", {
   check("uneb_results_project", sql`${t.projectGrade} is null or ${t.projectGrade} in ('A', 'B', 'C', 'D', 'E')`),
 ]);
 
+/**
+ * A class's continuous assessment marked as sent to UNEB for a year (curriculum step 5, gap item 18). While a row has no
+ * unlockedAt, the counted terms' competency sheets and the UNEB project of that class can't change. Unlocking needs a reason.
+ */
+export const unebSubmissions = pgTable("uneb_submissions", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  yearId: uuid().notNull().references(() => academicYears.id, { onDelete: "cascade" }),
+  streamId: uuid().notNull().references(() => streams.id, { onDelete: "cascade" }),
+  terms: integer().array().notNull(),
+  submittedBy: uuid().references(() => users.id),
+  submittedAt: created(),
+  unlockedBy: uuid().references(() => users.id),
+  unlockedAt: ts(),
+  unlockReason: text(),
+}, (t) => [
+  uniqueIndex("uneb_submissions_open").on(t.streamId, t.yearId).where(sql`${t.unlockedAt} is null`),
+  index().on(t.schoolId, t.yearId),
+]);
+
 export const teachingAssignments = pgTable("teaching_assignments", {
   membershipId: uuid().notNull().references(() => memberships.id, { onDelete: "cascade" }),
   streamId: uuid().notNull().references(() => streams.id, { onDelete: "cascade" }),
@@ -736,6 +756,8 @@ export type SchoolSettings = {
   };
   /** Lower Secondary Curriculum year-end summary: coursework share in percent (end-of-year assessment = the rest). Missing = 20. */
   lsc?: { courseworkWeight: number };
+  /** UNEB continuous assessment (C-EDU-025): which terms count for S3 and S4, and the deadlines from UNEB's circular. */
+  uneb?: { termsS3: number[]; termsS4: number[]; deadlines: { label: string; date: string }[] };
   houses: string[];
   receiptPrefix: string;
   /** Printed receipt layout (Settings > Receipts). Missing = defaults in receipt-rules.ts. */

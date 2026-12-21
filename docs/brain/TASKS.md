@@ -54,3 +54,9 @@
 - [ ] Print an LSC report card in a real browser and show it to a school (R-EDU-035).
 - [x] 2026-12-21 C-EDU-024 live (V-EDU-089, V-EDU-090).
 - [ ] Step 5: UNEB pack (C-EDU-025).
+
+## 2026-12-21 · Curriculum step 5 (C-EDU-025)
+- [x] Step 5 built: UNEB pack with completeness check, CSV, deadlines, reminders and locking.
+- [ ] Put C-EDU-025 live: Neon backup branch, migration 0029 by hand with its drizzle row, merge, check.
+- [ ] After go-live: each school sets UNEB's counted terms and deadlines from the next circular on Teaching > UNEB pack.
+- [ ] Get UNEB's capture template from a school and match the CSV (R-EDU-037).

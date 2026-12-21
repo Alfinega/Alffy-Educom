@@ -67,3 +67,9 @@
 - R-EDU-035 The card's layout follows a widely shared sample report card and press reports, not an official NCDC template (none found). Check with a school before the first Term 1 2027 reports; the layout is one file (`lsc-card.tsx`).
 - R-EDU-036 UNEB grades are typed by hand from UNEB's release; there is no import from UNEB's results file yet (format not known). A typo is caught only by the warnings and the audit log.
 - R-EDU-004 applies again: migration 0028 must run on the live database before the deploy that ships this code.
+
+## 2026-12-21 · C-EDU-025
+- R-EDU-037 UNEB's upload format comes with its offline capture software and isn't public, so the CSV is EDUCOM's layout (one line per candidate and subject). A school still has to type or paste into UNEB's software, and UNEB may want a "subject achievement score" EDUCOM doesn't keep. Get UNEB's capture template from a school and match it.
+- R-EDU-038 A learner who moved class during the year appears in the class they were enrolled in; the pack reads only that class's sheets.
+- R-EDU-039 Reminders reach Institution Admins in the app only (no SMS or email), and only if a school has entered its deadlines.
+- R-EDU-004 applies again: migration 0029 must run on the live database before the deploy that ships this code.
