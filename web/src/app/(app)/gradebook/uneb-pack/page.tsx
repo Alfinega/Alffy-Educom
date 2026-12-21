@@ -61,7 +61,7 @@ export default async function UnebPack({ searchParams }: PageProps<"/gradebook/u
         <section className="card space-y-3 overflow-x-auto" aria-label="Completeness check">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-semibold">{streamLabel(stream)} · {year.name} · counts term {pack.terms.join(" and ")}</h2>
-            <a className="btn-secondary" href={`/api/uneb/pack?year=${year.id}&stream=${stream.id}`}>Download CSV</a>
+            <a className="btn-secondary" href={`/api/uneb/pack?year=${year.id}&stream=${stream.id}`}>Download Excel (.xlsx)</a>
           </div>
           <p className="text-sm"><b>{check.complete} of {check.total}</b> candidates complete.{lock && <> Marked as sent to UNEB on {lock.submittedAt.toISOString().slice(0, 10)}: term {lock.terms.join(" and ")} scores and UNEB projects are locked.</>}</p>
           {check.incomplete.length > 0 && (
@@ -86,7 +86,7 @@ export default async function UnebPack({ searchParams }: PageProps<"/gradebook/u
               {!pack.rows.length && <tr><td colSpan={pack.subjects.length + 3} className="py-6 text-center text-stone-500">No learners in this class that year.</td></tr>}
             </tbody>
           </table>
-          <p className="text-xs text-stone-500">Each number is the candidate&apos;s average topic score (0 to 3) in the counted terms, from published sheets only; amber means a counted term is missing. UNEB&apos;s own upload format isn&apos;t public, so the CSV is EDUCOM&apos;s layout for typing or pasting into UNEB&apos;s software.</p>
+          <p className="text-xs text-stone-500">Each number is the candidate&apos;s average topic score (0 to 3) in the counted terms, from published sheets only; amber means a counted term is missing. UNEB&apos;s own upload format isn&apos;t public, so the Excel file is EDUCOM&apos;s layout for typing or pasting into UNEB&apos;s software.</p>
           {admin && (lock ? (
             <ActionForm action={unlockSubmission} className="flex flex-wrap items-end gap-2 border-t border-stone-200 pt-3">
               <input type="hidden" name="id" value={lock.id} />

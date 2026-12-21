@@ -1,9 +1,9 @@
 /* UNEB continuous assessment pack for S3 and S4 on the Lower Secondary Curriculum (curriculum step 5, C-EDU-025).
    Pure, so it is unit-tested without a database. EDUCOM records one 0 to 3 score per topic (the topic's Activity of
    Integration), so the score it sends per subject is the average of those scores in the terms UNEB counts. UNEB's own
-   upload format comes with its capture software and isn't public (R-EDU-037), so the file is EDUCOM's own layout. */
+   upload format comes with its capture software and isn't public (R-EDU-037), so the file is EDUCOM's own layout.
+   The download is an Excel workbook (.xlsx), as the owner asked for every EDUCOM import and export (D-EDU-064). */
 import { average } from "./lsc-scores";
-import { safeCell } from "./csv";
 
 export type UnebSettings = { termsS3: number[]; termsS4: number[]; deadlines: { label: string; date: string }[] };
 /** UNEB's March 2026 circular asks for S4 scores from Terms 1 and 2; S3 counts the whole year until a school says otherwise. */
@@ -62,30 +62,32 @@ export function completeness(rows: PackRow[]) {
   return { total: rows.length, complete: rows.length - incomplete.length, incomplete };
 }
 
-const f1 = (n: number | null | undefined) => (n == null ? "" : n.toFixed(1));
-const cell = (v: string) => {
-  const safe = safeCell(v);
-  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-};
+export type Cell = string | number | null;
+const n1 = (n: number | null | undefined) => (n == null ? null : Math.round(n * 10) / 10);
 
 /**
- * The pack as CSV, one line per candidate and subject: centre number, index number, LIN, name, subject (UNEB code when
- * set), each counted term's average, the AOI average, and the UNEB project's title and score. Cells are guarded against
- * spreadsheet formulas.
+ * The pack as spreadsheet rows (for the .xlsx download), one sheet each:
+ * - scores: one row per candidate and subject: centre number, index number, LIN, name, subject (UNEB code when set),
+ *   each counted term's average, the AOI average, the UNEB project's title and score, and whether the candidate is complete;
+ * - candidates: one row per candidate with the subjects they sit (codes), for checking the registration;
+ * - gaps: one row per incomplete candidate with what is missing.
+ * Scores are numbers to one decimal, blank when missing.
  */
-export function packCsv(rows: PackRow[], subjects: PackSubject[], terms: number[], centreNo: string | null): string {
+export function packSheets(rows: PackRow[], subjects: PackSubject[], terms: number[], centreNo: string | null) {
   const bySubject = new Map(subjects.map((x) => [x.id, x]));
-  const head = ["Centre number", "Index number", "LIN", "Candidate name", "Subject code", "Subject", ...terms.map((t) => `Term ${t} average`), "AOI average (0-3)", "Project title", "Project score (0-3)", "Complete"];
-  const lines = [head];
+  const codeOf = (id: string) => { const x = bySubject.get(id)!; return x.unebCode ?? x.code; };
+  const scores: Cell[][] = [["Centre number", "Index number", "LIN", "Candidate name", "Subject code", "Subject", ...terms.map((t) => `Term ${t} average`), "AOI average (0-3)", "Project title", "Project score (0-3)", "Complete"]];
   for (const r of rows) {
-    for (const c of r.cells) {
-      const sub = bySubject.get(c.subjectId)!;
-      lines.push([centreNo ?? "", r.candidate.indexNo ?? "", r.candidate.lin ?? "", r.candidate.name, sub.unebCode ?? sub.code, sub.name,
-        ...terms.map((t) => f1(c.byTerm[t])), f1(c.aoi), r.project?.title ?? "", f1(r.project?.score), r.problems.length ? "No" : "Yes"]);
-    }
-    if (!r.cells.length) lines.push([centreNo ?? "", r.candidate.indexNo ?? "", r.candidate.lin ?? "", r.candidate.name, "", "", ...terms.map(() => ""), "", r.project?.title ?? "", f1(r.project?.score), "No"]);
+    const base: Cell[] = [centreNo, r.candidate.indexNo, r.candidate.lin, r.candidate.name];
+    const tail: Cell[] = [r.project?.title ?? null, n1(r.project?.score), r.problems.length ? "No" : "Yes"];
+    for (const c of r.cells) scores.push([...base, codeOf(c.subjectId), bySubject.get(c.subjectId)!.name, ...terms.map((t) => n1(c.byTerm[t])), n1(c.aoi), ...tail]);
+    if (!r.cells.length) scores.push([...base, null, null, ...terms.map(() => null), null, ...tail]);
   }
-  return "\uFEFF" + lines.map((l) => l.map(cell).join(",")).join("\r\n") + "\r\n";
+  const candidates: Cell[][] = [["Centre number", "Index number", "LIN", "Candidate name", "Student no.", "Subjects sat", "Number of subjects"]];
+  for (const r of rows) candidates.push([centreNo, r.candidate.indexNo, r.candidate.lin, r.candidate.name, r.candidate.no, r.cells.map((c) => codeOf(c.subjectId)).join(", "), r.cells.length]);
+  const gaps: Cell[][] = [["Candidate name", "Index number", "What is missing"]];
+  for (const r of rows) if (r.problems.length) gaps.push([r.candidate.name, r.candidate.indexNo, r.problems.join("; ")]);
+  return { scores, candidates, gaps };
 }
 
 /** Days from one Kampala day to another (both YYYY-MM-DD). */

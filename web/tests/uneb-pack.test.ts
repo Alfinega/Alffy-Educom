@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { completeness, dueReminders, packCsv, packRows, unebSettings, upcomingDeadlines } from "../src/lib/uneb-pack";
+import { completeness, dueReminders, packRows, packSheets, unebSettings, upcomingDeadlines } from "../src/lib/uneb-pack";
 import { unebSettingsFormSchema, unebUnlockSchema } from "../../brain/src/schemas";
 
 const subjects = [{ id: "eng", name: "English", code: "ENG", unebCode: "112" }, { id: "agr", name: "Agriculture", code: "AGR", unebCode: null }];
@@ -40,18 +40,19 @@ test("pack rows: averages per counted term and overall, from published sheets on
   assert.deepEqual([c.total, c.complete, c.incomplete.length], [2, 0, 2]);
 });
 
-test("CSV: one line per candidate and subject, UNEB code when set, formulas guarded, BOM and CRLF", () => {
+test("Excel sheets: scores per candidate and subject with UNEB code, candidates with subjects sat, gaps", () => {
   const rows = packRows({
-    candidates: [cand("a", ["eng", "agr"], { lin: "=HYPERLINK(1)" })], subjects, terms: [1],
-    scores: [{ studentId: "a", subjectId: "eng", term: 1, score: 2.25 }, { studentId: "a", subjectId: "agr", term: 1, score: 3 }],
+    candidates: [cand("a", ["eng", "agr"]), cand("b", ["eng"], { lin: null })], subjects, terms: [1],
+    scores: [{ studentId: "a", subjectId: "eng", term: 1, score: 2.25 }, { studentId: "a", subjectId: "agr", term: 1, score: 3 }, { studentId: "b", subjectId: "eng", term: 1, score: 2 }],
     published: new Set(["eng|1", "agr|1"]), projects: new Map([["a", { title: "Garden, phase 1", score: 2.5 }]]),
   });
-  const csv = packCsv(rows, subjects, [1], "U0001");
-  assert.ok(csv.startsWith("\uFEFFCentre number,Index number,LIN,"));
-  const lines = csv.slice(1).trim().split("\r\n");
-  assert.equal(lines.length, 3);
-  assert.equal(lines[1], `U0001,U0001/001,'=HYPERLINK(1),Learner a,112,English,2.3,2.3,"Garden, phase 1",2.5,Yes`);
-  assert.ok(lines[2].includes(",AGR,Agriculture,3.0,3.0,"));
+  const t = packSheets(rows, subjects, [1], "U0001");
+  assert.deepEqual(t.scores[0], ["Centre number", "Index number", "LIN", "Candidate name", "Subject code", "Subject", "Term 1 average", "AOI average (0-3)", "Project title", "Project score (0-3)", "Complete"]);
+  assert.deepEqual(t.scores[1], ["U0001", "U0001/001", "LIN1", "Learner a", "112", "English", 2.3, 2.3, "Garden, phase 1", 2.5, "Yes"]);
+  assert.deepEqual(t.scores[2].slice(4, 8), ["AGR", "Agriculture", 3, 3]);
+  assert.deepEqual(t.scores[3].slice(3, 11), ["Learner b", "112", "English", 2, 2, null, null, "No"]);
+  assert.deepEqual(t.candidates[1].slice(3), ["Learner a", "a", "112, AGR", 2]);
+  assert.deepEqual(t.gaps, [["Candidate name", "Index number", "What is missing"], ["Learner b", "U0001/001", "No LIN; No project marked for UNEB"]]);
 });
 
 test("deadlines: days left, past ones dropped, reminders at 14, 7 and 1 days", () => {
