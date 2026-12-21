@@ -38,3 +38,4 @@
 - R-EDU-003 (still open) The repository is public; provider keys live only in Vercel environment variables, never in the repo.
 - R-EDU-005 (update, C-EDU-013) Payroll now shows totals and staff per campus on each run. A campus-bound admin with payroll access still sees the whole school's payroll, on purpose (D-EDU-030).
 - R-EDU-022 Shared test passwords and test accounts (@demo.educom.test, @educom.test) exist on the live database for development. They must be replaced or removed before the planned full go-live on 1 Jan 2027.
+- R-EDU-023 · 2026-12-21 · The Neon project has reached its branch limit, mostly backup branches made before each migration (br-cold-moon, br-bitter-violet, br-misty-mouse, br-silent-resonance, br-patient-base, br-plain-pond and older ones). New backups now use Neon snapshots. Deleting old backup branches is the owner's call. Open.

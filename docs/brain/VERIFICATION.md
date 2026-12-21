@@ -109,3 +109,6 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 
 ## 2026-12-21 · Notification settings (C-EDU-017)
 - V-EDU-059 `tsc` clean, eslint clean on the changed files, `npm test` 103 pass (4 new tests), `next build` OK, migration 0024 applied locally. Over HTTP on the local copy: the parent's account page showed 8 boxes, all ticked; saving with Announcements unticked stored only that topic; an announcement to the whole school then reached 5 staff accounts but not the parent, while a new event still reached the parent; the page showed Announcements unticked afterwards. Test rows deleted and the parent's setting reset. VERIFIED (local).
+
+## 2026-12-21 · Notification settings go-live (owner: "Put it live")
+- V-EDU-060 The Neon project refused a new backup branch (branch limit reached), so a Neon snapshot snap-still-dew-bblskvfs was taken of the main branch instead; migration 0024 applied by hand with its drizzle row (live database 25 migration rows). PR 77 squash-merged as 996ec42; production deployment dpl_3VGBt4xinNicRWnTisECf1BJrkur READY and served by /api/version; /login 200; runtime errors in the 10 minutes after are only the old pg SSL-mode warning. VERIFIED. Signed-in use of the settings on live: NOT VERIFIED.
