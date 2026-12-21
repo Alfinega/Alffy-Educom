@@ -160,3 +160,6 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 
 ## 2026-12-21 · C-EDU-023 go-live (owner's standing go-ahead, 09:08 UTC: "autodrive and do evrything ... build until you complete")
 - V-EDU-083 Backup branch br-frosty-tooth-bbylcj1k made first (S-EDU-CURR-005). Migration 0027 applied by hand in one transaction with its drizzle row (sha256 8cf4db62…, when 1797844170022); live database now 28 migration rows and the four new tables (lsc_sheets, competency_scores, lsc_subject_notes, learner_projects) exist. VERIFIED. Merge and production check recorded after merge.
+
+## 2026-12-21 · Zod go-live (owner: "yes, autodrive and do evrything", 09:08 UTC)
+- V-EDU-080 PR 81 brought up to date with alffy (PRs 80 to 85), retested (`tsc` clean, eslint clean, `npm test` 128 pass, `next build` OK), squash-merged as 2227071; production deployment dpl_AgPNFyCefFvvcfJKweLrNLYy3wxw READY and already serving `/api/notifications`; the only runtime errors in the 15 minutes after are the old pg SSL-mode warning. No database change, so no backup needed. VERIFIED. Direct HTTP checks of educom.alfinega.com from this session: BLOCKED (host not allowed by the session's network).
