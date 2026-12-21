@@ -4,19 +4,27 @@ import { db, schema as s } from "@/db";
 import type { Ctx } from "./auth";
 import { waitingFor } from "./approvals";
 import type { NotificationKind } from "./notifications";
+import { wantsNotice, type NoticeTopic } from "./notice-topics";
 
 /**
  * Who hears about what. Every module calls one of these after its change is saved; a failure here never
  * undoes the change (notices are best effort), it is only logged.
  */
 
-type Note = { kind?: NotificationKind; title: string; body?: string; href?: string | null };
+type Note = { kind?: NotificationKind; topic?: NoticeTopic; title: string; body?: string; href?: string | null };
 
 /** Inserts one notification per person (duplicates and the person who did it are left out). */
 export async function notifyMany(userIds: (string | null | undefined)[], n: Note, opts: { except?: string | null; skipIfUnreadSameHref?: boolean } = {}) {
   try {
     let ids = [...new Set(userIds.filter((x): x is string => !!x && x !== opts.except))];
     if (!ids.length) return;
+    if (n.topic) {
+      // People who switched this topic off in their notification settings (C-EDU-017).
+      const muted = new Set((await db.select({ id: s.users.id, m: s.users.mutedTopics }).from(s.users).where(inArray(s.users.id, ids)))
+        .filter((u) => !wantsNotice(u.m, n.topic)).map((u) => u.id));
+      ids = ids.filter((u) => !muted.has(u));
+      if (!ids.length) return;
+    }
     if (opts.skipIfUnreadSameHref && n.href) {
       // A busy chat makes one unread notice per conversation, not one per message.
       const already = new Set((await db.select({ u: s.notifications.userId }).from(s.notifications)
@@ -106,7 +114,7 @@ export async function onAnnouncement(ctx: Ctx, a: { title: string; body: string;
   else if (a.audience === "parents") ids = await schoolPeople(sid, ["parent"]);
   else if (a.audience === "students") ids = await schoolPeople(sid, ["student"]);
   else ids = await schoolPeople(sid, ["institution_admin", "hod", "staff", "student", "parent"]);
-  await notifyMany(ids, { kind: "school", title: `Announcement: ${a.title}`, body: a.body.slice(0, 160), href: "/announcements" }, { except: ctx.user.id });
+  await notifyMany(ids, { kind: "school", topic: "announcements", title: `Announcement: ${a.title}`, body: a.body.slice(0, 160), href: "/announcements" }, { except: ctx.user.id });
 }
 
 /** Class results published: the students and their parents. */
@@ -114,19 +122,19 @@ export async function onResultsPublished(ctx: Ctx, streamId: string, subjectId: 
   const subject = await db.query.subjects.findFirst({ where: eq(s.subjects.id, subjectId), columns: { name: true } });
   const ids = await db.selectDistinct({ id: s.assessments.studentId }).from(s.assessments)
     .where(and(eq(s.assessments.streamId, streamId), eq(s.assessments.subjectId, subjectId), eq(s.assessments.status, "published")));
-  await notifyMany(await familyOf(ids.map((r) => r.id)), { kind: "school", title: `Results published: ${subject?.name ?? "a subject"}`, body: ctx.school.name, href: "/portal" });
+  await notifyMany(await familyOf(ids.map((r) => r.id)), { kind: "school", topic: "results", title: `Results published: ${subject?.name ?? "a subject"}`, body: ctx.school.name, href: "/portal" });
 }
 
 /** A published grade was corrected. */
 export async function onGradeCorrected(ctx: Ctx, studentId: string, subjectName: string) {
-  await notifyMany(await familyOf([studentId]), { kind: "school", title: `Result corrected: ${subjectName}`, body: `${await studentName(studentId)} · ${ctx.school.name}`, href: "/portal" });
+  await notifyMany(await familyOf([studentId]), { kind: "school", topic: "results", title: `Result corrected: ${subjectName}`, body: `${await studentName(studentId)} · ${ctx.school.name}`, href: "/portal" });
 }
 
 /** A child newly marked absent or late today. */
 export async function onAttendanceAlerts(ctx: Ctx, rows: { studentId: string; status: string }[]) {
   for (const r of rows) {
     const name = await studentName(r.studentId);
-    await notifyMany(await familyOf([r.studentId]), { kind: "school", title: `${name} was marked ${r.status} today`, body: ctx.school.name, href: "/portal" }, { except: ctx.user.id });
+    await notifyMany(await familyOf([r.studentId]), { kind: "school", topic: "attendance", title: `${name} was marked ${r.status} today`, body: ctx.school.name, href: "/portal" }, { except: ctx.user.id });
   }
 }
 
@@ -137,7 +145,7 @@ export async function onPaymentCleared(paymentId: string) {
     const inv = p && await db.query.invoices.findFirst({ where: eq(s.invoices.id, p.invoiceId) });
     if (!p || !inv) return;
     await notifyMany(await familyOf([inv.studentId]), {
-      kind: "school", title: `Payment received: UGX ${Number(p.amount).toLocaleString("en-GB")}`,
+      kind: "school", topic: "fees", title: `Payment received: UGX ${Number(p.amount).toLocaleString("en-GB")}`,
       body: `${await studentName(inv.studentId)} · invoice ${inv.number}${p.receiptNo ? ` · receipt ${p.receiptNo}` : ""}`, href: "/portal",
     });
   } catch (e) { console.error("onPaymentCleared", e); }
@@ -148,7 +156,7 @@ export async function onPaymentFailed(paymentId: string) {
     const p = await db.query.payments.findFirst({ where: eq(s.payments.id, paymentId) });
     const inv = p && await db.query.invoices.findFirst({ where: eq(s.invoices.id, p.invoiceId) });
     if (!p || !inv) return;
-    await notifyMany(await familyOf([inv.studentId]), { kind: "school", title: "A fee payment didn't go through", body: `Invoice ${inv.number}. Try again or pay at the school.`, href: "/portal" });
+    await notifyMany(await familyOf([inv.studentId]), { kind: "school", topic: "fees", title: "A fee payment didn't go through", body: `Invoice ${inv.number}. Try again or pay at the school.`, href: "/portal" });
   } catch (e) { console.error("onPaymentFailed", e); }
 }
 
@@ -158,7 +166,7 @@ export async function onInvoicesGenerated(invoiceIds: string[]) {
   const invs = await db.select().from(s.invoices).where(inArray(s.invoices.id, invoiceIds));
   for (const inv of invs) {
     await notifyMany(await familyOf([inv.studentId]), {
-      kind: "school", title: `New fees invoice: UGX ${Number(inv.amount).toLocaleString("en-GB")}`,
+      kind: "school", topic: "fees", title: `New fees invoice: UGX ${Number(inv.amount).toLocaleString("en-GB")}`,
       body: `${await studentName(inv.studentId)} · due ${inv.dueOn}`, href: "/portal",
     });
   }
@@ -167,24 +175,24 @@ export async function onInvoicesGenerated(invoiceIds: string[]) {
 /** New chat message: the other members (one unread notice per conversation; no message text, it's private). */
 export async function onChatMessage(ctx: Ctx, conversationId: string) {
   const members = await db.select({ u: s.conversationMembers.userId }).from(s.conversationMembers).where(eq(s.conversationMembers.conversationId, conversationId));
-  await notifyMany(members.map((m) => m.u), { kind: "school", title: `New message from ${ctx.user.name}`, href: `/chat?c=${conversationId}` }, { except: ctx.user.id, skipIfUnreadSameHref: true });
+  await notifyMany(members.map((m) => m.u), { kind: "school", topic: "chat", title: `New message from ${ctx.user.name}`, href: `/chat?c=${conversationId}` }, { except: ctx.user.id, skipIfUnreadSameHref: true });
 }
 
 /** Assignment set: the class and their parents. */
 export async function onAssignmentSet(ctx: Ctx, a: { streamId: string; title: string; dueAt: Date }) {
   await notifyMany(await familyOf(await studentsIn(a.streamId)), {
-    kind: "school", title: `New assignment: ${a.title}`, body: `Due ${a.dueAt.toLocaleString("en-GB", { timeZone: "Africa/Kampala", dateStyle: "medium", timeStyle: "short" })}`, href: "/assignments",
+    kind: "school", topic: "learning", title: `New assignment: ${a.title}`, body: `Due ${a.dueAt.toLocaleString("en-GB", { timeZone: "Africa/Kampala", dateStyle: "medium", timeStyle: "short" })}`, href: "/assignments",
   }, { except: ctx.user.id });
 }
 
 /** Work submitted: the teacher who set it. Marked: the student and parents. */
 export async function onWorkSubmitted(assignmentId: string, studentId: string) {
   const a = await db.query.assignments.findFirst({ where: eq(s.assignments.id, assignmentId) });
-  if (a?.createdBy) await notifyMany([a.createdBy], { kind: "school", title: `Work handed in: ${a.title}`, body: await studentName(studentId), href: "/assignments" }, { skipIfUnreadSameHref: false });
+  if (a?.createdBy) await notifyMany([a.createdBy], { kind: "school", topic: "learning", title: `Work handed in: ${a.title}`, body: await studentName(studentId), href: "/assignments" }, { skipIfUnreadSameHref: false });
 }
 export async function onWorkMarked(assignmentId: string, studentId: string) {
   const a = await db.query.assignments.findFirst({ where: eq(s.assignments.id, assignmentId) });
-  if (a) await notifyMany(await familyOf([studentId]), { kind: "school", title: `Assignment marked: ${a.title}`, body: await studentName(studentId), href: "/assignments" });
+  if (a) await notifyMany(await familyOf([studentId]), { kind: "school", topic: "learning", title: `Assignment marked: ${a.title}`, body: await studentName(studentId), href: "/assignments" });
 }
 
 /** Exam scheduled: the class. Results released: the class and parents. */
@@ -194,9 +202,9 @@ export async function onExamStatus(ctx: Ctx, examId: string, status: string) {
   const students = await studentsIn(e.streamId);
   if (status === "scheduled") {
     const kids = (await db.select({ u: s.students.userId }).from(s.students).where(and(inArray(s.students.id, students.length ? students : ["00000000-0000-0000-0000-000000000000"]), isNotNull(s.students.userId)))).map((r) => r.u);
-    await notifyMany(kids, { kind: "school", title: `Exam scheduled: ${e.title}`, body: `Opens ${e.opensAt.toLocaleString("en-GB", { timeZone: "Africa/Kampala", dateStyle: "medium", timeStyle: "short" })} · ${e.durationMin} min`, href: "/exams" }, { except: ctx.user.id });
+    await notifyMany(kids, { kind: "school", topic: "learning", title: `Exam scheduled: ${e.title}`, body: `Opens ${e.opensAt.toLocaleString("en-GB", { timeZone: "Africa/Kampala", dateStyle: "medium", timeStyle: "short" })} · ${e.durationMin} min`, href: "/exams" }, { except: ctx.user.id });
   } else if (status === "released") {
-    await notifyMany(await familyOf(students), { kind: "school", title: `Exam results released: ${e.title}`, href: "/exams" }, { except: ctx.user.id });
+    await notifyMany(await familyOf(students), { kind: "school", topic: "results", title: `Exam results released: ${e.title}`, href: "/exams" }, { except: ctx.user.id });
   }
 }
 
@@ -206,7 +214,7 @@ export async function onLeaveDecided(leaveId: string) {
   const m = l && await db.query.memberships.findFirst({ where: eq(s.memberships.id, l.membershipId) });
   if (!l || !m) return;
   const word = l.status === "approved" ? "approved" : l.status === "rejected" ? "declined" : l.status === "hod_approved" ? "approved by your HOD (waiting for the admin)" : l.status;
-  await notifyMany([m.userId], { kind: "school", title: `Leave ${word}`, body: `${l.type} leave, ${l.startsOn} to ${l.endsOn}`, href: "/hr" });
+  await notifyMany([m.userId], { kind: "school", topic: "hr", title: `Leave ${word}`, body: `${l.type} leave, ${l.startsOn} to ${l.endsOn}`, href: "/hr" });
 }
 
 /** A strike, warning or restriction on someone's account. */
@@ -223,5 +231,5 @@ export async function onOnlineClass(ctx: Ctx, c: { id: string; schoolId: string;
       ? { title: `Online class cancelled: ${c.title}`, body: `It was set for ${at}.`, href: "/online-classes" }
       : { title: `Online class: ${c.title}`, body: `${at}, Kampala time.`, href: "/online-classes" };
   const staff = c.audience === "school" ? await schoolPeople(c.schoolId, ["institution_admin", "hod", "staff"]) : [];
-  await notifyMany([...(await familyOf(studentIds)), ...staff], { kind: "school", ...n }, { except: ctx.user.id });
+  await notifyMany([...(await familyOf(studentIds)), ...staff], { kind: "school", topic: "learning", ...n }, { except: ctx.user.id });
 }

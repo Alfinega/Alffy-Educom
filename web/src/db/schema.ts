@@ -54,6 +54,8 @@ export const users = pgTable("users", {
   firstFailedAt: ts(),
   lockedUntil: ts(),
   lastLoginAt: ts(),
+  /** Notification settings (C-EDU-017): school notice topics this person switched off. Safety notices ignore it. */
+  mutedTopics: text().array().notNull().default([]),
 });
 
 /** Better Auth sessions. The cookie holds the token; id is a separate uuid. */

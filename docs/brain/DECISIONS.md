@@ -58,3 +58,6 @@
 
 ## 2026-12-21 · Rubrics
 - D-EDU-032 Rubrics start on assignments, typed one criterion per line ("Spelling | Poor 0 | Good 4"), up to 10 criteria of 2 to 6 levels and 100 points in all. The rubric is fixed when the work is set (no editing after students may have read it). Rubrics for exams and term marks are not built yet.
+
+## 2026-12-21 · Notification settings
+- D-EDU-034 People can switch off school notice topics, not safety ones: warnings about their own account, sanctions and approvals waiting on them always arrive. Everything is on by default, so nothing changes for anyone until they choose. A support session can't change someone's settings.

@@ -59,5 +59,5 @@ export async function eventPeople(ev: Ev): Promise<string[]> {
 
 /** Tells the event's audience in the app (no SMS or email). */
 export async function notifyEvent(ev: Ev, title: string, body: string, except?: string | null) {
-  await notifyMany(await eventPeople(ev), { kind: "school", title, body: body.slice(0, 160), href: "/events" }, { except });
+  await notifyMany(await eventPeople(ev), { kind: "school", topic: "events", title, body: body.slice(0, 160), href: "/events" }, { except });
 }

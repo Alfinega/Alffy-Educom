@@ -169,6 +169,13 @@
       "when": 1797837759189,
       "tag": "0023_assignment_rubrics",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797839022301,
+      "tag": "0024_notice_settings",
+      "breakpoints": true
     }
   ]
 }
