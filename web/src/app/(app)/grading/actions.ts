@@ -23,6 +23,8 @@ export async function saveScores(_: FormState, fd: FormData): Promise<FormState>
     const v = scoresSchema.parse({ ...raw, rows: Object.values(raw.rows ?? {}) });
     if (!(await canEnterGrades(ctx, v.streamId, v.subjectId))) throw new Forbidden("You can only enter marks for your own classes and subjects.");
     await assertTermEditable(v.termId, ctx.school.id);
+    const [lvl] = await db.select({ curriculum: s.levels.curriculum }).from(s.streams).innerJoin(s.levels, eq(s.levels.id, s.streams.levelId)).where(eq(s.streams.id, v.streamId));
+    if (lvl?.curriculum === "lsc") throw new UserError("This class follows the Lower Secondary Curriculum. Enter its scores on Competency scores.");
     const { grading } = ctx.school.settings;
     const isApprover = await canApproveGrades(ctx, v.subjectId);
 

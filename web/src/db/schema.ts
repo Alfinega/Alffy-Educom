@@ -416,6 +416,71 @@ export const studentElectives = pgTable("student_electives", {
   createdAt: created(),
 }, (t) => [primaryKey({ columns: [t.studentId, t.subjectId] }), index().on(t.schoolId)]);
 
+/* Competency-based gradebook (curriculum step 3). Scores are on NCDC's 0 to 3 scale to one decimal. */
+
+/** One subject, class and term's competency sheet: draft until submitted, then published by the HOD or an admin. */
+export const lscSheets = pgTable("lsc_sheets", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  termId: uuid().notNull().references(() => terms.id, { onDelete: "cascade" }),
+  streamId: uuid().notNull().references(() => streams.id, { onDelete: "cascade" }),
+  subjectId: uuid().notNull().references(() => subjects.id, { onDelete: "cascade" }),
+  status: assessmentStatus().notNull().default("draft"),
+  updatedBy: uuid().references(() => users.id),
+  updatedAt: created(),
+  publishedAt: ts(),
+}, (t) => [uniqueIndex("lsc_sheets_unique").on(t.termId, t.streamId, t.subjectId)]);
+
+/** A learner's score for one topic (its Activity of Integration) in a term. */
+export const competencyScores = pgTable("competency_scores", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  sheetId: uuid().notNull().references(() => lscSheets.id, { onDelete: "cascade" }),
+  topicId: uuid().notNull().references(() => curriculumTopics.id, { onDelete: "cascade" }),
+  studentId: uuid().notNull().references(() => students.id, { onDelete: "cascade" }),
+  score: numeric({ precision: 2, scale: 1 }).notNull(),
+  enteredBy: uuid().references(() => users.id),
+  updatedAt: created(),
+}, (t) => [
+  uniqueIndex("competency_scores_unique").on(t.sheetId, t.topicId, t.studentId),
+  index().on(t.studentId),
+  check("competency_scores_range", sql`${t.score} between 0 and 3`),
+]);
+
+/** Per learner, subject and term: the generic skills comment, a remark, and (in the last term) the end-of-year assessment score. */
+export const lscSubjectNotes = pgTable("lsc_subject_notes", {
+  sheetId: uuid().notNull().references(() => lscSheets.id, { onDelete: "cascade" }),
+  studentId: uuid().notNull().references(() => students.id, { onDelete: "cascade" }),
+  genericSkills: text(),
+  remark: text(),
+  endOfYear: numeric({ precision: 2, scale: 1 }),
+  updatedAt: created(),
+}, (t) => [
+  primaryKey({ columns: [t.sheetId, t.studentId] }),
+  check("lsc_subject_notes_eoy", sql`${t.endOfYear} is null or ${t.endOfYear} between 0 and 3`),
+]);
+
+/** Project work. One project per learner can be marked as the one sent to UNEB (S3 or S4). */
+export const learnerProjects = pgTable("learner_projects", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  studentId: uuid().notNull().references(() => students.id, { onDelete: "cascade" }),
+  termId: uuid().notNull().references(() => terms.id),
+  subjectId: uuid().references(() => subjects.id, { onDelete: "set null" }),
+  title: text().notNull(),
+  implementation: numeric({ precision: 2, scale: 1 }),
+  reporting: numeric({ precision: 2, scale: 1 }),
+  dissemination: numeric({ precision: 2, scale: 1 }),
+  score: numeric({ precision: 2, scale: 1 }),
+  forUneb: boolean().notNull().default(false),
+  enteredBy: uuid().references(() => users.id),
+  createdAt: created(),
+}, (t) => [
+  index().on(t.schoolId, t.studentId),
+  uniqueIndex("learner_projects_one_uneb").on(t.studentId).where(sql`${t.forUneb}`),
+  check("learner_projects_scores", sql`coalesce(${t.implementation}, 0) between 0 and 3 and coalesce(${t.reporting}, 0) between 0 and 3 and coalesce(${t.dissemination}, 0) between 0 and 3 and coalesce(${t.score}, 0) between 0 and 3`),
+]);
+
 export const teachingAssignments = pgTable("teaching_assignments", {
   membershipId: uuid().notNull().references(() => memberships.id, { onDelete: "cascade" }),
   streamId: uuid().notNull().references(() => streams.id, { onDelete: "cascade" }),
@@ -646,6 +711,8 @@ export type SchoolSettings = {
     /** Carry-over policy (spec 4.x): promote with up to this many failed subjects carried into next year to resit. 0 = off. Core subjects never carry if coreMustPass. */
     carryOverMax?: number;
   };
+  /** Lower Secondary Curriculum year-end summary: coursework share in percent (end-of-year assessment = the rest). Missing = 20. */
+  lsc?: { courseworkWeight: number };
   houses: string[];
   receiptPrefix: string;
   /** Printed receipt layout (Settings > Receipts). Missing = defaults in receipt-rules.ts. */

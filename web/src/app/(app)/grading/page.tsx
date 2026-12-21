@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { and, asc, eq } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
@@ -28,7 +29,9 @@ export default async function Grading({ searchParams }: PageProps<"/grading">) {
   const subject = subjects.find((x) => x.id === subjectId);
 
   let sheet: React.ReactNode = <div className="card muted">Choose a term, class and subject.</div>;
-  if (term && stream && subject) {
+  if (stream?.curriculum === "lsc") {
+    sheet = <div className="card text-sm">{stream.level} follows the Lower Secondary Curriculum, so it isn&apos;t marked out of 100. Enter its scores on <Link className="text-brand-700 underline" href={`/gradebook?stream=${stream.id}&term=${termId}${subjectId ? `&subject=${subjectId}` : ""}`}>Competency scores</Link>.</div>;
+  } else if (term && stream && subject) {
     if (!(await canEnterGrades(ctx, stream.id, subject.id))) {
       sheet = <div className="card text-sm text-red-700">You can only enter marks for your own classes and subjects.</div>;
     } else {
