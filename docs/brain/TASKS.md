@@ -93,3 +93,5 @@
 - [x] Wave 1 item 4: under-13 consent enforced and medical records sealed (C-EDU-034).
 - [x] Wave 1 item 5: Excel bulk import, full student template, admissions applications (C-EDU-035).
 - [ ] Wave 1 items 6 to 9, then Waves 2 to 5.
+
+- [x] 2026-12-22 Wave 1 item 6: report card PDFs, bulk class download and email to parents (C-EDU-036). Real email needs SMTP settings on Vercel.

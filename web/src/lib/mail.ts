@@ -28,7 +28,7 @@ function getTransport() {
   return transport;
 }
 
-export type Mail = { to: string; subject: string; text: string; html: string; replyTo?: string };
+export type Mail = { to: string; subject: string; text: string; html: string; replyTo?: string; attachments?: { filename: string; content: Buffer; contentType?: string }[] };
 
 /** Sends one email. Never throws: returns whether it went, so a form still succeeds if mail is down. */
 export async function sendMail(m: Mail): Promise<{ ok: boolean; error?: string }> {

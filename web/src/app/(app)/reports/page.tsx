@@ -7,6 +7,7 @@ import { currentTerm, roster, streamsOf, streamLabel, termsOf, visibleStreamIds 
 import { classResults } from "@/lib/results";
 import { gradeFor } from "@/lib/grading";
 import { usesMarks } from "@/lib/curriculum";
+import { EmailReportCards } from "./email-form";
 
 export const metadata: Metadata = { title: "Report cards" };
 
@@ -50,6 +51,12 @@ export default async function Reports({ searchParams }: PageProps<"/reports">) {
         <div><label className="label" htmlFor="r-stream">Class</label><select id="r-stream" name="stream" defaultValue={streamId} className="input w-auto">{myStreams.map((x) => <option key={x.id} value={x.id}>{streamLabel(x)}</option>)}</select></div>
         <button className="btn-secondary">Show</button>
       </form>
+      {term && stream && (
+        <div className="card flex flex-wrap items-center gap-3 print:hidden">
+          <a className="btn" href={`/api/reports/pdf?term=${term.id}&stream=${stream.id}`}>Download all report cards (PDF)</a>
+          {ctx.perms.has("grades.publish") && <EmailReportCards term={term.id} stream={stream.id} />}
+        </div>
+      )}
       {marks ? (
         <div className="card overflow-x-auto p-0">
           <table className="table">
