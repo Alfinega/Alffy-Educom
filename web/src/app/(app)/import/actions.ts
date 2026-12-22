@@ -7,7 +7,8 @@ import { audit } from "@/lib/audit";
 import { Forbidden, requirePerm } from "@/lib/auth";
 import { tempPassword } from "@/lib/authority";
 import { UserError } from "@/lib/errors";
-import { checkStaff, checkStudents, type RowError } from "@/lib/importer";
+import { checkApplications, checkStaff, checkStudents, type RowError } from "@/lib/importer";
+import { sealHealth, sealId } from "@/lib/pii";
 import { createUserWithPassword } from "@/lib/credentials";
 import { activeYear, streamsOf } from "@/lib/queries";
 import { flag } from "@/lib/form";
@@ -16,7 +17,7 @@ import { z } from "zod";
 export type ImportState = {
   error?: string;
   ok?: string;
-  preview?: { kind: "students" | "staff"; count: number; sample: string[][]; errors: RowError[] };
+  preview?: { kind: "students" | "staff" | "applications"; count: number; sample: string[][]; errors: RowError[] };
   created?: { name: string; email: string; password: string | null }[];
 } | null;
 
@@ -37,7 +38,7 @@ export async function importCsv(_: ImportState, fd: FormData): Promise<ImportSta
   return run(async () => {
     const ctx = await requirePerm("import.run");
     const form = z.object({
-      kind: z.enum(["students", "staff"]).catch("students"),
+      kind: z.enum(["students", "staff", "applications"]).catch("students"),
       csv: z.preprocess((v) => v ?? "", z.string("Paste the rows as text.").max(2_000_000, "That file is too big (2 MB max). Split it.").refine((v) => v.trim() !== "", "Choose a CSV file or paste the rows first.")),
       step: z.enum(["preview", "import"]).catch("preview"),
       consent: flag,
@@ -72,27 +73,73 @@ export async function importCsv(_: ImportState, fd: FormData): Promise<ImportSta
         const givenAt = new Date().toISOString();
         for (const [i, r] of rows.entries()) {
           const seq = String(existing + i + 1).padStart(4, "0");
+          const clean = (o: Record<string, string | undefined>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v)) as Record<string, string>;
           const [stu] = await tx.insert(s.students).values({
             schoolId: ctx.school.id, studentNo: `STU-${year.name}-${seq}`, admissionNo: `ADM/${year.name}/${seq}`,
             firstName: r.first_name, lastName: r.last_name, otherNames: r.other_names || null, gender: r.gender, dateOfBirth: r.date_of_birth,
             nationality: r.nationality, studentType: r.student_type, house: r.house || null, status: "active",
-            logistics: { boarding: r.student_type === "boarding" ? "yes" : "no" },
-            consents: { enrolment: true, dataPrivacy: true, media: false, crossBorderStorage: false, givenBy: `School, bulk import by ${ctx.user.name}`, givenAt },
+            // Every other enrolment field from the full template (C-EDU-035); medical and ID numbers sealed as on the form.
+            nationalId: sealId(r.national_id), phone: r.phone ?? null, lin: r.lin ?? null, previousSchool: r.previous_school ?? null, transferReason: r.transfer_reason ?? null,
+            health: sealHealth(clean({ bloodGroup: r.blood_group, allergies: r.allergies, conditions: r.medical_conditions, doctorContact: r.doctor_contact })),
+            academicHistory: clean({ lastClass: r.last_class, lastAverage: r.last_average }),
+            logistics: { boarding: r.student_type === "boarding" ? "yes" : "no", transport: r.transport, feePlan: r.fee_plan, scholarshipPct: r.scholarship_pct, paymentFrequency: r.payment_frequency },
+            consents: { enrolment: true, dataPrivacy: true, media: r.consent_media, crossBorderStorage: r.consent_cross_border, givenBy: r.consent_given_by ?? `School, bulk import by ${ctx.user.name}`, givenAt },
           }).returning({ id: s.students.id });
           let gid = guardians.get(r.guardian_phone);
           if (!gid) {
-            [{ id: gid }] = await tx.insert(s.guardians).values({ schoolId: ctx.school.id, name: r.guardian_name, relationship: r.guardian_relationship, phone: r.guardian_phone, email: r.guardian_email || null }).returning({ id: s.guardians.id });
+            [{ id: gid }] = await tx.insert(s.guardians).values({ schoolId: ctx.school.id, name: r.guardian_name, relationship: r.guardian_relationship, occupation: r.guardian_occupation ?? null, phone: r.guardian_phone, email: r.guardian_email || null }).returning({ id: s.guardians.id });
             guardians.set(r.guardian_phone, gid);
           }
           await tx.insert(s.studentGuardians).values({ studentId: stu.id, guardianId: gid, isPrimaryFeePayer: true });
-          await tx.insert(s.enrolments).values({ schoolId: ctx.school.id, studentId: stu.id, yearId: year.id, streamId: r.streamId, admittedOn: givenAt.slice(0, 10) });
+          if (r.guardian2_name && r.guardian2_phone && r.guardian2_phone !== r.guardian_phone) {
+            let g2 = guardians.get(r.guardian2_phone);
+            if (!g2) {
+              [{ id: g2 }] = await tx.insert(s.guardians).values({ schoolId: ctx.school.id, name: r.guardian2_name, relationship: r.guardian2_relationship ?? "Guardian", occupation: r.guardian2_occupation ?? null, phone: r.guardian2_phone, email: r.guardian2_email || null }).returning({ id: s.guardians.id });
+              guardians.set(r.guardian2_phone, g2);
+            }
+            await tx.insert(s.studentGuardians).values({ studentId: stu.id, guardianId: g2, isPrimaryFeePayer: false }).onConflictDoNothing();
+          }
+          await tx.insert(s.enrolments).values({ schoolId: ctx.school.id, studentId: stu.id, yearId: year.id, streamId: r.streamId, admittedOn: r.admitted_on ?? givenAt.slice(0, 10) });
         }
         await tx.insert(s.importRuns).values({ schoolId: ctx.school.id, kind, rows: rows.length, by: ctx.user.id });
         await audit(ctx, "import.students", "school", ctx.school.id, { rows: rows.length }, tx);
         return rows.length;
       });
       revalidatePath("/students");
-      return { ok: `Imported ${n} students. Media and cross-border consents were left off; update them per student if the family agreed.` };
+      return { ok: `Imported ${n} students. Media and cross-border consents follow the file's consent columns (off when blank).` };
+    }
+
+    if (kind === "applications") {
+      // Admissions from a spreadsheet (C-EDU-035): needs the admissions permission as well as import.
+      if (!ctx.perms.has("admissions.manage")) throw new Forbidden("Importing applications needs the admissions permission.");
+      const levels = await db.select({ id: s.levels.id, name: s.levels.name }).from(s.levels).where(eq(s.levels.schoolId, ctx.school.id));
+      const { rows, errors } = checkApplications(text, new Map(levels.map((l) => [l.name.toLowerCase().replace(/\s+/g, " "), l.id])));
+      const preview = { kind: "applications" as const, count: rows.length, errors, sample: rows.slice(0, 8).map((r) => [String(r.line), `${r.first_name} ${r.last_name}`, r.gender, r.date_of_birth, r.class_applied, r.guardian_name, r.guardian_phone]) };
+      if (!commit || errors.length) return { preview, ...(commit ? { error: "Fix the rows with problems first. Nothing was imported." } : {}) };
+      const n = await db.transaction(async (tx) => {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"applications:" + ctx.school.id}))`);
+        const [{ n: existing }] = await tx.select({ n: count() }).from(s.applications).where(eq(s.applications.schoolId, ctx.school.id));
+        const yr = new Date().getFullYear() + 1;
+        for (const [i, r] of rows.entries()) {
+          const docs = { birthCertificate: r.birth_certificate, reportCard: r.report_card, photo: r.photo };
+          await tx.insert(s.applications).values({
+            schoolId: ctx.school.id, ref: `APP-${yr}-${String(existing + i + 1).padStart(4, "0")}`, applicantName: `${r.first_name} ${r.last_name}`,
+            levelId: r.levelId, status: Object.values(docs).every(Boolean) ? "applied" : "docs_missing",
+            data: {
+              student: { firstName: r.first_name, lastName: r.last_name, gender: r.gender, dateOfBirth: r.date_of_birth, nationality: r.nationality },
+              academic: { levelId: r.levelId, previousSchool: r.previous_school ?? "", lastResults: r.last_results ?? "" },
+              guardian: { name: r.guardian_name, relationship: r.guardian_relationship, phone: r.guardian_phone, email: r.guardian_email ?? "" },
+              documents: Object.fromEntries(Object.entries(docs).map(([k, v]) => [k, String(v)])),
+              notes: { notes: r.notes ?? "" },
+            },
+          });
+        }
+        await tx.insert(s.importRuns).values({ schoolId: ctx.school.id, kind, rows: rows.length, by: ctx.user.id });
+        await audit(ctx, "import.applications", "school", ctx.school.id, { rows: rows.length }, tx);
+        return rows.length;
+      });
+      revalidatePath("/admissions");
+      return { ok: `Imported ${n} applications. They are on the Admissions page; those missing documents are marked so.` };
     }
 
     const { rows, errors } = checkStaff(text);

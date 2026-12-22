@@ -139,3 +139,7 @@
 ## D-EDU-076 · 2026-12-22 · Under-13 sign-ins and sealed medical records
 - A learner under 13 (by date of birth, on Kampala's date) gets a sign-in only while a parent's data protection consent is on record; withdrawing it (once the school acts on the parent's request) stops sign-in with a message that doesn't state the learner's age, since anyone can type an email at sign-in. Learners 13 and over are unaffected. Assumption: the spec's under-13 rule (12.3); Uganda's Act needs parental consent for every child, which enrolment already captures.
 - Medical records use the same AES-256-GCM sealing as national ID numbers (D-EDU-020), with a separate purpose key, stored as { _sealed } in the existing health column, so no migration and old rows keep working until the daily job seals them.
+
+## D-EDU-077 · 2026-12-22 · Excel in bulk import
+- Bulk import now takes .xlsx as well as CSV and offers Excel templates (following D-EDU-064 for new work), while CSV keeps working for schools that already use it. The Excel file is read in the person's browser and turned into the same rows the CSV path checks, so no file is uploaded or stored ("uploads wait" still holds). Only the first sheet is read.
+- The student template is every field of the enrolment form (38 columns). Assumption: the spec's "58-field template" counts the form's sub-fields differently; every field EDUCOM's enrolment form has is covered, and nothing the form lacks was invented.

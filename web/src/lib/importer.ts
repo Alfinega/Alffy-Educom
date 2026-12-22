@@ -19,6 +19,54 @@ export function parseDate(v: string): string | null {
   return dt.toISOString().slice(0, 10);
 }
 
+const yesNo = (name: string) => z.string().optional().transform((v, c) => {
+  const x = (v ?? "").trim().toLowerCase();
+  if (!x) return false;
+  if (["yes", "y", "true", "1"].includes(x)) return true;
+  if (["no", "n", "false", "0"].includes(x)) return false;
+  c.addIssue({ code: "custom", message: `${name} must be yes or no` }); return z.NEVER;
+});
+const optText = (max = 200) => z.string().optional().transform((v) => v?.trim() || undefined).pipe(z.string().max(max).optional());
+const optPhone = (name: string) => z.string().optional().transform((v, c) => {
+  const x = (v ?? "").replace(/[\s-]/g, "");
+  if (!x) return undefined;
+  if (!/^(\+?256|0)7\d{8}$/.test(x)) { c.addIssue({ code: "custom", message: `${name} must be a Ugandan mobile number` }); return z.NEVER; }
+  return x.replace(/^0/, "+256").replace(/^256/, "+256");
+});
+const optEmail = (name: string) => z.union([z.literal(""), z.email(`${name} isn't a valid email`)]).optional();
+const pick = <T extends string>(name: string, opts: readonly T[], dflt: T) => z.string().optional().transform((v, c) => {
+  const x = (v ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  if (!x) return dflt;
+  if ((opts as readonly string[]).includes(x)) return x as T;
+  c.addIssue({ code: "custom", message: `${name} must be one of ${opts.join(", ")}` }); return z.NEVER;
+});
+
+const STUDENT_EXTRA = {
+  national_id: optText(30), phone: optPhone("phone"), lin: optText(30),
+  previous_school: optText(), transfer_reason: optText(),
+  admitted_on: z.string().optional().transform((v, c) => (!v?.trim() ? undefined : parseDate(v.trim()) ?? (c.addIssue({ code: "custom", message: "admitted_on must be like 2027-02-01 or 01/02/2027" }), z.NEVER))),
+  blood_group: optText(10), allergies: optText(), medical_conditions: optText(), doctor_contact: optText(),
+  last_class: optText(40), last_average: optText(20),
+  transport: pick("transport", ["none", "school_bus", "private"] as const, "none"),
+  fee_plan: pick("fee_plan", ["standard", "sibling", "staff_child"] as const, "standard"),
+  scholarship_pct: z.string().optional().transform((v, c) => {
+    if (!v?.trim()) return 0;
+    const n = Number(v.replace("%", "").trim());
+    if (!Number.isFinite(n) || n < 0 || n > 100) { c.addIssue({ code: "custom", message: "scholarship_pct must be 0 to 100" }); return z.NEVER; }
+    return n;
+  }),
+  payment_frequency: pick("payment_frequency", ["termly", "monthly", "annually"] as const, "termly"),
+  consent_media: yesNo("consent_media"), consent_cross_border: yesNo("consent_cross_border"), consent_given_by: optText(120),
+  guardian_occupation: optText(80),
+  guardian2_name: optText(120), guardian2_relationship: optText(40), guardian2_phone: optPhone("guardian2_phone"), guardian2_email: optEmail("guardian2_email"), guardian2_occupation: optText(80),
+};
+
+/** The template's columns, in order: the required ones first, then every other enrolment field. */
+export const STUDENT_COLUMNS = [
+  "first_name", "last_name", "other_names", "gender", "date_of_birth", "class", "student_type", "house", "nationality",
+  "guardian_name", "guardian_relationship", "guardian_phone", "guardian_email", ...Object.keys(STUDENT_EXTRA),
+];
+
 const studentRow = z.object({
   first_name: z.string().min(1, "first_name is missing"),
   last_name: z.string().min(1, "last_name is missing"),
@@ -33,6 +81,8 @@ const studentRow = z.object({
   guardian_relationship: z.string().optional().transform((v) => v || "Parent"),
   guardian_phone: ugPhone,
   guardian_email: z.union([z.literal(""), z.email("guardian_email isn't a valid email")]).optional(),
+  // Every other field of the enrolment form (C-EDU-035). All optional; blank means not given.
+  ...STUDENT_EXTRA,
 });
 export type StudentRow = z.output<typeof studentRow> & { streamId: string; line: number };
 
@@ -90,5 +140,56 @@ export function checkStaff(text: string): { rows: StaffRow[]; errors: RowError[]
   return { rows: out, errors, headers };
 }
 
-export const STUDENT_TEMPLATE = "first_name,last_name,other_names,gender,date_of_birth,class,student_type,house,guardian_name,guardian_relationship,guardian_phone,guardian_email\nAmina,Nakato,,F,14/03/2012,S1 East,day,,Sarah Nakato,Mother,0772123456,sarah@example.com";
+const STUDENT_SAMPLE: Record<string, string> = {
+  first_name: "Amina", last_name: "Nakato", gender: "F", date_of_birth: "14/03/2012", class: "S1 East", student_type: "day", nationality: "Ugandan",
+  guardian_name: "Sarah Nakato", guardian_relationship: "Mother", guardian_phone: "0772123456", guardian_email: "sarah@example.com",
+  allergies: "Peanuts", transport: "none", fee_plan: "standard", scholarship_pct: "0", payment_frequency: "termly",
+  consent_media: "no", consent_cross_border: "no", consent_given_by: "Sarah Nakato", guardian_occupation: "Teacher",
+};
+export const STUDENT_TEMPLATE = `${STUDENT_COLUMNS.join(",")}\n${STUDENT_COLUMNS.map((c) => STUDENT_SAMPLE[c] ?? "").join(",")}`;
 export const STAFF_TEMPLATE = "name,email,role,department,phone\nJames Okello,j.okello@example.com,staff,Mathematics,0752123456";
+
+
+/* Admissions applications from a spreadsheet (C-EDU-035). Same checks as the admissions form. */
+const applicationRow = z.object({
+  first_name: z.string().min(1, "first_name is missing"),
+  last_name: z.string().min(1, "last_name is missing"),
+  gender: z.string().transform((g) => g.toLowerCase()).pipe(z.enum(["m", "f", "male", "female"], "gender must be M or F")).transform((g) => (g.startsWith("m") ? "male" : "female")),
+  date_of_birth: z.string().transform((v, c) => parseDate(v) ?? (c.addIssue({ code: "custom", message: "date_of_birth must be like 2014-03-14 or 14/03/2014" }), z.NEVER)),
+  nationality: z.string().optional().transform((v) => v || "Ugandan"),
+  class_applied: z.string().min(1, "class_applied is missing (e.g. S1)"),
+  previous_school: optText(), last_results: optText(),
+  guardian_name: z.string().min(1, "guardian_name is missing"),
+  guardian_relationship: z.string().optional().transform((v) => v || "Parent"),
+  guardian_phone: ugPhone,
+  guardian_email: z.union([z.literal(""), z.email("guardian_email isn't a valid email")]).optional(),
+  birth_certificate: yesNo("birth_certificate"), report_card: yesNo("report_card"), photo: yesNo("photo"),
+  notes: optText(500),
+});
+export type ApplicationRow = z.output<typeof applicationRow> & { levelId: string; line: number };
+
+export const APPLICATION_COLUMNS = ["first_name", "last_name", "gender", "date_of_birth", "nationality", "class_applied", "previous_school", "last_results",
+  "guardian_name", "guardian_relationship", "guardian_phone", "guardian_email", "birth_certificate", "report_card", "photo", "notes"];
+
+/** `levels` maps "s1" -> level id. */
+export function checkApplications(text: string, levels: Map<string, string>): { rows: ApplicationRow[]; errors: RowError[]; headers: string[] } {
+  const { headers, rows } = csvObjects(text);
+  const missing = ["first_name", "last_name", "gender", "date_of_birth", "class_applied", "guardian_name", "guardian_phone"].filter((h) => !headers.includes(h));
+  if (missing.length) return { rows: [], errors: [{ line: 1, message: `Missing column${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}` }], headers };
+  if (rows.length > MAX_ROWS) return { rows: [], errors: [{ line: 1, message: `Up to ${MAX_ROWS} rows per file. Split the file.` }], headers };
+  const out: ApplicationRow[] = [], errors: RowError[] = [], seen = new Set<string>();
+  rows.forEach((r, i) => {
+    const line = i + 2;
+    const p = applicationRow.safeParse(r);
+    if (!p.success) return void errors.push({ line, message: firstIssue(p.error) });
+    const levelId = levels.get(p.data.class_applied.toLowerCase().replace(/\s+/g, " "));
+    if (!levelId) return void errors.push({ line, message: `class_applied “${p.data.class_applied}” doesn't match any class level (use e.g. ${[...levels.keys()][0]?.toUpperCase() ?? "S1"})` });
+    const key = `${p.data.first_name}|${p.data.last_name}|${p.data.date_of_birth}`.toLowerCase();
+    if (seen.has(key)) return void errors.push({ line, message: "same applicant appears twice in the file" });
+    seen.add(key);
+    out.push({ ...p.data, levelId, line });
+  });
+  return { rows: out, errors, headers };
+}
+
+export const APPLICATION_TEMPLATE = `${APPLICATION_COLUMNS.join(",")}\nBrian,Okello,M,02/05/2014,Ugandan,S1,Kololo Primary,PLE aggregate 8,Grace Okello,Mother,0772123456,grace@example.com,yes,yes,no,`;
