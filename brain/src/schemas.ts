@@ -647,3 +647,13 @@ export const expenseFormSchema = z.object({
   campusId: z.union([z.literal(""), z.uuid()]).optional().transform((v) => v || null),
 });
 export const voidExpenseSchema = z.object({ id: z.uuid(), reason: z.string().trim().min(5, "Say why it is being voided").max(300) });
+
+/* Refunds (C-EDU-042). */
+export const refundRequestSchema = z.object({
+  paymentId: z.uuid(),
+  amount: z.coerce.number().int("Whole shillings only").min(1, "Enter the amount to refund"),
+  reason: z.string().trim().min(5, "Say why the money is being paid back").max(300),
+  payoutMethod: z.enum(["mtn_momo", "airtel_money", "bank", "cash"], "Choose how the money goes back"),
+});
+export const refundDecisionSchema = z.object({ id: z.uuid(), decision: z.enum(["approved", "rejected"]), reason: z.string().trim().max(300).optional().transform((v) => v || null) });
+export const refundPaidSchema = z.object({ id: z.uuid(), payoutRef: z.string().trim().max(80).optional().transform((v) => v || null) });

@@ -7,6 +7,7 @@ import { addWorkingDays, isoDate } from "./money";
 import { UserError } from "./errors";
 import { feeItemApplies } from "./campus-rules";
 import { onPaymentCleared, onPaymentFailed } from "./notify-events";
+import { netOfRefunds } from "./refund-rules";
 type Ctx = { user: { id: string }; school: { id: string } };
 
 /**
@@ -110,10 +111,10 @@ export async function failPayment(ctx: Ctx | null, paymentId: string) {
   await onPaymentFailed(p.id);
 }
 
-async function refreshInvoiceStatus(tx: Tx, invoiceId: string) {
+export async function refreshInvoiceStatus(tx: Tx, invoiceId: string) {
   const inv = await tx.query.invoices.findFirst({ where: eq(s.invoices.id, invoiceId) });
   if (!inv || inv.status === "void") return;
-  const [{ paid }] = await tx.select({ paid: sql<number>`coalesce(sum(${s.payments.amount}),0)::bigint` }).from(s.payments)
+  const [{ paid }] = await tx.select({ paid: sql<number>`coalesce(sum(${s.payments.amount} - ${s.payments.refunded}),0)::bigint` }).from(s.payments)
     .where(and(eq(s.payments.invoiceId, invoiceId), eq(s.payments.status, "cleared")));
   const due = inv.amount - inv.discount;
   const status = Number(paid) >= due ? "paid" : Number(paid) > 0 ? "partial" : "unpaid";
@@ -131,16 +132,19 @@ export async function runSettlement(ctx: Ctx, now = new Date()) {
       .where(and(eq(s.ledgerEntries.schoolId, ctx.school.id), isNotNull(s.ledgerEntries.settlementId), isNotNull(s.ledgerEntries.paymentId)));
     const settledIds = new Set((await settled).map((r) => r.id));
     const cleared = await tx.select().from(s.payments).where(and(eq(s.payments.schoolId, ctx.school.id), eq(s.payments.status, "cleared")));
+    // A payment with a refund still being decided waits, so the refund can come out of escrow (C-EDU-042).
+    const openRefunds = new Set((await tx.select({ id: s.refunds.paymentId }).from(s.refunds)
+      .where(and(eq(s.refunds.schoolId, ctx.school.id), inArray(s.refunds.status, ["requested", "approved"])))).map((r) => r.id));
     const today = isoDate(now);
-    const eligible = cleared.filter((p) => !settledIds.has(p.id) && p.clearedAt && isoDate(addWorkingDays(p.clearedAt, school!.settings.settlementDelayDays)) <= today);
+    const eligible = cleared.filter((p) => !settledIds.has(p.id) && !openRefunds.has(p.id) && netOfRefunds(p) > 0 && p.clearedAt && isoDate(addWorkingDays(p.clearedAt, school!.settings.settlementDelayDays)) <= today);
     if (!eligible.length) return null;
-    const amount = eligible.reduce((a, p) => a + p.amount, 0);
+    const amount = eligible.reduce((a, p) => a + netOfRefunds(p), 0);
     const [st] = await tx.insert(s.settlements).values({ schoolId: ctx.school.id, amount, scheduledFor: today }).returning();
     for (const p of eligible) {
       const txnId = randomUUID();
       await tx.insert(s.ledgerEntries).values([
-        { txnId, schoolId: ctx.school.id, account: "school_payable", amount: p.amount, paymentId: p.id, settlementId: st.id, memo: `Settled ${p.receiptNo}` },
-        { txnId, schoolId: ctx.school.id, account: "escrow", amount: -p.amount, paymentId: p.id, settlementId: st.id, memo: `Paid out ${p.receiptNo}` },
+        { txnId, schoolId: ctx.school.id, account: "school_payable", amount: netOfRefunds(p), paymentId: p.id, settlementId: st.id, memo: `Settled ${p.receiptNo}` },
+        { txnId, schoolId: ctx.school.id, account: "escrow", amount: -netOfRefunds(p), paymentId: p.id, settlementId: st.id, memo: `Paid out ${p.receiptNo}` },
       ]);
     }
     await audit(ctx, "fees.settlement.create", "settlement", st.id, { amount, payments: eligible.length }, tx);
@@ -158,7 +162,7 @@ export async function ledgerBalances(schoolId: string) {
 
 export async function paidByInvoice(invoiceIds: string[]) {
   if (!invoiceIds.length) return new Map<string, number>();
-  const rows = await db.select({ id: s.payments.invoiceId, paid: sql<string>`sum(${s.payments.amount})` }).from(s.payments)
+  const rows = await db.select({ id: s.payments.invoiceId, paid: sql<string>`sum(${s.payments.amount} - ${s.payments.refunded})` }).from(s.payments)
     .where(and(inArray(s.payments.invoiceId, invoiceIds), eq(s.payments.status, "cleared"))).groupBy(s.payments.invoiceId);
   return new Map(rows.map((r) => [r.id, Number(r.paid)]));
 }

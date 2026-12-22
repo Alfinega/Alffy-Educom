@@ -163,3 +163,8 @@
 ## D-EDU-083 · 2026-12-22 · Finance reports
 - "Collected" for a term counts cleared payments against that term's invoices, capped at each invoice's amount due, so an overpayment doesn't inflate the rate. "Money in" and "money out" for a term count what cleared or was spent between the term's start and end dates, which is a different question (cash flow) and is labelled as such. The 12-month table shows both by month in Kampala time.
 - Expenses are recorded by people with fees.manage and are never deleted; a wrong entry is voided with a reason and stays visible, struck through. The finance report download holds totals only (no names), so it is logged but not counted as a personal-data download.
+
+## D-EDU-084 · 2026-12-22 · Refunds
+- A refund comes only from a cleared fee payment, for at most what is left after earlier refunds that weren't turned down. One person with fees.manage asks and a different person approves (two-person rule); then it is paid back by hand and marked paid with a reference. EDUCOM doesn't send refund payouts itself yet.
+- If the payment is still in EDUCOM escrow, the refund comes out of escrow and the school is owed that much less (escrow -R, school_payable +R). If the payment was already paid to the school, the school pays it back from its own account and EDUCOM's ledger isn't touched; the refund records which. A payment with a refund still being decided is held back from settlement so the refund can come out of escrow.
+- A payment counts for its amount less what was refunded everywhere (invoice status, balances, settlement, reports, dashboard). Once fully refunded its status is "refunded".

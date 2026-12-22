@@ -732,6 +732,8 @@ export const payments = pgTable("payments", {
   status: paymentStatus().notNull().default("pending"),
   clearedAt: ts(),
   recordedBy: uuid().references(() => users.id),
+  /** Money paid back to the payer from this payment so far (C-EDU-042). The payment counts for amount - refunded. */
+  refunded: money().notNull().default(0),
   createdAt: created(),
 });
 
@@ -1967,3 +1969,28 @@ export const expenses = pgTable("expenses", {
   voidReason: text(),
   createdAt: created(),
 }, (t) => [index().on(t.schoolId, t.spentOn)]);
+
+/* ---------- Refunds (C-EDU-042) ---------- */
+
+export const refundStatus = pgEnum("refund_status", ["requested", "approved", "paid", "rejected"]);
+
+/** Money paid back from a cleared fee payment. Asked for by one person and approved by another before it is paid. */
+export const refunds = pgTable("refunds", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  paymentId: uuid().notNull().references(() => payments.id),
+  amount: money().notNull(),
+  reason: text().notNull(),
+  payoutMethod: paymentMethod().notNull(),
+  status: refundStatus().notNull().default("requested"),
+  requestedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  decidedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  decidedAt: ts(),
+  rejectReason: text(),
+  paidBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  paidAt: ts(),
+  payoutRef: text(),
+  /** Whether the money came out of EDUCOM escrow (payment not yet paid to the school) or from the school's own account. */
+  fromEscrow: boolean(),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId, t.status), index().on(t.paymentId)]);

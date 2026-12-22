@@ -93,7 +93,7 @@ async function AdminBlock({ ctx, termId, termLabel }: { ctx: Ctx; termId: string
     db.select({ marked: count(), present: sql<number>`count(*) filter (where ${s.attendance.status} in ('present','late'))` }).from(s.attendance).where(and(eq(s.attendance.schoolId, sid), eq(s.attendance.date, today))),
     termId ? db.select({
       billed: sql<string>`coalesce(sum(${s.invoices.amount} - ${s.invoices.discount}),0)`,
-      paid: sql<string>`coalesce((select sum(p.amount) from payments p join invoices i on i.id = p.invoice_id where p.status = 'cleared' and i.term_id = ${termId}),0)`,
+      paid: sql<string>`coalesce((select sum(p.amount - p.refunded) from payments p join invoices i on i.id = p.invoice_id where p.status = 'cleared' and i.term_id = ${termId}),0)`,
     }).from(s.invoices).where(and(eq(s.invoices.schoolId, sid), eq(s.invoices.termId, termId))).then((r) => r[0]) : null,
   ]);
   const balances = await ledgerBalances(sid);
@@ -131,7 +131,7 @@ async function FinanceBlock({ ctx, termId }: { ctx: Ctx; termId: string | null }
   const [money, unpaid, settlements, runs] = await Promise.all([
     termId ? db.select({
       billed: sql<string>`coalesce(sum(${s.invoices.amount} - ${s.invoices.discount}),0)`,
-      paid: sql<string>`coalesce((select sum(p.amount) from payments p join invoices i on i.id = p.invoice_id where p.status = 'cleared' and i.term_id = ${termId}),0)`,
+      paid: sql<string>`coalesce((select sum(p.amount - p.refunded) from payments p join invoices i on i.id = p.invoice_id where p.status = 'cleared' and i.term_id = ${termId}),0)`,
     }).from(s.invoices).where(and(eq(s.invoices.schoolId, sid), eq(s.invoices.termId, termId))).then((r) => r[0]) : null,
     db.select({ n: count() }).from(s.invoices).where(and(eq(s.invoices.schoolId, sid), inArray(s.invoices.status, ["unpaid", "partial"]))),
     db.select().from(s.settlements).where(eq(s.settlements.schoolId, sid)).orderBy(desc(s.settlements.createdAt)).limit(3),

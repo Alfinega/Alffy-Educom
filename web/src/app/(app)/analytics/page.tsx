@@ -33,7 +33,7 @@ export default async function Analytics() {
       .from(s.assignments).where(eq(s.assignments.schoolId, sid)).orderBy(desc(s.assignments.dueAt)).limit(8),
     money && yearTerms.length ? db.select({ termId: s.invoices.termId, billed: sql<string>`coalesce(sum(${s.invoices.amount} - ${s.invoices.discount}),0)` }).from(s.invoices)
       .where(and(eq(s.invoices.schoolId, sid), inArray(s.invoices.termId, yearTerms.map((t) => t.id)), sql`${s.invoices.status} <> 'void'`)).groupBy(s.invoices.termId) : [],
-    money && yearTerms.length ? db.select({ termId: s.invoices.termId, paid: sum(s.payments.amount) }).from(s.payments).innerJoin(s.invoices, eq(s.invoices.id, s.payments.invoiceId))
+    money && yearTerms.length ? db.select({ termId: s.invoices.termId, paid: sql<string>`sum(${s.payments.amount} - ${s.payments.refunded})` }).from(s.payments).innerJoin(s.invoices, eq(s.invoices.id, s.payments.invoiceId))
       .where(and(eq(s.payments.schoolId, sid), eq(s.payments.status, "cleared"), inArray(s.invoices.termId, yearTerms.map((t) => t.id)))).groupBy(s.invoices.termId) : [],
     Promise.all([
       db.select({ n: count() }).from(s.posts).where(and(eq(s.posts.schoolId, sid), gt(s.posts.createdAt, monthAgo))),
