@@ -593,3 +593,57 @@ export const resitFormSchema = z.object({
   status: z.enum(["passed", "failed", "waived"]),
   note: z.string().trim().max(300, "Keep the note under 300 characters").optional().transform((v) => v || null),
 });
+
+/* Parent change requests and permission slips (C-EDU-038). Empty fields mean "leave as it is". */
+const blankToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
+const optUgPhone = z.preprocess(blankToUndefined, ugPhone.optional());
+const optText = (max: number) => z.string().trim().max(max, `Keep it under ${max} characters`).optional().transform((v) => (v ? v : undefined));
+export const profileChangeFormSchema = z.object({
+  studentId: z.uuid(),
+  guardianName: optText(120),
+  guardianPhone: optUgPhone,
+  guardianEmail: z.preprocess(blankToUndefined, z.email("Enter a valid email").optional()).transform((v) => (v ? v.toLowerCase() : undefined)),
+  guardianOccupation: optText(120),
+  studentPhone: optUgPhone,
+  bloodGroup: optText(10),
+  allergies: optText(300),
+  conditions: optText(300),
+  doctorContact: optText(200),
+  note: optText(500),
+});
+
+export const decideChangeSchema = z.object({
+  id: z.uuid(),
+  decision: z.enum(["approved", "rejected"]),
+  reason: optText(300),
+});
+
+export const permissionSlipFormSchema = z.object({
+  title: z.string().trim().min(3, "Give the slip a title").max(120, "Keep the title under 120 characters"),
+  details: z.string().trim().min(10, "Say what parents are agreeing to").max(2000, "Keep the details under 2,000 characters"),
+  streamId: z.union([z.literal(""), z.uuid()]).optional().transform((v) => v || null),
+  eventId: z.union([z.literal(""), z.uuid()]).optional().transform((v) => v || null),
+  cost: optText(80),
+  dueOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick the last day to answer"),
+});
+
+export const slipAnswerSchema = z.object({
+  slipId: z.uuid(),
+  studentId: z.uuid(),
+  answer: z.enum(["yes", "no"], "Choose yes or no"),
+  signedName: z.string().trim().min(3, "Type your full name to sign").max(120, "Keep your name under 120 characters"),
+  note: optText(300),
+});
+
+/* School expenses (C-EDU-041). */
+export const expenseFormSchema = z.object({
+  spentOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick the date it was paid"),
+  category: z.string().trim().min(2, "Choose a category").max(60),
+  description: z.string().trim().min(3, "Say what it was for").max(300, "Keep it under 300 characters"),
+  amount: z.coerce.number().int("Whole shillings only").min(1, "Enter the amount").max(10_000_000_000, "That amount is too large"),
+  paidTo: z.string().trim().min(2, "Say who was paid").max(120),
+  method: z.enum(["mtn_momo", "airtel_money", "bank", "cash"], "Choose how it was paid"),
+  reference: z.string().trim().max(80).optional().transform((v) => v || null),
+  campusId: z.union([z.literal(""), z.uuid()]).optional().transform((v) => v || null),
+});
+export const voidExpenseSchema = z.object({ id: z.uuid(), reason: z.string().trim().min(5, "Say why it is being voided").max(300) });

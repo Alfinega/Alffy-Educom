@@ -24,6 +24,7 @@ export const NAV_GROUPS: NavGroup[] = [
   { label: "Students", items: [
     { href: "/admissions", label: "Admissions", perms: ["admissions.manage"] },
     { href: "/students", label: "Students", perms: ["students.view"] },
+    { href: "/students/changes", label: "Details changes", perms: ["students.manage"] },
     { href: "/attendance", label: "Attendance", perms: ["attendance.mark"] },
     { href: "/promotion", label: "Promotion", perms: ["promotion.run"] },
     { href: "/alumni", label: "Alumni", perms: ["alumni.manage"] },
@@ -44,6 +45,8 @@ export const NAV_GROUPS: NavGroup[] = [
   ] },
   { label: "Money", items: [
     { href: "/fees", label: "Fees", perms: ["fees.view", "fees.record"] },
+    { href: "/fees/reports", label: "Finance reports", perms: ["fees.view"] },
+    { href: "/fees/expenses", label: "Expenses", perms: ["fees.view", "fees.manage"] },
     { href: "/payroll", label: "Payroll", perms: ["payroll.manage", "payroll.approve"] },
     { href: "/wallet", label: "Wallet", perms: ["wallet.use", "wallet.manage"] },
     { href: "/market", label: "Marketplace", perms: ["market.use", "market.manage"] },
@@ -51,6 +54,7 @@ export const NAV_GROUPS: NavGroup[] = [
   { label: "Community", items: [
     { href: "/announcements", label: "Announcements", perms: ["announce.view", "announce.send"] },
     { href: "/events", label: "Events calendar", perms: ["announce.view", "announce.send"] },
+    { href: "/events/slips", label: "Permission slips", perms: ["announce.send"] },
     { href: "/chat", label: "Chat", perms: ["chat.use", "safeguarding.manage"] },
     { href: "/feed", label: "Community feed", perms: ["feed.use", "feed.manage"] },
     { href: "/voting", label: "Voting", perms: ["polls.vote", "polls.manage"] },

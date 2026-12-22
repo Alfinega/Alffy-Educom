@@ -246,6 +246,20 @@
       "when": 1797925269534,
       "tag": "0034_record_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797927150296,
+      "tag": "0035_parent_requests_and_slips",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797928318784,
+      "tag": "0036_expenses",
+      "breakpoints": true
     }
   ]
 }

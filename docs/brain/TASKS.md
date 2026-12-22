@@ -96,4 +96,6 @@
 
 - [x] 2026-12-22 Wave 1 item 6: report card PDFs, bulk class download and email to parents (C-EDU-036). Real email needs SMTP settings on Vercel.
 - [x] 2026-12-22 Wave 1 item 7: audit log search, filters and CSV download (C-EDU-037).
+- [x] 2026-12-22 Wave 1 item 8: parent details change requests and digital permission slips (C-EDU-038).
 - [x] 2026-12-22 Wave 1 item 9 (data export): a copy of the school's records as one Excel file (C-EDU-040). Wave 1 is built.
+- [x] 2026-12-22 Wave 2 item 12 (part): expenses, finance reports and export, 12-month trend (C-EDU-041). Next: refunds with two-person approval; billing cycles other than per term.
