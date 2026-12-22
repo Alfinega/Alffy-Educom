@@ -133,3 +133,8 @@
 
 ## 2026-12-22 · C-EDU-030 (amendment, append-only)
 - The audit write-once migration was renumbered from 0030 to `web/drizzle/0031_audit_write_once.sql` when PR 99 was brought up to date after PR 98 (whose `0030_consent_changes.sql` went live first). New `web/drizzle/meta/0031_snapshot.json` follows 0030's; the journal has 32 entries. The SQL is unchanged.
+
+## C-EDU-031 · 2026-12-22 · Promotion on the new curriculum (S1 to S3) and carried-subject resits
+- Files: `web/src/lib/lsc-promotion.ts` (new: the school's new-curriculum promotion policy, pure), `web/src/lib/promotion.ts` (classes on the Lower Secondary Curriculum use the policy on each learner's year levels; marks classes unchanged), `web/src/app/(app)/promotion/{page.tsx,actions.ts}` (new-curriculum columns: year level of 3, subjects at Basic, project; saveLscPromotion; resolveResit; resits made when a promotion carries subjects), `web/src/app/(app)/promotion/resits/page.tsx` (new: carried subjects to follow up, passed / failed / waived), `web/src/app/(app)/settings/page.tsx` (Promotion on the new curriculum section), `web/src/db/schema.ts` (settings.promotion.lsc, PromotionResult model/basic/noProject, resit_status enum, resits table), `web/drizzle/0032_resits.sql`, `brain/src/schemas.ts` (lscPromotionFormSchema, resitFormSchema), `web/tests/lsc-promotion.test.ts`.
+- Rationale: the owner's 22 Dec ask to build every remaining feature (Wave 1, item 1 of the build sequence). Closes R-EDU-032 and R-EDU-016.
+- Decisions: D-EDU-073. Verification: V-EDU-109.

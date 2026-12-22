@@ -579,3 +579,17 @@ export const unebUnlockSchema = z.object({
   id: z.uuid(),
   reason: z.string().trim().min(10, "Give a reason of at least 10 characters").max(500),
 });
+
+/* Promotion on the Lower Secondary Curriculum and carried-subject resits (C-EDU-031). */
+export const lscPromotionFormSchema = z.object({
+  lscRule: z.enum(["all", "levels"]),
+  lscMinLevel: z.coerce.number({ error: "Enter a level from 0 to 3" }).min(0, "At least 0").max(3, "At most 3"),
+  lscMaxBasic: z.coerce.number({ error: "Enter a whole number" }).int("Enter a whole number").min(0, "At least 0").max(12, "At most 12"),
+  lscRequireProject: z.string().optional().transform((v) => v === "on" || v === "1"),
+});
+
+export const resitFormSchema = z.object({
+  id: z.uuid(),
+  status: z.enum(["passed", "failed", "waived"]),
+  note: z.string().trim().max(300, "Keep the note under 300 characters").optional().transform((v) => v || null),
+});
