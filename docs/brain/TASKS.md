@@ -91,4 +91,5 @@
 - [x] Wave 1 item 2: VAT on invoices and modules per plan (C-EDU-032). Final prices and VAT rate are the owner's to enter on Platform > School billing.
 - [x] Wave 1 item 3: records-per-hour limit and cross-school alerts (C-EDU-033). Two-person approval for bulk deletes waits for a bulk delete to exist.
 - [x] Wave 1 item 4: under-13 consent enforced and medical records sealed (C-EDU-034).
-- [ ] Wave 1 items 5 to 9, then Waves 2 to 5.
+- [x] Wave 1 item 5: Excel bulk import, full student template, admissions applications (C-EDU-035).
+- [ ] Wave 1 items 6 to 9, then Waves 2 to 5.

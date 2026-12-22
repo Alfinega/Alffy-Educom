@@ -2,9 +2,24 @@
 import { startTransition, useActionState, useState } from "react";
 import { importCsv, type ImportState } from "./actions";
 
-export function ImportTool({ templates }: { templates: { students: string; staff: string } }) {
+type Kind = "students" | "staff" | "applications";
+const LABEL: Record<Kind, string> = { students: "Students with their guardians", staff: "Staff", applications: "Admissions applications" };
+
+/** An Excel sheet's first worksheet as CSV text, read in the browser (the file isn't uploaded or kept). Dates become YYYY-MM-DD. */
+async function xlsxToCsv(file: File): Promise<string> {
+  const { readSheet } = await import("read-excel-file/browser");
+  const rows = (await readSheet(file)) as unknown[][];
+  const cell = (v: unknown) => {
+    const s = v instanceof Date ? v.toISOString().slice(0, 10) : v == null ? "" : String(v);
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return rows.map((r) => r.map(cell).join(",")).join("\n");
+}
+
+export function ImportTool({ templates, kinds }: { templates: Record<Kind, string>; kinds: Kind[] }) {
   const [state, action, pending] = useActionState<ImportState, FormData>(importCsv, null);
-  const [kind, setKind] = useState<"students" | "staff">("students");
+  const [kind, setKind] = useState<Kind>("students");
+  const [fileNote, setFileNote] = useState<string | null>(null);
   const [csv, setCsv] = useState("");
   const go = (step: "preview" | "import", form: HTMLFormElement) => {
     const fd = new FormData(form);
@@ -16,18 +31,27 @@ export function ImportTool({ templates }: { templates: { students: string; staff
     <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); go("preview", e.currentTarget); }}>
       <div className="card space-y-3">
         <div className="flex flex-wrap gap-4 text-sm">
-          {(["students", "staff"] as const).map((k) => (
-            <label key={k} className="flex items-center gap-2"><input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} /> {k === "students" ? "Students with their guardian" : "Staff"}</label>
+          {kinds.map((k) => (
+            <label key={k} className="flex items-center gap-2"><input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} /> {LABEL[k]}</label>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-3 text-sm">
-          <label className="btn-secondary btn-sm cursor-pointer">Choose CSV file
-            <input type="file" accept=".csv,text/csv" className="sr-only" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setCsv(await f.text()); }} />
+          <label className="btn-secondary btn-sm cursor-pointer">Choose Excel or CSV file
+            <input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" onChange={async (e) => {
+              const f = e.target.files?.[0];
+              if (!f) return;
+              setFileNote(null);
+              try { setCsv(/\.xlsx$/i.test(f.name) ? await xlsxToCsv(f) : await f.text()); setFileNote(`Read ${f.name}.`); }
+              catch { setFileNote(`${f.name} couldn't be read. Save it as .xlsx or .csv and try again.`); }
+              e.target.value = "";
+            }} />
           </label>
-          <a className="text-brand-700 underline" download={`educom-${kind}-template.csv`} href={`data:text/csv;charset=utf-8,${encodeURIComponent(templates[kind])}`}>Download the template</a>
-          <span className="muted">From Excel: File → Save As → CSV. Up to 1,000 rows.</span>
+          <a className="text-brand-700 underline" href={`/api/import/template?kind=${kind}`}>Excel template</a>
+          <a className="text-brand-700 underline" download={`educom-${kind}-template.csv`} href={`data:text/csv;charset=utf-8,${encodeURIComponent(templates[kind])}`}>CSV template</a>
+          <span className="muted">Up to 1,000 rows. Only the first sheet of an Excel file is read.</span>
+          {fileNote && <span className="text-xs text-stone-600">{fileNote}</span>}
         </div>
-        <textarea name="csv" value={csv} onChange={(e) => setCsv(e.target.value)} className="input min-h-40 font-mono text-xs" placeholder={templates[kind]} aria-label="CSV rows" />
+        <textarea name="csv" value={csv} onChange={(e) => setCsv(e.target.value)} className="input min-h-40 font-mono text-xs" placeholder={templates[kind]} aria-label="Rows to import" />
         <button className="btn" disabled={pending || !csv.trim()}>{pending ? "Checking…" : "Check the file"}</button>
       </div>
 
