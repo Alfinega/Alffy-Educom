@@ -770,7 +770,7 @@ export type SchoolSettings = {
   /** Prepaid SMS credits. One credit per 160 characters per recipient. */
   smsCredits?: number;
   /** Data protection officer and request deadline (days) for the Uganda Data Protection and Privacy Act. */
-  privacy?: { dpoName: string; dpoContact: string; requestDays: number };
+  privacy?: { dpoName: string; dpoContact: string; requestDays: number; exportsPerDay?: number };
   /** Security & Privacy. Schools can only make these stricter than the platform defaults. */
   security?: { mfaRoles: ("institution_admin" | "hod" | "staff")[]; maxSessions: number; filterExtraWords: string[]; filterStrict: boolean };
 };

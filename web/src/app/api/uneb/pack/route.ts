@@ -3,6 +3,7 @@ import writeExcelFile from "write-excel-file/node";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { audit } from "@/lib/audit";
+import { exportCapRefusal } from "@/lib/export-guard";
 import { getCtx } from "@/lib/auth";
 import { streamsOf } from "@/lib/queries";
 import { gradableScope } from "@/lib/scope";
@@ -26,6 +27,8 @@ export async function GET(req: Request) {
   const year = await db.query.academicYears.findFirst({ where: and(eq(s.academicYears.id, q.data.year), eq(s.academicYears.schoolId, ctx.school.id)) });
   const stream = (await upperStreams(ctx.school.id, await streamsOf(ctx.school.id))).find((x) => x.id === q.data.stream);
   if (!year || !stream) return new Response("Not found.", { status: 404 });
+  const capped = await exportCapRefusal(ctx, "uneb.export");
+  if (capped) return capped;
   const pack = await unebPack(ctx.school.id, stream, year.id, ctx.school.settings.uneb);
   const centre = (stream.campusId ? (await db.query.campuses.findFirst({ where: eq(s.campuses.id, stream.campusId) }))?.unebCentreNo : null) ?? ctx.school.unebCentreNo ?? null;
   const t = packSheets(pack.rows, pack.subjects, pack.terms, centre);
