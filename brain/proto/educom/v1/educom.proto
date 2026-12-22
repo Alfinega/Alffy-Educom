@@ -4353,11 +4353,28 @@ service OfficeService {
   rpc EvaluateSheet(EvaluateSheetRequest) returns (EvaluateSheetResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // A file in a ready-to-use format: a document as safe HTML, a spreadsheet as CSV (formulas worked out),
+  // slides as a Markdown outline, a design as SVG, and code as the sandboxed page EDUCOM would run.
+  // Code is never run on EDUCOM's servers; if you run the page, run it in a sandbox without network access.
+  rpc ExportFile(ExportFileRequest) returns (ExportFileResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message ExportFileRequest {
+  string id = 1;
+}
+
+message ExportFileResponse {
+  // text/html, text/csv, text/markdown or image/svg+xml.
+  string content_type = 1;
+  string file_name = 2;
+  string body = 3;
 }
 
 message OfficeFile {
   string id = 1;
-  // doc, sheet or slides.
+  // doc, sheet, slides, code or design.
   string kind = 2;
   string title = 3;
   string owner_id = 4;
@@ -4488,3 +4505,543 @@ message EvaluateSheetResponse {
   // Each cell as shown, for example "83", "Yes", "#DIV/0!".
   repeated SheetRow rows = 1;
 }
+
+// The school's public website (C-EDU-086): pages built from blocks, published at /sites/<school code> on EDUCOM's
+// address or on the school's own domain once it has proved it owns it. School admins only.
+service SiteService {
+  rpc ListSitePages(ListSitePagesRequest) returns (ListSitePagesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetSitePage(GetSitePageRequest) returns (GetSitePageResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // New pages start as drafts. The page at address "home" is the front page.
+  rpc CreateSitePage(CreateSitePageRequest) returns (CreateSitePageResponse);
+  // base_version must be the page's current version, or the save is refused (someone else saved first).
+  rpc SaveSitePage(SaveSitePageRequest) returns (SaveSitePageResponse);
+  rpc PublishSitePage(PublishSitePageRequest) returns (PublishSitePageResponse);
+  rpc DeleteSitePage(DeleteSitePageRequest) returns (DeleteSitePageResponse);
+  // The school's own domain, its status and the DNS records to add.
+  rpc GetSiteDomain(GetSiteDomainRequest) returns (GetSiteDomainResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc SetSiteDomain(SetSiteDomainRequest) returns (SetSiteDomainResponse);
+  // Looks up the TXT record now; when it matches, EDUCOM connects the domain.
+  rpc CheckSiteDomain(CheckSiteDomainRequest) returns (CheckSiteDomainResponse);
+  rpc RemoveSiteDomain(RemoveSiteDomainRequest) returns (RemoveSiteDomainResponse);
+}
+
+message SitePage {
+  string id = 1;
+  string slug = 2;
+  string title = 3;
+  // The blocks as JSON: hero, text (Markdown), cards, button, contact, divider.
+  string blocks_json = 4;
+  bool published = 5;
+  bool in_menu = 6;
+  int32 sort = 7;
+  int32 version = 8;
+  google.protobuf.Timestamp updated_at = 9;
+  // Where the page shows when published, on EDUCOM's address.
+  string url = 10;
+}
+
+message ListSitePagesRequest {}
+message ListSitePagesResponse {
+  repeated SitePage pages = 1;
+}
+message GetSitePageRequest {
+  string id = 1;
+}
+message GetSitePageResponse {
+  SitePage page = 1;
+}
+message CreateSitePageRequest {
+  string slug = 1;
+  string title = 2;
+  // Optional; a starter page is made when empty.
+  string blocks_json = 3;
+}
+message CreateSitePageResponse {
+  SitePage page = 1;
+}
+message SaveSitePageRequest {
+  string id = 1;
+  optional string title = 2;
+  optional string slug = 3;
+  string blocks_json = 4;
+  optional bool in_menu = 5;
+  optional int32 sort = 6;
+  int32 base_version = 7;
+}
+message SaveSitePageResponse {
+  SitePage page = 1;
+}
+message PublishSitePageRequest {
+  string id = 1;
+  bool published = 2;
+}
+message PublishSitePageResponse {
+  SitePage page = 1;
+}
+message DeleteSitePageRequest {
+  string id = 1;
+}
+message DeleteSitePageResponse {}
+
+message SiteDnsRecord {
+  string type = 1;
+  string name = 2;
+  string value = 3;
+}
+message SiteDomain {
+  string domain = 1;
+  // pending, verified or connected.
+  string status = 2;
+  repeated SiteDnsRecord records = 3;
+  string last_result = 4;
+  google.protobuf.Timestamp last_check_at = 5;
+  google.protobuf.Timestamp verified_at = 6;
+  google.protobuf.Timestamp connected_at = 7;
+}
+message GetSiteDomainRequest {}
+message GetSiteDomainResponse {
+  // Empty when the school has no domain.
+  optional SiteDomain domain = 1;
+}
+message SetSiteDomainRequest {
+  string domain = 1;
+}
+message SetSiteDomainResponse {
+  SiteDomain domain = 1;
+}
+message CheckSiteDomainRequest {}
+message CheckSiteDomainResponse {
+  SiteDomain domain = 1;
+}
+message RemoveSiteDomainRequest {}
+message RemoveSiteDomainResponse {}
+
+// Languages (C-EDU-087): the languages EDUCOM's screens come in, the key owner's choice, and the words EDUCOM shows
+// for its menus and frame in each language (with EDUCOM staff's corrections), so apps can show the same words.
+service LanguageService {
+  rpc ListLanguages(ListLanguagesRequest) returns (ListLanguagesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc SetMyLanguage(SetMyLanguageRequest) returns (SetMyLanguageResponse);
+}
+
+message Language {
+  // en, sw, fr, lg or ar.
+  string code = 1;
+  string name = 2;
+  // ltr or rtl.
+  string direction = 3;
+}
+message Translation {
+  string english = 1;
+  string text = 2;
+}
+message ListLanguagesRequest {
+  // When set, the response includes EDUCOM's words in this language.
+  string words_for = 1;
+}
+message ListLanguagesResponse {
+  repeated Language languages = 1;
+  // The key owner's chosen language, empty when they haven't chosen.
+  string my_language = 2;
+  repeated Translation words = 3;
+}
+message SetMyLanguageRequest {
+  string code = 1;
+}
+message SetMyLanguageResponse {
+  string my_language = 1;
+}
+
+// School mail inside EDUCOM (C-EDU-089). The key owner's mail: who they may write to follows the same rules as chat.
+service MailService {
+  // A folder: inbox, sent, drafts, archive or trash, newest first. query searches subject, text and names.
+  rpc ListMail(ListMailRequest) returns (ListMailResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // One message with the rest of its conversation that the key owner may see. Opening it marks it read.
+  rpc GetMail(GetMailRequest) returns (GetMailResponse);
+  rpc ListMailContacts(ListMailContactsRequest) returns (ListMailContactsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Sends now. With draft_id, sends that draft.
+  rpc SendMail(SendMailRequest) returns (SendMailResponse);
+  // Saves a draft (new, or the one named by draft_id). Drafts aren't sent until SendMail.
+  rpc SaveMailDraft(SaveMailDraftRequest) returns (SaveMailDraftResponse);
+  rpc DeleteMailDraft(DeleteMailDraftRequest) returns (DeleteMailDraftResponse);
+  // folder: inbox, archive or trash for mail received; sent or trash for mail sent; gone deletes it for the key owner.
+  rpc MoveMail(MoveMailRequest) returns (MoveMailResponse);
+  rpc MarkMail(MarkMailRequest) returns (MarkMailResponse);
+}
+
+message MailSummary {
+  string id = 1;
+  string from_id = 2;
+  string from_name = 3;
+  repeated string to_names = 4;
+  string subject = 5;
+  string snippet = 6;
+  google.protobuf.Timestamp at = 7;
+  bool unread = 8;
+  bool mine = 9;
+}
+message MailPerson {
+  string user_id = 1;
+  string name = 2;
+}
+message MailItem {
+  string id = 1;
+  MailPerson from = 2;
+  repeated MailPerson to = 3;
+  repeated MailPerson cc = 4;
+  string subject = 5;
+  string body = 6;
+  google.protobuf.Timestamp at = 7;
+}
+message MailClassGroup {
+  string class_id = 1;
+  // students or parents.
+  string who = 2;
+}
+message ListMailRequest {
+  string folder = 1;
+  string query = 2;
+}
+message ListMailResponse {
+  repeated MailSummary messages = 1;
+  int32 unread_in_inbox = 2;
+}
+message GetMailRequest {
+  string id = 1;
+}
+message GetMailResponse {
+  string id = 1;
+  string subject = 2;
+  string folder = 3;
+  bool draft = 4;
+  repeated MailItem conversation = 5;
+}
+message ListMailContactsRequest {}
+message MailContact {
+  string user_id = 1;
+  string name = 2;
+  string role = 3;
+}
+message MailClass {
+  string class_id = 1;
+  string name = 2;
+}
+message ListMailContactsResponse {
+  repeated MailContact people = 1;
+  repeated MailClass classes = 2;
+}
+message SendMailRequest {
+  repeated string to = 1;
+  repeated string cc = 2;
+  repeated MailClassGroup classes = 3;
+  string subject = 4;
+  string body = 5;
+  string reply_to_id = 6;
+  string draft_id = 7;
+}
+message SendMailResponse {
+  string id = 1;
+}
+message SaveMailDraftRequest {
+  repeated string to = 1;
+  repeated string cc = 2;
+  string subject = 3;
+  string body = 4;
+  string reply_to_id = 5;
+  string draft_id = 6;
+}
+message SaveMailDraftResponse {
+  string id = 1;
+}
+message DeleteMailDraftRequest {
+  string id = 1;
+}
+message DeleteMailDraftResponse {}
+message MoveMailRequest {
+  string id = 1;
+  string folder = 2;
+}
+message MoveMailResponse {}
+message MarkMailRequest {
+  string id = 1;
+  bool read = 2;
+}
+message MarkMailResponse {}
+
+// Video lessons from links (C-EDU-090). Videos stay on YouTube, Vimeo or an https file host; nothing is uploaded.
+// Teachers add videos for classes they teach (admins also for the whole school); students see their class's videos,
+// parents their children's. Watch progress is the key owner's own.
+service VideoService {
+  // Videos the key owner can see. mine: only the ones they added.
+  rpc ListVideos(ListVideosRequest) returns (ListVideosResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetVideo(GetVideoRequest) returns (GetVideoResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Classes the key owner may share a video with.
+  rpc ListVideoClasses(ListVideoClassesRequest) returns (ListVideoClassesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc AddVideo(AddVideoRequest) returns (AddVideoResponse);
+  rpc UpdateVideo(UpdateVideoRequest) returns (UpdateVideoResponse);
+  rpc DeleteVideo(DeleteVideoRequest) returns (DeleteVideoResponse);
+  // Records how far the key owner watched (0 to 100; it only goes up). done marks it watched.
+  rpc RecordVideoWatch(RecordVideoWatchRequest) returns (RecordVideoWatchResponse);
+  // Staff only: each student in the video's classes and how far they got.
+  rpc GetVideoReport(GetVideoReportRequest) returns (GetVideoReportResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message VideoClass {
+  string class_id = 1;
+  string name = 2;
+}
+message Video {
+  string id = 1;
+  string title = 2;
+  string description = 3;
+  string provider = 4; // youtube, vimeo or file
+  string watch_url = 5;
+  string embed_url = 6;
+  optional string subject_id = 7;
+  optional string subject = 8;
+  repeated VideoClass classes = 9;
+  bool whole_school = 10;
+  bool hidden = 11;
+  string added_by = 12;
+  bool editable = 13;
+  google.protobuf.Timestamp created_at = 14;
+  int32 my_progress = 15;
+  string my_state = 16; // not started, started or watched
+}
+message ListVideosRequest {
+  bool mine = 1;
+}
+message ListVideosResponse {
+  repeated Video videos = 1;
+}
+message GetVideoRequest {
+  string id = 1;
+}
+message GetVideoResponse {
+  Video video = 1;
+}
+message ListVideoClassesRequest {}
+message ListVideoClassesResponse {
+  repeated VideoClass classes = 1;
+}
+message AddVideoRequest {
+  string title = 1;
+  string description = 2;
+  string url = 3;
+  optional string subject_id = 4;
+  repeated string class_ids = 5;
+  bool whole_school = 6;
+}
+message AddVideoResponse {
+  string id = 1;
+}
+message UpdateVideoRequest {
+  string id = 1;
+  string title = 2;
+  string description = 3;
+  string url = 4;
+  optional string subject_id = 5;
+  repeated string class_ids = 6;
+  bool whole_school = 7;
+  bool hidden = 8;
+}
+message UpdateVideoResponse {}
+message DeleteVideoRequest {
+  string id = 1;
+}
+message DeleteVideoResponse {}
+message RecordVideoWatchRequest {
+  string id = 1;
+  int32 progress = 2;
+  bool done = 3;
+}
+message RecordVideoWatchResponse {
+  int32 progress = 1;
+  string state = 2;
+}
+message GetVideoReportRequest {
+  string id = 1;
+}
+message VideoWatcher {
+  string user_id = 1;
+  string name = 2;
+  string class_name = 3;
+  int32 progress = 4;
+  string state = 5;
+  optional google.protobuf.Timestamp last_at = 6;
+}
+message GetVideoReportResponse {
+  repeated VideoWatcher students = 1;
+  int32 watched = 2;
+  int32 started = 3;
+  int32 total = 4;
+}
+
+// AI workspace (C-EDU-091): assistant, writing help and tutor. Runs only when EDUCOM has switched it on and the school has turned it
+// on for the key owner's group (staff, students or parents). Conversations belong to the key owner.
+service AiService {
+  // Whether the key owner can ask now, why not, and today's use.
+  rpc GetAiStatus(GetAiStatusRequest) returns (GetAiStatusResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListAiConversations(ListAiConversationsRequest) returns (ListAiConversationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetAiConversation(GetAiConversationRequest) returns (GetAiConversationResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Asks a question. Without conversation_id a new conversation starts in the given mode (assistant, writing or tutor);
+  // writing needs task: improve, simplify, proofread, summarise or formal.
+  rpc AskAi(AskAiRequest) returns (AskAiResponse);
+  rpc DeleteAiConversation(DeleteAiConversationRequest) returns (DeleteAiConversationResponse);
+  // School admins: who at the school may use it and how many questions a person may ask a day.
+  rpc GetSchoolAiSettings(GetSchoolAiSettingsRequest) returns (GetSchoolAiSettingsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc SetSchoolAiSettings(SetSchoolAiSettingsRequest) returns (SetSchoolAiSettingsResponse);
+}
+
+message GetAiStatusRequest {}
+message GetAiStatusResponse {
+  bool available = 1;
+  optional string reason = 2;
+  int32 used_today = 3;
+  int32 daily_limit = 4;
+}
+message AiConversationSummary {
+  string id = 1;
+  string mode = 2;
+  string title = 3;
+  google.protobuf.Timestamp updated_at = 4;
+}
+message ListAiConversationsRequest {}
+message ListAiConversationsResponse {
+  repeated AiConversationSummary conversations = 1;
+}
+message GetAiConversationRequest {
+  string id = 1;
+}
+message AiMessage {
+  string id = 1;
+  string role = 2; // user or assistant
+  string text = 3;
+  google.protobuf.Timestamp at = 4;
+}
+message GetAiConversationResponse {
+  AiConversationSummary conversation = 1;
+  repeated AiMessage messages = 2;
+}
+message AskAiRequest {
+  optional string conversation_id = 1;
+  string mode = 2;
+  string text = 3;
+  string task = 4;
+}
+message AskAiResponse {
+  string conversation_id = 1;
+  string answer = 2;
+  bool declined = 3;
+  bool held_by_filter = 4;
+  int32 used_today = 5;
+  int32 daily_limit = 6;
+}
+message DeleteAiConversationRequest {
+  string id = 1;
+}
+message DeleteAiConversationResponse {}
+message GetSchoolAiSettingsRequest {}
+message GetSchoolAiSettingsResponse {
+  SchoolAiSettings settings = 1;
+}
+message SetSchoolAiSettingsRequest {
+  SchoolAiSettings settings = 1;
+}
+message SetSchoolAiSettingsResponse {
+  SchoolAiSettings settings = 1;
+}
+message SchoolAiSettings {
+  bool staff = 1;
+  bool students = 2;
+  bool parents = 3;
+  int32 daily_limit = 4;
+}
+
+// Attendance devices (C-EDU-092): fingerprint, face or card readers that mark attendance. School admins only.
+// Adding a device and making its token stay on the screens (a token is a credential, like an API key); the device itself
+// sends readings to POST /api/devices/punches with its own token.
+service DeviceService {
+  rpc ListAttendanceDevices(ListAttendanceDevicesRequest) returns (ListAttendanceDevicesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Recent readings, newest first, with what each one did.
+  rpc ListDevicePunches(ListDevicePunchesRequest) returns (ListDevicePunchesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc UpdateAttendanceDevice(UpdateAttendanceDeviceRequest) returns (UpdateAttendanceDeviceResponse);
+  rpc RemoveAttendanceDevice(RemoveAttendanceDeviceRequest) returns (RemoveAttendanceDeviceResponse);
+}
+
+message AttendanceDevice {
+  string id = 1;
+  string name = 2;
+  string location = 3;
+  string audience = 4; // students, staff or both
+  string late_after = 5; // HH:MM, Kampala time
+  string token_ends_with = 6;
+  bool active = 7;
+  optional google.protobuf.Timestamp last_seen_at = 8;
+}
+message ListAttendanceDevicesRequest {}
+message ListAttendanceDevicesResponse {
+  repeated AttendanceDevice devices = 1;
+}
+message DevicePunch {
+  string id = 1;
+  string device_id = 2;
+  string device = 3;
+  string code = 4;
+  google.protobuf.Timestamp at = 5;
+  string direction = 6;
+  string outcome = 7;
+  optional string person = 8;
+  optional string student_id = 9;
+}
+message ListDevicePunchesRequest {
+  optional string device_id = 1;
+  int32 limit = 2;
+}
+message ListDevicePunchesResponse {
+  repeated DevicePunch punches = 1;
+}
+message UpdateAttendanceDeviceRequest {
+  string id = 1;
+  string name = 2;
+  string location = 3;
+  string audience = 4;
+  string late_after = 5;
+  bool active = 6;
+}
+message UpdateAttendanceDeviceResponse {}
+message RemoveAttendanceDeviceRequest {
+  string id = 1;
+}
+message RemoveAttendanceDeviceResponse {}

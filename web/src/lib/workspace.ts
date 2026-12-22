@@ -56,7 +56,7 @@ const summary = (f: File) => ({ id: f.id, kind: f.kind as FileKind, title: f.tit
 
 export async function createFile(ctx: Ctx, kind: FileKind, title: string, content?: unknown) {
   assertUse(ctx);
-  if (!KINDS.includes(kind)) throw new UserError("Pick a document, spreadsheet or slides.");
+  if (!KINDS.includes(kind)) throw new UserError("Pick a document, spreadsheet, slides, code or design.");
   const t = titleRefusal(title);
   if (t) throw new UserError(t);
   const cleaned = cleanContent(kind, content ?? emptyContent(kind));
@@ -69,10 +69,10 @@ export async function createFile(ctx: Ctx, kind: FileKind, title: string, conten
 
 export async function getFile(ctx: Ctx, id: string) {
   const { f, shares, role } = await fileFor(ctx, id);
-  const names = role === "owner" ? await members(ctx.school.id, shares.filter((x) => x.userId).map((x) => x.userId!)) : new Map();
+  const names = await members(ctx.school.id, [f.ownerId, ...(role === "owner" ? shares.filter((x) => x.userId).map((x) => x.userId!) : [])]);
   const streams = role === "owner" && shares.some((x) => x.streamId) ? await db.select({ id: s.streams.id, name: s.streams.name, level: s.levels.name }).from(s.streams).innerJoin(s.levels, eq(s.levels.id, s.streams.levelId)).where(inArray(s.streams.id, shares.filter((x) => x.streamId).map((x) => x.streamId!))) : [];
   return {
-    ...summary(f), content: f.content, role: role as Exclude<Role, null>,
+    ...summary(f), content: f.content, role: role as Exclude<Role, null>, ownerName: names.get(f.ownerId)?.name ?? "Someone",
     shares: role === "owner" ? shares.map((x) => ({ id: x.id, userId: x.userId, streamId: x.streamId, role: x.role, name: x.userId ? names.get(x.userId)?.name ?? "Someone" : (() => { const st = streams.find((y) => y.id === x.streamId); return st ? `${st.level} ${st.name} (class)` : "A class"; })() })) : [],
   };
 }
@@ -109,6 +109,8 @@ async function screenContent(ctx: Ctx, kind: FileKind, content: unknown, title: 
   const out = kind === "doc" ? { markdown: await m(String(o.markdown ?? "")) }
     : kind === "sheet" ? { cells: await Promise.all(((o.cells as string[][]) ?? []).map((row) => Promise.all(row.map(m)))) }
     : kind === "slides" ? { slides: await Promise.all(((o.slides as { title: string; points: string[]; layout: string }[]) ?? []).map(async (x) => ({ ...x, title: await m(x.title), points: await Promise.all(x.points.map(m)) }))) }
+    : kind === "code" ? { ...o, html: await m(String(o.html ?? "")), css: await m(String(o.css ?? "")), js: await m(String(o.js ?? "")) }
+    : kind === "design" ? { ...o, shapes: await Promise.all(((o.shapes as { text: string }[]) ?? []).map(async (x) => ({ ...x, text: await m(x.text) }))) }
     : content;
   return { title: await m(title), content: out };
 }

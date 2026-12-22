@@ -34,6 +34,12 @@ import { usageRoutes } from "./services-usage";
 import { gameRoutes } from "./services-games";
 import { simRoutes } from "./services-sims";
 import { officeRoutes } from "./services-office";
+import { siteRoutes } from "./services-site";
+import { languageRoutes } from "./services-language";
+import { mailRoutes } from "./services-mail";
+import { videoRoutes } from "./services-video";
+import { aiRoutes } from "./services-ai";
+import { deviceRoutes } from "./services-devices";
 import { runAction } from "./bridge";
 import { COUNTRIES } from "../currency";
 import { fxOf } from "../school-currency";
@@ -98,6 +104,12 @@ export function routes(r: ConnectRouter) {
   gameRoutes(r);
   simRoutes(r);
   officeRoutes(r);
+  siteRoutes(r);
+  languageRoutes(r);
+  mailRoutes(r);
+  videoRoutes(r);
+  aiRoutes(r);
+  deviceRoutes(r);
   r.service(SchoolService, {
     async getSchool(_req, hc) {
       const sc = callOf(hc).ctx.school;

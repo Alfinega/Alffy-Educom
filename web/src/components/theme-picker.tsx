@@ -8,7 +8,7 @@ const setCookie = (k: string, v: string) => { document.cookie = `${k}=${v}; path
 const LABEL: Record<Mode, string> = { light: "Light", dark: "Dark", system: "Device" };
 
 /** Light / dark / follow the device, plus an accent colour. Applied at once and remembered on this device. */
-export function ThemePicker({ mode: m0, accent: a0 }: { mode: Mode; accent: Accent }) {
+export function ThemePicker({ mode: m0, accent: a0, labels }: { mode: Mode; accent: Accent; labels?: { light: string; dark: string; system: string; theme: string } }) {
   const [mode, setMode] = useState(m0), [accent, setAccent] = useState(a0);
   const pickMode = (m: Mode) => {
     setMode(m); applyMode(m);
@@ -16,10 +16,10 @@ export function ThemePicker({ mode: m0, accent: a0 }: { mode: Mode; accent: Acce
   const pickAccent = (a: Accent) => { setAccent(a); setCookie(ACCENT_COOKIE, a); document.documentElement.setAttribute("data-accent", a); };
   return (
     <div className="space-y-2" data-testid="theme-picker">
-      <div className="flex rounded-lg border border-stone-200 p-0.5 text-xs" role="radiogroup" aria-label="Theme">
+      <div className="flex rounded-lg border border-stone-200 p-0.5 text-xs" role="radiogroup" aria-label={labels?.theme ?? "Theme"}>
         {MODES.map((x) => (
           <button key={x} type="button" role="radio" aria-checked={mode === x} onClick={() => pickMode(x)}
-            className={`flex-1 rounded-md px-2 py-1 ${mode === x ? "bg-brand-600 text-white" : "text-stone-600 hover:bg-stone-100"}`}>{LABEL[x]}</button>
+            className={`flex-1 rounded-md px-2 py-1 ${mode === x ? "bg-brand-600 text-white" : "text-stone-600 hover:bg-stone-100"}`}>{labels?.[x] ?? LABEL[x]}</button>
         ))}
       </div>
       <div className="flex gap-2" role="radiogroup" aria-label="Accent colour">

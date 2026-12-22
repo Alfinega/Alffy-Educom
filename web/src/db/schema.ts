@@ -56,6 +56,7 @@ export const users = pgTable("users", {
   twoFactorEnabled: boolean().default(false),
   /* Security (batch 3) */
   mustChangePassword: boolean().notNull().default(false),
+  language: text(), // C-EDU-087: the person's chosen language (en, sw, fr, lg, ar); null = the browser's
   mfaRequired: boolean().notNull().default(false), // the "2FA flag" an admin can set
   failedLogins: integer().notNull().default(0),
   firstFailedAt: ts(),
@@ -941,6 +942,8 @@ export type SchoolSettings = {
   /** Data protection officer and request deadline (days) for the Uganda Data Protection and Privacy Act. */
   privacy?: { dpoName: string; dpoContact: string; requestDays: number; exportsPerDay?: number; recordsPerHour?: number };
   /** Security & Privacy. Schools can only make these stricter than the platform defaults. */
+  /** AI workspace (C-EDU-091): who at the school may use it and how many questions a day. Missing = off for everyone. */
+  ai?: { staff: boolean; students: boolean; parents: boolean; dailyLimit: number };
   security?: { mfaRoles: ("institution_admin" | "hod" | "staff")[]; maxSessions: number; filterExtraWords: string[]; filterStrict: boolean };
   /** School colour for emails and PDFs (C-EDU-039). Missing = EDUCOM navy. */
   branding?: { colour: string };
@@ -2682,3 +2685,141 @@ export const workspaceVersions = pgTable("workspace_versions", {
   savedBy: uuid().references(() => users.id, { onDelete: "set null" }),
   savedAt: created(),
 }, (t) => [index().on(t.fileId, t.version)]);
+
+/* School website pages builder (C-EDU-086). Pages are blocks kept as JSON (no uploads); a school can point its own domain here. */
+export const sitePages = pgTable("site_pages", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  slug: text().notNull(),
+  title: text().notNull(),
+  blocks: jsonb().notNull(),
+  published: boolean().notNull().default(false),
+  inMenu: boolean().notNull().default(true),
+  sort: integer().notNull().default(0),
+  version: integer().notNull().default(1),
+  createdAt: created(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  updatedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+}, (t) => [uniqueIndex().on(t.schoolId, t.slug)]);
+
+export const siteDomains = pgTable("site_domains", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  domain: text().notNull().unique(),
+  token: text().notNull(),
+  // pending: waiting for the school's DNS records; verified: the TXT record matched; connected: EDUCOM's host serves it.
+  status: text().notNull().default("pending"),
+  lastCheckAt: timestamp({ withTimezone: true }),
+  lastResult: text(),
+  verifiedAt: timestamp({ withTimezone: true }),
+  connectedAt: timestamp({ withTimezone: true }),
+  createdAt: created(),
+}, (t) => [uniqueIndex().on(t.schoolId)]);
+
+/* School mail inside EDUCOM (C-EDU-089). Bodies are sealed at rest like chat. A draft has no sent_at. */
+export const mailMessages = pgTable("mail_messages", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  senderId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  threadId: uuid(), // the first message of the conversation; null on the first message itself
+  replyToId: uuid(),
+  subject: text().notNull(),
+  body: text().notNull(), // sealed
+  draftTo: jsonb().$type<{ to: string[]; cc: string[] }>(), // a draft's chosen people
+  sentAt: timestamp({ withTimezone: true }),
+  senderFolder: text().notNull().default("sent"), // sent | trash
+  senderGone: boolean().notNull().default(false), // emptied from the sender's bin
+  createdAt: created(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index().on(t.schoolId, t.senderId, t.sentAt), index().on(t.threadId)]);
+
+export const mailRecipients = pgTable("mail_recipients", {
+  id: uuid().primaryKey().defaultRandom(),
+  messageId: uuid().notNull().references(() => mailMessages.id, { onDelete: "cascade" }),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  kind: text().notNull(), // to | cc
+  folder: text().notNull().default("inbox"), // inbox | archive | trash
+  gone: boolean().notNull().default(false), // emptied from the bin
+  readAt: timestamp({ withTimezone: true }),
+}, (t) => [uniqueIndex().on(t.messageId, t.userId), index().on(t.userId, t.folder)]);
+
+/* Video lessons from links (C-EDU-090). Videos stay on YouTube, Vimeo or the teacher's own https file host; nothing is uploaded. */
+export const videoLessons = pgTable("video_lessons", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  ownerId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: text().notNull(),
+  description: text().notNull().default(""),
+  provider: text().notNull(), // youtube | vimeo | file
+  ref: text().notNull(),
+  subjectId: uuid().references(() => subjects.id, { onDelete: "set null" }),
+  wholeSchool: boolean().notNull().default(false),
+  archived: boolean().notNull().default(false),
+  createdAt: created(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index().on(t.schoolId, t.createdAt)]);
+
+export const videoLessonClasses = pgTable("video_lesson_classes", {
+  videoId: uuid().notNull().references(() => videoLessons.id, { onDelete: "cascade" }),
+  streamId: uuid().notNull().references(() => streams.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.videoId, t.streamId] })]);
+
+export const videoViews = pgTable("video_views", {
+  videoId: uuid().notNull().references(() => videoLessons.id, { onDelete: "cascade" }),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  progress: integer().notNull().default(0),
+  startedAt: created(),
+  lastAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  watchedAt: timestamp({ withTimezone: true }),
+}, (t) => [primaryKey({ columns: [t.videoId, t.userId] })]);
+
+/* AI workspace (C-EDU-091). Conversations belong to one person; message text is sealed at rest. */
+export const aiConversations = pgTable("ai_conversations", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  mode: text().notNull(), // assistant | writing | tutor
+  title: text().notNull(),
+  createdAt: created(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index().on(t.userId, t.updatedAt)]);
+
+export const aiMessages = pgTable("ai_messages", {
+  id: uuid().primaryKey().defaultRandom(),
+  conversationId: uuid().notNull().references(() => aiConversations.id, { onDelete: "cascade" }),
+  role: text().notNull(), // user | assistant
+  body: text().notNull(),
+  model: text(),
+  inputTokens: integer(),
+  outputTokens: integer(),
+  createdAt: created(),
+}, (t) => [index().on(t.conversationId, t.createdAt)]);
+
+/* Attendance from biometric devices (C-EDU-092). Fingerprints stay on the device; EDUCOM keeps only who, when and which way. */
+export const attendanceDevices = pgTable("attendance_devices", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  name: text().notNull(),
+  location: text().notNull().default(""),
+  audience: text().notNull().default("both"), // students | staff | both
+  lateAfter: text().notNull().default("08:00"), // HH:MM Kampala time
+  tokenHash: text().notNull().unique(),
+  tokenHint: text().notNull(),
+  active: boolean().notNull().default(true),
+  lastSeenAt: timestamp({ withTimezone: true }),
+  createdBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId)]);
+
+export const devicePunches = pgTable("device_punches", {
+  id: uuid().primaryKey().defaultRandom(),
+  deviceId: uuid().notNull().references(() => attendanceDevices.id, { onDelete: "cascade" }),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  code: text().notNull(),
+  at: timestamp({ withTimezone: true }).notNull(),
+  direction: text().notNull(),
+  studentId: uuid().references(() => students.id, { onDelete: "set null" }),
+  membershipId: uuid().references(() => memberships.id, { onDelete: "set null" }),
+  outcome: text().notNull(),
+  createdAt: created(),
+}, (t) => [uniqueIndex().on(t.deviceId, t.code, t.at), index().on(t.schoolId, t.createdAt)]);

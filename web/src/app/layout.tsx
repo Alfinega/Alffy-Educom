@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ACCENT_COOKIE, MODE_COOKIE, parseAccent, parseMode } from "@/lib/theme";
+import { currentLocale } from "@/lib/i18n";
+import { dirOf } from "@/lib/i18n-dict";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -20,8 +22,9 @@ const SYSTEM_THEME = `(function(){try{var d=document.documentElement;var m=match
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const jar = await cookies();
   const mode = parseMode(jar.get(MODE_COOKIE)?.value), accent = parseAccent(jar.get(ACCENT_COOKIE)?.value);
+  const locale = await currentLocale();
   return (
-    <html lang="en" data-mode={mode} data-theme={mode === "system" ? "light" : mode} data-accent={accent} suppressHydrationWarning
+    <html lang={locale} dir={dirOf(locale)} data-mode={mode} data-theme={mode === "system" ? "light" : mode} data-accent={accent} suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <head><script dangerouslySetInnerHTML={{ __html: SYSTEM_THEME }} /></head>
       <body className="min-h-full">{children}</body>

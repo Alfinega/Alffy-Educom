@@ -79,6 +79,18 @@ export const API_SCOPES = {
   "lab:read": { label: "Learning lab games the key's owner hosted or played, simulations and simulation activities", perms: ["learning.teach", "learning.study"] as Perm[] },
   "office:read": { label: "The key owner's office files (documents, spreadsheets, slides) and those shared with them", perms: ["learning.teach", "learning.study", "hr.self"] as Perm[] },
   "office:write": { label: "Create, edit, share and bin the key owner's office files", perms: ["learning.teach", "learning.study", "hr.self"] as Perm[] },
+  "mail:read": { label: "The key owner's school mail and who they may write to", perms: ["announce.view", "portal", "learning.study", "hr.self"] as Perm[] },
+  "mail:write": { label: "Send, draft, move and mark the key owner's school mail", perms: ["announce.view", "portal", "learning.study", "hr.self"] as Perm[] },
+  "video:read": { label: "Video lessons the key owner can see, and who watched the ones they teach", perms: ["learning.teach", "learning.study", "portal", "settings.manage"] as Perm[] },
+  "video:write": { label: "Add, change and delete the key owner's video lessons", perms: ["learning.teach", "settings.manage"] as Perm[] },
+  "video:watch": { label: "Record how far the key owner watched a video", perms: ["learning.teach", "learning.study", "portal", "settings.manage"] as Perm[] },
+  "ai:use": { label: "Ask the AI workspace as the key owner and read their AI conversations", perms: ["learning.teach", "learning.study", "portal", "settings.manage", "hr.self"] as Perm[] },
+  "ai:settings": { label: "See and change who at the school can use the AI workspace", perms: ["settings.manage"] as Perm[] },
+  "devices:read": { label: "Attendance devices and their readings", perms: ["settings.manage"] as Perm[] },
+  "devices:write": { label: "Change or remove attendance devices (not add them or make tokens)", perms: ["settings.manage"] as Perm[] },
+  "language:write": { label: "Set the key owner's language for EDUCOM's screens", perms: [] as Perm[] },
+  "site:read": { label: "The school website's pages and its own domain's status", perms: ["settings.manage"] as Perm[] },
+  "site:write": { label: "Create, edit, publish and delete school website pages; set and check the school's own domain", perms: ["settings.manage"] as Perm[] },
   "lab:write": { label: "Host, join and play learning lab games; set and answer simulation activities", perms: ["learning.teach", "learning.study"] as Perm[] },
 } as const;
 

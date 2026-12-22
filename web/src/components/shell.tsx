@@ -24,8 +24,8 @@ export function Shell({ sidebar, top, banner, children, collapsed: c0 }: { sideb
     <div className="flex min-h-screen">
       {drawer && <button type="button" aria-label="Close menu" className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setDrawerAt(null)} />}
       <aside id="sidebar" data-testid="sidebar" aria-label="Main menu"
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-stone-200 bg-white p-4 transition-[transform,visibility] duration-200
-          lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${drawer ? "visible translate-x-0 shadow-xl" : "invisible -translate-x-full lg:visible"} ${collapsed ? "lg:hidden" : "lg:flex"}`}>
+        className={`fixed inset-y-0 start-0 z-40 flex w-64 flex-col border-e border-stone-200 bg-white p-4 transition-[transform,visibility] duration-200
+          lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${drawer ? "visible translate-x-0 shadow-xl" : "invisible -translate-x-full rtl:translate-x-full lg:visible lg:rtl:translate-x-0"} ${collapsed ? "lg:hidden" : "lg:flex"}`}>
         {sidebar}
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">

@@ -5,11 +5,12 @@ import { requireCtx } from "@/lib/auth";
 import { getFile, mayUseWorkspace, versionsOf } from "@/lib/workspace";
 import { members } from "@/lib/people";
 import { teachOptions } from "@/lib/learning";
-import { KIND_LABEL, type Slide } from "@/lib/workspace-rules";
+import { KIND_LABEL, type CodeContent, type DesignContent, type Slide } from "@/lib/workspace-rules";
 import { errorMessage } from "@/lib/app-api";
 import { QuickForm, RowAction } from "@/components/quick-form";
 import { binWorkspace, restoreWorkspaceVersion, shareWorkspace, unshareWorkspace } from "../actions";
 import { DocEditor, SheetEditor, SlidesEditor } from "./editors";
+import { CodeEditor, DesignEditor } from "./code-design";
 
 export const metadata: Metadata = { title: "File" };
 const when = (d: Date) => new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Kampala" }).format(d);
@@ -39,6 +40,8 @@ export default async function WorkspaceFile({ params }: { params: Promise<{ id: 
       {f.kind === "doc" && <DocEditor {...common} markdown={String(c.markdown ?? "")} />}
       {f.kind === "sheet" && <SheetEditor {...common} cells={(c.cells as string[][]) ?? []} />}
       {f.kind === "slides" && <SlidesEditor {...common} slides={(c.slides as Slide[]) ?? []} />}
+      {f.kind === "code" && <CodeEditor {...common} ownerName={f.ownerName} mine={owner} code={c as CodeContent} />}
+      {f.kind === "design" && <DesignEditor {...common} ownerName={f.ownerName} mine={owner} design={c as DesignContent} />}
 
       {owner && (
         <section className="space-y-2">

@@ -22,9 +22,9 @@ export default async function Workspace() {
   );
   return (
     <div className="space-y-6">
-      <div><h1 className="h1">Office</h1><p className="muted">Documents, spreadsheets and slides. Share with people in the school or, for teachers, with a whole class. Every save keeps the earlier version.</p></div>
+      <div><h1 className="h1">Office</h1><p className="muted">Documents, spreadsheets, slides, code and designs. Share with people in the school or, for teachers, with a whole class. Every save keeps the earlier version.</p></div>
       <QuickForm action={newFile} title="New file" cols={3} submit="Create" fields={[
-        { name: "kind", label: "Kind", type: "select", required: true, options: [{ value: "doc", label: "Document" }, { value: "sheet", label: "Spreadsheet" }, { value: "slides", label: "Slides" }] },
+        { name: "kind", label: "Kind", type: "select", required: true, options: [{ value: "doc", label: "Document" }, { value: "sheet", label: "Spreadsheet" }, { value: "slides", label: "Slides" }, { value: "code", label: "Code (web page or JavaScript)" }, { value: "design", label: "Design (poster, certificate, banner)" }] },
         { name: "title", label: "Name", required: true, placeholder: "Term 1 scheme of work" },
       ]} />
       <section className="space-y-2"><h2 className="h2">My files</h2>{mine.length ? table(mine, false) : <p className="muted text-sm">No files yet.</p>}</section>
