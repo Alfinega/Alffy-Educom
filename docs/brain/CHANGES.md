@@ -269,3 +269,7 @@
 ## C-EDU-064 · 2026-12-22 · API batch 4: feed, marketplace without money, polls and elections, alumni
 - Files: `brain/proto/educom/v1/educom.proto` + generated code (FeedService, MarketService, PollService, AlumniService), `web/src/lib/rpc/services-batch4.ts` (new handlers through the action bridge; listing visibility, poll eligibility and result hiding as on the screens; a transcript decision checks the request exists and is still open), `web/src/lib/rpc/services.ts`, `web/src/lib/rpc/auth.ts` (method scopes), `web/src/lib/api-scopes.ts` (feed:read/write/moderate, market:read/write/manage, polls:read/vote/write, alumni:read/write), `web/src/lib/rest/endpoints.ts` (22 REST endpoints).
 - API coverage under D-EDU-104; what stays off under D-EDU-108. Verification: V-EDU-144. Risk: R-EDU-068.
+
+## C-EDU-065 · 2026-12-22 · API batch 5: Lower Secondary competency sheets and learners' projects
+- Files: `brain/proto/educom/v1/educom.proto` + generated code (CompetencyService), `web/src/lib/rpc/services-batch5.ts` (new: get, save or submit, publish and reopen a competency sheet; list, add or update, and remove projects; a save keeps every score and note it isn't given, because the screen's form always sends them all), `web/src/lib/rpc/services.ts`, `web/src/lib/rpc/auth.ts` (method scopes, the grades scopes of C-EDU-063), `web/src/lib/rest/endpoints.ts` (7 REST endpoints).
+- API coverage under D-EDU-104. Verification: V-EDU-145.

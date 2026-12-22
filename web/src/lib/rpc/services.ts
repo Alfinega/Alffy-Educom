@@ -23,6 +23,7 @@ import { batch1Routes } from "./services-batch1";
 import { batch2Routes } from "./services-batch2";
 import { batch3Routes } from "./services-batch3";
 import { batch4Routes } from "./services-batch4";
+import { batch5Routes } from "./services-batch5";
 
 /** The records-per-hour cap on personal records sent out through the API (C-EDU-033), counted per key. */
 async function capRecords(hc: HandlerContext, source: string, n: number) {
@@ -72,6 +73,7 @@ export function routes(r: ConnectRouter) {
   batch2Routes(r);
   batch3Routes(r);
   batch4Routes(r);
+  batch5Routes(r);
   r.service(SchoolService, {
     async getSchool(_req, hc) {
       const sc = callOf(hc).ctx.school;
