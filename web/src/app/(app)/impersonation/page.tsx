@@ -32,7 +32,7 @@ export default async function SupportSignIn() {
     <div className="space-y-6">
       <div>
         <h1 className="h1">Support sign-in</h1>
-        <p className="muted">Sign in as a user to see exactly what they see, including their chats. It needs a written reason, a time limit and a second approver, and one of the two of you must be a System Master. Everything done in the session is logged under your name, a red banner shows the whole time, and passwords, two-step sign-in, sessions, email and API keys can&apos;t be changed. The user is told afterwards unless you record a legal hold or child-safety case.</p>
+        <p className="muted">Sign in as a user to see exactly what they see, including their chats. It needs a written reason, a time limit and a second approver, and one of the two of you must be a System Master. Everything done in the session is logged under your name, a red banner shows the whole time, and passwords, passkeys, two-step sign-in, sessions, email and API keys can&apos;t be changed. The user is told afterwards unless you record a legal hold or child-safety case.</p>
       </div>
 
       {!me.mfaOn && <p className="card bg-amber-50 text-sm">Turn on two-step sign-in under My account before you can use this.</p>}

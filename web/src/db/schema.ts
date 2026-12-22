@@ -114,6 +114,22 @@ export const twoFactors = pgTable("two_factors", {
   lockedUntil: ts(),
 }, (t) => [index().on(t.userId), index().on(t.secret)]);
 
+/** Better Auth passkey plugin (C-EDU-051): WebAuthn credentials. Only the public key is stored; the private key never leaves the person's device. */
+export const passkeys = pgTable("passkeys", {
+  id: text().primaryKey(),
+  name: text(),
+  publicKey: text().notNull(),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  credentialID: text("credential_id").notNull().unique(),
+  counter: integer().notNull().default(0),
+  deviceType: text().notNull(),
+  backedUp: boolean().notNull().default(false),
+  transports: text(),
+  createdAt: ts().defaultNow(),
+  aaguid: text(),
+  lastUsedAt: ts(),
+}, (t) => [index().on(t.userId)]);
+
 /** Better Auth api-key plugin. Only a hash of the key is stored. referenceId = the user who made it; metadata.schoolId = the school it acts in. */
 export const apiKeys = pgTable("api_keys", {
   id: text().primaryKey(),

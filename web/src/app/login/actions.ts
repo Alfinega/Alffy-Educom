@@ -114,3 +114,39 @@ export async function openEmailLink(_: FormState, fd: FormData): Promise<FormSta
   }
   redirect("/start");
 }
+
+/* Passkeys (C-EDU-051). The browser asks the device for the passkey between these two calls. */
+type PasskeyResult = { ok: true; options?: unknown } | { ok: false; error: string };
+
+function passkeyMessage(e: unknown) {
+  if (e instanceof APIError) {
+    if (e.status === "TOO_MANY_REQUESTS") return "Too many attempts. Wait a minute, then try again.";
+    if (/not found|isn't known/i.test(e.message)) return "EDUCOM doesn't know that passkey. Sign in with your password, then add a passkey on your account page.";
+    if (/challenge/i.test(e.message)) return "That took too long. Try again.";
+    if (e.status === "FORBIDDEN" && e.message) return e.message;
+    return "That passkey didn't work. Try again, or sign in with your password.";
+  }
+  console.error(e);
+  return "We couldn't sign you in with a passkey. Try again.";
+}
+
+export async function passkeySignInOptions(): Promise<PasskeyResult> {
+  const ip = ((await headers()).get("x-forwarded-for") ?? "").split(",")[0].trim() || "local";
+  if (!(await underLimit(`educom:passkey:ip:${ip}`, 30, 15 * 60))) return { ok: false, error: "Too many attempts. Wait a few minutes, then try again." };
+  try {
+    return { ok: true, options: await auth.api.generatePasskeyAuthenticationOptions({ headers: await headers() }) };
+  } catch (e) {
+    return { ok: false, error: passkeyMessage(e) };
+  }
+}
+
+export async function passkeySignIn(response: unknown): Promise<PasskeyResult> {
+  if (!response || typeof response !== "object") return { ok: false, error: "That passkey didn't work. Try again." };
+  try {
+    // The browser's answer goes to Better Auth as is; it checks the signature, the site and the challenge.
+    await auth.api.verifyPasskeyAuthentication({ body: { response: response as never }, headers: await headers() });
+  } catch (e) {
+    return { ok: false, error: passkeyMessage(e) };
+  }
+  redirect("/start");
+}
