@@ -10,6 +10,7 @@ import { loginSchema } from "@/lib/validation";
 import { explainSignInCode } from "@/lib/two-factor";
 import type { FormState } from "@/components/action-form";
 import { formId, text, tryReadForm } from "@/lib/form";
+import { underLimit } from "@/lib/email-sign-in";
 
 /** Better Auth's messages for the cases people actually hit, in EDUCOM's words. */
 function message(e: unknown, fallback: string) {
@@ -64,5 +65,52 @@ export async function switchSchool(fd: FormData) {
   const { schoolId } = f;
   if (!ctx.allSchools.some((x) => x.id === schoolId) && !ctx.user.systemRole) return;
   await db.update(s.sessions).set({ activeSchoolId: schoolId }).where(eq(s.sessions.id, ctx.sessionId));
+  redirect("/start");
+}
+
+/* Signing in with an emailed code or link (C-EDU-050). The answer is the same whether or not the email can use it. */
+const SENT = "If that email belongs to an EDUCOM account that can sign in this way, it is on its way. Check your inbox and spam folder.";
+
+export async function sendEmailSignIn(_: FormState, fd: FormData): Promise<FormState> {
+  const f = tryReadForm(fd, { email: text(200), how: text(10) });
+  const email = f?.email.trim().toLowerCase() ?? "";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter your email address." };
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  // 3 emails per address and 10 per network in 15 minutes, so the inbox can't be flooded and codes can't be farmed.
+  if (!(await underLimit(`email-sign-in:to:${email}`, 3, 900)) || !(await underLimit(`email-sign-in:ip:${ip}`, 10, 900))) return { error: "Too many emails asked for. Wait 15 minutes, then try again." };
+  try {
+    if (f?.how === "link") await auth.api.signInMagicLink({ body: { email, callbackURL: "/start" }, headers: await headers() });
+    else await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" }, headers: await headers() });
+  } catch (e) {
+    return { error: message(e, "We couldn't send that just now. Try again in a minute.") };
+  }
+  return { ok: f?.how === "link" ? `${SENT} The link works once, for 10 minutes.` : `${SENT} Then type the 6-digit code below; it works for 10 minutes.` };
+}
+
+export async function signInWithEmailCode(_: FormState, fd: FormData): Promise<FormState> {
+  const f = tryReadForm(fd, { email: text(200), code: text(20) });
+  const email = f?.email.trim().toLowerCase() ?? "", otp = f?.code.replace(/\s/g, "") ?? "";
+  if (!email || !/^\d{6}$/.test(otp)) return { error: "Type your email and the 6-digit code from the email." };
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!(await underLimit(`email-code:ip:${ip}`, 10, 900))) return { error: "Too many attempts. Wait 15 minutes, then try again." };
+  try {
+    await auth.api.signInEmailOTP({ body: { email, otp }, headers: await headers() });
+  } catch (e) {
+    if (e instanceof APIError && e.status === "FORBIDDEN") return { error: e.message };
+    return { error: e instanceof APIError && e.status === "TOO_MANY_REQUESTS" ? "Too many attempts. Wait a minute, then try again." : "That code didn't work. Codes work once, for 10 minutes; ask for a new one if needed." };
+  }
+  redirect("/start");
+}
+
+/** The page the emailed link opens: signing in happens on this button, so a mail scanner opening the link can't use it up. */
+export async function openEmailLink(_: FormState, fd: FormData): Promise<FormState> {
+  const token = tryReadForm(fd, { token: text(200) })?.token ?? "";
+  if (!token) return { error: "This link isn't complete. Ask for a new one." };
+  try {
+    await auth.api.magicLinkVerify({ query: { token }, headers: await headers() });
+  } catch (e) {
+    if (e instanceof APIError && e.status === "FORBIDDEN") return { error: e.message };
+    return { error: "This link has expired or was already used. Ask for a new one." };
+  }
   redirect("/start");
 }
