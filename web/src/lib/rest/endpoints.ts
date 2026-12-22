@@ -148,6 +148,23 @@ export const REST_ENDPOINTS: RestEndpoint[] = [
   { verb: "GET", path: "/members", rpc: "PeopleService/ListMembers", status: 200, query: ["role", "limit", "offset"] },
   { verb: "GET", path: "/roles", rpc: "PeopleService/ListRoles", status: 200 },
   { verb: "GET", path: "/conversations", rpc: "ChatService/ListConversations", status: 200 },
+  { verb: "POST", path: "/listings/{listingId}/buy", rpc: "OrderService/Buy", status: 201, params: ["listingId"] },
+  { verb: "POST", path: "/orders/{orderId}/steps", rpc: "OrderService/OrderStep", status: 200, params: ["orderId"] },
+  { verb: "POST", path: "/orders/{orderId}/resolve", rpc: "OrderService/ResolveDispute", status: 200, params: ["orderId"] },
+  { verb: "GET", path: "/wallets", rpc: "WalletService/ListWallets", status: 200, query: ["limit", "offset"] },
+  { verb: "GET", path: "/topups", rpc: "WalletService/ListTopups", status: 200, query: ["status", "limit", "offset"] },
+  { verb: "POST", path: "/topups", rpc: "WalletService/RequestTopup", status: 201 },
+  { verb: "POST", path: "/topups/{topupId}/confirm", rpc: "WalletService/ConfirmTopup", status: 200, params: ["topupId"] },
+  { verb: "POST", path: "/wallets/{walletId}/freeze", rpc: "WalletService/FreezeWallet", status: 200, params: ["walletId"] },
+  { verb: "GET", path: "/payroll-runs", rpc: "PayrollService/ListPayrollRuns", status: 200 },
+  { verb: "POST", path: "/payroll-runs", rpc: "PayrollService/CreatePayrollRun", status: 201 },
+  { verb: "GET", path: "/payroll-runs/{runId}", rpc: "PayrollService/GetPayrollRun", status: 200, params: ["runId"] },
+  { verb: "POST", path: "/payroll-runs/{runId}/steps", rpc: "PayrollService/AdvancePayrollRun", status: 200, params: ["runId"] },
+  { verb: "GET", path: "/educom-invoices", rpc: "BillingService/ListPlatformInvoices", status: 200 },
+  { verb: "GET", path: "/educom-payments", rpc: "BillingService/ListPlatformPayments", status: 200 },
+  { verb: "POST", path: "/educom-invoices/{invoiceId}/pay", rpc: "BillingService/PayPlatformInvoice", status: 200, params: ["invoiceId"] },
+  { verb: "POST", path: "/sms-credits", rpc: "BillingService/BuySmsCredits", status: 201 },
+  { verb: "POST", path: "/sms-credits/{paymentId}/cancel", rpc: "BillingService/CancelSmsOrder", status: 200, params: ["paymentId"] },
 ];
 
 /** The REST endpoint for a ConnectRPC method name such as "ListStudents". */

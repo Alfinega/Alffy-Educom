@@ -65,6 +65,13 @@ export const API_SCOPES = {
   "privacy:write": { label: "Record and update data requests and data breaches", perms: ["settings.manage"] as Perm[] },
   "people:read": { label: "The school's accounts, their roles and restrictions, and custom roles (no changes)", perms: ["members.manage", "users.discipline", "roles.manage"] as Perm[] },
   "chat:read": { label: "The key owner's conversations: names, members and unread state, never message text", perms: ["chat.use"] as Perm[] },
+  "market:buy": { label: "Buy with the key owner's wallet and take steps on their orders (moves money)", perms: ["market.use"] as Perm[] },
+  "wallet:read": { label: "Wallet balances and top-ups (every wallet for the bursar)", perms: ["wallet.use", "wallet.manage"] as Perm[] },
+  "wallet:write": { label: "Ask for top-ups, confirm them as the bursar, and freeze wallets (moves money)", perms: ["wallet.use", "wallet.manage"] as Perm[] },
+  "payroll:read": { label: "Payroll runs and payslips, without bank or phone numbers", perms: ["payroll.manage", "payroll.approve"] as Perm[] },
+  "payroll:write": { label: "Create, recalculate, approve and mark payroll paid (moves money)", perms: ["payroll.manage", "payroll.approve"] as Perm[] },
+  "billing:read": { label: "The school's EDUCOM invoices and payments", perms: ["settings.manage"] as Perm[] },
+  "billing:write": { label: "Pay EDUCOM invoices and buy SMS credits (moves money)", perms: ["settings.manage"] as Perm[] },
 } as const;
 
 export type ApiScope = keyof typeof API_SCOPES;
