@@ -9,7 +9,7 @@ import { FEATURES, permsFor, rankOf, type Perm, type Role } from "./rbac";
 import { activeSanctions, activeSwitches } from "./safety";
 import { effectiveStatus, SUPPORT_SESSION_REFUSAL } from "./impersonation-rules";
 import { endImpersonation } from "./impersonation";
-import { billingReadOnly } from "./billing";
+import { billingReadOnly, planModulesOff } from "./billing";
 
 /* Sign-in, sessions and two-step codes are Better Auth's (see better-auth.ts). This file turns a Better Auth
    session (or a developer API key) into EDUCOM's context: active school, roles, permissions, strikes, kill switches. */
@@ -41,6 +41,8 @@ export type Ctx = {
   readOnly: string | null;
   warnings: string[];
   switchedOff: { feature: string; reason: string; platform: boolean; region: string | null }[];
+  /** Module keys (FEATURES) the school's plan leaves out. Empty for EDUCOM staff and plans that include everything. */
+  planOff: string[];
   mustChangePassword: boolean;
   needsMfaSetup: boolean;
   /** Set when EDUCOM staff are signed in as this user (support sign-in). Everything they do is logged with their id. */
@@ -119,6 +121,9 @@ export async function buildCtx(userId: string, activeSchoolId: string | null, se
   const off = switches.filter((k) => k.feature !== "*");
   for (const k of off) FEATURES[k.feature]?.perms.forEach((p) => perms.delete(p));
   for (const x of here.filter((x) => x.level === 2)) x.features.forEach((f) => FEATURES[f]?.perms.forEach((p) => perms.delete(p)));
+  // Modules the school's plan doesn't include (C-EDU-032). EDUCOM staff keep them, so they can help the school.
+  const planOff = row.user.systemRole ? [] : await planModulesOff(school.id);
+  for (const f of planOff) FEATURES[f]?.perms.forEach((p) => perms.delete(p));
   // A frozen school, region (level 1) or platform (level 0) is read-only. EDUCOM staff stay able to act, so they can lift it.
   const frozen = switches.find((k) => k.feature === "*");
   const suspended = here.find((x) => x.level === 3);
@@ -140,6 +145,7 @@ export async function buildCtx(userId: string, activeSchoolId: string | null, se
     readOnly,
     warnings: [...here.filter((x) => x.level === 1).map((x) => `Warning: ${x.reason}`), ...here.filter((x) => x.level === 2).map((x) => `Restricted until ${x.expiresAt?.toLocaleDateString("en-GB") ?? "further notice"}: ${x.features.map((f) => FEATURES[f]?.label ?? f).join(", ")}. ${x.reason}`)],
     switchedOff: off.map((k) => ({ feature: FEATURES[k.feature]?.label ?? k.feature, reason: k.reason, platform: !k.schoolId, region: k.region })),
+    planOff,
     mustChangePassword: row.user.mustChangePassword,
     needsMfaSetup,
     impersonation: null,
@@ -177,6 +183,11 @@ export async function requirePage(...perms: Perm[]): Promise<Ctx> {
   const ctx = await requireCtx();
   if (!perms.some((p) => ctx.perms.has(p))) redirect("/denied");
   return ctx;
+}
+
+/** For pages of a module the school's plan may leave out (C-EDU-032): sends people to the "no access" page, which says why. */
+export function requireModule(ctx: Ctx, module: string) {
+  if (ctx.planOff.includes(module)) redirect(`/denied?module=${encodeURIComponent(module)}`);
 }
 
 /** Refuses changes to passwords, two-step sign-in, sessions, email and API keys while EDUCOM staff are signed in as someone. */

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { and, desc, eq, ne, or } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { requirePage } from "@/lib/auth";
+import { requirePage, requireModule } from "@/lib/auth";
 import { formatUGX } from "@/lib/money";
 import { members } from "@/lib/people";
 import { FEE_PCT, STATE_LABEL } from "@/lib/community-rules";
@@ -17,6 +17,7 @@ export const metadata: Metadata = { title: "Marketplace" };
 
 export default async function Market() {
   const ctx = await requirePage("market.use", "market.manage");
+  requireModule(ctx, "marketplace");
   await sweepMarket(ctx.school.id);
   const me = ctx.user.id;
   const wallet = await ensureWallet(me, ctx.school.id);

@@ -126,3 +126,7 @@
 - The year level is the existing year-end summary (coursework and end-of-year assessment, the school's LSC weight). No distinctions on the new curriculum, since learners aren't ranked.
 - When the next level is not on the new curriculum (S4 into S5), the page warns that entry usually depends on UCE results; the school checks each learner before applying.
 - Carried subjects from marks promotions are stored as resits (pending until the school records passed, failed or waived).
+
+## D-EDU-074 · 2026-12-22 · VAT and plan modules
+- VAT is one EDUCOM-wide setting (rate, whether plan prices include it, EDUCOM's TIN), saved by a System Master and applied to invoices issued afterwards. Default: no VAT, so nothing changes until the owner sets it. Each invoice stores the amount before VAT, the rate and the VAT, so later changes never rewrite old invoices. Whole UGX, rounded.
+- A plan's module list uses the kill-switch module keys (rbac FEATURES). An empty list means every module, so existing plans keep everything until the owner ticks modules off. A left-out module disappears from the school's menus, its pages send people to "no access" with the plan as the reason, its permissions are removed and its actions are refused. EDUCOM staff keep every module so they can support the school.

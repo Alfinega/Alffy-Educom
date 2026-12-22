@@ -232,6 +232,13 @@
       "when": 1797924283142,
       "tag": "0032_resits",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797924862035,
+      "tag": "0033_vat_and_platform_settings",
+      "breakpoints": true
     }
   ]
 }

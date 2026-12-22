@@ -3,13 +3,14 @@ import { redirect } from "next/navigation";
 import { asc, desc, eq } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requireCtx } from "@/lib/auth";
-import { plans, usage } from "@/lib/billing";
+import { plans, usage, vatOf } from "@/lib/billing";
+import { FEATURES } from "@/lib/rbac";
 import { STATUS_LABEL, type SubStatus } from "@/lib/billing-rules";
 import { isSystemStaff } from "@/lib/chain-rules";
 import { formatUGX } from "@/lib/money";
 import { ActionForm, Submit } from "@/components/action-form";
 import { QuickForm } from "@/components/quick-form";
-import { recordSchoolPayment, runBillingNow, savePlan, setSchoolPlan } from "./actions";
+import { recordSchoolPayment, runBillingNow, savePlan, saveVat, setSchoolPlan } from "./actions";
 
 export const metadata: Metadata = { title: "School billing" };
 const limit = (n: number | null) => (n === null ? "Unlimited" : n.toLocaleString("en-GB"));
@@ -20,14 +21,16 @@ export default async function PlatformBilling() {
   if (!ctx.user.systemRole) redirect("/dashboard");
   const staff = isSystemStaff(ctx.user.systemRole);
   const master = ctx.user.systemRole === "system_master";
-  const [all, subs, invoices] = await Promise.all([
+  const [all, subs, invoices, vat] = await Promise.all([
     plans(),
     db.select({ sub: s.schoolSubscriptions, plan: s.subscriptionPlans, school: s.schools }).from(s.schools)
       .leftJoin(s.schoolSubscriptions, eq(s.schoolSubscriptions.schoolId, s.schools.id))
       .leftJoin(s.subscriptionPlans, eq(s.subscriptionPlans.id, s.schoolSubscriptions.planId)).orderBy(asc(s.schools.name)),
     db.select({ inv: s.platformInvoices, school: s.schools.name }).from(s.platformInvoices).innerJoin(s.schools, eq(s.schools.id, s.platformInvoices.schoolId))
       .orderBy(desc(s.platformInvoices.createdAt)).limit(50),
+    vatOf(),
   ]);
+  const moduleKeys = Object.keys(FEATURES);
   const use = new Map(await Promise.all(subs.map(async (r) => [r.school.id, await usage(r.school.id)] as const)));
   const planOpts = all.filter((p) => p.isActive).map((p) => ({ value: p.code, label: p.name }));
 
@@ -40,11 +43,12 @@ export default async function PlatformBilling() {
 
       <section className="card space-y-3">
         <h2 className="h2">Plans</h2>
-        <table className="table text-sm"><thead><tr><th>Plan</th><th>Per month</th><th>Students</th><th>Staff</th><th>Trial</th><th>Status</th></tr></thead>
+        <table className="table text-sm"><thead><tr><th>Plan</th><th>Per month</th><th>Students</th><th>Staff</th><th>Trial</th><th>Modules</th><th>Status</th></tr></thead>
           <tbody>{all.map((p) => (
             <tr key={p.id}><td className="font-medium">{p.name}</td>
               <td>{p.priceMonthlyUgx !== null ? `${formatUGX(p.priceMonthlyUgx)}${p.priceMonthlyUsd ? ` (US$${p.priceMonthlyUsd})` : ""}` : p.code === "trial" ? "Free" : "Agreed per school"}</td>
-              <td>{limit(p.maxStudents)}</td><td>{limit(p.maxStaff)}</td><td>{p.trialDays ? `${p.trialDays} days` : "–"}</td><td>{p.isActive ? "Offered" : "Hidden"}</td></tr>))}</tbody></table>
+              <td>{limit(p.maxStudents)}</td><td>{limit(p.maxStaff)}</td><td>{p.trialDays ? `${p.trialDays} days` : "–"}</td>
+              <td className="text-xs">{p.features.length ? `${p.features.length} of ${moduleKeys.length}` : "All"}</td><td>{p.isActive ? "Offered" : "Hidden"}</td></tr>))}</tbody></table>
         <p className="muted text-xs">Annual billing is charged as ten months. The starting prices and limits were set from the spec&apos;s ranges; a System Master can change them.</p>
         {master && all.map((p) => (
           <details key={p.id} className="text-sm"><summary className="cursor-pointer">Edit {p.name}</summary>
@@ -56,7 +60,23 @@ export default async function PlatformBilling() {
               { name: "maxStaff", label: "Staff limit (blank = unlimited)", defaultValue: p.maxStaff ?? "" },
               ...(p.code === "trial" ? [{ name: "trialDays", label: "Trial days", defaultValue: p.trialDays ?? 30 }] : []),
               { name: "isActive", label: "Offered to schools", type: "checkbox" as const, defaultValue: p.isActive ? 1 : undefined },
+              ...moduleKeys.map((k) => ({ name: `module.${k}`, label: `Includes ${FEATURES[k].label}`, type: "checkbox" as const, defaultValue: !p.features.length || p.features.includes(k) ? 1 : undefined })),
             ]} /></details>))}
+        <p className="muted text-xs">A plan that includes every module, or none ticked, gives schools everything. A module left out is hidden from the school&apos;s staff, parents and students; EDUCOM staff still see it.</p>
+      </section>
+
+      <section className="card space-y-3">
+        <h2 className="h2">VAT on invoices to schools</h2>
+        <p className="text-sm">{vat.rate ? `VAT ${vat.rate}%, ${vat.pricesIncludeVat ? "included in plan prices" : "added on top of plan prices"}${vat.tin ? `, TIN ${vat.tin}` : ""}.` : "No VAT is charged on invoices to schools."} Changes apply to invoices issued from then on.</p>
+        {master && (
+          <ActionForm action={saveVat} className="grid gap-3 sm:grid-cols-3">
+            <div><label className="label">VAT rate (%), 0 = none</label><input name="rate" type="number" step="0.01" min={0} max={50} defaultValue={vat.rate} className="input" /></div>
+            <div><label className="label">EDUCOM&apos;s TIN (shown on invoices)</label><input name="tin" defaultValue={vat.tin ?? ""} maxLength={30} className="input" /></div>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="pricesIncludeVat" defaultChecked={vat.pricesIncludeVat} /> Plan prices already include VAT</label>
+            <div className="sm:col-span-3"><Submit>Save VAT</Submit></div>
+          </ActionForm>
+        )}
+        <p className="muted text-xs">Uganda&apos;s standard VAT rate is 18%. Whether EDUCOM charges VAT, and at what rate, is the company&apos;s decision with its tax adviser.</p>
       </section>
 
       <section className="card space-y-3">
@@ -88,7 +108,7 @@ export default async function PlatformBilling() {
         {invoices.length > 0 && <table className="table text-sm"><thead><tr><th>Invoice</th><th>School</th><th>Plan and period</th><th>Amount</th><th>Due</th><th>Status</th><th /></tr></thead>
           <tbody>{invoices.map(({ inv, school }) => (
             <tr key={inv.id}><td className="font-mono text-xs">{inv.number}</td><td>{school}</td><td>{inv.planName} · {inv.periodStart} to {inv.periodEnd}</td>
-              <td className="tabular-nums">{formatUGX(inv.amount)}</td><td>{inv.dueOn}</td>
+              <td className="tabular-nums">{formatUGX(inv.amount)}{inv.vatAmount > 0 && <span className="muted block text-xs">incl. VAT {formatUGX(inv.vatAmount)} ({Number(inv.vatRate)}%)</span>}</td><td>{inv.dueOn}</td>
               <td className="capitalize">{inv.status}{inv.paymentMethod ? <span className="muted text-xs"> · {inv.paymentMethod}{inv.paymentRef ? ` ${inv.paymentRef}` : ""}</span> : null}</td>
               <td className="text-right">{staff && inv.status === "unpaid" && (
                 <ActionForm action={recordSchoolPayment} className="flex flex-wrap justify-end gap-1">

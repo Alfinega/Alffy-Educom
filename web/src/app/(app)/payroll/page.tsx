@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { desc, eq, inArray } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { requirePage } from "@/lib/auth";
+import { requirePage, requireModule } from "@/lib/auth";
 import { formatUGX } from "@/lib/money";
 import { campusesOf, todayUG } from "@/lib/queries";
 import { campusTotals } from "@/lib/payroll-campus";
@@ -13,6 +13,7 @@ export const metadata: Metadata = { title: "Payroll" };
 
 export default async function Payroll({ searchParams }: PageProps<"/payroll">) {
   const ctx = await requirePage("payroll.manage", "payroll.approve");
+  requireModule(ctx, "payroll");
   const sp = await searchParams;
   const runs = await db.select().from(s.payrollRuns).where(eq(s.payrollRuns.schoolId, ctx.school.id)).orderBy(desc(s.payrollRuns.month));
   const runId = typeof sp.run === "string" ? sp.run : runs[0]?.id;

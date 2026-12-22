@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { and, asc, eq, max } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { requirePage } from "@/lib/auth";
+import { requirePage, requireModule } from "@/lib/auth";
 import { learnersTaking, loadSheet } from "@/lib/gradebook";
 import { subjectOffered } from "@/lib/onboarding-plan";
 import { currentTerm, streamLabel, streamsOf, termsOf } from "@/lib/queries";
@@ -13,6 +13,7 @@ export const metadata: Metadata = { title: "Competency scores" };
 
 export default async function Gradebook({ searchParams }: PageProps<"/gradebook">) {
   const ctx = await requirePage("grades.enter");
+  requireModule(ctx, "grading");
   const sp = await searchParams;
   const [terms, allStreams, subjects, scope, cur] = await Promise.all([
     termsOf(ctx.school.id), streamsOf(ctx.school.id),

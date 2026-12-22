@@ -3,7 +3,7 @@ import Link from "next/link";
 import { and, desc, eq, gte, inArray, or } from "drizzle-orm";
 import { OFFERED_STAGES, subjectOffered } from "@/lib/onboarding-plan";
 import { db, schema as s } from "@/db";
-import { requirePage } from "@/lib/auth";
+import { requirePage, requireModule } from "@/lib/auth";
 import { teachScope } from "@/lib/learning";
 import { attendedEnough, audienceLabels, DATA_MODES, heldMinutes, familyStreams, forStreams, isSchoolLeader, kampalaTime } from "@/lib/online-classes";
 import { ActionForm, FormFieldError, Submit } from "@/components/action-form";
@@ -69,6 +69,7 @@ const recentOrLater = () => gte(s.onlineClasses.startsAt, new Date(new Date().ge
 
 export default async function OnlineClasses() {
   const ctx = await requirePage("learning.teach", "learning.study", "portal");
+  requireModule(ctx, "online_classes");
   const intro = (
     <div>
       <h1 className="h1">Online classes</h1>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { and, desc, eq, ilike, isNull, or } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { requirePage } from "@/lib/auth";
+import { requirePage, requireModule } from "@/lib/auth";
 import { staffOf, studentOptions } from "@/lib/staff";
 import { todayUG } from "@/lib/queries";
 import { formatUGX } from "@/lib/money";
@@ -14,6 +14,7 @@ export const metadata: Metadata = { title: "Library" };
 
 export default async function Library({ searchParams }: PageProps<"/library">) {
   const ctx = await requirePage("library.manage", "portal", "hr.self");
+  requireModule(ctx, "library");
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const manage = ctx.perms.has("library.manage");

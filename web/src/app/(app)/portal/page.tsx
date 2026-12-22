@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { and, desc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { requirePage } from "@/lib/auth";
+import { requirePage, requireModule } from "@/lib/auth";
 import { activeYear, currentTerm, streamsOf, streamLabel, todayUG } from "@/lib/queries";
 import { attendancePct, type Mark } from "@/lib/attendance";
 import { defaultTimetable, periodTime, schoolDay } from "@/lib/timetable";
@@ -14,6 +14,7 @@ export const metadata: Metadata = { title: "Portal" };
 
 export default async function Portal() {
   const ctx = await requirePage("portal");
+  requireModule(ctx, "portal");
   // Relational scope: a parent sees only children linked to their account; a student sees only themself.
   const kids = await db.selectDistinct({ st: s.students }).from(s.students)
     .leftJoin(s.studentGuardians, eq(s.studentGuardians.studentId, s.students.id))

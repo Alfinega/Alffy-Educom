@@ -20,7 +20,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const ctx = await requireCtx();
   // A temporary password or a role that requires two-step sign-in: finish that before anything else.
   if (!ctx.impersonation && (ctx.mustChangePassword || ctx.needsMfaSetup)) redirect("/account");
-  const groups = navFor(ctx.perms, ctx.user.systemRole);
+  const groups = navFor(ctx.perms, ctx.user.systemRole, ctx.planOff);
   const roleText = ctx.user.systemRole
     ? SYSTEM_ROLE_LABEL[ctx.user.systemRole] + (ctx.user.systemFunction ? ` · ${OPERATOR_FUNCTIONS[ctx.user.systemFunction]?.label ?? ctx.user.systemFunction}` : "")
     : ctx.memberships.map((m) => ROLE_LABEL[m.role] + (m.department ? ` · ${m.department}` : "")).join(", ");

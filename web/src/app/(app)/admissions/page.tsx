@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { requirePage } from "@/lib/auth";
+import { requirePage, requireModule } from "@/lib/auth";
 import { StatusForm } from "./status-form";
 
 export const metadata: Metadata = { title: "Admissions" };
@@ -12,6 +12,7 @@ const statusLabel = (x: string) => x.replace(/_/g, " ").replace(/^./, (c) => c.t
 
 export default async function Admissions({ searchParams }: PageProps<"/admissions">) {
   const ctx = await requirePage("admissions.manage");
+  requireModule(ctx, "admissions");
   const { status } = await searchParams;
   const filter = STATUSES.find((x) => x === status);
   const all = await db

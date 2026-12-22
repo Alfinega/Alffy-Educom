@@ -68,3 +68,35 @@ export const platformInvoiceNo = (year: number, seq: number) => `EDU-${year}-${S
 export const STATUS_LABEL: Record<SubStatus, string> = {
   trialing: "Free trial", active: "Active", past_due: "Payment overdue", suspended: "Suspended (read-only)", cancelled: "Cancelled",
 };
+
+/* VAT on EDUCOM's invoices to schools (C-EDU-032). Uganda's standard VAT rate is 18%; 0 means EDUCOM isn't charging VAT
+   (for example, not yet registered). Plan prices are either before VAT (VAT added on top) or already include it. */
+export type VatSettings = { rate: number; pricesIncludeVat: boolean; tin: string | null };
+export const DEFAULT_VAT: VatSettings = { rate: 0, pricesIncludeVat: false, tin: null };
+
+export function vatSettings(v: Partial<VatSettings> | null | undefined): VatSettings {
+  const rate = Number(v?.rate);
+  return {
+    rate: Number.isFinite(rate) ? Math.min(50, Math.max(0, Math.round(rate * 100) / 100)) : 0,
+    pricesIncludeVat: !!v?.pricesIncludeVat,
+    tin: v?.tin?.trim() || null,
+  };
+}
+
+/** Splits a plan price into the amount before VAT, the VAT and the total due, in whole UGX. */
+export function vatSplit(price: number, vat: VatSettings): { subtotal: number; vat: number; total: number } {
+  if (vat.rate <= 0) return { subtotal: price, vat: 0, total: price };
+  if (vat.pricesIncludeVat) {
+    const subtotal = Math.round(price / (1 + vat.rate / 100));
+    return { subtotal, vat: price - subtotal, total: price };
+  }
+  const tax = Math.round((price * vat.rate) / 100);
+  return { subtotal: price, vat: tax, total: price + tax };
+}
+
+/** Which modules a plan leaves out. An empty list on the plan means every module is included. */
+export function modulesLeftOut(planFeatures: string[], all: string[]): string[] {
+  if (!planFeatures.length) return [];
+  const inc = new Set(planFeatures);
+  return all.filter((k) => !inc.has(k));
+}

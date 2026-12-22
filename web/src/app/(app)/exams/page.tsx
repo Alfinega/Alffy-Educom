@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { and, count, desc, eq, inArray } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { requirePage } from "@/lib/auth";
+import { requirePage, requireModule } from "@/lib/auth";
 import { windowOf } from "@/lib/exams";
 import { myEnrolment, teachOptions } from "@/lib/learning";
 import { ActionForm, FormFieldError, Submit } from "@/components/action-form";
@@ -14,6 +14,7 @@ const kampalaLocal = (ms: number) => new Date(ms + 3 * 3600_000).toISOString().s
 
 export default async function Exams() {
   const ctx = await requirePage("learning.teach", "learning.study");
+  requireModule(ctx, "exams");
   const nowMs = new Date().getTime();
 
   if (!ctx.perms.has("learning.teach")) {

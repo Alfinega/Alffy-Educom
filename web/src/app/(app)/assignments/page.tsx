@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { and, count, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { requirePage } from "@/lib/auth";
+import { requirePage, requireModule } from "@/lib/auth";
 import { myEnrolment, teachOptions } from "@/lib/learning";
 import { activeYear } from "@/lib/queries";
 import { ActionForm, FormFieldError, Submit } from "@/components/action-form";
@@ -13,6 +13,7 @@ const when = (d: Date) => d.toLocaleString("en-GB", { weekday: "short", day: "nu
 
 export default async function Assignments() {
   const ctx = await requirePage("learning.teach", "learning.study");
+  requireModule(ctx, "assignments");
   const now = new Date();
 
   if (!ctx.perms.has("learning.teach")) {

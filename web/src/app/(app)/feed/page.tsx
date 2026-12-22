@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { and, count, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { requirePage } from "@/lib/auth";
+import { requirePage, requireModule } from "@/lib/auth";
 import { members } from "@/lib/people";
 import { ROLE_LABEL } from "@/lib/rbac";
 import { ActionForm, FormFieldError, Submit } from "@/components/action-form";
@@ -22,6 +22,7 @@ function Report({ kind, id }: { kind: string; id: string }) {
 
 export default async function Feed() {
   const ctx = await requirePage("feed.use", "feed.manage");
+  requireModule(ctx, "feed");
   const manage = ctx.perms.has("feed.manage");
   const posts = await db.select().from(s.posts).where(manage ? eq(s.posts.schoolId, ctx.school.id) : and(eq(s.posts.schoolId, ctx.school.id), isNull(s.posts.hiddenAt))).orderBy(desc(s.posts.createdAt)).limit(50);
   const ids = posts.map((p) => p.id);

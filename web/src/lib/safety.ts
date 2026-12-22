@@ -3,6 +3,7 @@ import { and, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { FEATURES } from "./rbac";
 import { UserError } from "./errors";
+import { planModulesOff } from "./billing";
 
 const live = () => and(isNull(s.killSwitches.liftedAt), eq(s.killSwitches.status, "active"));
 
@@ -18,6 +19,8 @@ export async function activeSwitches(schoolId: string | null) {
 export async function assertFeature(schoolId: string | null, feature: keyof typeof FEATURES) {
   const hit = (await activeSwitches(schoolId)).find((k) => k.feature === feature || k.feature === "*");
   if (hit) throw new UserError(`${FEATURES[feature]?.label ?? feature} is switched off${hit.schoolId ? " for this school" : hit.region ? ` in ${hit.region}` : " on EDUCOM"} right now: ${hit.reason}`);
+  // The school's plan may leave the module out (C-EDU-032).
+  if (schoolId && (await planModulesOff(schoolId)).includes(feature)) throw new UserError(planRefusal(feature));
 }
 
 const liveSanction = () => and(isNull(s.userSanctions.liftedAt), or(isNull(s.userSanctions.expiresAt), gt(s.userSanctions.expiresAt, new Date())));
@@ -39,3 +42,7 @@ export async function loginBlock(userId: string, systemRole: string | null = nul
   const until = lock.expiresAt ? ` until ${lock.expiresAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : "";
   return `This account is ${lock.level === 5 ? "closed" : "locked"}${until}. Reason: ${lock.reason}`;
 }
+
+/** The message when a school's plan doesn't include a module. */
+export const planRefusal = (feature: string) =>
+  `${FEATURES[feature]?.label ?? feature} isn't part of this school's EDUCOM plan. The school admin can ask EDUCOM to move to a plan that includes it.`;
