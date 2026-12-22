@@ -5,6 +5,8 @@ import { ActionForm, Submit } from "@/components/action-form";
 import { getCtx } from "@/lib/auth";
 import { login } from "@/app/login/actions";
 import { PasskeySignIn } from "@/components/passkey-sign-in";
+import { getT } from "@/lib/i18n";
+import { LanguagePicker } from "@/components/language-picker";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -96,34 +98,36 @@ function Showcase() {
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ ended?: string }> }) {
   if (await getCtx()) redirect("/start");
   const ended = (await searchParams).ended === "1";
+  const { t, locale } = await getT();
   return (
     <div className="mx-auto grid max-w-6xl gap-0 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] lg:gap-12 lg:px-5 lg:pt-10">
       {/* Sign-in comes first in the page order, so phones and screen readers reach it first. */}
       <section aria-labelledby="signin-title" className="order-1 flex flex-col justify-center px-5 py-12 sm:px-10 lg:order-2 lg:px-0 lg:py-10">
         <div className="mx-auto w-full max-w-sm">
-          <h1 id="signin-title" className="display text-[2rem] font-extrabold leading-tight">Welcome back</h1>
-          <p className="s-muted mt-1.5">Sign in to EDUCOM. One account for every school you belong to.</p>
+          <h1 id="signin-title" className="display text-[2rem] font-extrabold leading-tight">{t("Welcome back")}</h1>
+          <p className="s-muted mt-1.5">{t("Sign in to EDUCOM. One account for every school you belong to.")}</p>
+          <div className="mt-3"><LanguagePicker locale={locale} saved={null} hasCookie label={t("Language")} /></div>
           {ended && (
             <div className="mt-6 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="status" data-educom-error="session-ended">
-              <b>Your session ended.</b> For your safety you&apos;ve been signed out. Sign in again to carry on; anything saved on this device is still there.
+              <b>{t("Your session ended.")}</b> For your safety you&apos;ve been signed out. Sign in again to carry on; anything saved on this device is still there.
             </div>
           )}
           <ActionForm action={login} className="card mt-7 space-y-4 p-6 shadow-[0_18px_40px_-24px_rgba(19,32,26,.35)]">
             <div>
-              <label className="label" htmlFor="email">Email or username</label>
+              <label className="label" htmlFor="email">{t("Email or username")}</label>
               <input className="input py-2.5" id="email" name="email" type="text" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username" required />
-              <p className="s-muted mt-1 text-xs">Students without an email: use the username from your school, like <span className="font-mono">mss.adm_2026_0012</span>.</p>
+              <p className="s-muted mt-1 text-xs">{t("Students without an email: use the username from your school, like")} <span className="font-mono">mss.adm_2026_0012</span>.</p>
             </div>
             <div>
-              <label className="label" htmlFor="password">Password</label>
+              <label className="label" htmlFor="password">{t("Password")}</label>
               <input className="input py-2.5" id="password" name="password" type="password" autoComplete="current-password" required />
             </div>
-            <Submit className="btn w-full py-2.5">Sign in</Submit>
+            <Submit className="btn w-full py-2.5">{t("Sign in")}</Submit>
           </ActionForm>
-          <p className="s-muted mt-3 text-center text-xs">If your account uses two-step sign-in, we&apos;ll ask for your code next.</p>
+          <p className="s-muted mt-3 text-center text-xs">{t("If your account uses two-step sign-in, we'll ask for your code next.")}</p>
           <div className="mt-4"><PasskeySignIn /></div>
-          <p className="mt-2 text-center text-sm"><Link className="underline hover:text-[var(--s-link)]" href="/login/email">Sign in with a code sent to your email</Link></p>
-          <p className="mt-1 text-center text-sm"><Link className="underline hover:text-[var(--s-link)]" href="/login/qr">Sign in with a QR code from your phone</Link></p>
+          <p className="mt-2 text-center text-sm"><Link className="underline hover:text-[var(--s-link)]" href="/login/email">{t("Sign in with a code sent to your email")}</Link></p>
+          <p className="mt-1 text-center text-sm"><Link className="underline hover:text-[var(--s-link)]" href="/login/qr">{t("Sign in with a QR code from your phone")}</Link></p>
           <div className="mt-8 rounded-2xl border border-[var(--s-line)] bg-[var(--s-wash)] p-5 text-sm">
             <p className="font-semibold">New to EDUCOM?</p>
             <p className="s-muted mt-0.5">See it set up with your own school&apos;s classes and fees.</p>

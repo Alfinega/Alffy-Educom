@@ -10,6 +10,7 @@ import { paidByInvoice, partsByInvoice } from "@/lib/fees";
 import { PartsLine } from "@/components/parts-line";
 import { formatUGX } from "@/lib/money";
 import { UpcomingOnlineClasses } from "../online-classes/upcoming-card";
+import { getT } from "@/lib/i18n";
 
 export const metadata: Metadata = { title: "Portal" };
 
@@ -23,6 +24,7 @@ export default async function Portal() {
     .where(and(eq(s.students.schoolId, ctx.school.id), or(eq(s.guardians.userId, ctx.user.id), eq(s.students.userId, ctx.user.id))));
   const [year, term, streams] = await Promise.all([activeYear(ctx.school.id), currentTerm(ctx.school.id), streamsOf(ctx.school.id)]);
   const isStudent = ctx.roles.has("student") && !ctx.roles.has("parent");
+  const { t } = await getT();
   const today = todayUG();
   const weekday = schoolDay(today);
   const cfg = ctx.school.settings.timetable ?? defaultTimetable;
@@ -33,16 +35,16 @@ export default async function Portal() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3"><div><h1 className="h1">{isStudent ? "My school" : "My children"}</h1><p className="muted">{term ? `${term.name}, ${term.year}` : ""}</p></div>
-        <div className="flex gap-2">{!isStudent && <><Link href="/portal/slips" className="btn-secondary btn-sm">Permission slips</Link><Link href="/portal/changes" className="btn-secondary btn-sm">Correct details</Link><Link href="/portal/consents" className="btn-secondary btn-sm">Consents</Link></>}<Link href="/safeguarding" className="btn-secondary btn-sm">Report a concern</Link></div></div>
+      <div className="flex flex-wrap items-start justify-between gap-3"><div><h1 className="h1">{t(isStudent ? "My school" : "My children")}</h1><p className="muted">{term ? `${term.name}, ${term.year}` : ""}</p></div>
+        <div className="flex gap-2">{!isStudent && <><Link href="/portal/slips" className="btn-secondary btn-sm">{t("Permission slips")}</Link><Link href="/portal/changes" className="btn-secondary btn-sm">{t("Correct details")}</Link><Link href="/portal/consents" className="btn-secondary btn-sm">{t("Consents")}</Link></>}<Link href="/safeguarding" className="btn-secondary btn-sm">{t("Report a concern")}</Link></div></div>
       <UpcomingOnlineClasses ctx={ctx} />
       {news.length > 0 && (
         <div className="card space-y-2">
-          <div className="flex justify-between"><h2 className="font-semibold">Latest from school</h2><Link href="/announcements" className="text-sm text-brand-700">All announcements</Link></div>
+          <div className="flex justify-between"><h2 className="font-semibold">{t("Latest from school")}</h2><Link href="/announcements" className="text-sm text-brand-700">{t("All announcements")}</Link></div>
           {news.map((n) => <div key={n.id} className="text-sm"><span className="font-medium">{n.title}</span> <span className="text-stone-500">· {n.body.slice(0, 140)}</span></div>)}
         </div>
       )}
-      {!kids.length && <div className="card muted">No children are linked to your account yet. Ask the school office to link you.</div>}
+      {!kids.length && <div className="card muted">{t("No children are linked to your account yet. Ask the school office to link you.")}</div>}
       <div className="grid gap-4 md:grid-cols-2">
         {await Promise.all(kids.map(async ({ st }) => {
           const enrol = year ? await db.query.enrolments.findFirst({ where: and(eq(s.enrolments.studentId, st.id), eq(s.enrolments.yearId, year.id)) }) : undefined;
@@ -60,26 +62,26 @@ export default async function Portal() {
             <div key={st.id} className="card space-y-3">
               <div>
                 <div className="text-lg font-semibold">{st.firstName} {st.lastName}</div>
-                <div className="muted">{stream ? streamLabel(stream) : "Not enrolled this year"} · {st.studentNo}</div>
+                <div className="muted">{stream ? streamLabel(stream) : t("Not enrolled this year")} · {st.studentNo}</div>
               </div>
               <div className="rounded-lg bg-stone-50 p-3 text-sm">
-                <div className="flex justify-between"><span>Attendance this term</span><span className="font-semibold">{pct == null ? "No records" : `${pct}%`}</span></div>
-                {last && <div className="mt-1 text-xs text-stone-500">Last marked {last.date}: <span className={last.status === "absent" ? "font-medium text-red-600" : ""}>{last.status}</span></div>}
-                {marks.filter((m) => m.status === "absent").length > 0 && <div className="text-xs text-stone-500">Days absent: {marks.filter((m) => m.status === "absent").map((m) => m.date).slice(0, 6).join(", ")}</div>}
+                <div className="flex justify-between"><span>{t("Attendance this term")}</span><span className="font-semibold">{pct == null ? t("No records") : `${pct}%`}</span></div>
+                {last && <div className="mt-1 text-xs text-stone-500">{t("Last marked")} {last.date}: <span className={last.status === "absent" ? "font-medium text-red-600" : ""}>{t(last.status)}</span></div>}
+                {marks.filter((m) => m.status === "absent").length > 0 && <div className="text-xs text-stone-500">{t("Days absent")}: {marks.filter((m) => m.status === "absent").map((m) => m.date).slice(0, 6).join(", ")}</div>}
               </div>
               {lessons.length > 0 && (
                 <div className="rounded-lg bg-stone-50 p-3 text-sm">
-                  <div className="mb-1">Today&apos;s lessons</div>
+                  <div className="mb-1">{t("Today's lessons")}</div>
                   {lessons.sort((a, b) => a.period - b.period).map((l) => <div key={l.id} className="text-xs"><span className="text-stone-500">{periodTime(l.period, cfg)}</span> {subjects.get(l.subjectId)}{l.room ? ` · ${l.room}` : ""}</div>)}
                 </div>
               )}
               {inv && (
                 <div className="rounded-lg bg-stone-50 p-3 text-sm">
-                  <div className="flex justify-between"><span>School fees</span><span className="badge">{inv.status}</span></div>
-                  <div className="mt-1 text-xl font-semibold">{formatUGX(inv.amount - inv.discount - paid, ctx.school.currency)} <span className="text-sm font-normal text-stone-500">to pay</span></div>
+                  <div className="flex justify-between"><span>{t("School fees")}</span><span className="badge">{t(inv.status)}</span></div>
+                  <div className="mt-1 text-xl font-semibold">{formatUGX(inv.amount - inv.discount - paid, ctx.school.currency)} <span className="text-sm font-normal text-stone-500">{t("to pay")}</span></div>
                   <PartsLine parts={parts} paid={paid} today={today} />
-                  <div className="text-xs text-stone-500">Pay by MTN MoMo or Airtel Money with invoice {inv.number}.</div>
-                  {receipts.length > 0 && <div className="mt-2 flex flex-wrap gap-2 text-xs">Receipts: {receipts.map((r) => <Link key={r.id} href={`/fees/receipt/${r.id}`} className="font-mono underline">{r.no} ({formatUGX(r.amount, ctx.school.currency)})</Link>)}</div>}
+                  <div className="text-xs text-stone-500">{t("Pay by MTN MoMo or Airtel Money with invoice")} {inv.number}.</div>
+                  {receipts.length > 0 && <div className="mt-2 flex flex-wrap gap-2 text-xs">{t("Receipts")}: {receipts.map((r) => <Link key={r.id} href={`/fees/receipt/${r.id}`} className="font-mono underline">{r.no} ({formatUGX(r.amount, ctx.school.currency)})</Link>)}</div>}
                 </div>
               )}
               {await (async () => {
@@ -95,15 +97,15 @@ export default async function Portal() {
                   .where(and(eq(s.exams.streamId, enrol.streamId), eq(s.exams.status, "scheduled"), gte(s.exams.closesAt, now))).orderBy(s.exams.opensAt).limit(3) : [];
                 const d = (x: Date) => x.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" });
                 return (<>
-                  {grades.length > 0 && <div className="rounded-lg bg-stone-50 p-3 text-sm"><div className="mb-1">Latest results</div>
+                  {grades.length > 0 && <div className="rounded-lg bg-stone-50 p-3 text-sm"><div className="mb-1">{t("Latest results")}</div>
                     {grades.map((g) => <div key={g.subject} className="flex justify-between text-xs"><span>{g.subject}</span><span className="font-medium">{g.total ?? "–"} {g.grade && `(${g.grade})`}</span></div>)}</div>}
-                  {(due.length > 0 || exams.length > 0) && <div className="rounded-lg bg-stone-50 p-3 text-sm"><div className="mb-1">Coming up</div>
-                    {due.map((a) => <div key={a.id} className="text-xs">Assignment: <Link href={`/assignments/${a.id}`} className="underline">{a.title}</Link> <span className="text-stone-500">due {d(a.dueAt)}</span></div>)}
-                    {exams.map((e) => <div key={e.id} className="text-xs">Exam: {e.title} <span className="text-stone-500">opens {d(e.opensAt)}</span></div>)}</div>}
+                  {(due.length > 0 || exams.length > 0) && <div className="rounded-lg bg-stone-50 p-3 text-sm"><div className="mb-1">{t("Coming up")}</div>
+                    {due.map((a) => <div key={a.id} className="text-xs">{t("Assignment")}: <Link href={`/assignments/${a.id}`} className="underline">{a.title}</Link> <span className="text-stone-500">{t("due")} {d(a.dueAt)}</span></div>)}
+                    {exams.map((e) => <div key={e.id} className="text-xs">{t("Exam")}: {e.title} <span className="text-stone-500">{t("opens")} {d(e.opensAt)}</span></div>)}</div>}
                 </>);
               })()}
-              {term && <Link className="btn-secondary" href={`/reports/${st.id}?term=${term.id}`}>View report card</Link>}
-              <Link className="btn-secondary" href={`/reports/${st.id}/transcript`}>Transcript</Link>
+              {term && <Link className="btn-secondary" href={`/reports/${st.id}?term=${term.id}`}>{t("View report card")}</Link>}
+              <Link className="btn-secondary" href={`/reports/${st.id}/transcript`}>{t("Transcript")}</Link>
             </div>
           );
         }))}

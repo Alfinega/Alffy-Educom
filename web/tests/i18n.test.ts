@@ -36,3 +36,12 @@ test("browser language and corrections", () => {
   const r = cleanOverrides({ sw: { Fees: "  ", Exams: "Mitihani" } });
   assert.deepEqual(r.ok && r.value, { sw: { Exams: "Mitihani" } });
 });
+
+test("every line a translated page asks for has drafts", async () => {
+  const fs = await import("node:fs");
+  for (const f of ["src/app/(app)/portal/page.tsx", "src/app/(site)/login/page.tsx", "src/app/(app)/layout.tsx"]) {
+    const src = fs.readFileSync(f, "utf8");
+    for (const m of src.matchAll(/\bt\("((?:[^"\\]|\\.)+)"\)/g)) assert.ok(KEYS.includes(m[1].replace(/\\'/g, "'")), `${f}: ${m[1]}`);
+  }
+  for (const v of ["present", "late", "absent", "excused", "unpaid", "partial", "paid", "void"]) assert.ok(KEYS.includes(v), v);
+});
