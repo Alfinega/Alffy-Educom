@@ -267,6 +267,13 @@
       "when": 1797928621785,
       "tag": "0037_refunds",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797928944868,
+      "tag": "0038_instalments",
+      "breakpoints": true
     }
   ]
 }

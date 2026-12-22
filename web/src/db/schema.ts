@@ -1994,3 +1994,14 @@ export const refunds = pgTable("refunds", {
   fromEscrow: boolean(),
   createdAt: created(),
 }, (t) => [index().on(t.schoolId, t.status), index().on(t.paymentId)]);
+
+/* ---------- Billing cycles (C-EDU-043) ---------- */
+
+/** A term invoice split into monthly parts for learners whose family pays monthly. No rows = one payment by the invoice's due date. */
+export const invoiceInstalments = pgTable("invoice_instalments", {
+  id: uuid().primaryKey().defaultRandom(),
+  invoiceId: uuid().notNull().references(() => invoices.id, { onDelete: "cascade" }),
+  seq: integer().notNull(),
+  dueOn: date({ mode: "string" }).notNull(),
+  amount: money().notNull(),
+}, (t) => [uniqueIndex().on(t.invoiceId, t.seq)]);

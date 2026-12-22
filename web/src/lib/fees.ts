@@ -8,11 +8,14 @@ import { UserError } from "./errors";
 import { feeItemApplies } from "./campus-rules";
 import { onPaymentCleared, onPaymentFailed } from "./notify-events";
 import { netOfRefunds } from "./refund-rules";
+import { monthlyParts } from "./billing-cycles";
 type Ctx = { user: { id: string }; school: { id: string } };
 
 /**
  * Creates one invoice per actively enrolled student for the term, from the term's fee items
  * (matched on level and day/boarding). Scholarship percentage becomes a discount. Skips students already invoiced.
+ * Billing cycles (C-EDU-043): a learner whose family pays monthly gets the invoice split into monthly parts; one who pays
+ * annually also gets the year's later terms invoiced now, due the same day, for every later term that has fee items.
  */
 export async function generateInvoices(ctx: Ctx, termId: string, dueOn: string) {
   return db.transaction(async (tx) => {
@@ -27,33 +30,53 @@ export async function generateInvoices(ctx: Ctx, termId: string, dueOn: string) 
       .innerJoin(s.students, eq(s.students.id, s.enrolments.studentId))
       .innerJoin(s.streams, eq(s.streams.id, s.enrolments.streamId))
       .where(and(eq(s.enrolments.yearId, term.yearId), eq(s.enrolments.status, "active"), eq(s.students.status, "active"), eq(s.enrolments.schoolId, ctx.school.id)));
-    const already = new Set(
-      (await tx.select({ id: s.invoices.studentId }).from(s.invoices).where(eq(s.invoices.termId, termId))).map((r) => r.id),
-    );
     const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(s.invoices).where(eq(s.invoices.schoolId, ctx.school.id));
     let seq = n;
-    let created = 0;
     // Transport fees are billed from the student's route (decision 4: transport fees linked to billing).
     const rides = new Map((await tx.select({ studentId: s.routeAssignments.studentId, name: s.routes.name, fee: s.routes.termFee }).from(s.routeAssignments)
       .innerJoin(s.routes, eq(s.routes.id, s.routeAssignments.routeId)).where(eq(s.routes.schoolId, ctx.school.id))).map((r) => [r.studentId, r]));
-    for (const { student, levelId, campusId } of enrolled) {
-      if (already.has(student.id)) continue;
-      const lines = items
-        .filter((i) => (!i.levelId || i.levelId === levelId) && (!i.studentType || i.studentType === student.studentType) && feeItemApplies(i, campusId))
-        .map((i) => ({ name: i.name, amount: i.amount }));
-      const ride = rides.get(student.id);
-      if (ride && ride.fee > 0) lines.push({ name: `Transport (${ride.name})`, amount: ride.fee });
-      const amount = lines.reduce((a, l) => a + l.amount, 0);
-      const discount = Math.round((amount * (student.logistics.scholarshipPct ?? 0)) / 100);
-      seq += 1;
-      await tx.insert(s.invoices).values({
-        schoolId: ctx.school.id, studentId: student.id, termId, number: `INV-${String(seq).padStart(6, "0")}`,
-        lines, amount, discount, dueOn, status: amount - discount <= 0 ? "paid" : "unpaid",
-      });
-      created++;
+
+    const bill = async (t: { id: string; endsOn: string }, termItems: typeof items, who: typeof enrolled) => {
+      const already = new Set((await tx.select({ id: s.invoices.studentId }).from(s.invoices).where(eq(s.invoices.termId, t.id))).map((r) => r.id));
+      let made = 0, parts = 0;
+      for (const { student, levelId, campusId } of who) {
+        if (already.has(student.id)) continue;
+        const lines = termItems
+          .filter((i) => (!i.levelId || i.levelId === levelId) && (!i.studentType || i.studentType === student.studentType) && feeItemApplies(i, campusId))
+          .map((i) => ({ name: i.name, amount: i.amount }));
+        const ride = rides.get(student.id);
+        if (ride && ride.fee > 0) lines.push({ name: `Transport (${ride.name})`, amount: ride.fee });
+        const amount = lines.reduce((a, l) => a + l.amount, 0);
+        const discount = Math.round((amount * (student.logistics.scholarshipPct ?? 0)) / 100);
+        seq += 1;
+        const [inv] = await tx.insert(s.invoices).values({
+          schoolId: ctx.school.id, studentId: student.id, termId: t.id, number: `INV-${String(seq).padStart(6, "0")}`,
+          lines, amount, discount, dueOn, status: amount - discount <= 0 ? "paid" : "unpaid",
+        }).returning();
+        if (student.logistics.paymentFrequency === "monthly") {
+          const split = monthlyParts(amount - discount, dueOn, t.endsOn);
+          if (split.length) { await tx.insert(s.invoiceInstalments).values(split.map((p) => ({ invoiceId: inv.id, ...p }))); parts++; }
+        }
+        made++;
+      }
+      return { made, parts };
+    };
+
+    const main = await bill(term, items, enrolled);
+    // Annual payers: the year's later terms too, where their fee items are already set.
+    const annual = enrolled.filter((e) => e.student.logistics.paymentFrequency === "annually");
+    let ahead = 0;
+    const missing: string[] = [];
+    if (annual.length) {
+      const later = (await tx.select().from(s.terms).where(and(eq(s.terms.yearId, term.yearId), eq(s.terms.schoolId, ctx.school.id)))).filter((t) => t.startsOn > term.startsOn);
+      for (const t of later) {
+        const tItems = await tx.select().from(s.feeItems).where(eq(s.feeItems.termId, t.id));
+        if (!tItems.length) { missing.push(t.name); continue; }
+        ahead += (await bill(t, tItems, annual)).made;
+      }
     }
-    await audit(ctx, "fees.invoices.generate", "term", termId, { created }, tx);
-    return created;
+    await audit(ctx, "fees.invoices.generate", "term", termId, { created: main.made, monthly: main.parts, annualAhead: ahead, annualMissingTerms: missing }, tx);
+    return { created: main.made, monthly: main.parts, ahead, missing, annualLearners: annual.length };
   });
 }
 
@@ -167,3 +190,12 @@ export async function paidByInvoice(invoiceIds: string[]) {
   return new Map(rows.map((r) => [r.id, Number(r.paid)]));
 }
 
+
+/** Monthly parts of the given invoices (C-EDU-043), oldest first. */
+export async function partsByInvoice(invoiceIds: string[]) {
+  if (!invoiceIds.length) return new Map<string, { seq: number; dueOn: string; amount: number }[]>();
+  const rows = await db.select().from(s.invoiceInstalments).where(inArray(s.invoiceInstalments.invoiceId, invoiceIds)).orderBy(s.invoiceInstalments.invoiceId, s.invoiceInstalments.seq);
+  const m = new Map<string, { seq: number; dueOn: string; amount: number }[]>();
+  for (const r of rows) m.set(r.invoiceId, [...(m.get(r.invoiceId) ?? []), { seq: r.seq, dueOn: r.dueOn, amount: r.amount }]);
+  return m;
+}

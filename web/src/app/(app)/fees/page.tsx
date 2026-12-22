@@ -3,8 +3,9 @@ import Link from "next/link";
 import { and, desc, eq } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
-import { campusesOf, currentTerm, levelsOf, termsOf } from "@/lib/queries";
-import { ledgerBalances, paidByInvoice } from "@/lib/fees";
+import { campusesOf, currentTerm, levelsOf, termsOf, todayUG } from "@/lib/queries";
+import { ledgerBalances, paidByInvoice, partsByInvoice } from "@/lib/fees";
+import { PartsLine } from "@/components/parts-line";
 import { formatUGX } from "@/lib/money";
 import { ActionForm, Submit } from "@/components/action-form";
 import { addFeeItem, removeFeeItem, generateTermInvoices, confirmPayment, settleNow } from "./actions";
@@ -52,7 +53,8 @@ export default async function Fees({ searchParams }: PageProps<"/fees">) {
   async function Invoices({ schoolId, termId, record, manage }: { schoolId: string; termId: string; record: boolean; manage: boolean }) {
     const rows = await db.select({ i: s.invoices, st: s.students }).from(s.invoices).innerJoin(s.students, eq(s.students.id, s.invoices.studentId))
       .where(and(eq(s.invoices.schoolId, schoolId), eq(s.invoices.termId, termId))).orderBy(s.students.lastName);
-    const paid = await paidByInvoice(rows.map((r) => r.i.id));
+    const [paid, parts] = await Promise.all([paidByInvoice(rows.map((r) => r.i.id)), partsByInvoice(rows.map((r) => r.i.id))]);
+    const today = todayUG();
     const billed = rows.reduce((a, r) => a + r.i.amount - r.i.discount, 0);
     const collected = [...paid.values()].reduce((a, b) => a + b, 0);
     return (
@@ -83,7 +85,7 @@ export default async function Fees({ searchParams }: PageProps<"/fees">) {
                     <td className="tabular-nums">{i.discount ? formatUGX(i.discount) : "–"}</td>
                     <td className="tabular-nums">{formatUGX(p)}</td>
                     <td className="font-medium tabular-nums">{formatUGX(due - p)}</td>
-                    <td><span className="badge">{i.status}</span></td>
+                    <td><span className="badge">{i.status}</span><PartsLine parts={parts.get(i.id)} paid={p} today={today} /></td>
                     {record && <td>{due - p > 0 && i.status !== "void" ? <PaymentForm invoiceId={i.id} balance={due - p} /> : null}</td>}
                   </tr>
                 );

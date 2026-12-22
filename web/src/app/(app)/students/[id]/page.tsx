@@ -6,8 +6,9 @@ import { and, desc, eq } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
 import { reportCrossSchool } from "@/lib/cross-school";
-import { streamsOf, streamLabel, visibleStreamIds, termsOf } from "@/lib/queries";
-import { paidByInvoice } from "@/lib/fees";
+import { streamsOf, streamLabel, visibleStreamIds, termsOf, todayUG } from "@/lib/queries";
+import { paidByInvoice, partsByInvoice } from "@/lib/fees";
+import { PartsLine } from "@/components/parts-line";
 import { formatUGX } from "@/lib/money";
 import { setStudentIdentifiers, setStudentStatus } from "../actions";
 import { QuickForm } from "@/components/quick-form";
@@ -174,7 +175,8 @@ async function Academics({ studentId, schoolId }: { studentId: string; schoolId:
 async function Finance({ studentId, logistics }: { studentId: string; logistics: typeof s.students.$inferSelect["logistics"] }) {
   const inv = await db.select({ i: s.invoices, term: s.terms.name }).from(s.invoices).innerJoin(s.terms, eq(s.terms.id, s.invoices.termId))
     .where(eq(s.invoices.studentId, studentId)).orderBy(desc(s.invoices.createdAt));
-  const paid = await paidByInvoice(inv.map((x) => x.i.id));
+  const [paid, parts] = await Promise.all([paidByInvoice(inv.map((x) => x.i.id)), partsByInvoice(inv.map((x) => x.i.id))]);
+  const today = todayUG();
   return (
     <div className="space-y-4">
       <KV empty="" data={logistics as Record<string, unknown>} />
@@ -182,7 +184,7 @@ async function Finance({ studentId, logistics }: { studentId: string; logistics:
         <table className="table"><thead><tr><th>Invoice</th><th>Term</th><th>Due</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead>
           <tbody>{inv.map(({ i, term }) => {
             const due = i.amount - i.discount; const p = paid.get(i.id) ?? 0;
-            return <tr key={i.id}><td className="font-mono text-xs">{i.number}</td><td>{term}</td><td>{formatUGX(due)}</td><td>{formatUGX(p)}</td><td className="font-medium">{formatUGX(due - p)}</td><td><span className="badge">{i.status}</span></td></tr>;
+            return <tr key={i.id}><td className="font-mono text-xs">{i.number}</td><td>{term}</td><td>{formatUGX(due)}</td><td>{formatUGX(p)}</td><td className="font-medium">{formatUGX(due - p)}</td><td><span className="badge">{i.status}</span><PartsLine parts={parts.get(i.id)} paid={p} today={today} /></td></tr>;
           })}</tbody>
         </table>
       </div>

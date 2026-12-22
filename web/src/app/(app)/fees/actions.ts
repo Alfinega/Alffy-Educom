@@ -44,10 +44,17 @@ export async function generateTermInvoices(_: FormState, fd: FormData): Promise<
     const { termId, dueOn } = readForm(fd, { termId: formId, dueOn: z.preprocess((v) => v || undefined, isoDate.optional()) });
     await assertTermEditable(termId, ctx.school.id);
     const since = new Date();
-    const n = await generateInvoices(ctx, termId, dueOn ?? new Date().toISOString().slice(0, 10));
-    if (n) await onInvoicesGenerated((await db.select({ id: s.invoices.id }).from(s.invoices).where(and(eq(s.invoices.schoolId, ctx.school.id), eq(s.invoices.termId, termId), gte(s.invoices.createdAt, since)))).map((r) => r.id));
+    const r = await generateInvoices(ctx, termId, dueOn ?? new Date().toISOString().slice(0, 10));
+    const n = r.created + r.ahead;
+    if (n) await onInvoicesGenerated((await db.select({ id: s.invoices.id }).from(s.invoices).where(and(eq(s.invoices.schoolId, ctx.school.id), gte(s.invoices.createdAt, since)))).map((r) => r.id));
     revalidatePath("/fees");
-    return n ? `Created ${n} invoices.` : "Every enrolled student already has an invoice for this term.";
+    if (!n) return "Every enrolled student already has an invoice for this term.";
+    const extra = [
+      r.monthly ? `${r.monthly} split into monthly parts for families who pay monthly` : "",
+      r.ahead ? `${r.ahead} for later terms for families who pay for the whole year` : "",
+      r.missing.length && r.annualLearners ? `the later terms ${r.missing.join(" and ")} have no fee items yet, so families who pay yearly get those invoices when you create them` : "",
+    ].filter(Boolean);
+    return `Created ${r.created} invoices.${extra.length ? ` ${extra.join("; ")}.` : ""}`;
   });
 }
 
