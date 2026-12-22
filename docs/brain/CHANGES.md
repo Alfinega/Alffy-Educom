@@ -265,3 +265,7 @@
 ## C-EDU-063 · 2026-12-22 · API batch 3: online exams, mark sheets, report cards
 - Files: `brain/proto/educom/v1/educom.proto` + generated code (ExamService, GradingService, ReportCardService), `web/src/lib/rpc/services-batch3.ts` (new handlers through the action bridge), `web/src/lib/rpc/services.ts` (registered), `web/src/lib/rpc/auth.ts` (method scopes; any scope that isn't a read is audited and refused for read-only schools), `web/src/lib/api-scopes.ts` (exams:read/write, grades:read/write/publish, reports:read/send), `web/src/lib/rest/endpoints.ts` (14 REST endpoints).
 - API coverage under D-EDU-104. Decisions: D-EDU-107. Verification: V-EDU-143. Risk: R-EDU-067.
+
+## C-EDU-064 · 2026-12-22 · API batch 4: feed, marketplace without money, polls and elections, alumni
+- Files: `brain/proto/educom/v1/educom.proto` + generated code (FeedService, MarketService, PollService, AlumniService), `web/src/lib/rpc/services-batch4.ts` (new handlers through the action bridge; listing visibility, poll eligibility and result hiding as on the screens; a transcript decision checks the request exists and is still open), `web/src/lib/rpc/services.ts`, `web/src/lib/rpc/auth.ts` (method scopes), `web/src/lib/api-scopes.ts` (feed:read/write/moderate, market:read/write/manage, polls:read/vote/write, alumni:read/write), `web/src/lib/rest/endpoints.ts` (22 REST endpoints).
+- API coverage under D-EDU-104; what stays off under D-EDU-108. Verification: V-EDU-144. Risk: R-EDU-068.

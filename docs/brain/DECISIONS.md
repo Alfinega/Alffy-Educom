@@ -288,3 +288,8 @@
 ## D-EDU-107 · 2026-12-22 · Every API scope that isn't a read is a write (C-EDU-063)
 - Before: only scopes ending in `:write` were audited and refused for read-only schools, so `events:rsvp` (C-EDU-061) slipped through both. Now any scope not ending in `:read` counts as a write: audited, and refused while a school is read-only. New write scopes `grades:publish` and `reports:send` are covered by the same rule.
 - Mark sheets, exams and report cards keep the screens' rules exactly (D-EDU-106): marks already published are skipped by a save and change only through a correction with a reason; an exam goes back to draft only before anyone starts; results release only after the window closes and every short answer is marked.
+
+## D-EDU-108 · 2026-12-22 · What stays off the developer API for now (C-EDU-064)
+- Money steps stay on the screens until he decides (question put on the task 22 Dec): marketplace buying, confirming receipt, cancelling and dispute refunds, wallet top-up confirmations and parent purchase approvals, payroll run approvals, paying EDUCOM invoices and SMS credit. Keys can still read listings and orders.
+- Off the API either way, because a leaked key must never be able to take over accounts or reach child-protection records: password resets, email changes, roles and role assignment, API keys, webhooks and provider connections, and safeguarding case notes.
+- Chat messages are end-to-end encrypted, so the API can only ever give conversation details, never message text.
