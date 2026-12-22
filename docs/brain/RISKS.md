@@ -103,3 +103,6 @@
 
 ## 2026-12-22 · Second password reset
 - R-EDU-049 Updates R-EDU-030: now no account has two-step sign-in, and all 21 share one known password, until the masters and admin enrol a new authenticator (the app requires it for system_master and system_admin at their next sign-in). Replace or remove the test accounts before the 1 Jan 2027 go-live (R-EDU-022). Undo: copy accounts.password and two_factors back from br-square-bird-bbq15ijn.
+
+## 2026-12-22 · C-EDU-045
+- R-EDU-050 · 2026-12-22 · Withholding is worked out from the school's own rate and threshold; EDUCOM doesn't know URA's current rules, which suppliers must be taxed, or when the tax is due. A wrong figure in Settings gives wrong amounts until it is corrected (past expenses keep the rate they were recorded with). EDUCOM doesn't file returns or issue withholding certificates. Open.

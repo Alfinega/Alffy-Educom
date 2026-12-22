@@ -1,4 +1,6 @@
 "use server";
+import { methodsAccepted } from "@/lib/school-prefs";
+import { UserError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { and, eq, gte } from "drizzle-orm";
 import { db, schema as s } from "@/db";
@@ -44,10 +46,17 @@ export async function generateTermInvoices(_: FormState, fd: FormData): Promise<
     const { termId, dueOn } = readForm(fd, { termId: formId, dueOn: z.preprocess((v) => v || undefined, isoDate.optional()) });
     await assertTermEditable(termId, ctx.school.id);
     const since = new Date();
-    const n = await generateInvoices(ctx, termId, dueOn ?? new Date().toISOString().slice(0, 10));
-    if (n) await onInvoicesGenerated((await db.select({ id: s.invoices.id }).from(s.invoices).where(and(eq(s.invoices.schoolId, ctx.school.id), eq(s.invoices.termId, termId), gte(s.invoices.createdAt, since)))).map((r) => r.id));
+    const r = await generateInvoices(ctx, termId, dueOn ?? new Date().toISOString().slice(0, 10));
+    const n = r.created + r.ahead;
+    if (n) await onInvoicesGenerated((await db.select({ id: s.invoices.id }).from(s.invoices).where(and(eq(s.invoices.schoolId, ctx.school.id), gte(s.invoices.createdAt, since)))).map((r) => r.id));
     revalidatePath("/fees");
-    return n ? `Created ${n} invoices.` : "Every enrolled student already has an invoice for this term.";
+    if (!n) return "Every enrolled student already has an invoice for this term.";
+    const extra = [
+      r.monthly ? `${r.monthly} split into monthly parts for families who pay monthly` : "",
+      r.ahead ? `${r.ahead} for later terms for families who pay for the whole year` : "",
+      r.missing.length && r.annualLearners ? `the later terms ${r.missing.join(" and ")} have no fee items yet, so families who pay yearly get those invoices when you create them` : "",
+    ].filter(Boolean);
+    return `Created ${r.created} invoices.${extra.length ? ` ${extra.join("; ")}.` : ""}`;
   });
 }
 
@@ -55,6 +64,7 @@ export async function takePayment(_: FormState, fd: FormData): Promise<FormState
   return attempt(async () => {
     const ctx = await requirePerm("fees.record");
     const v = paymentSchema.parse(Object.fromEntries(fd));
+    if (!(methodsAccepted(ctx.school.settings) as string[]).includes(v.method)) throw new UserError("The school doesn't take payments this way. Choose another way to pay.");
     let providerRef = v.providerRef;
     if ((v.method === "mtn_momo" || v.method === "airtel_money") && !providerRef) {
       const phone = v.payerPhone!.replace(/[\s-]/g, "").replace(/^0/, "+256").replace(/^256/, "+256");

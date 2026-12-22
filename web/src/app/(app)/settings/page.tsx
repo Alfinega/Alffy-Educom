@@ -6,8 +6,10 @@ import { ROLE_LABEL, type Role } from "@/lib/rbac";
 import { addableRoles } from "@/lib/add-user-rules";
 import { campusesOf, departmentsOf } from "@/lib/queries";
 import { ActionForm, Submit } from "@/components/action-form";
-import { saveSettings, saveReceiptSettings, addMember, removeMember, addYear, activateYear } from "./actions";
+import { saveSettings, saveReceiptSettings, saveSchoolPrefs, saveTaxSettings, addMember, removeMember, addYear, activateYear } from "./actions";
+import { brandColour, emailPrefs, methodsAccepted, METHOD_LABEL, PAYMENT_METHODS } from "@/lib/school-prefs";
 import { receiptSettings } from "@/lib/receipt-rules";
+import { whtSettings } from "@/lib/tax-rules";
 import { lscRule } from "@/lib/lsc-promotion";
 import { saveLscPromotion } from "../promotion/actions";
 
@@ -77,6 +79,24 @@ export default async function Settings() {
         <div><label className="label">Most subjects at Basic (below 1.5)</label><input type="number" name="lscMaxBasic" min={0} max={12} defaultValue={lscRule(st.promotion.lsc).maxBasicSubjects} className="input" /></div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="lscRequireProject" defaultChecked={lscRule(st.promotion.lsc).requireProject} /> A scored project that year is required</label>
         <div className="sm:col-span-3"><Submit>Save new-curriculum rules</Submit></div>
+      </ActionForm>
+
+      <ActionForm action={saveSchoolPrefs} className="card grid gap-4 sm:grid-cols-2">
+        <h2 className="h2 sm:col-span-2">Colour, emails and payments</h2>
+        <div><label className="label" htmlFor="p-colour">School colour</label><input id="p-colour" type="color" name="colour" defaultValue={brandColour(st)} className="h-10 w-20 rounded border border-stone-300" /><p className="mt-1 text-xs text-stone-500">Used at the top of the school&apos;s emails and on report card PDFs.</p></div>
+        <div><label className="label" htmlFor="p-from">Name on emails</label><input id="p-from" name="fromName" defaultValue={st.communication?.fromName ?? ""} placeholder={ctx.school.name} className="input" maxLength={60} /><p className="mt-1 text-xs text-stone-500">Parents see &ldquo;{emailPrefs(ctx.school).fromName}&rdquo;.</p></div>
+        <div><label className="label" htmlFor="p-reply">Replies go to</label><input id="p-reply" type="email" name="replyTo" defaultValue={st.communication?.replyTo ?? ""} placeholder={ctx.school.email ?? "office@yourschool.ac.ug"} className="input" /><p className="mt-1 text-xs text-stone-500">Blank uses the school email above.</p></div>
+        <fieldset><legend className="label">Ways the school takes fees and top-ups</legend>
+          <div className="flex flex-wrap gap-3">{PAYMENT_METHODS.map((m) => <label key={m} className="flex items-center gap-2 text-sm"><input type="checkbox" name="methods" value={m} defaultChecked={methodsAccepted(st).includes(m)} /> {METHOD_LABEL[m]}</label>)}</div></fieldset>
+        <div className="sm:col-span-2"><Submit>Save colour, emails and payments</Submit></div>
+      </ActionForm>
+
+      <ActionForm action={saveTaxSettings} className="card grid gap-4 sm:grid-cols-3">
+        <div className="sm:col-span-3"><h2 className="h2">Withholding tax</h2><p className="muted text-sm">When the school withholds tax from what it pays suppliers, EDUCOM keeps that part back on each expense and lists what is owed to URA under Fees, Tax. Enter the rate and threshold that apply to the school; check them with URA or your accountant. A rate of 0 switches it off.</p></div>
+        <div><label className="label" htmlFor="t-rate">Rate (%)</label><input id="t-rate" type="number" name="whtRate" min={0} max={30} step="0.01" defaultValue={whtSettings({ rate: st.tax?.whtRate }).rate} className="input" /></div>
+        <div><label className="label" htmlFor="t-min">Only on payments of at least (UGX)</label><input id="t-min" type="number" name="whtThreshold" min={0} defaultValue={whtSettings({ threshold: st.tax?.whtThreshold }).threshold} className="input" /></div>
+        <div><label className="label" htmlFor="t-tin">School TIN</label><input id="t-tin" name="tin" inputMode="numeric" maxLength={10} defaultValue={st.tax?.tin ?? ""} className="input font-mono" placeholder="10 digits" /></div>
+        <div className="sm:col-span-3"><Submit>Save withholding tax</Submit></div>
       </ActionForm>
 
       <ActionForm action={saveReceiptSettings} className="card grid gap-4 sm:grid-cols-2">

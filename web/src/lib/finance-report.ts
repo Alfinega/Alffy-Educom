@@ -18,7 +18,7 @@ export async function financeReport(schoolId: string, term: Term) {
   ]);
   const live = invoices.filter((r) => r.i.status !== "void");
   const ids = live.map((r) => r.i.id);
-  const paid = ids.length ? await db.select({ invoiceId: s.payments.invoiceId, amount: s.payments.amount }).from(s.payments)
+  const paid = ids.length ? await db.select({ invoiceId: s.payments.invoiceId, amount: sql<number>`(${s.payments.amount} - ${s.payments.refunded})::bigint`.mapWith(Number) }).from(s.payments)
     .where(and(inArray(s.payments.invoiceId, ids), eq(s.payments.status, "cleared"))) : [];
   const paidBy = new Map<string, number>();
   for (const p of paid) paidBy.set(p.invoiceId, (paidBy.get(p.invoiceId) ?? 0) + p.amount);

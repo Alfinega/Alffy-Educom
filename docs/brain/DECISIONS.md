@@ -156,6 +156,10 @@
 ## D-EDU-080 · 2026-12-22 · Parent change requests and permission slips
 - A parent never changes the school's records directly: a request holds only the fields that differ, the office sees the old and new values side by side, and approving applies them in one transaction. One request at a time per parent and child keeps it simple. Medical values in a request are sealed like the student record (D-EDU-076). This is the parent's right to correct data under Uganda's Data Protection and Privacy Act 2019; the learner's name, date of birth and other identity fields stay with the office, because they need documents.
 - A permission slip's signature is the parent typing their own full name in their own signed-in account, with the time and account recorded. The parent signs; EDUCOM never signs for them. Answers can change until the end of the last day (Kampala) or until staff close the slip. Class teachers can only send to their own classes; a whole-school slip needs a school admin.
+## D-EDU-081 · 2026-12-22 · Welcome emails and school email settings
+- The welcome email never carries the temporary password: it tells the new admin that EDUCOM gives it separately. The System Admin still sees it once on screen, as before. Email from a school keeps EDUCOM's verified sending address and shows "{school} via EDUCOM" as the name, with replies going to the school, so mail isn't treated as spoofed.
+- The school colour is used where EDUCOM draws for the school (email header, report card PDF). The web app keeps EDUCOM's own colours, so every school's screens stay readable in light and dark modes.
+- A school can turn off ways of paying it doesn't take (MTN MoMo, Airtel Money, bank, cash). This only limits what EDUCOM offers and accepts; it changes no payment provider keys. Currency stays UGX for now.
 ## D-EDU-082 · 2026-12-22 · The school's own data export
 - A school can take a copy of its records (data portability, and a backup it controls) as one Excel workbook. National ID numbers and medical records stay sealed in EDUCOM and are not in the file; they are given only through a data protection request, because a lost spreadsheet is the most common way such data leaks.
 - Only Institution Admins (and EDUCOM staff) can download it. It counts as a personal-data download and each learner, guardian and staff member counts toward the records-per-hour limit, so a large school raises that limit for a moment on purpose, which is itself logged.
@@ -163,3 +167,23 @@
 ## D-EDU-083 · 2026-12-22 · Finance reports
 - "Collected" for a term counts cleared payments against that term's invoices, capped at each invoice's amount due, so an overpayment doesn't inflate the rate. "Money in" and "money out" for a term count what cleared or was spent between the term's start and end dates, which is a different question (cash flow) and is labelled as such. The 12-month table shows both by month in Kampala time.
 - Expenses are recorded by people with fees.manage and are never deleted; a wrong entry is voided with a reason and stays visible, struck through. The finance report download holds totals only (no names), so it is logged but not counted as a personal-data download.
+
+## D-EDU-084 · 2026-12-22 · Refunds
+- A refund comes only from a cleared fee payment, for at most what is left after earlier refunds that weren't turned down. One person with fees.manage asks and a different person approves (two-person rule); then it is paid back by hand and marked paid with a reference. EDUCOM doesn't send refund payouts itself yet.
+- If the payment is still in EDUCOM escrow, the refund comes out of escrow and the school is owed that much less (escrow -R, school_payable +R). If the payment was already paid to the school, the school pays it back from its own account and EDUCOM's ledger isn't touched; the refund records which. A payment with a refund still being decided is held back from settlement so the refund can come out of escrow.
+- A payment counts for its amount less what was refunded everywhere (invoice status, balances, settlement, reports, dashboard). Once fully refunded its status is "refunded".
+
+## D-EDU-085 · 2026-12-22 · Billing cycles
+- The term invoice stays the unit of accounting. A family that pays monthly gets the same invoice split into monthly parts (one per month from the due date to the term's last month, at least 2 and at most 4); payments go to the earliest part first, and a part still owed after its date shows as late. A family that pays annually gets every later term of the year invoiced when the first is made, due the same day, for the terms whose fee items are already set; the others follow when the school creates them. Termly stays the default.
+- Assumption: even monthly parts suit Ugandan schools that allow monthly payment; schools that agree other splits can still take part payments at any time.
+
+## D-EDU-086 · 2026-12-22 · Statements and matching
+- The income statement is on a cash basis (when money came in or went out), because that is what a school's bank and MoMo statements show; the finance report (D-EDU-083) covers billed against collected per term. EDUCOM has no record of assets, so there is no balance sheet.
+- Debts are aged from each amount's due date into 5 bands (not yet due, 1 to 30, 31 to 60, 61 to 90, over 90 days late); a monthly part counts from its own date.
+- Statement matching reads the file in the browser and sends only the rows; nothing is stored (uploads still wait). A line matches a payment by its transaction or receipt number, otherwise only when exactly one unmatched payment has the same amount within 3 days, so a guess is never made between two candidates. Dates are read day first, as in Uganda.
+
+## D-EDU-087 · 2026-12-22 · Tax engine
+- School fees are not taxed by EDUCOM. The tax a school handles in EDUCOM is withholding tax: the school keeps part of a supplier's payment back and pays it to URA. EDUCOM also shows VAT on its own invoices to schools by month (C-EDU-032 set the rate).
+- EDUCOM does not assert tax law. Withholding starts switched off; the school enters its own rate (0 to 30%), the smallest payment it applies to, and its TIN, and the page says to confirm them with URA or an accountant. Only someone with settings.manage can change them, and each change is audited.
+- The rate is worked out when an expense is recorded and kept on it, so a later change of rate does not rewrite past months. The expense amount stays the supplier's full bill (the school's cost); the withheld part is shown beside it and listed under Fees, Withholding tax. A supplier with an exemption is recorded with the box ticked and nothing withheld. A voided expense drops out.
+- The withholding download lists suppliers, not learners or staff, so it is audited but not counted against the personal-data download limit.

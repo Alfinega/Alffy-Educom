@@ -9,6 +9,7 @@ import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
 import { expenseFormSchema, voidExpenseSchema } from "@/lib/validation";
 import { todayUG } from "@/lib/queries";
+import { whtSettings, withholding } from "@/lib/tax-rules";
 
 /** The bursar records money the school spent (C-EDU-041). */
 export async function addExpense(_: FormState, fd: FormData): Promise<FormState> {
@@ -17,10 +18,13 @@ export async function addExpense(_: FormState, fd: FormData): Promise<FormState>
     const v = expenseFormSchema.parse(Object.fromEntries(fd));
     if (v.spentOn > todayUG()) throw new UserError("The date can't be in the future.");
     if (v.campusId && !(await db.query.campuses.findFirst({ where: and(eq(s.campuses.id, v.campusId), eq(s.campuses.schoolId, ctx.school.id)) }))) throw new UserError("Choose one of the school's campuses.");
-    const [e] = await db.insert(s.expenses).values({ schoolId: ctx.school.id, ...v, recordedBy: ctx.user.id }).returning();
-    await audit(ctx, "fees.expense.add", "expense", e.id, { amount: e.amount, category: e.category, spentOn: e.spentOn });
+    const st = ctx.school.settings.tax;
+    const w = withholding(v.amount, whtSettings({ rate: st?.whtRate, threshold: st?.whtThreshold, tin: st?.tin }), v.whtExempt);
+    const [e] = await db.insert(s.expenses).values({ schoolId: ctx.school.id, ...v, whtRate: String(w.rate), whtAmount: w.withheld, recordedBy: ctx.user.id }).returning();
+    await audit(ctx, "fees.expense.add", "expense", e.id, { amount: e.amount, category: e.category, spentOn: e.spentOn, withheld: w.withheld, whtExempt: v.whtExempt });
     revalidatePath("/fees/expenses");
-    return "Expense recorded.";
+    revalidatePath("/fees/tax");
+    return w.withheld ? `Expense recorded. Pay the supplier UGX ${w.net.toLocaleString("en-GB")} and keep UGX ${w.withheld.toLocaleString("en-GB")} back for URA.` : "Expense recorded.";
   });
 }
 
@@ -34,6 +38,7 @@ export async function voidExpense(_: FormState, fd: FormData): Promise<FormState
     if (!e) throw new UserError("That expense wasn't found or is already voided.");
     await audit(ctx, "fees.expense.void", "expense", e.id, { amount: e.amount, reason: v.reason });
     revalidatePath("/fees/expenses");
+    revalidatePath("/fees/tax");
     return "Voided.";
   });
 }

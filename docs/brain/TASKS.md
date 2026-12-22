@@ -97,5 +97,11 @@
 - [x] 2026-12-22 Wave 1 item 6: report card PDFs, bulk class download and email to parents (C-EDU-036). Real email needs SMTP settings on Vercel.
 - [x] 2026-12-22 Wave 1 item 7: audit log search, filters and CSV download (C-EDU-037).
 - [x] 2026-12-22 Wave 1 item 8: parent details change requests and digital permission slips (C-EDU-038).
+- [x] 2026-12-22 Wave 1 item 9 (part): welcome email for new schools; school colour, email name and reply address, payment ways (C-EDU-039). Still to do: whole-school data export.
 - [x] 2026-12-22 Wave 1 item 9 (data export): a copy of the school's records as one Excel file (C-EDU-040). Wave 1 is built.
 - [x] 2026-12-22 Wave 2 item 12 (part): expenses, finance reports and export, 12-month trend (C-EDU-041). Next: refunds with two-person approval; billing cycles other than per term.
+- [x] 2026-12-22 Wave 2 item 12 (part): refunds with two-person approval (C-EDU-042). Next: billing cycles other than per term.
+- [x] 2026-12-22 Wave 2 item 12 (part): monthly and yearly billing (C-EDU-043). Wave 2 item 12 is built.
+- [x] 2026-12-22 Wave 2 item 13 (part): income statement, debts by age, statement matching (C-EDU-044). Next: tax engine (VAT and withholding).
+- [x] 2026-12-22 Wave 2 item 13 (tax engine): withholding tax on expenses and VAT by month (C-EDU-045). Wave 2 item 13 is built.
+- Amendment 2026-12-22 to the line "Wave 1 is built" above: two parts of Wave 1 are not built. Two-person approval for deletes over 100 records waits for a bulk delete to exist (none today, D-EDU-072); choosing a currency is not built and EDUCOM stays in UGX.

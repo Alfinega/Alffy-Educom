@@ -6,7 +6,8 @@ import { requirePage, requireModule } from "@/lib/auth";
 import { activeYear, currentTerm, streamsOf, streamLabel, todayUG } from "@/lib/queries";
 import { attendancePct, type Mark } from "@/lib/attendance";
 import { defaultTimetable, periodTime, schoolDay } from "@/lib/timetable";
-import { paidByInvoice } from "@/lib/fees";
+import { paidByInvoice, partsByInvoice } from "@/lib/fees";
+import { PartsLine } from "@/components/parts-line";
 import { formatUGX } from "@/lib/money";
 import { UpcomingOnlineClasses } from "../online-classes/upcoming-card";
 
@@ -48,6 +49,7 @@ export default async function Portal() {
           const stream = streams.find((x) => x.id === enrol?.streamId);
           const inv = term ? await db.query.invoices.findFirst({ where: and(eq(s.invoices.studentId, st.id), eq(s.invoices.termId, term.id)) }) : undefined;
           const paid = inv ? (await paidByInvoice([inv.id])).get(inv.id) ?? 0 : 0;
+          const parts = inv ? (await partsByInvoice([inv.id])).get(inv.id) : undefined;
           const receipts = inv ? await db.select({ id: s.payments.id, no: s.payments.receiptNo, amount: s.payments.amount }).from(s.payments)
             .where(and(eq(s.payments.invoiceId, inv.id), eq(s.payments.status, "cleared"))).orderBy(s.payments.clearedAt) : [];
           const marks = term ? await db.select().from(s.attendance).where(and(eq(s.attendance.studentId, st.id), gte(s.attendance.date, term.startsOn), lte(s.attendance.date, term.endsOn))).orderBy(desc(s.attendance.date)) : [];
@@ -75,6 +77,7 @@ export default async function Portal() {
                 <div className="rounded-lg bg-stone-50 p-3 text-sm">
                   <div className="flex justify-between"><span>School fees</span><span className="badge">{inv.status}</span></div>
                   <div className="mt-1 text-xl font-semibold">{formatUGX(inv.amount - inv.discount - paid)} <span className="text-sm font-normal text-stone-500">to pay</span></div>
+                  <PartsLine parts={parts} paid={paid} today={today} />
                   <div className="text-xs text-stone-500">Pay by MTN MoMo or Airtel Money with invoice {inv.number}.</div>
                   {receipts.length > 0 && <div className="mt-2 flex flex-wrap gap-2 text-xs">Receipts: {receipts.map((r) => <Link key={r.id} href={`/fees/receipt/${r.id}`} className="font-mono underline">{r.no} ({formatUGX(r.amount)})</Link>)}</div>}
                 </div>

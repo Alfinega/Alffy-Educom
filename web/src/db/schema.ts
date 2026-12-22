@@ -732,6 +732,8 @@ export const payments = pgTable("payments", {
   status: paymentStatus().notNull().default("pending"),
   clearedAt: ts(),
   recordedBy: uuid().references(() => users.id),
+  /** Money paid back to the payer from this payment so far (C-EDU-042). The payment counts for amount - refunded. */
+  refunded: money().notNull().default(0),
   createdAt: created(),
 });
 
@@ -816,6 +818,14 @@ export type SchoolSettings = {
   privacy?: { dpoName: string; dpoContact: string; requestDays: number; exportsPerDay?: number; recordsPerHour?: number };
   /** Security & Privacy. Schools can only make these stricter than the platform defaults. */
   security?: { mfaRoles: ("institution_admin" | "hod" | "staff")[]; maxSessions: number; filterExtraWords: string[]; filterStrict: boolean };
+  /** School colour for emails and PDFs (C-EDU-039). Missing = EDUCOM navy. */
+  branding?: { colour: string };
+  /** How the school's emails read (C-EDU-039): the name parents see and where their replies go. Missing = school name and email. */
+  communication?: { fromName: string; replyTo: string };
+  /** Which ways the school takes fees and wallet top-ups (C-EDU-039). Missing = all of them. */
+  payments?: { methods: ("mtn_momo" | "airtel_money" | "bank" | "cash")[] };
+  /** Withholding tax on payments to suppliers (C-EDU-045). Missing or rate 0 = switched off. Figures come from the school. */
+  tax?: { whtRate: number; whtThreshold: number; tin: string };
 };
 
 export type Consents = {
@@ -1961,9 +1971,49 @@ export const expenses = pgTable("expenses", {
   paidTo: text().notNull(),
   method: paymentMethod().notNull(),
   reference: text(),
+  /** Withholding tax (C-EDU-045): amount stays the supplier's full bill; whtAmount is kept back and owed to URA. 0 = none. */
+  whtRate: numeric({ precision: 5, scale: 2 }).notNull().default("0"),
+  whtAmount: money().notNull().default(0),
+  whtExempt: boolean().notNull().default(false),
   recordedBy: uuid().references(() => users.id, { onDelete: "set null" }),
   voidedAt: ts(),
   voidedBy: uuid().references(() => users.id, { onDelete: "set null" }),
   voidReason: text(),
   createdAt: created(),
 }, (t) => [index().on(t.schoolId, t.spentOn)]);
+
+/* ---------- Refunds (C-EDU-042) ---------- */
+
+export const refundStatus = pgEnum("refund_status", ["requested", "approved", "paid", "rejected"]);
+
+/** Money paid back from a cleared fee payment. Asked for by one person and approved by another before it is paid. */
+export const refunds = pgTable("refunds", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  paymentId: uuid().notNull().references(() => payments.id),
+  amount: money().notNull(),
+  reason: text().notNull(),
+  payoutMethod: paymentMethod().notNull(),
+  status: refundStatus().notNull().default("requested"),
+  requestedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  decidedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  decidedAt: ts(),
+  rejectReason: text(),
+  paidBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  paidAt: ts(),
+  payoutRef: text(),
+  /** Whether the money came out of EDUCOM escrow (payment not yet paid to the school) or from the school's own account. */
+  fromEscrow: boolean(),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId, t.status), index().on(t.paymentId)]);
+
+/* ---------- Billing cycles (C-EDU-043) ---------- */
+
+/** A term invoice split into monthly parts for learners whose family pays monthly. No rows = one payment by the invoice's due date. */
+export const invoiceInstalments = pgTable("invoice_instalments", {
+  id: uuid().primaryKey().defaultRandom(),
+  invoiceId: uuid().notNull().references(() => invoices.id, { onDelete: "cascade" }),
+  seq: integer().notNull(),
+  dueOn: date({ mode: "string" }).notNull(),
+  amount: money().notNull(),
+}, (t) => [uniqueIndex().on(t.invoiceId, t.seq)]);
