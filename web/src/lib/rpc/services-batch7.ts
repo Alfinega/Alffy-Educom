@@ -10,6 +10,7 @@ import { balanceOf, ensureWallet } from "../wallet";
 import { mayReadDigital } from "../market-tiers";
 import { appealDecision, buy, decideAppeal, orderAction, resolveDispute } from "@/app/(app)/market/actions";
 import { appealCloses } from "../market-appeal";
+import { orderVisible } from "../market-cross";
 import { confirmTopup, freezeWallet, requestTopup } from "@/app/(app)/wallet/actions";
 import { advanceRun, createRun } from "@/app/(app)/payroll/actions";
 import { buySmsCredits, cancelSmsOrder, payInvoice } from "@/app/(app)/billing/actions";
@@ -36,11 +37,12 @@ export const appealFields = (o: typeof s.purchases.$inferSelect) => ({
   appealReason: opt(o.appealReason), appealOutcome: opt(o.appealOutcome), appealNote: opt(o.appealNote),
 });
 async function orderOut(schoolId: string, id: string, viewer: string, manager: boolean) {
-  const [x] = await db.select({ p: s.purchases, title: s.listings.title, kind: s.listings.kind, content: s.listings.digitalContent }).from(s.purchases).innerJoin(s.listings, eq(s.listings.id, s.purchases.listingId)).where(and(eq(s.purchases.id, id), eq(s.purchases.schoolId, schoolId)));
-  if (!x) return undefined;
+  const [x] = await db.select({ p: s.purchases, title: s.listings.title, kind: s.listings.kind, content: s.listings.digitalContent }).from(s.purchases).innerJoin(s.listings, eq(s.listings.id, s.purchases.listingId)).where(eq(s.purchases.id, id));
+  if (!x || !orderVisible(x.p, schoolId, viewer)) return undefined;
   const o = x.p;
+  if (o.schoolId !== schoolId) manager = false;
   return { id: o.id, listingId: o.listingId, listingTitle: x.title, buyerId: o.buyerId, sellerId: o.sellerId, amount: big(o.amount), fee: big(o.fee), state: o.state, handedOverAt: ts(o.handedOverAt), disputeReason: opt(o.disputeReason), resolution: opt(o.resolution), createdAt: ts(o.createdAt),
-    ...appealFields(o), kind: x.kind, digitalContent: x.kind === "digital" && mayReadDigital(viewer, o.sellerId, manager, o.buyerId === viewer ? [o.state] : []) ? opt(x.content) : undefined };
+    ...appealFields(o), kind: x.kind, crossSchool: o.buyerSchoolId != null, digitalContent: x.kind === "digital" && mayReadDigital(viewer, o.sellerId, manager, o.buyerId === viewer ? [o.state] : []) ? opt(x.content) : undefined };
 }
 async function walletOut(w: typeof s.wallets.$inferSelect) {
   const u = await db.query.users.findFirst({ where: eq(s.users.id, w.userId), columns: { name: true } });

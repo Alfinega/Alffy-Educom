@@ -12,7 +12,7 @@ import { eligible, pollState, resultsVisible, tally } from "../voting";
 import { addComment, createPost, deleteOwnPost, followUser, moderateItem, report, sharePost, toggleLike } from "@/app/(app)/feed/actions";
 import { following, followingIds, shareInfo, trendingFor } from "../social";
 import { normaliseTag } from "../social-rules";
-import { createListing, promoteListing, removeListing, reviewListing, savePromoSettings } from "@/app/(app)/market/actions";
+import { createListing, offerToSchools, promoteListing, removeListing, reviewListing, saveCrossSchool, savePromoSettings } from "@/app/(app)/market/actions";
 import { PROMO_MAX_PRICE, PROMO_SLOTS, promoOffer } from "../market-promo";
 import { tiersFor } from "../market-seller";
 import { appealFields } from "./services-batch7";
@@ -66,21 +66,29 @@ async function onePost(hc: HC, id: string) {
 /* ───────── Market ───────── */
 
 async function listingsOut(rows: (typeof s.listings.$inferSelect)[], viewer: { id: string; manage: boolean; schoolId: string }) {
-  const [who, tiers] = await Promise.all([names(rows.map((l) => l.sellerId)), tiersFor(viewer.schoolId, rows.map((l) => l.sellerId))]);
+  const schoolIds = [...new Set(rows.map((l) => l.schoolId))];
+  const [who, tierMaps, schoolNames] = await Promise.all([
+    names(rows.map((l) => l.sellerId)),
+    // A seller's tier is counted in the listing's own school.
+    Promise.all(schoolIds.map(async (sid) => [sid, await tiersFor(sid, rows.filter((l) => l.schoolId === sid).map((l) => l.sellerId))] as const)),
+    schoolIds.length ? db.select({ id: s.schools.id, name: s.schools.name }).from(s.schools).where(inArray(s.schools.id, schoolIds)) : [],
+  ]);
+  const tierOfRow = (l: (typeof rows)[number]) => new Map(tierMaps).get(l.schoolId)?.get(l.sellerId) ?? "new";
   return rows.map((l) => ({
     id: l.id, sellerId: l.sellerId, sellerName: who.get(l.sellerId) ?? "", title: l.title, description: l.description, category: l.category,
     price: BigInt(Math.round(Number(l.price))), quantity: l.quantity, status: l.status, ageRating: l.ageRating, sellerIsMinor: l.sellerIsMinor, reviewNote: opt(l.reviewNote), createdAt: ts(l.createdAt),
     promotedUntil: l.promotedUntil && l.promotedUntil > new Date() ? ts(l.promotedUntil) : undefined,
-    kind: l.kind, sellerTier: shownTier(tiers.get(l.sellerId) ?? "new", viewer.id, l.sellerId, viewer.manage),
+    kind: l.kind, sellerTier: shownTier(tierOfRow(l), viewer.id, l.sellerId, viewer.manage && l.schoolId === viewer.schoolId),
+    crossSchool: l.crossSchool, schoolName: schoolNames.find((x) => x.id === l.schoolId)?.name ?? "",
     // A digital item's content is for its seller and the school's managers; buyers read it on their order.
-    digitalContent: l.kind === "digital" && (viewer.manage || viewer.id === l.sellerId) ? opt(l.digitalContent) : undefined,
+    digitalContent: l.kind === "digital" && ((viewer.manage && l.schoolId === viewer.schoolId) || viewer.id === l.sellerId) ? opt(l.digitalContent) : undefined,
   }));
 }
 async function marketSettingsOut(schoolId: string) {
   const school = (await db.query.schools.findFirst({ where: eq(s.schools.id, schoolId), columns: { settings: true } }))!;
   const offer = promoOffer(school.settings.market);
   const [{ n }] = await db.select({ n: count() }).from(s.listings).where(and(eq(s.listings.schoolId, schoolId), eq(s.listings.status, "live"), gt(s.listings.promotedUntil, new Date())));
-  return { promoPrice: BigInt(offer?.promoPrice ?? 0), promoDays: offer?.promoDays ?? school.settings.market?.promoDays ?? 0, promotedNow: n, slots: PROMO_SLOTS };
+  return { promoPrice: BigInt(offer?.promoPrice ?? 0), promoDays: offer?.promoDays ?? school.settings.market?.promoDays ?? 0, promotedNow: n, slots: PROMO_SLOTS, crossSchool: !!school.settings.market?.crossSchool };
 }
 const viewerOf = (ctx: { user: { id: string }; school: { id: string }; perms: { has(p: "market.manage"): boolean } }) => ({ id: ctx.user.id, schoolId: ctx.school.id, manage: ctx.perms.has("market.manage") });
 
@@ -217,7 +225,19 @@ export function batch4Routes(r: ConnectRouter) {
     async listListings(req, hc) {
       const ctx = need(hc, ["market.use", "market.manage"], "The marketplace"), p = page(req.page);
       const manage = ctx.perms.has("market.manage");
-      const where: SQL[] = [eq(s.listings.schoolId, ctx.school.id), inArray(s.listings.ageRating, ratingsFor(await viewerAge(ctx)))];
+      const ratings = inArray(s.listings.ageRating, ratingsFor(await viewerAge(ctx)));
+      if (req.otherSchools) {
+        if (!ctx.school.settings.market?.crossSchool) throw invalid("This school hasn't joined selling across schools.");
+        const w: SQL[] = [ne(s.listings.schoolId, ctx.school.id), eq(s.listings.crossSchool, true), eq(s.listings.status, "live"), eq(s.listings.kind, "digital"), eq(s.listings.sellerIsMinor, false), ne(s.listings.sellerId, ctx.user.id), ratings,
+          sql`exists (select 1 from schools sc where sc.id = ${s.listings.schoolId} and (sc.settings->'market'->>'crossSchool')::boolean is true)`];
+        if (req.category) w.push(eq(s.listings.category, req.category));
+        const [rows, [{ n }]] = await Promise.all([
+          db.select().from(s.listings).where(and(...w)).orderBy(desc(s.listings.createdAt)).limit(p.limit).offset(p.offset),
+          db.select({ n: count() }).from(s.listings).where(and(...w)),
+        ]);
+        return { listings: await listingsOut(rows, viewerOf(ctx)), page: pageInfo(p, rows.length, n) };
+      }
+      const where: SQL[] = [eq(s.listings.schoolId, ctx.school.id), ratings];
       if (req.status) {
         if (!["pending_review", "live", "sold_out", "removed", "rejected"].includes(req.status)) throw invalid("status must be pending_review, live, sold_out, removed or rejected.");
         where.push(eq(s.listings.status, req.status as "live"));
@@ -240,7 +260,7 @@ export function batch4Routes(r: ConnectRouter) {
       if (!["physical", "digital"].includes(kind)) throw invalid("kind must be physical or digital.");
       const note = await runAction(createListing, {
         title: req.title, description: req.description, category: req.category, price: Number(req.price), quantity: kind === "digital" ? 1 : req.quantity, ageRating: req.ageRating ?? "all",
-        kind, digitalContent: req.digitalContent ?? "", ...(req.ownWork ? { ownWork: "on" } : {}),
+        kind, digitalContent: req.digitalContent ?? "", ...(req.ownWork ? { ownWork: "on" } : {}), ...(req.crossSchool ? { crossSchool: "on" } : {}),
       });
       const l = (await db.select().from(s.listings).where(and(eq(s.listings.schoolId, ctx.school.id), eq(s.listings.sellerId, ctx.user.id)))).find((x) => !before.has(x.id));
       if (!l) throw notFound("The listing was saved but couldn't be read back.");
@@ -264,7 +284,8 @@ export function batch4Routes(r: ConnectRouter) {
     async saveMarketSettings(req, hc) {
       const ctx = need(hc, ["market.manage"], "Market settings");
       if (req.promoPrice < BigInt(0) || req.promoPrice > BigInt(PROMO_MAX_PRICE)) throw invalid(`promo_price must be 0 to ${PROMO_MAX_PRICE}.`);
-      const note = await runAction(savePromoSettings, { promoPrice: Number(req.promoPrice), promoDays: req.promoDays });
+      let note = await runAction(savePromoSettings, { promoPrice: Number(req.promoPrice), promoDays: req.promoDays });
+      if (req.crossSchool !== undefined) note += " " + await runAction(saveCrossSchool, { on: req.crossSchool ? "1" : "0" });
       return { settings: await marketSettingsOut(ctx.school.id), note };
     },
     async promoteListing(req, hc) {
@@ -274,10 +295,20 @@ export function batch4Routes(r: ConnectRouter) {
       const l = await db.query.listings.findFirst({ where: and(eq(s.listings.id, id), eq(s.listings.schoolId, ctx.school.id)) });
       return { listing: (await listingsOut([l!], viewerOf(ctx)))[0], note };
     },
+    async offerToSchools(req, hc) {
+      const ctx = need(hc, ["market.use"], "Selling");
+      const id = uuid(req.listingId, "listing_id", true)!;
+      const note = await runAction(offerToSchools, { listingId: id, on: req.on ? "1" : "0" });
+      const l = await db.query.listings.findFirst({ where: and(eq(s.listings.id, id), eq(s.listings.schoolId, ctx.school.id)) });
+      return { listing: (await listingsOut([l!], viewerOf(ctx)))[0], note };
+    },
     async listOrders(req, hc) {
       const ctx = need(hc, ["market.use", "market.manage"], "The marketplace"), p = page(req.page);
-      const where: SQL[] = [eq(s.purchases.schoolId, ctx.school.id)];
-      if (!ctx.perms.has("market.manage")) where.push(or(eq(s.purchases.buyerId, ctx.user.id), eq(s.purchases.sellerId, ctx.user.id))!);
+      // The school's own orders (for managers, all of them), plus the key owner's purchases from other schools (C-EDU-076).
+      const mineOnly = or(eq(s.purchases.buyerId, ctx.user.id), eq(s.purchases.sellerId, ctx.user.id))!;
+      const where: SQL[] = [ctx.perms.has("market.manage")
+        ? or(eq(s.purchases.schoolId, ctx.school.id), and(eq(s.purchases.buyerSchoolId, ctx.school.id), eq(s.purchases.buyerId, ctx.user.id)))!
+        : and(or(eq(s.purchases.schoolId, ctx.school.id), eq(s.purchases.buyerSchoolId, ctx.school.id)), mineOnly)!];
       if (req.state) where.push(eq(s.purchases.state, req.state as "PENDING"));
       const [rows, [{ n }]] = await Promise.all([
         db.select({ p: s.purchases, title: s.listings.title, kind: s.listings.kind, content: s.listings.digitalContent }).from(s.purchases).innerJoin(s.listings, eq(s.listings.id, s.purchases.listingId)).where(and(...where)).orderBy(desc(s.purchases.createdAt)).limit(p.limit).offset(p.offset),
@@ -286,7 +317,7 @@ export function batch4Routes(r: ConnectRouter) {
       return {
         orders: rows.map(({ p: o, title, kind, content }) => ({
           ...appealFields(o),
-          kind, digitalContent: kind === "digital" && mayReadDigital(ctx.user.id, o.sellerId, ctx.perms.has("market.manage"), o.buyerId === ctx.user.id ? [o.state] : []) ? opt(content) : undefined,
+          kind, crossSchool: o.buyerSchoolId != null, digitalContent: kind === "digital" && mayReadDigital(ctx.user.id, o.sellerId, ctx.perms.has("market.manage") && o.schoolId === ctx.school.id, o.buyerId === ctx.user.id ? [o.state] : []) ? opt(content) : undefined,
           id: o.id, listingId: o.listingId, listingTitle: title, buyerId: o.buyerId, sellerId: o.sellerId, amount: BigInt(Math.round(Number(o.amount))), fee: BigInt(Math.round(Number(o.fee))),
           state: o.state, handedOverAt: ts(o.handedOverAt), disputeReason: opt(o.disputeReason), resolution: opt(o.resolution), createdAt: ts(o.createdAt),
         })),

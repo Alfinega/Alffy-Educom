@@ -2204,6 +2204,8 @@ service MarketService {
   rpc SaveMarketSettings(SaveMarketSettingsRequest) returns (SaveMarketSettingsResponse);
   // The seller pays the school's promotion price from their wallet to show a live listing first. Adults only; 6 at a time per school.
   rpc PromoteListing(PromoteListingRequest) returns (PromoteListingResponse);
+  // The seller offers a digital listing to other joined schools, or keeps it to their own school.
+  rpc OfferToSchools(OfferToSchoolsRequest) returns (OfferToSchoolsResponse);
 }
 
 message GetMarketSettingsRequest {}
@@ -2219,6 +2221,8 @@ message MarketSettings {
   // Promoted places in use now, out of slots.
   int32 promoted_now = 3;
   int32 slots = 4;
+  // Whether the school has joined selling across EDUCOM schools.
+  bool cross_school = 5;
 }
 
 message SaveMarketSettingsRequest {
@@ -2226,10 +2230,22 @@ message SaveMarketSettingsRequest {
   int64 promo_price = 1;
   // 1 to 30.
   int32 promo_days = 2;
+  // Join (true) or leave (false) selling across schools; left out keeps it as it is.
+  optional bool cross_school = 3;
 }
 
 message SaveMarketSettingsResponse {
   MarketSettings settings = 1;
+  string note = 2;
+}
+
+message OfferToSchoolsRequest {
+  string listing_id = 1;
+  bool on = 2;
+}
+
+message OfferToSchoolsResponse {
+  Listing listing = 1;
   string note = 2;
 }
 
@@ -2265,6 +2281,10 @@ message Listing {
   optional string digital_content = 16;
   // Shown first in the marketplace until this time, when the seller paid to promote it.
   optional google.protobuf.Timestamp promoted_until = 17;
+  // Offered to buyers in other EDUCOM schools that have joined.
+  bool cross_school = 18;
+  // The seller's school.
+  string school_name = 19;
 }
 
 message ListListingsRequest {
@@ -2273,6 +2293,8 @@ message ListListingsRequest {
   // Only the key owner's own listings.
   bool mine = 3;
   PageRequest page = 4;
+  // Digital items offered by adults at other joined schools, instead of this school's listings. Needs the key owner's school to have joined.
+  bool other_schools = 5;
 }
 
 message ListListingsResponse {
@@ -2294,6 +2316,8 @@ message CreateListingRequest {
   optional string digital_content = 8;
   // Required true for a digital item: the seller confirms it is their own work.
   bool own_work = 9;
+  // Also offer it to other EDUCOM schools that have joined (adults' digital items only).
+  bool cross_school = 10;
 }
 
 message CreateListingResponse {
@@ -2347,6 +2371,8 @@ message Order {
   // upheld, overturned, or lapsed (not decided within 7 days, so the first decision stood).
   optional string appeal_outcome = 19;
   optional string appeal_note = 20;
+  // The buyer is in another school; the seller's school runs the order.
+  bool cross_school = 21;
 }
 
 message AppealDecisionRequest {

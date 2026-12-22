@@ -338,3 +338,9 @@
 - The appeal is decided by a market manager other than the one who made the first decision and not a party to the order. They keep or overturn the first decision with a recorded reason; then the money moves. If nobody decides within 7 days the first decision stands, so money is never held forever in a school with only one manager.
 - Seller tiers count only buyer wins that stood: an order overturned on appeal for the seller no longer counts against them.
 - A seller who didn't answer a dispute within 48 hours still loses at once with no appeal (no decision was made by a person).
+
+## D-EDU-117 · 2026-12-22 · Selling across EDUCOM schools (C-EDU-076)
+- Off by default. A school's market manager joins or leaves; both the seller's and the buyer's school must have joined for a sale. Leaving stops new orders both ways at once; orders already paid carry on.
+- Only digital items by adults travel (nothing can be handed over between schools, and children only sell inside their own school). The seller ticks "offer to other schools" per listing and can turn it off. Listings still pass the seller's school's checks and content filter; age ratings still apply to buyers.
+- The order belongs to the seller's school: that school's staff decide disputes and appeals, its sweep carries out decisions, and its tiers count the sale. The purchase records the buyer's school (buyer_school_id) so the buyer sees and acts on it from their own school, and their parent can approve it. Managers of the buyer's school don't see or act on the order (they have no say over the other school's listing); this can be widened later.
+- Each side sees only what it needs: buyers see the seller's name and school; the seller sees "a buyer at <school>", not a child's name. Wallets are one per person already, so the money path is unchanged.
