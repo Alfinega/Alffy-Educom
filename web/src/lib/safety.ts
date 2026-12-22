@@ -1,4 +1,6 @@
 import "server-only";
+import { breakGlassOpen } from "./safety-net-rules";
+import { schoolPenaltyBlocksSignIn } from "./safety-net";
 import { and, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { FEATURES } from "./rbac";
@@ -35,6 +37,11 @@ export async function activeSanctions(userId: string, schoolIds?: string[]) {
 
 /** A platform lock (strike 4+) stops sign-in everywhere. Returns the message to show, or null. */
 export async function loginBlock(userId: string, systemRole: string | null = null): Promise<string | null> {
+  // A break-glass account opens only while BREAK_GLASS_UNTIL is set (C-EDU-055).
+  const me = await db.query.users.findFirst({ where: eq(s.users.id, userId), columns: { breakGlass: true } });
+  if (me?.breakGlass && !breakGlassOpen(process.env.BREAK_GLASS_UNTIL)) return "This emergency account is closed. It opens only when EDUCOM's owner sets the break-glass window.";
+  // A school suspended or terminated by EDUCOM lets only its admins in (C-EDU-055).
+  if (!systemRole) { const shut = await schoolPenaltyBlocksSignIn(userId); if (shut) return shut; }
   const schools = (await db.select({ id: s.memberships.schoolId }).from(s.memberships).where(eq(s.memberships.userId, userId))).map((m) => m.id);
   const locks = (await activeSanctions(userId, schools)).filter((x) => x.level >= 4).sort((a, b) => b.level - a.level);
   const lockedSchools = new Set(locks.map((x) => x.schoolId));

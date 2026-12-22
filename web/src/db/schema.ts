@@ -61,6 +61,8 @@ export const users = pgTable("users", {
   firstFailedAt: ts(),
   lockedUntil: ts(),
   lastLoginAt: ts(),
+  /** A break-glass account (C-EDU-055): can sign in only while BREAK_GLASS_UNTIL is set in the future, for an hour at a time, and every use alerts EDUCOM staff. */
+  breakGlass: boolean().notNull().default(false),
   /** Where the last sign-in came from, by Vercel's network location (C-EDU-054), to spot impossible travel. */
   lastLoginLat: doublePrecision(),
   lastLoginLon: doublePrecision(),
@@ -1843,6 +1845,55 @@ export const notifications = pgTable("notifications", {
  * devices to confirm, instead of typing an authenticator code. Bound to that browser's two-step cookie
  * (challenge = sha256 of Better Auth's verification identifier), with number matching, for 2 minutes.
  */
+/** The penalty ladder for a whole school (C-EDU-055): 1 warning, 2 restrict features, 3 read-only, 4 suspended (only school admins sign in), 5 terminated (admins can only export). */
+export const schoolPenalties = pgTable("school_penalties", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  level: integer().notNull(),
+  features: text().array().notNull().default([]),
+  reason: text().notNull(),
+  expiresAt: ts(),
+  by: uuid().references(() => users.id),
+  createdAt: created(),
+  liftedAt: ts(),
+  liftedBy: uuid().references(() => users.id),
+}, (t) => [index().on(t.schoolId)]);
+
+/** Legal holds (C-EDU-055): while one stands, the person's or school's records can't be erased or recovered away. */
+export const legalHolds = pgTable("legal_holds", {
+  id: uuid().primaryKey().defaultRandom(),
+  /** user | student | school */
+  scope: text().notNull(),
+  targetId: uuid().notNull(),
+  schoolId: uuid().references(() => schools.id, { onDelete: "cascade" }),
+  reason: text().notNull(),
+  caseRef: text(),
+  placedBy: uuid().notNull().references(() => users.id),
+  createdAt: created(),
+  releasedAt: ts(),
+  releasedBy: uuid().references(() => users.id),
+}, (t) => [index().on(t.targetId)]);
+
+/** Erasure of a student's personal data (C-EDU-055): hidden at once, wiped after 30 days unless recovered with two people's approval. */
+export const erasures = pgTable("erasures", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  studentId: uuid().notNull().references(() => students.id, { onDelete: "cascade" }),
+  reason: text().notNull(),
+  requestId: uuid().references(() => dataRequests.id, { onDelete: "set null" }),
+  /** scheduled | recovery_requested | recovered | erased | held */
+  status: text().notNull().default("scheduled"),
+  requestedBy: uuid().notNull().references(() => users.id),
+  eraseAfter: ts().notNull(),
+  recoveryRequestedBy: uuid().references(() => users.id),
+  recoveryReason: text(),
+  recoveredBy: uuid().references(() => users.id),
+  /** What erasure changed straight away, so a recovery can put it back: the student's status and the enrolments it closed. */
+  before: jsonb().$type<{ status: string; enrolmentIds: string[]; userDeleted: boolean }>().notNull(),
+  doneAt: ts(),
+  createdAt: created(),
+}, (t) => [index().on(t.status, t.eraseAfter)]);
+
 /** Network ranges refused at sign-in (C-EDU-054): added by EDUCOM staff, or automatically after many failures from one address. */
 export const ipBlocks = pgTable("ip_blocks", {
   id: uuid().primaryKey().defaultRandom(),

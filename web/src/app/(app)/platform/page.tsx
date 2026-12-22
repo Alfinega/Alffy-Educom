@@ -189,6 +189,7 @@ export default async function Platform() {
           <h2 className="h2">Payment clearance by country</h2>
           <p className="text-sm"><Link className="underline" href="/platform/aml">Money-laundering checks</Link></p>
           <p className="text-sm"><Link className="underline" href="/platform/security">Sign-in security: blocked networks and alerts</Link></p>
+          <p className="text-sm"><Link className="underline" href="/platform/safety">Safety net: school penalties, legal holds, break-glass account</Link></p>
           <p className="muted text-xs">Collecting and holding school money needs a licence or a licensed partner in each country. Real mobile money only works for schools in a country marked cleared; elsewhere payments stay in sandbox mode and staff confirm them.</p>
           <table className="table text-sm"><thead><tr><th>Country</th><th>Cleared</th><th>Route and reference</th><th>Since</th></tr></thead>
             <tbody>{clearances.map((c) => <tr key={c.country}><td>{c.country}</td><td>{c.paymentsCleared ? "Yes" : "No"}</td><td>{[c.route, c.reference].filter(Boolean).join(" · ") || "–"}{c.note ? <span className="muted block text-xs">{c.note}</span> : null}</td><td>{c.clearedOn ?? "–"}</td></tr>)}

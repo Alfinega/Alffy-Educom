@@ -133,3 +133,6 @@
 
 ## 2026-12-22 · C-EDU-054
 - R-EDU-059 · 2026-12-22 · A school's whole network often shares one public address, so 20 wrong passwords in 15 minutes from a school (say a class all mistyping) can block that school's address for an hour; staff can lift it on Sign-in security. Locations from network addresses are rough in Uganda, so impossible-travel alerts may be false; they only inform. Clearing cookies makes a device look new again. Open.
+
+## 2026-12-22 · C-EDU-055
+- R-EDU-060 · 2026-12-22 · Erasure isn't undoable after 30 days, by design; two admins at the same school could agree to recover a record that should have stayed erased, which the audit log shows. Students being erased are hidden from the main student list and their enrolments are closed, but other lists that read students directly may still show the name until the wipe. Old database restore points still hold erased data until Neon's history window passes; deletion requests should say so. The break-glass window depends on the owner editing a Vercel variable and redeploying. Open.

@@ -21,7 +21,7 @@ import { activeSanctions, loginBlock } from "./safety";
 import { supportSignIn } from "./impersonation-plugin";
 import { signInPrompts } from "./sign-in-prompt-plugin";
 import { qrSignIn } from "./qr-sign-in-plugin";
-import { afterSignIn, ipBlockedReason, ipOf, noteFailedSignIn } from "./login-defence";
+import { afterSignIn, breakGlassUsed, ipBlockedReason, ipOf, noteFailedSignIn } from "./login-defence";
 import { notify } from "./notifications";
 import { blockedWhileImpersonating, SUPPORT_SESSION_REFUSAL } from "./impersonation-rules";
 
@@ -169,6 +169,8 @@ export const auth = betterAuth({
           // C-EDU-054: device and distance checks run before lastLoginAt moves, and tell the person only about new devices, new countries or impossible travel.
           const seen = await afterSignIn(session.userId, actx, ua, ip).catch((e) => { console.error("[sign-in checks]", e); return undefined; });
           await db.update(s.users).set({ failedLogins: 0, firstFailedAt: null, lockedUntil: null, lastLoginAt: new Date() }).where(eq(s.users.id, session.userId));
+          // The one-hour limit on a break-glass session is enforced in getCtx (lib/auth.ts), because Better Auth refreshes expiry by itself (C-EDU-055).
+          if (u?.breakGlass) await breakGlassUsed(u, ip);
           await logAudit(session.userId, sid, "auth.login", { mfa: !!u?.twoFactorEnabled, newDevice: seen?.isNewDevice ?? null, travel: seen?.travel ?? null });
         },
       },

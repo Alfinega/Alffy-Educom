@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { and, asc, eq, ilike, inArray, or, type SQL } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, isNull, or, type SQL } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
 import { activeYear, streamsOf, streamLabel, visibleStreamIds } from "@/lib/queries";
@@ -14,7 +14,7 @@ export default async function Students({ searchParams }: PageProps<"/students">)
   const streamId = typeof sp.stream === "string" ? sp.stream : "";
   const [year, streams, visible] = await Promise.all([activeYear(ctx.school.id), streamsOf(ctx.school.id), visibleStreamIds(ctx)]);
 
-  const where: SQL[] = [eq(s.students.schoolId, ctx.school.id)];
+  const where: SQL[] = [eq(s.students.schoolId, ctx.school.id), isNull(s.students.deletedAt)]; // students being erased are hidden (C-EDU-055)
   if (q) where.push(or(ilike(s.students.firstName, `%${q}%`), ilike(s.students.lastName, `%${q}%`), ilike(s.students.studentNo, `%${q}%`))!);
   if (streamId) where.push(eq(s.enrolments.streamId, streamId));
   if (visible) where.push(visible.length ? inArray(s.enrolments.streamId, visible) : eq(s.students.id, "00000000-0000-0000-0000-000000000000"));
@@ -36,6 +36,7 @@ export default async function Students({ searchParams }: PageProps<"/students">)
           <h1 className="h1">Students</h1>
           <p className="muted">{visible ? "Students in the classes you teach." : `All students, ${year?.name ?? ""} enrolment.`}</p>
         </div>
+        {ctx.perms.has("students.private") && <Link href="/students/erasures" className="btn-secondary">Erasures</Link>}
         {ctx.perms.has("students.manage") && <Link href="/students/logins" className="btn-secondary">Student logins</Link>}
         {ctx.perms.has("students.manage") && <Link href="/students/new" className="btn">Enrol a student</Link>}
       </div>
