@@ -100,3 +100,6 @@
 
 ## 2026-12-22 · C-EDU-033
 - R-EDU-048 · 2026-12-22 · Cross-school alerts cover student records on the student page and the API only. A blocked id of another type (an invoice, a payslip) is still refused but not reported. Open.
+
+## 2026-12-22 · Second password reset
+- R-EDU-049 Updates R-EDU-030: now no account has two-step sign-in, and all 21 share one known password, until the masters and admin enrol a new authenticator (the app requires it for system_master and system_admin at their next sign-in). Replace or remove the test accounts before the 1 Jan 2027 go-live (R-EDU-022). Undo: copy accounts.password and two_factors back from br-square-bird-bbq15ijn.
