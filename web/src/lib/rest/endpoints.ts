@@ -36,6 +36,8 @@ export const REST_ENDPOINTS: RestEndpoint[] = [
   { verb: "POST", path: "/games/{id}/step", rpc: "GameService/StepGame", status: 200, params: ["id"] },
   { verb: "POST", path: "/games/{id}/answer", rpc: "GameService/AnswerGame", status: 200, params: ["id"] },
   { verb: "GET", path: "/simulations", rpc: "SimService/ListSimulations", status: 200 },
+  { verb: "GET", path: "/models-3d", rpc: "SimService/ListModels", status: 200 },
+  { verb: "GET", path: "/results-cube", rpc: "InsightsService/GetResultsCube", status: 200, query: ["termId"] },
   { verb: "POST", path: "/simulations/{key}/run", rpc: "SimService/RunSimulation", status: 200, params: ["key"] },
   { verb: "GET", path: "/sim-activities", rpc: "SimService/ListSimActivities", status: 200 },
   { verb: "POST", path: "/sim-activities", rpc: "SimService/CreateSimActivity", status: 201 },

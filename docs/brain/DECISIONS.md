@@ -386,3 +386,10 @@
 - Settings are kept within each slider's range; out-of-range values are brought into range rather than refused.
 - A teacher of the class and subject sets a simulation for a class with the settings on their screen and a question; students of that class open it with those settings, may change them, and answer in words (up to 2,000 characters, screened like other student writing). They can change their answer until the due date or until the teacher closes it. The teacher sees every answer with the settings the student ended on and can reply; a student sees only their own answer and reply.
 - No new sims can be uploaded (no uploads for now); more are added in code.
+
+## D-EDU-124 · 2026-12-22 · 3D charts, 3D models and AR readiness (C-EDU-083)
+- three.js (npm package three 0.180, MIT) draws the 3D views. It loads only on the 3D screens, after the page is up, so other pages don't carry it.
+- Results in 3D: average published mark per class and subject for a term, within the person's grading scope (teachers their classes and subjects, heads of department their department, admins all), as a bar chart you can turn and zoom, with the same figures in a table under it for screen readers and printing.
+- 3D models: seven molecules and lattices (water, carbon dioxide, methane, ammonia, nitrogen, ethanol, sodium chloride) with textbook bond lengths and angles, as data in code (no uploads).
+- AR readiness: the 3D screen checks the device for WebGL and browser AR and VR (WebXR). Where browser AR is supported (for example Chrome on many Android phones), a button places the model about 60 cm in front of the viewer at 1 Å = 5 cm. Elsewhere the 3D view works and the screen says AR isn't available on that device. No app store app is needed.
+- API: InsightsService GetResultsCube (insights:read) and SimService ListModels (lab:read).

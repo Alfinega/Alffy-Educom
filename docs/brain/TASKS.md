@@ -142,3 +142,4 @@
 - [x] Wave 5 item 26h: schools in other currencies (KES, TZS, RWF, BIF, SSP), with API (C-EDU-080). Item 26 complete. Waiting on him: exchange rates if he wants EDUCOM-wide checks to cover non-UGX schools now. Next: item 27 (AI workspace, needs an AI provider) and onward.
 - [x] Wave 5 item 30a: live class quizzes and solo practice from the question bank, with API (C-EDU-081). Next: 30b science simulations, 30c 3D charts and AR readiness.
 - [x] Wave 5 item 30b: six science simulations with class activities, with API (C-EDU-082). Next: 30c 3D charts and AR readiness.
+- [x] Wave 5 item 30c: 3D results chart, 3D molecule models and AR, with API (C-EDU-083). Item 30 complete. To check by eye: the 3D drawing on a computer and AR on an Android phone. Next: item 29.

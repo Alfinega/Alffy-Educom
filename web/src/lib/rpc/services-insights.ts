@@ -5,6 +5,7 @@ import { InsightsService } from "@educom/brain/api";
 import { db, schema as s } from "@/db";
 import { callOf, invalid, notFound, uuid } from "./auth";
 import { classPredictions, teacherInsights } from "../insights";
+import { resultsCube } from "../chart3d";
 
 type HC = Parameters<typeof callOf>[0];
 const teacher = (hc: HC) => {
@@ -19,6 +20,10 @@ async function myClass(schoolId: string, id: string) {
 /** Predicted scores and teaching insights on the developer API (C-EDU-069, D-EDU-104). */
 export function insightsRoutes(r: ConnectRouter) {
   r.service(InsightsService, {
+    async getResultsCube(req, hc) {
+      const ctx = teacher(hc);
+      return resultsCube(ctx, uuid(req.termId, "term_id") ?? null);
+    },
     async getPredictions(req, hc) {
       const ctx = teacher(hc);
       const classId = uuid(req.classId, "class_id", true)!;

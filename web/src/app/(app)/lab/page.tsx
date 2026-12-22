@@ -45,7 +45,7 @@ export default async function Lab() {
       )}
 
       <section className="space-y-2" id="sims">
-        <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="h2">Science simulations</h2><Link href="/lab/sims" className="text-sm underline">All {SIMS.length} simulations</Link></div>
+        <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="h2">Science simulations</h2><span className="flex gap-3 text-sm"><Link href="/lab/sims" className="underline">All {SIMS.length} simulations</Link><Link href="/lab/3d" className="underline">3D models and AR</Link></span></div>
         <p className="muted text-sm">{teach ? "Open a simulation, set it up and press Set this for a class to give students a question about it." : "Your teachers set simulation activities here; you can also try any simulation yourself."}</p>
         {!activities.length && <p className="muted text-sm">No simulation activities yet.</p>}
         {activities.length > 0 && <div className="card overflow-x-auto p-0"><table className="table text-sm"><thead><tr><th>Activity</th><th>Due</th><th>{teach ? "Answers" : "Your answer"}</th></tr></thead>

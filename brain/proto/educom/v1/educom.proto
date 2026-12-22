@@ -3571,6 +3571,36 @@ service InsightsService {
   rpc GetTeachingInsights(GetTeachingInsightsRequest) returns (GetTeachingInsightsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // Average published total for each class and subject in a term, within the key owner's scope: the data behind
+  // the 3D results chart. (C-EDU-083)
+  rpc GetResultsCube(GetResultsCubeRequest) returns (GetResultsCubeResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message GetResultsCubeRequest {
+  // Leave out for the current term.
+  optional string term_id = 1;
+}
+
+message CubeAxisItem {
+  string id = 1;
+  string name = 2;
+}
+
+message CubeCell {
+  string class_id = 1;
+  string subject_id = 2;
+  // Out of 100.
+  double average = 3;
+  int32 learners = 4;
+}
+
+message GetResultsCubeResponse {
+  string term_id = 1;
+  repeated CubeAxisItem classes = 2;
+  repeated CubeAxisItem subjects = 3;
+  repeated CubeCell cells = 4;
 }
 
 message PredictedScore {
@@ -4117,6 +4147,40 @@ service SimService {
   rpc SubmitSimAnswer(SubmitSimAnswerRequest) returns (SubmitSimAnswerResponse);
   rpc ReplySimAnswer(ReplySimAnswerRequest) returns (ReplySimAnswerResponse);
   rpc CloseSimActivity(CloseSimActivityRequest) returns (CloseSimActivityResponse);
+  // 3D molecule models (atoms in ångströms and bonds) shown in the 3D viewer and in AR. (C-EDU-083)
+  rpc ListModels(ListModelsRequest) returns (ListModelsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message ListModelsRequest {}
+
+message ModelAtom {
+  string element = 1;
+  double x = 2;
+  double y = 3;
+  double z = 4;
+}
+
+message ModelBond {
+  // Positions in atoms, from 0.
+  int32 a = 1;
+  int32 b = 2;
+  int32 order = 3;
+}
+
+message Model3d {
+  string key = 1;
+  string name = 2;
+  string formula = 3;
+  string subject = 4;
+  string shape = 5;
+  repeated ModelAtom atoms = 6;
+  repeated ModelBond bonds = 7;
+}
+
+message ListModelsResponse {
+  repeated Model3d models = 1;
 }
 
 message SimParam {
