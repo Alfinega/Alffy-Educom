@@ -1,5 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { formatMoney } from "@/lib/money";
+import { ugandanTax } from "@/lib/currency";
 import { and, eq, isNull } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePerm } from "@/lib/auth";
@@ -24,7 +26,7 @@ export async function addExpense(_: FormState, fd: FormData): Promise<FormState>
     await audit(ctx, "fees.expense.add", "expense", e.id, { amount: e.amount, category: e.category, spentOn: e.spentOn, withheld: w.withheld, whtExempt: v.whtExempt });
     revalidatePath("/fees/expenses");
     revalidatePath("/fees/tax");
-    return w.withheld ? `Expense recorded. Pay the supplier UGX ${w.net.toLocaleString("en-GB")} and keep UGX ${w.withheld.toLocaleString("en-GB")} back for URA.` : "Expense recorded.";
+    return w.withheld ? `Expense recorded. Pay the supplier ${formatMoney(w.net, ctx.school.currency)} and keep ${formatMoney(w.withheld, ctx.school.currency)} back for ${ugandanTax(ctx.school.country) ? "URA" : "the tax authority"}.` : "Expense recorded.";
   });
 }
 

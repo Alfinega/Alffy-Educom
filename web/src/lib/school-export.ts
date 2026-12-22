@@ -10,7 +10,8 @@ type Cell = string | number | null;
 const d = (v: Date | string | null | undefined) => (v == null ? null : typeof v === "string" ? v : v.toLocaleString("sv-SE", { timeZone: "Africa/Kampala" }));
 const yes = (v: boolean | undefined) => (v == null ? null : v ? "Yes" : "No");
 
-export async function schoolExport(school: { id: string; name: string; code: string }) {
+export async function schoolExport(school: { id: string; name: string; code: string; currency?: string }) {
+  const cur = school.currency ?? "UGX";
   const [students, guardians, links, enrol, staff, invoices, terms, streams, year, campuses, subjects] = await Promise.all([
     db.select().from(s.students).where(and(eq(s.students.schoolId, school.id), isNull(s.students.deletedAt))).orderBy(asc(s.students.lastName), asc(s.students.firstName)),
     db.select().from(s.guardians).where(eq(s.guardians.schoolId, school.id)).orderBy(asc(s.guardians.name)),
@@ -64,11 +65,11 @@ export async function schoolExport(school: { id: string; name: string; code: str
       ...staff.map(({ u, m }) => [u.name, u.email, u.phone, m.role, m.department, m.campusId ? campus.get(m.campusId) ?? null : "All campuses"]),
     ] },
     { name: "Invoices", rows: [
-      ["Invoice no", "Student no", "Term", "Year", "Amount (UGX)", "Discount (UGX)", "Due", "Status", "Items"],
+      ["Invoice no", "Student no", "Term", "Year", `Amount (${cur})`, `Discount (${cur})`, "Due", "Status", "Items"],
       ...invoices.map((i) => [i.number, no.get(i.studentId) ?? null, term.get(i.termId)?.name ?? null, term.get(i.termId)?.year ?? null, Number(i.amount), Number(i.discount), i.dueOn, i.status, i.lines.map((l) => `${l.name} ${l.amount}`).join("; ")]),
     ] },
     { name: "Payments", rows: [
-      ["Invoice no", "Amount (UGX)", "Method", "Receipt no", "Status", "Cleared", "Recorded"],
+      ["Invoice no", `Amount (${cur})`, "Method", "Receipt no", "Status", "Cleared", "Recorded"],
       ...payments.map((p) => [invNo.get(p.invoiceId) ?? null, Number(p.amount), p.method, p.receiptNo, p.status, d(p.clearedAt), d(p.createdAt)]),
     ] },
     { name: "Results", rows: [

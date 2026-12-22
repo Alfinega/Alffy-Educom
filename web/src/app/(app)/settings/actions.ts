@@ -17,6 +17,8 @@ import type { FormState } from "@/components/action-form";
 import { ownCampusId } from "@/lib/campuses";
 import { cleanPrefix, PAPERS } from "@/lib/receipt-rules";
 import { formId, optionalId, readField, tryReadForm } from "@/lib/form";
+import { COUNTRY_CODES } from "@/lib/currency";
+import { changeSchoolCountry } from "@/lib/school-currency";
 
 export async function saveSettings(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
@@ -157,5 +159,16 @@ export async function saveTaxSettings(_: FormState, fd: FormData): Promise<FormS
     revalidatePath("/settings");
     revalidatePath("/fees/expenses");
     return tax.whtRate > 0 ? "Saved. New expenses at or over the threshold now have tax withheld." : "Saved. Withholding tax is off.";
+  });
+}
+
+/** The school's country and currency (C-EDU-080). Only while no money has been recorded in the old currency. */
+export async function saveSchoolCountry(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requirePerm("settings.manage");
+    const to = z.enum(COUNTRY_CODES, "Pick a country from the list.").parse(fd.get("country"));
+    const c = await changeSchoolCountry(ctx, to);
+    revalidatePath("/", "layout");
+    return `The school is now in ${c.name}. Amounts are in ${c.currency} (${c.currencyName}) and mobile money prompts go to numbers starting +${c.dial}.`;
   });
 }

@@ -39,7 +39,7 @@ export default async function Payroll({ searchParams }: PageProps<"/payroll">) {
       {run && (<>
         <div className="grid gap-3 sm:grid-cols-5">
           {([["Gross", sum("gross")], ["PAYE to URA", sum("paye")], ["NSSF (5%+10%)", sum("nssfEmployee") + sum("nssfEmployer")], ["Net pay", sum("net")], ["Cost to school", sum("gross") + sum("nssfEmployer")]] as const).map(([l, v]) => (
-            <div key={l} className="card"><div className="text-xs uppercase text-stone-500">{l}</div><div className="text-lg font-semibold">{formatUGX(v)}</div></div>
+            <div key={l} className="card"><div className="text-xs uppercase text-stone-500">{l}</div><div className="text-lg font-semibold">{formatUGX(v, ctx.school.currency)}</div></div>
           ))}
         </div>
         <div className="card flex flex-wrap items-center gap-2">
@@ -64,7 +64,7 @@ export default async function Payroll({ searchParams }: PageProps<"/payroll">) {
             <h2 className="mb-2 font-semibold">By campus</h2>
             <table className="table"><thead><tr><th>Campus</th><th className="text-right">Staff</th><th className="text-right">Gross</th><th className="text-right">Net</th><th className="text-right">Cost to school</th><th /></tr></thead>
               <tbody>{byCampus.map((c) => (
-                <tr key={c.key}><td>{c.name}</td><td className="text-right">{c.staff}</td><td className="text-right">{formatUGX(c.gross)}</td><td className="text-right">{formatUGX(c.net)}</td><td className="text-right">{formatUGX(c.cost)}</td>
+                <tr key={c.key}><td>{c.name}</td><td className="text-right">{c.staff}</td><td className="text-right">{formatUGX(c.gross, ctx.school.currency)}</td><td className="text-right">{formatUGX(c.net, ctx.school.currency)}</td><td className="text-right">{formatUGX(c.cost, ctx.school.currency)}</td>
                   <td><Link className="text-xs text-brand-700" href={`/payroll?run=${run.id}&campus=${c.key}`}>Show staff</Link></td></tr>
               ))}</tbody></table>
             {campusFilter && <p className="mt-2 text-sm">Showing one campus. <Link className="text-brand-700" href={`/payroll?run=${run.id}`}>Show everyone</Link></p>}
@@ -74,9 +74,9 @@ export default async function Payroll({ searchParams }: PageProps<"/payroll">) {
           <table className="table">
             <thead><tr><th>Staff</th><th className="text-right">Gross</th><th className="text-right">PAYE</th><th className="text-right">NSSF 5%</th><th className="text-right">Other</th><th className="text-right">Net</th><th>Pay to</th><th /></tr></thead>
             <tbody>{slips.map((x) => (
-              <tr key={x.id}><td className="font-medium">{x.name}</td><td className="text-right">{formatUGX(x.gross)}</td><td className="text-right">{formatUGX(x.paye)}</td>
-                <td className="text-right">{formatUGX(x.nssfEmployee)}</td><td className="text-right">{formatUGX(x.otherDeductions.reduce((a, d) => a + d.amount, 0))}</td>
-                <td className="text-right font-semibold">{formatUGX(x.net)}</td><td className="text-xs">{x.payMethod.replace("_", " ")} {x.payTo}</td>
+              <tr key={x.id}><td className="font-medium">{x.name}</td><td className="text-right">{formatUGX(x.gross, ctx.school.currency)}</td><td className="text-right">{formatUGX(x.paye, ctx.school.currency)}</td>
+                <td className="text-right">{formatUGX(x.nssfEmployee, ctx.school.currency)}</td><td className="text-right">{formatUGX(x.otherDeductions.reduce((a, d) => a + d.amount, 0), ctx.school.currency)}</td>
+                <td className="text-right font-semibold">{formatUGX(x.net, ctx.school.currency)}</td><td className="text-xs">{x.payMethod.replace("_", " ")} {x.payTo}</td>
                 <td><Link className="text-xs text-brand-700" href={`/payroll/slip/${x.id}`}>Payslip</Link></td></tr>
             ))}</tbody>
           </table>

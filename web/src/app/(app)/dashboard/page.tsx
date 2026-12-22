@@ -107,9 +107,9 @@ async function AdminBlock({ ctx, termId, termLabel }: { ctx: Ctx; termId: string
         <Stat label="Staff" value={num(staff)} href="/hr" />
         <Stat label="Open applications" value={num(apps)} href="/admissions" />
         <Stat label="Attendance today" value={att[0]?.marked ? `${Math.round((Number(att[0].present) / att[0].marked) * 100)}%` : "Not marked"} hint={`${att[0]?.marked ?? 0} students marked`} href="/attendance" />
-        {money && <Stat label={`Billed · ${termLabel}`} value={formatUGX(Number(money.billed))} href="/fees" />}
-        {money && <Stat label="Collected" value={`${formatUGX(Number(money.paid))}`} hint={`${pct}% of billed`} href="/fees" />}
-        <Stat label="Held in escrow, owed to school" value={formatUGX(balances.owedToSchool)} href="/fees" />
+        {money && <Stat label={`Billed · ${termLabel}`} value={formatUGX(Number(money.billed), ctx.school.currency)} href="/fees" />}
+        {money && <Stat label="Collected" value={`${formatUGX(Number(money.paid), ctx.school.currency)}`} hint={`${pct}% of billed`} href="/fees" />}
+        <Stat label="Held in escrow, owed to school" value={formatUGX(balances.owedToSchool, ctx.school.currency)} href="/fees" />
       </Grid>
     </Section>
   );
@@ -143,11 +143,11 @@ async function FinanceBlock({ ctx, termId }: { ctx: Ctx; termId: string | null }
   return (
     <Section title="Finance office" href="/fees" linkText="Fees">
       <Grid>
-        {money && <Stat label="Billed this term" value={formatUGX(Number(money.billed))} href="/fees" />}
-        {money && <Stat label="Collected" value={formatUGX(Number(money.paid))} hint={Number(money.billed) ? `${Math.round((Number(money.paid) / Number(money.billed)) * 100)}% of billed` : undefined} href="/fees" />}
+        {money && <Stat label="Billed this term" value={formatUGX(Number(money.billed), ctx.school.currency)} href="/fees" />}
+        {money && <Stat label="Collected" value={formatUGX(Number(money.paid), ctx.school.currency)} hint={Number(money.billed) ? `${Math.round((Number(money.paid) / Number(money.billed)) * 100)}% of billed` : undefined} href="/fees" />}
         <Stat label="Invoices not fully paid" value={num(unpaid)} href="/fees" />
-        <Stat label="In escrow, owed to school" value={formatUGX(balances.owedToSchool)} hint="Released by EDUCOM after you schedule a settlement" href="/fees" />
-        {settlements[0] && <Stat label="Latest settlement" value={formatUGX(settlements[0].amount)} hint={settlements[0].status === "paid" ? "Released by EDUCOM" : "Waiting for EDUCOM to release"} />}
+        <Stat label="In escrow, owed to school" value={formatUGX(balances.owedToSchool, ctx.school.currency)} hint="Released by EDUCOM after you schedule a settlement" href="/fees" />
+        {settlements[0] && <Stat label="Latest settlement" value={formatUGX(settlements[0].amount, ctx.school.currency)} hint={settlements[0].status === "paid" ? "Released by EDUCOM" : "Waiting for EDUCOM to release"} />}
         {runs[0] && <Stat label={`Payroll ${runs[0].month}`} value={runs[0].status.replace("_", " ")} href="/payroll" />}
       </Grid>
     </Section>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { COUNTRIES } from "@/lib/currency";
 import { KeyAdmin } from "@/components/chat-keys";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -7,7 +8,7 @@ import { db, schema as s } from "@/db";
 import { requireCtx } from "@/lib/auth";
 import { waitingFor } from "@/lib/approvals";
 import { isSystemStaff, OPERATOR_FUNCTIONS, SYSTEM_ROLE_LABEL } from "@/lib/chain-rules";
-import { formatUGX } from "@/lib/money";
+import { formatUGX, moneyByCurrency } from "@/lib/money";
 import { ROLE_LABEL, type Role } from "@/lib/rbac";
 import { RowAction } from "@/components/quick-form";
 import { Stat, WaitingCard } from "@/components/waiting";
@@ -46,7 +47,7 @@ export default async function Platform() {
     db.select({ n: count() }).from(s.killSwitches).where(and(isNull(s.killSwitches.liftedAt), eq(s.killSwitches.status, "active"))),
     db.select({ n: count() }).from(s.safeguardingCases).where(ne(s.safeguardingCases.status, "closed")),
     db.select({ n: count() }).from(s.purchases).where(eq(s.purchases.state, "DISPUTED")),
-    db.select({ st: s.settlements, school: s.schools.name }).from(s.settlements).innerJoin(s.schools, eq(s.schools.id, s.settlements.schoolId))
+    db.select({ st: s.settlements, school: s.schools.name, cur: s.schools.currency }).from(s.settlements).innerJoin(s.schools, eq(s.schools.id, s.settlements.schoolId))
       .orderBy(desc(s.settlements.createdAt)).limit(20),
     db.select({ a: s.auditLogs, who: s.users.name, school: s.schools.name }).from(s.auditLogs).leftJoin(s.users, eq(s.users.id, s.auditLogs.userId)).leftJoin(s.schools, eq(s.schools.id, s.auditLogs.schoolId))
       .orderBy(desc(s.auditLogs.createdAt)).limit(15),
@@ -89,7 +90,7 @@ export default async function Platform() {
         <Stat label="Switched off now" value={kills.n} href={staff ? "/switches" : undefined} />
         <Stat label="Open safeguarding cases" value={cases.n} hint="Handled inside each school" />
         <Stat label="Marketplace disputes" value={disputes.n} />
-        <Stat label="Payouts waiting" value={formatUGX(due.reduce((a, p) => a + p.st.amount, 0))} hint={`${due.length} to release`} />
+        <Stat label="Payouts waiting" value={moneyByCurrency(due.map((p) => ({ amount: p.st.amount, currency: p.cur })))} hint={`${due.length} to release`} />
         <Stat label="Audit log" value="Open" href="/audit" />
       </div>
 
@@ -120,6 +121,7 @@ export default async function Platform() {
           <QuickForm action={onboardSchool} title="Add a school" cols={3} submit="Set up school" fields={[
             { name: "name", label: "School name", required: true, placeholder: "Light High School Seguku" },
             { name: "code", label: "Code (blank = from the name)", placeholder: "LHS-001" },
+            { name: "country", label: "Country (sets the currency)", type: "select", defaultValue: "UG", options: COUNTRIES.map((c) => ({ value: c.code, label: `${c.name} (${c.currency})` })) },
             { name: "district", label: "District", placeholder: "Wakiso" },
             { name: "address", label: "Address" }, { name: "phone", label: "School phone", type: "tel" }, { name: "email", label: "School email", type: "email" },
             ...STAGES.map((x) => ({ name: `stage_${x.value}`, label: x.label, type: "checkbox" as const, defaultValue: x.value === "lower_secondary" ? 1 : undefined })),
@@ -130,7 +132,7 @@ export default async function Platform() {
             { name: "adminEmail", label: "First admin's email", type: "email", required: true },
             { name: "adminPhone", label: "First admin's phone", type: "tel" },
           ]} />
-          <p className="muted text-xs">Uganda first: UGX, three terms with three-week holidays (edit the dates in Settings), one class stream &quot;A&quot; per level on a main campus, starter departments and subjects. The admin adds staff, students and more campuses.</p>
+          <p className="muted text-xs">Uganda first: the currency follows the country you pick, and the academic set-up is Uganda&apos;s (three terms with three-week holidays, edit the dates in Settings), one class stream &quot;A&quot; per level on a main campus, starter departments and subjects. The admin adds staff, students and more campuses.</p>
         </section>
       )}
 
@@ -155,8 +157,8 @@ export default async function Platform() {
           <p className="muted mb-3 text-xs">A school&apos;s finance office schedules a settlement in Fees. EDUCOM releases it here. Sandbox: no money moves until the payout provider is connected.</p>
           {!payouts.length && <p className="muted text-sm">No settlements yet.</p>}
           {payouts.length > 0 && <table className="table"><thead><tr><th>School</th><th>Amount</th><th>Scheduled</th><th>Status</th><th></th></tr></thead>
-            <tbody>{payouts.map(({ st, school }) => (
-              <tr key={st.id}><td>{school}</td><td className="tabular-nums">{formatUGX(st.amount)}</td><td>{st.scheduledFor}</td>
+            <tbody>{payouts.map(({ st, school, cur }) => (
+              <tr key={st.id}><td>{school}</td><td className="tabular-nums">{formatUGX(st.amount, cur)}</td><td>{st.scheduledFor}</td>
                 <td>{st.status === "paid" ? `Released ${when(st.paidAt)}` : (payoutBlocker(checkedFor.get(st.schoolId) ?? null, new Date()) ?? "Waiting for EDUCOM")}</td>
                 <td className="text-right">{st.status === "scheduled" && !payoutBlocker(checkedFor.get(st.schoolId) ?? null, new Date()) && <RowAction action={releasePayout} hidden={{ id: st.id }} label="Release payout" className="btn btn-sm" />}</td></tr>))}</tbody></table>}
         </section>

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { countryOf } from "./currency";
 
 /**
  * Mobile money collection (MTN MoMo and Airtel Money, Uganda). Each provider is switched on only by its environment
@@ -13,7 +14,7 @@ export type PayStatus = { status: "SUCCESSFUL" | "FAILED" | "PENDING"; amount: n
 
 export interface CollectionProvider {
   name: "sandbox" | "mtn_momo" | "airtel_money";
-  requestToPay(input: { amount: number; currency: "UGX"; phone: string; reference: string }): Promise<{ providerRef: string }>;
+  requestToPay(input: { amount: number; currency: string; phone: string; reference: string; country?: string }): Promise<{ providerRef: string }>;
   checkStatus?(providerRef: string): Promise<PayStatus>;
 }
 
@@ -28,7 +29,12 @@ const env = (k: string) => process.env[k]?.trim() || "";
 const appUrl = () => env("BETTER_AUTH_URL") || "https://educom.alfinega.com";
 /** "+256772000001" → "256772000001" (MTN) or "772000001" (Airtel). */
 export const msisdn = (phone: string) => phone.replace(/\D/g, "").replace(/^0/, "256");
-export const localMsisdn = (phone: string) => msisdn(phone).replace(/^256/, "");
+/** The national part of a number, without the country's dialling code (C-EDU-080: not only Uganda's). */
+export const localMsisdn = (phone: string, country = "UG") => {
+  const dial = countryOf(country)?.dial ?? "256";
+  const d = msisdn(phone);
+  return d.startsWith(dial) ? d.slice(dial.length) : d;
+};
 
 async function json(res: Response, what: string) {
   if (!res.ok) throw new Error(`${what} failed: HTTP ${res.status}`);
@@ -94,15 +100,23 @@ async function airtelAuth() {
   return airtelToken.value;
 }
 
+/** The country an Airtel reference was made in: uppercase letters after "AIR" (Ugandan references are lowercase hex). */
+export const airtelCountry = (ref: string) => {
+  const m = /^AIR([A-Z]{2})/.exec(ref);
+  return m && countryOf(m[1]) ? m[1] : "UG";
+};
+
 export const airtelProvider: CollectionProvider = {
   name: "airtel_money",
-  async requestToPay({ amount, currency, phone, reference }) {
+  async requestToPay({ amount, currency, phone, reference, country = "UG" }) {
     const base = env("AIRTEL_BASE_URL") || "https://openapi.airtel.africa";
-    const id = `AIR${randomUUID().replace(/-/g, "").slice(0, 20)}`;
+    // Ugandan references stay as they were; elsewhere the country code rides in the reference so a status check knows it.
+    const hex = randomUUID().replace(/-/g, "");
+    const id = country === "UG" ? `AIR${hex.slice(0, 20)}` : `AIR${country}${hex.slice(0, 18)}`;
     const r = await json(await fetch(`${base}/merchant/v2/payments/`, {
       method: "POST",
-      headers: { authorization: `Bearer ${await airtelAuth()}`, "content-type": "application/json", "X-Country": "UG", "X-Currency": currency },
-      body: JSON.stringify({ reference: reference.slice(0, 40), subscriber: { country: "UG", currency, msisdn: localMsisdn(phone) }, transaction: { amount, country: "UG", currency, id } }),
+      headers: { authorization: `Bearer ${await airtelAuth()}`, "content-type": "application/json", "X-Country": country, "X-Currency": currency },
+      body: JSON.stringify({ reference: reference.slice(0, 40), subscriber: { country, currency, msisdn: localMsisdn(phone, country) }, transaction: { amount, country, currency, id } }),
     }), "Airtel payment");
     if (r?.status?.success === false) throw new Error(`Airtel payment refused: ${r.status.code ?? ""}`);
     return { providerRef: id };
@@ -110,7 +124,7 @@ export const airtelProvider: CollectionProvider = {
   async checkStatus(providerRef) {
     const base = env("AIRTEL_BASE_URL") || "https://openapi.airtel.africa";
     const r = await json(await fetch(`${base}/standard/v1/payments/${providerRef}`, {
-      headers: { authorization: `Bearer ${await airtelAuth()}`, "X-Country": "UG", "X-Currency": "UGX" },
+      headers: { authorization: `Bearer ${await airtelAuth()}`, "X-Country": airtelCountry(providerRef), "X-Currency": countryOf(airtelCountry(providerRef))?.currency ?? "UGX" },
     }), "Airtel status");
     const code = r?.data?.transaction?.status;
     return { status: code === "TS" ? "SUCCESSFUL" : code === "TF" ? "FAILED" : "PENDING", amount: null };

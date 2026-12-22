@@ -43,6 +43,7 @@ export default async function Aml() {
       <section className="card space-y-2">
         <h2 className="h2">Rules and limits</h2>
         <ul className="list-disc pl-5 text-sm">
+          <li>Amounts are in UGX. Money in other currencies is compared at the exchange rates under School billing.</li>
           <li>{RULE_LABEL.large_cash}: one cash payment of {formatUGX(st.cashThreshold)} or more.</li>
           <li>{RULE_LABEL.structuring}: 3 or more payments from one phone within {st.windowDays} days, each under {formatUGX(st.cashThreshold)}, together at or over it.</li>
           <li>{RULE_LABEL.many_learners}: one phone paying for {st.manyLearners} or more learners in 2 or more schools within 30 days.</li>

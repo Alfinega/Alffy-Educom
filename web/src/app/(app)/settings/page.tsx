@@ -6,10 +6,12 @@ import { ROLE_LABEL, type Role } from "@/lib/rbac";
 import { addableRoles } from "@/lib/add-user-rules";
 import { campusesOf, departmentsOf } from "@/lib/queries";
 import { ActionForm, Submit } from "@/components/action-form";
-import { saveSettings, saveSchoolPrefs, saveTaxSettings, addMember, removeMember, addYear, activateYear } from "./actions";
+import { saveSettings, saveSchoolPrefs, saveSchoolCountry, saveTaxSettings, addMember, removeMember, addYear, activateYear } from "./actions";
 import { brandColour, emailPrefs, methodsAccepted, METHOD_LABEL, PAYMENT_METHODS } from "@/lib/school-prefs";
 import { receiptSettings } from "@/lib/receipt-rules";
 import { whtSettings } from "@/lib/tax-rules";
+import { COUNTRIES, countryOf } from "@/lib/currency";
+import { moneyRecordCount } from "@/lib/school-currency";
 import { ReceiptDesigner } from "./receipt-designer";
 import { lscRule } from "@/lib/lsc-promotion";
 import { saveLscPromotion } from "../promotion/actions";
@@ -20,6 +22,7 @@ export const metadata: Metadata = { title: "Settings" };
 
 export default async function Settings() {
   const ctx = await requirePage("settings.manage");
+  const moneyRecords = await moneyRecordCount(ctx.school.id);
   const st = ctx.school.settings;
   const [members, years, campuses, departments] = await Promise.all([
     db.select({ m: s.memberships, u: s.users }).from(s.memberships).innerJoin(s.users, eq(s.users.id, s.memberships.userId))
@@ -95,10 +98,16 @@ export default async function Settings() {
         <div className="sm:col-span-2"><Submit>Save colour, emails and payments</Submit></div>
       </ActionForm>
 
+      <ActionForm action={saveSchoolCountry} className="card grid gap-4 sm:grid-cols-3" data-testid="country-form">
+        <div className="sm:col-span-3"><h2 className="h2">Country and currency</h2><p className="muted text-sm">The school is in {countryOf(ctx.school.country)?.name ?? ctx.school.country} and keeps its money in {ctx.school.currency}. {moneyRecords ? "Money has already been recorded in this currency, so it can no longer change." : "This can change until the first fee item, invoice, payment, top-up, expense, payroll run or price is recorded."} Curriculum, national exams and payroll tax are Uganda&apos;s for now; outside Uganda, PAYE and NSSF are left off payslips and the school adds its own deductions.</p></div>
+        <div><label className="label" htmlFor="s-country">Country</label><select id="s-country" name="country" defaultValue={ctx.school.country} className="input" disabled={moneyRecords > 0}>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name} ({c.currency})</option>)}</select></div>
+        {moneyRecords === 0 && <div className="flex items-end"><Submit className="btn-secondary">Change country</Submit></div>}
+      </ActionForm>
+
       <ActionForm action={saveTaxSettings} className="card grid gap-4 sm:grid-cols-3">
         <div className="sm:col-span-3"><h2 className="h2">Withholding tax</h2><p className="muted text-sm">When the school withholds tax from what it pays suppliers, EDUCOM keeps that part back on each expense and lists what is owed to URA under Fees, Tax. Enter the rate and threshold that apply to the school; check them with URA or your accountant. A rate of 0 switches it off.</p></div>
         <div><label className="label" htmlFor="t-rate">Rate (%)</label><input id="t-rate" type="number" name="whtRate" min={0} max={30} step="0.01" defaultValue={whtSettings({ rate: st.tax?.whtRate }).rate} className="input" /></div>
-        <div><label className="label" htmlFor="t-min">Only on payments of at least (UGX)</label><input id="t-min" type="number" name="whtThreshold" min={0} defaultValue={whtSettings({ threshold: st.tax?.whtThreshold }).threshold} className="input" /></div>
+        <div><label className="label" htmlFor="t-min">Only on payments of at least ({ctx.school.currency})</label><input id="t-min" type="number" name="whtThreshold" min={0} defaultValue={whtSettings({ threshold: st.tax?.whtThreshold }).threshold} className="input" /></div>
         <div><label className="label" htmlFor="t-tin">School TIN</label><input id="t-tin" name="tin" inputMode="numeric" maxLength={10} defaultValue={st.tax?.tin ?? ""} className="input font-mono" placeholder="10 digits" /></div>
         <div className="sm:col-span-3"><Submit>Save withholding tax</Submit></div>
       </ActionForm>

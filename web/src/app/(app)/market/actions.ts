@@ -28,6 +28,9 @@ async function crossOn(schoolId: string) {
   const sc = await db.query.schools.findFirst({ where: eq(s.schools.id, schoolId), columns: { settings: true } });
   return !!sc?.settings.market?.crossSchool;
 }
+async function currencyAt(schoolId: string) {
+  return (await db.query.schools.findFirst({ where: eq(s.schools.id, schoolId), columns: { currency: true } }))?.currency ?? "UGX";
+}
 
 const CATEGORIES = ["books", "notes", "uniform", "stationery", "tutoring", "sports", "other"] as const;
 const done = (id?: string) => { revalidatePath("/market"); revalidatePath("/wallet"); if (id) revalidatePath(`/market/orders/${id}`); };
@@ -45,7 +48,7 @@ export async function createListing(_: FormState, fd: FormData): Promise<FormSta
     const ctx = await marketCtx();
     const v = z.object({
       title: z.string().trim().min(3, "Give it a title").max(80), description: z.string().trim().min(5, "Describe it").max(2000),
-      category: z.enum(CATEGORIES), price: z.coerce.number().int("Whole shillings only").min(500, "At least UGX 500").max(5_000_000),
+      category: z.enum(CATEGORIES), price: z.coerce.number().int("Whole amounts only").min(500, "At least 500").max(5_000_000),
       quantity: z.coerce.number().int().min(1).max(100), ageRating: z.enum(AGE_RATINGS).catch("all").default("all"),
       kind: z.enum(["physical", "digital"]).catch("physical").default("physical"),
     }).parse(Object.fromEntries(fd));
@@ -126,7 +129,7 @@ export async function buy(_: FormState, fd: FormData): Promise<FormState> {
       const cross = l.schoolId !== ctx.school.id;
       if (cross) {
         // Selling across schools (C-EDU-076): both schools must have joined, and only adults' digital items travel.
-        const why = crossBuyRefusal({ buyerSchoolOn: !!ctx.school.settings.market?.crossSchool, sellerSchoolOn: await crossOn(l.schoolId), crossSchool: l.crossSchool, kind: l.kind, sellerIsMinor: l.sellerIsMinor, status: l.status });
+        const why = crossBuyRefusal({ buyerSchoolOn: !!ctx.school.settings.market?.crossSchool, sellerSchoolOn: await crossOn(l.schoolId), crossSchool: l.crossSchool, kind: l.kind, sellerIsMinor: l.sellerIsMinor, status: l.status, buyerCurrency: ctx.school.currency, sellerCurrency: await currencyAt(l.schoolId) });
         if (why) throw new UserError(why);
       }
       if (l.status !== "live" || l.quantity < 1 || !ratingAllows(l.ageRating, age)) throw new UserError("This item is no longer available.");
@@ -148,8 +151,8 @@ export async function buy(_: FormState, fd: FormData): Promise<FormState> {
     await audit(ctx, "market.buy", "purchase", r.p.id, { amount: r.p.amount, waiting: r.waiting, crossSchool: r.p.buyerSchoolId != null });
     done();
     return r.waiting ? "Sent to your parent to approve. Nothing is paid until they do." : "digital" in r && r.digital
-      ? `Paid ${formatUGX(r.p.amount)}. Open the order to read it. You have 48 hours to raise a problem before the seller is paid.`
-      : `Paid ${formatUGX(r.p.amount)}. The money is held safely until you confirm you've received the item.`;
+      ? `Paid ${formatUGX(r.p.amount, ctx.school.currency)}. Open the order to read it. You have 48 hours to raise a problem before the seller is paid.`
+      : `Paid ${formatUGX(r.p.amount, ctx.school.currency)}. The money is held safely until you confirm you've received the item.`;
   });
 }
 
@@ -285,15 +288,15 @@ export async function savePromoSettings(_: FormState, fd: FormData): Promise<For
     const ctx = await requirePerm("market.manage");
     await assertFeature(ctx.school.id, "marketplace");
     const v = z.object({
-      promoPrice: z.coerce.number().int("Whole shillings only").min(0).max(PROMO_MAX_PRICE, `At most UGX ${PROMO_MAX_PRICE.toLocaleString("en-GB")}`),
+      promoPrice: z.coerce.number().int("Whole amounts only").min(0).max(PROMO_MAX_PRICE, `At most ${PROMO_MAX_PRICE.toLocaleString("en-GB")}`),
       promoDays: z.coerce.number().int().min(1, "At least 1 day").max(PROMO_MAX_DAYS, `At most ${PROMO_MAX_DAYS} days`),
     }).parse(Object.fromEntries(fd));
-    if (v.promoPrice > 0 && v.promoPrice < 500) throw new UserError("Set at least UGX 500, or 0 to switch promotion off.");
+    if (v.promoPrice > 0 && v.promoPrice < 500) throw new UserError("Set at least 500, or 0 to switch promotion off.");
     const school = (await db.query.schools.findFirst({ where: eq(s.schools.id, ctx.school.id) }))!;
     await db.update(s.schools).set({ settings: { ...school.settings, market: { ...school.settings.market, promoPrice: v.promoPrice, promoDays: v.promoDays } } }).where(eq(s.schools.id, ctx.school.id));
     await audit(ctx, "market.promo_settings", "school", ctx.school.id, v);
     done();
-    return v.promoPrice ? `Sellers can promote a listing for ${formatUGX(v.promoPrice)} for ${v.promoDays} days.` : "Promoted listings are switched off.";
+    return v.promoPrice ? `Sellers can promote a listing for ${formatUGX(v.promoPrice, ctx.school.currency)} for ${v.promoDays} days.` : "Promoted listings are switched off.";
   });
 }
 
@@ -327,7 +330,7 @@ export async function promoteListing(_: FormState, fd: FormData): Promise<FormSt
     });
     await audit(ctx, "market.promote", "listing", listingId, { price: offer!.promoPrice, until: until.toISOString() });
     done();
-    return `Promoted for ${formatUGX(offer!.promoPrice)}. It shows first until ${until.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Kampala" })}.`;
+    return `Promoted for ${formatUGX(offer!.promoPrice, ctx.school.currency)}. It shows first until ${until.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Kampala" })}.`;
   });
 }
 

@@ -146,7 +146,7 @@ export async function joinCourse(_: FormState, fd: FormData): Promise<FormState>
     });
     await audit(ctx, "course.join", "course", courseId, { forUser, amount: r.price });
     done(courseId);
-    return `${r.price ? `Paid ${formatUGX(r.price)}. ` : ""}${forUser === ctx.user.id ? "You've" : "Your child has"} joined. ${r.c.mode === "self_paced" ? "Every lesson is open." : "Lessons open on the dates shown."}`;
+    return `${r.price ? `Paid ${formatUGX(r.price, ctx.school.currency)}. ` : ""}${forUser === ctx.user.id ? "You've" : "Your child has"} joined. ${r.c.mode === "self_paced" ? "Every lesson is open." : "Lessons open on the dates shown."}`;
   });
 }
 
@@ -176,9 +176,9 @@ export async function enrolClass(_: FormState, fd: FormData): Promise<FormState>
         const wallet = await ensureWallet(ctx.user.id, ctx.school.id, tx);
         const w = await lockWallet(tx, wallet.id);
         if (w.frozen) throw new UserError("Your wallet is frozen.");
-        if ((await balanceOf(w.id, tx)) < total) throw new UserError(`This needs ${formatUGX(total)} in your wallet for ${fresh.length} learners.`);
+        if ((await balanceOf(w.id, tx)) < total) throw new UserError(`This needs ${formatUGX(total, ctx.school.currency)} in your wallet for ${fresh.length} learners.`);
         const seen = Number(fd.get("expect"));
-        if (Number.isFinite(seen) && seen > 0 && seen !== total) throw new UserError(`The total is now ${formatUGX(total)} for ${fresh.length} learners. Check it and press again.`);
+        if (Number.isFinite(seen) && seen > 0 && seen !== total) throw new UserError(`The total is now ${formatUGX(total, ctx.school.currency)} for ${fresh.length} learners. Check it and press again.`);
         fee = await pay(tx, w.id, c.creatorId, ctx.school.id, total, `Course for a class: ${c.title}`.slice(0, 200), ctx.user.id);
       }
       const each = fresh.length ? Math.floor(fee / fresh.length) : 0;
@@ -187,6 +187,6 @@ export async function enrolClass(_: FormState, fd: FormData): Promise<FormState>
     });
     await audit(ctx, "course.enrol_class", "course", courseId, { streamId, joined: r.joined, total: r.total });
     done(courseId);
-    return `${r.joined} learners joined${r.total ? ` for ${formatUGX(r.total)}` : ""}.`;
+    return `${r.joined} learners joined${r.total ? ` for ${formatUGX(r.total, ctx.school.currency)}` : ""}.`;
   });
 }

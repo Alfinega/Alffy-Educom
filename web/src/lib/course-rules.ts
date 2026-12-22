@@ -13,8 +13,8 @@ export function opensAt(c: { mode: string; dripDays: number; cohortStart: Date |
 }
 
 export function courseRefusal(o: { price: number; mode: string; dripDays: number; cohortStart: Date | null; now?: Date }): string | null {
-  if (!Number.isInteger(o.price) || o.price < 0 || o.price > COURSE_MAX_PRICE) return `Set a price of 0 (free) to UGX ${COURSE_MAX_PRICE.toLocaleString("en-GB")}.`;
-  if (o.price > 0 && o.price < 500) return "A paid course costs at least UGX 500.";
+  if (!Number.isInteger(o.price) || o.price < 0 || o.price > COURSE_MAX_PRICE) return `Set a price of 0 (free) to ${COURSE_MAX_PRICE.toLocaleString("en-GB")}.`;
+  if (o.price > 0 && o.price < 500) return "A paid course costs at least 500.";
   if (!["self_paced", "drip", "cohort"].includes(o.mode)) return "Choose self-paced, drip or cohort.";
   if (o.mode !== "self_paced" && (!Number.isInteger(o.dripDays) || o.dripDays < 1 || o.dripDays > 30)) return "Lessons open every 1 to 30 days.";
   if (o.mode === "cohort" && !o.cohortStart) return "A cohort course needs a start date.";

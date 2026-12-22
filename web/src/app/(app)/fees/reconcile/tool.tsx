@@ -3,7 +3,6 @@ import { useState, useTransition } from "react";
 import { parseCsv } from "@/lib/csv";
 import { reconcileStatement, type ReconcileResult } from "./actions";
 
-const ugx = (n: number) => new Intl.NumberFormat("en-UG", { style: "currency", currency: "UGX", maximumFractionDigits: 0 }).format(n);
 
 async function readRows(file: File): Promise<string[][]> {
   if (/\.xlsx$/i.test(file.name)) {
@@ -15,7 +14,8 @@ async function readRows(file: File): Promise<string[][]> {
 }
 
 /** Reads a bank or mobile money statement in the browser and matches it with EDUCOM's cleared payments (C-EDU-044). */
-export function ReconcileTool({ from, to }: { from: string; to: string }) {
+export function ReconcileTool({ from, to, cur = "UGX" }: { from: string; to: string; cur?: string }) {
+  const ugx = (n: number) => new Intl.NumberFormat("en-UG", { style: "currency", currency: cur, maximumFractionDigits: 0 }).format(n);
   const [rows, setRows] = useState<string[][] | null>(null);
   const [note, setNote] = useState("");
   const [res, setRes] = useState<ReconcileResult | null>(null);

@@ -31,7 +31,7 @@ export default async function Fees({ searchParams }: PageProps<"/fees">) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div><h1 className="h1">Fees</h1><p className="muted">Amounts in UGX. School fees are collected into EDUCOM escrow and paid to the school the next working day after they clear.</p></div>
+        <div><h1 className="h1">Fees</h1><p className="muted">Amounts in {ctx.school.currency}. School fees are collected into EDUCOM escrow and paid to the school the next working day after they clear.</p></div>
         <form className="flex gap-2">
           <input type="hidden" name="tab" value={tab} />
           <select name="term" defaultValue={termId} className="input w-auto">{terms.map((t) => <option key={t.id} value={t.id}>{t.name} {t.year}</option>)}</select>
@@ -62,7 +62,7 @@ export default async function Fees({ searchParams }: PageProps<"/fees">) {
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">
           {[["Billed", billed], ["Collected", collected], ["Outstanding", billed - collected]].map(([l, v]) => (
-            <div key={l as string} className="card py-4"><div className="text-xs uppercase tracking-wide text-stone-500">{l}</div><div className="mt-1 text-xl font-semibold tabular-nums">{formatUGX(v as number)}</div></div>
+            <div key={l as string} className="card py-4"><div className="text-xs uppercase tracking-wide text-stone-500">{l}</div><div className="mt-1 text-xl font-semibold tabular-nums">{formatUGX(v as number, ctx.school.currency)}</div></div>
           ))}
         </div>
         {manage && (
@@ -82,10 +82,10 @@ export default async function Fees({ searchParams }: PageProps<"/fees">) {
                   <tr key={i.id}>
                     <td className="font-mono text-xs">{i.number}</td>
                     <td><Link href={`/students/${st.id}?tab=finance`} className="hover:underline">{st.firstName} {st.lastName}</Link></td>
-                    <td className="tabular-nums">{formatUGX(i.amount)}</td>
-                    <td className="tabular-nums">{i.discount ? formatUGX(i.discount) : "–"}</td>
-                    <td className="tabular-nums">{formatUGX(p)}</td>
-                    <td className="font-medium tabular-nums">{formatUGX(due - p)}</td>
+                    <td className="tabular-nums">{formatUGX(i.amount, ctx.school.currency)}</td>
+                    <td className="tabular-nums">{i.discount ? formatUGX(i.discount, ctx.school.currency) : "–"}</td>
+                    <td className="tabular-nums">{formatUGX(p, ctx.school.currency)}</td>
+                    <td className="font-medium tabular-nums">{formatUGX(due - p, ctx.school.currency)}</td>
                     <td><span className="badge">{i.status}</span><PartsLine parts={parts.get(i.id)} paid={p} today={today} /></td>
                     {record && <td>{due - p > 0 && i.status !== "void" ? <PaymentForm invoiceId={i.id} balance={due - p} methods={methodsAccepted(ctx.school.settings)} /> : null}</td>}
                   </tr>
@@ -114,7 +114,7 @@ export default async function Fees({ searchParams }: PageProps<"/fees">) {
                 <td>{st.firstName} {st.lastName}</td>
                 <td className="font-mono text-xs">{inv}</td>
                 <td>{METHOD[p.method]}{p.payerPhone && <div className="text-xs text-stone-500">{p.payerPhone}</div>}</td>
-                <td className="tabular-nums">{formatUGX(p.amount)}</td>
+                <td className="tabular-nums">{formatUGX(p.amount, ctx.school.currency)}</td>
                 <td className="font-mono text-xs">{p.receiptNo ? <Link href={`/fees/receipt/${p.id}`} className="underline">{p.receiptNo}</Link> : "–"}</td>
                 <td><span className="badge">{p.status}</span></td>
                 {manage && <td>{p.status === "pending" && (
@@ -147,7 +147,7 @@ export default async function Fees({ searchParams }: PageProps<"/fees">) {
               {items.map((i) => (
                 <tr key={i.id}>
                   <td className="font-medium">{i.name}</td><td>{i.levelId ? lvl.get(i.levelId) : "All classes"}{many && <span className="muted text-xs"> · {i.campusId ? cmp.get(i.campusId) : "every campus"}</span>}</td><td className="capitalize">{i.studentType ?? "All"}</td>
-                  <td className="tabular-nums">{formatUGX(i.amount)}</td>
+                  <td className="tabular-nums">{formatUGX(i.amount, ctx.school.currency)}</td>
                   {manage && <td>{editable && <form action={removeFeeItem}><input type="hidden" name="id" value={i.id} /><button className="text-xs text-red-600">Remove</button></form>}</td>}
                 </tr>
               ))}
@@ -162,7 +162,7 @@ export default async function Fees({ searchParams }: PageProps<"/fees">) {
             <div><label className="label">Class</label><select name="levelId" className="input w-auto"><option value="">All classes</option>{levels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></div>
             {many && <div><label className="label">Campus</label><select name="campusId" className="input w-auto"><option value="">Every campus</option>{campuses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>}
             <div><label className="label">Student type</label><select name="studentType" className="input w-auto"><option value="">All</option><option value="day">Day</option><option value="boarding">Boarding</option></select></div>
-            <div><label className="label">Amount (UGX)</label><input name="amount" type="number" min={1} step={1} className="input w-36" required /></div>
+            <div><label className="label">Amount ({ctx.school.currency})</label><input name="amount" type="number" min={1} step={1} className="input w-36" required /></div>
             <Submit>Add item</Submit>
           </ActionForm>
         )}
@@ -178,8 +178,8 @@ export default async function Fees({ searchParams }: PageProps<"/fees">) {
     return (
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="card"><div className="text-xs uppercase tracking-wide text-stone-500">Held in escrow</div><div className="mt-1 text-2xl font-semibold">{formatUGX(bal.escrow)}</div></div>
-          <div className="card"><div className="text-xs uppercase tracking-wide text-stone-500">Owed to school</div><div className="mt-1 text-2xl font-semibold">{formatUGX(bal.owedToSchool)}</div></div>
+          <div className="card"><div className="text-xs uppercase tracking-wide text-stone-500">Held in escrow</div><div className="mt-1 text-2xl font-semibold">{formatUGX(bal.escrow, ctx.school.currency)}</div></div>
+          <div className="card"><div className="text-xs uppercase tracking-wide text-stone-500">Owed to school</div><div className="mt-1 text-2xl font-semibold">{formatUGX(bal.owedToSchool, ctx.school.currency)}</div></div>
         </div>
         <p className="muted">Balances are calculated from the double-entry ledger, never stored. Assumption: until EDUCOM holds a Bank of Uganda licence, escrow runs through a licensed partner&apos;s collection account (decision 14 is still open).</p>
         {manage && (
@@ -191,7 +191,7 @@ export default async function Fees({ searchParams }: PageProps<"/fees">) {
         <div className="card p-0">
           <table className="table"><thead><tr><th>Date</th><th>Amount</th><th>Status</th></tr></thead>
             <tbody>
-              {settlements.map((x) => <tr key={x.id}><td>{x.scheduledFor}</td><td className="tabular-nums">{formatUGX(x.amount)}</td><td><span className="badge">{x.status}</span></td></tr>)}
+              {settlements.map((x) => <tr key={x.id}><td>{x.scheduledFor}</td><td className="tabular-nums">{formatUGX(x.amount, ctx.school.currency)}</td><td><span className="badge">{x.status}</span></td></tr>)}
               {!settlements.length && <tr><td colSpan={3} className="py-6 text-center text-stone-500">No settlements yet.</td></tr>}
             </tbody>
           </table>

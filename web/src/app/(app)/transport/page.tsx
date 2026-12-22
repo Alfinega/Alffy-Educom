@@ -36,7 +36,7 @@ export default async function Transport() {
           { name: "name", label: "Route name", required: true, placeholder: "Entebbe Road" },
           { name: "vehicleId", label: "Vehicle", type: "select", options: vehicles.map((v) => ({ value: v.id, label: v.regNo })) },
           { name: "stops", label: "Stops (comma separated)", required: true, placeholder: "Kajjansi, Lweza, Kitende", wide: true },
-          { name: "termFee", label: "Fee per term (UGX)", type: "number", required: true },
+          { name: "termFee", label: `Fee per term (${ctx.school.currency})`, type: "number", required: true },
           ...(campuses.length > 1 ? [{ name: "campusId", label: "Campus (blank = every campus)", type: "select" as const, options: campuses.filter((c) => inCampus(c.id, limit)).map((c) => ({ value: c.id, label: c.name })) }] : [])]} />
       </div>
       <QuickForm action={assignStudent} title="Assign a student to a route" cols={3} fields={[
@@ -49,7 +49,7 @@ export default async function Transport() {
           const mine = riders.filter((x) => x.a.routeId === r.id);
           return (
             <div key={r.id} className="card space-y-2">
-              <div className="flex justify-between"><h2 className="font-semibold">{r.name}</h2><span className="badge">{formatUGX(r.termFee)} / term</span></div>
+              <div className="flex justify-between"><h2 className="font-semibold">{r.name}</h2><span className="badge">{formatUGX(r.termFee, ctx.school.currency)} / term</span></div>
               <p className="text-xs text-stone-500">{v ? `${v.regNo} · ${v.driverName} ${v.driverPhone} · ${mine.length}/${v.capacity} seats` : "No vehicle"} · Stops: {r.stops.join(" → ")}</p>
               <RideLog action={logRide} routeId={r.id} riders={mine.map((x) => ({ id: x.a.studentId, name: `${x.first} ${x.last}`, stop: x.a.stop }))} />
             </div>

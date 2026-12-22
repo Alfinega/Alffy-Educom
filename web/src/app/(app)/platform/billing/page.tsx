@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { COUNTRIES } from "@/lib/currency";
+import { fxOf } from "@/lib/school-currency";
 import { redirect } from "next/navigation";
 import { asc, desc, eq } from "drizzle-orm";
 import { db, schema as s } from "@/db";
@@ -12,7 +14,7 @@ import { isSystemStaff } from "@/lib/chain-rules";
 import { formatUGX } from "@/lib/money";
 import { ActionForm, Submit } from "@/components/action-form";
 import { QuickForm } from "@/components/quick-form";
-import { decidePlatformPayment, giveSmsCredits, recordSchoolPayment, runBillingNow, saveApiPlans, savePlan, saveSmsSettings, saveVat, setSchoolPlan } from "./actions";
+import { decidePlatformPayment, giveSmsCredits, recordSchoolPayment, runBillingNow, saveApiPlans, saveFxRates, savePlan, saveSmsSettings, saveVat, setSchoolPlan } from "./actions";
 import { apiPlansOf, payToOf, pendingPlatformPayments, smsPriceOf } from "@/lib/platform-pay";
 
 export const metadata: Metadata = { title: "School billing" };
@@ -25,6 +27,7 @@ export default async function PlatformBilling() {
   const staff = isSystemStaff(ctx.user.systemRole);
   const master = ctx.user.systemRole === "system_master";
   const apiPlans = await apiPlansOf();
+  const fx = await fxOf();
   const [all, subs, invoices, vat, vatMonths, waiting, sms, payTo] = await Promise.all([
     plans(),
     db.select({ sub: s.schoolSubscriptions, plan: s.subscriptionPlans, school: s.schools }).from(s.schools)
@@ -146,6 +149,19 @@ export default async function PlatformBilling() {
             <div><label className="label" htmlFor="api-bus">Business: calls a day</label><input id="api-bus" name="businessDaily" type="number" min={100} defaultValue={apiPlans.business.daily} className="input" /></div>
             <div><label className="label" htmlFor="api-busp">Business: price a month (UGX), 0 = not for sale</label><input id="api-busp" name="businessPrice" type="number" min={0} defaultValue={apiPlans.business.price} className="input" /></div>
             <div className="flex items-end"><Submit>Save API plans</Submit></div>
+          </ActionForm>
+        )}
+      </section>
+
+      <section className="card space-y-3" aria-labelledby="fx">
+        <h2 id="fx" className="h2">Exchange rates for schools outside Uganda</h2>
+        <p className="text-sm">UGX for one unit of each currency{fx.setOn ? `, set on ${fx.setOn}` : ""}. EDUCOM uses them only to check money-laundering limits and show EDUCOM-wide figures; a school&apos;s own money stays in its currency. A currency with no rate is left out of those checks.</p>
+        <table className="table text-sm"><thead><tr><th>Currency</th><th>UGX for 1</th></tr></thead>
+          <tbody>{COUNTRIES.filter((c) => c.currency !== "UGX").map((c) => <tr key={c.currency}><td>{c.currency} · {c.currencyName}</td><td className="tabular-nums" data-testid={`fx-${c.currency}`}>{fx.rates[c.currency] ?? "Not set"}</td></tr>)}</tbody></table>
+        {master && (
+          <ActionForm action={saveFxRates} className="grid gap-3 sm:grid-cols-3">
+            {COUNTRIES.filter((c) => c.currency !== "UGX").map((c) => <div key={c.currency}><label className="label" htmlFor={`fx-in-${c.currency}`}>{c.currency}: UGX for 1 (blank = not set)</label><input id={`fx-in-${c.currency}`} name={`fx_${c.currency}`} type="number" step="any" min={0} defaultValue={fx.rates[c.currency] ?? ""} className="input" /></div>)}
+            <div className="flex items-end"><Submit>Save exchange rates</Submit></div>
           </ActionForm>
         )}
       </section>

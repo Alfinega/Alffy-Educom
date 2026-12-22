@@ -27,7 +27,7 @@ export default async function Library({ params }: PageProps<"/market/library/[id
     <div className="space-y-6">
       <Link href="/market" className="text-sm text-stone-500">← Marketplace</Link>
       <div><h1 className="h1">{creatorName}&apos;s library</h1>
-        <p className="muted">{plan?.active ? `${formatUGX(plan.monthlyPrice)} for ${LIB_DAYS} days gives you every digital item ${own ? "you sell" : "they sell"} here${plan.seatPrice ? `. A department or the whole school can join at ${formatUGX(plan.seatPrice)} a person` : ""}.` : "This library isn't open to subscribers."}</p></div>
+        <p className="muted">{plan?.active ? `${formatUGX(plan.monthlyPrice, ctx.school.currency)} for ${LIB_DAYS} days gives you every digital item ${own ? "you sell" : "they sell"} here${plan.seatPrice ? `. A department or the whole school can join at ${formatUGX(plan.seatPrice, ctx.school.currency)} a person` : ""}.` : "This library isn't open to subscribers."}</p></div>
 
       {sub && <p className="card text-sm" data-testid="covered">You&apos;re covered until {day(sub.endsAt)}{sub.scope === "person" ? "" : ` through ${sub.scope === "school" ? "the school's" : "your department's"} subscription`}. It doesn&apos;t renew by itself.</p>}
       {offers.length > 0 && (
@@ -36,8 +36,8 @@ export default async function Library({ params }: PageProps<"/market/library/[id
           {offers.map((o) => (
             <ActionForm key={o.scope} action={subscribeLibrary} className="flex flex-wrap items-center justify-between gap-2 border-b py-2">
               <input type="hidden" name="creatorId" value={creatorId} /><input type="hidden" name="scope" value={o.scope} /><input type="hidden" name="expect" value={o.price} />
-              <span><b>{SCOPE_LABEL[o.scope]}</b>{o.scope !== "person" ? ` · ${o.seats} ${o.seats === 1 ? "person" : "people"}` : ""} · {formatUGX(o.price)} for {LIB_DAYS} days</span>
-              <Submit className="btn btn-sm">Pay {formatUGX(o.price)}</Submit>
+              <span><b>{SCOPE_LABEL[o.scope]}</b>{o.scope !== "person" ? ` · ${o.seats} ${o.seats === 1 ? "person" : "people"}` : ""} · {formatUGX(o.price, ctx.school.currency)} for {LIB_DAYS} days</span>
+              <Submit className="btn btn-sm">Pay {formatUGX(o.price, ctx.school.currency)}</Submit>
             </ActionForm>
           ))}
           <p className="muted text-xs">Paid from your wallet straight away; there are no refunds for a month already started.</p>
@@ -49,7 +49,7 @@ export default async function Library({ params }: PageProps<"/market/library/[id
         <h2 id="items" className="text-lg font-semibold">Items ({items.length})</h2>
         {items.map((l) => (
           <article key={l.id} className="card space-y-1 text-sm" data-testid="library-item">
-            <div className="flex justify-between gap-2"><b>{l.title}</b><span className="muted">{formatUGX(l.price)} on its own</span></div>
+            <div className="flex justify-between gap-2"><b>{l.title}</b><span className="muted">{formatUGX(l.price, ctx.school.currency)} on its own</span></div>
             <p className="muted">{l.description}</p>
             {canRead && l.digitalContent ? <div className="whitespace-pre-wrap rounded bg-stone-50 p-3" data-testid="library-content">{l.digitalContent}</div> : <p className="muted text-xs">Subscribe or buy it to read it.</p>}
           </article>

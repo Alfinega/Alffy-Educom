@@ -46,7 +46,7 @@ export default async function Library({ searchParams }: PageProps<"/library">) {
 
   return (
     <div className="space-y-6">
-      <div><h1 className="h1">Library</h1><p className="muted">Catalogue, loans, reservations and fines (UGX {(ctx.school.settings.library?.finePerDay ?? 500).toLocaleString()} per day late).</p></div>
+      <div><h1 className="h1">Library</h1><p className="muted">Catalogue, loans, reservations and fines ({ctx.school.currency} {(ctx.school.settings.library?.finePerDay ?? 500).toLocaleString()} per day late).</p></div>
       {manage && (
         <div className="grid gap-4 lg:grid-cols-2">
           <QuickForm action={addBook} title="Add a book" cols={2} fields={[{ name: "title", label: "Title", required: true, wide: true }, { name: "author", label: "Author", required: true }, { name: "isbn", label: "ISBN" }, { name: "category", label: "Category" }, { name: "copies", label: "Copies", type: "number", required: true, defaultValue: 1 }, ...campusField]} />
@@ -65,7 +65,7 @@ export default async function Library({ searchParams }: PageProps<"/library">) {
           {!openHere.some((x) => !x.l.returnedOn) && <p className="muted">Nothing on loan.</p>}</div>
       )}
       {manage && fines.length > 0 && <div className="card"><h2 className="mb-2 font-semibold">Unpaid fines</h2>
-        <table className="table"><tbody>{fines.map((x) => <tr key={x.l.id}><td>{x.title}</td><td>{x.sf ?? x.staff}</td><td>{formatUGX(x.l.fine)}</td><td><RowAction action={payFine} hidden={{ id: x.l.id }} label="Mark paid" /></td></tr>)}</tbody></table></div>}
+        <table className="table"><tbody>{fines.map((x) => <tr key={x.l.id}><td>{x.title}</td><td>{x.sf ?? x.staff}</td><td>{formatUGX(x.l.fine, ctx.school.currency)}</td><td><RowAction action={payFine} hidden={{ id: x.l.id }} label="Mark paid" /></td></tr>)}</tbody></table></div>}
       {manage && reserv.length > 0 && <div className="card"><h2 className="mb-2 font-semibold">Reservations</h2>{reserv.map((x) => <div key={x.r.id} className="text-sm">{x.title} · {x.sf ?? x.staff}</div>)}</div>}
       <div className="card overflow-x-auto">
         <form className="mb-3 flex gap-2"><input name="q" defaultValue={q} placeholder="Search title, author or ISBN" className="input" /><button className="btn-secondary">Search</button></form>

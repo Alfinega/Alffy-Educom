@@ -71,7 +71,7 @@ export default async function Analytics() {
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatTile label="Students enrolled" value={totalEnrolled} note={year ? `${year.name}, ${enrol.length} classes` : "No active year"} />
         <StatTile label="Attendance, 30 days" value={overall.rate === null ? "–" : `${overall.rate}%`} note={`${overall.marked} marks`} />
-        {money && <StatTile label="Fees collected this term" value={termFee ? `${pct(termFee.p, termFee.b)}%` : "–"} note={termFee ? `${formatUGX(termFee.p)} of ${formatUGX(termFee.b)}` : "No invoices yet"} />}
+        {money && <StatTile label="Fees collected this term" value={termFee ? `${pct(termFee.p, termFee.b)}%` : "–"} note={termFee ? `${formatUGX(termFee.p, ctx.school.currency)} of ${formatUGX(termFee.b, ctx.school.currency)}` : "No invoices yet"} />}
         <StatTile label="Active in the last 7 days" value={`${active.length} of ${members.length}`} note={`${pct(active.length, members.length)}% of people signed in`} />
       </div>
 
@@ -103,17 +103,17 @@ export default async function Analytics() {
 
         {money && (
           <ChartCard title="Fee collection by term" sub={year ? `Collected against billed, ${year.name}.` : undefined}>
-            <BarList max={100} rows={feeRows.map((r) => ({ label: `${r.t.name}`, value: pct(r.p, r.b), display: `${pct(r.p, r.b)}%`, note: `${formatUGX(r.p)} of ${formatUGX(r.b)}` }))} empty="No invoices this year yet." />
-            <TableView head={["Term", "Billed", "Collected", "Share"]} rows={feeRows.map((r) => [r.t.name, formatUGX(r.b), formatUGX(r.p), `${pct(r.p, r.b)}%`])} />
+            <BarList max={100} rows={feeRows.map((r) => ({ label: `${r.t.name}`, value: pct(r.p, r.b), display: `${pct(r.p, r.b)}%`, note: `${formatUGX(r.p, ctx.school.currency)} of ${formatUGX(r.b, ctx.school.currency)}` }))} empty="No invoices this year yet." />
+            <TableView head={["Term", "Billed", "Collected", "Share"]} rows={feeRows.map((r) => [r.t.name, formatUGX(r.b, ctx.school.currency), formatUGX(r.p, ctx.school.currency), `${pct(r.p, r.b)}%`])} />
           </ChartCard>
         )}
 
         <ChartCard title="Community, last 30 days" sub="Feed, marketplace, wallets and voting.">
           <dl className="grid grid-cols-2 gap-4 text-sm">
             <div><dt className="text-stone-500">Feed posts</dt><dd className="text-xl font-semibold tabular-nums">{posts.n}</dd></div>
-            <div><dt className="text-stone-500">Marketplace sales</dt><dd className="text-xl font-semibold tabular-nums">{sales.n}</dd><dd className="text-xs text-stone-500">{formatUGX(Number(sales.v ?? 0))}</dd></div>
+            <div><dt className="text-stone-500">Marketplace sales</dt><dd className="text-xl font-semibold tabular-nums">{sales.n}</dd><dd className="text-xs text-stone-500">{formatUGX(Number(sales.v ?? 0), ctx.school.currency)}</dd></div>
             <div><dt className="text-stone-500">Orders disputed</dt><dd className="text-xl font-semibold tabular-nums">{disputes.n}</dd><dd className="text-xs text-stone-500">{pct(disputes.n, orders.n)}% of {orders.n} orders</dd></div>
-            <div><dt className="text-stone-500">Wallet top-ups</dt><dd className="text-xl font-semibold tabular-nums">{formatUGX(Number(topups.v ?? 0))}</dd></div>
+            <div><dt className="text-stone-500">Wallet top-ups</dt><dd className="text-xl font-semibold tabular-nums">{formatUGX(Number(topups.v ?? 0), ctx.school.currency)}</dd></div>
             <div><dt className="text-stone-500">Polls and elections</dt><dd className="text-xl font-semibold tabular-nums">{pollsN.n}</dd></div>
           </dl>
         </ChartCard>

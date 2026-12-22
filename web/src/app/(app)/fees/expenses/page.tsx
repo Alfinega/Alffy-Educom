@@ -35,14 +35,14 @@ export default async function Expenses({ searchParams }: PageProps<"/fees/expens
     <div className="space-y-6">
       <div><Link href="/fees" className="text-sm text-stone-500">← Fees</Link>
         <h1 className="h1">Expenses</h1><p className="muted">Money the school spent. A wrong entry is voided with a reason, never deleted.</p></div>
-      {manage && <ExpenseForm categories={EXPENSE_CATEGORIES} campuses={campuses.map((c) => ({ id: c.id, name: c.name }))} today={today} wht={wht.rate > 0 ? { rate: wht.rate, threshold: wht.threshold } : null} />}
+      {manage && <ExpenseForm cur={ctx.school.currency} taxBody={ctx.school.country === "UG" ? "URA" : "the tax authority"} categories={EXPENSE_CATEGORIES} campuses={campuses.map((c) => ({ id: c.id, name: c.name }))} today={today} wht={wht.rate > 0 ? { rate: wht.rate, threshold: wht.threshold } : null} />}
       <div className="flex items-center justify-between">
         <Link className="btn-secondary btn-sm" href={`/fees/expenses?month=${prev}`}>Earlier</Link>
-        <p className="font-medium">{monthLabel(month)}: {formatUGX(total)} spent</p>
+        <p className="font-medium">{monthLabel(month)}: {formatUGX(total, ctx.school.currency)} spent</p>
         {next <= today.slice(0, 7) ? <Link className="btn-secondary btn-sm" href={`/fees/expenses?month=${next}`}>Later</Link> : <span />}
       </div>
-      {withheld > 0 && <p className="text-sm text-stone-600">{formatUGX(withheld)} withheld for URA this month. <Link className="text-brand-700 underline" href={`/fees/tax?month=${month}`}>See withholding tax</Link></p>}
-      {live.length > 0 && <p className="text-sm text-stone-600">{groupTotals(live, (r) => r.e.category, (r) => r.e.amount).map((g) => `${g.name} ${formatUGX(g.total)}`).join(" · ")}</p>}
+      {withheld > 0 && <p className="text-sm text-stone-600">{formatUGX(withheld, ctx.school.currency)} withheld for URA this month. <Link className="text-brand-700 underline" href={`/fees/tax?month=${month}`}>See withholding tax</Link></p>}
+      {live.length > 0 && <p className="text-sm text-stone-600">{groupTotals(live, (r) => r.e.category, (r) => r.e.amount).map((g) => `${g.name} ${formatUGX(g.total, ctx.school.currency)}`).join(" · ")}</p>}
       <div className="card overflow-x-auto p-0">
         <table className="table">
           <thead><tr><th>Date</th><th>Category</th><th>What for</th><th>Paid to</th><th>How</th><th className="text-right">Amount</th><th /></tr></thead>
@@ -51,7 +51,7 @@ export default async function Expenses({ searchParams }: PageProps<"/fees/expens
               <td className="whitespace-nowrap text-sm">{e.spentOn}</td><td className="text-sm">{e.category}</td>
               <td className="text-sm">{e.description}{e.reference ? <span className="text-stone-500"> · {e.reference}</span> : null}<div className="text-xs text-stone-400 no-underline">by {by ?? "someone removed"}{e.voidedAt ? `, voided: ${e.voidReason}` : ""}</div></td>
               <td className="text-sm">{e.paidTo}</td><td className="text-sm">{METHOD[e.method] ?? e.method}</td>
-              <td className="text-right tabular-nums">{formatUGX(e.amount)}{e.whtAmount > 0 && <div className="text-xs text-stone-500">{formatUGX(e.whtAmount)} withheld</div>}{e.whtExempt && <div className="text-xs text-stone-500">Exempt</div>}</td>
+              <td className="text-right tabular-nums">{formatUGX(e.amount, ctx.school.currency)}{e.whtAmount > 0 && <div className="text-xs text-stone-500">{formatUGX(e.whtAmount, ctx.school.currency)} withheld</div>}{e.whtExempt && <div className="text-xs text-stone-500">Exempt</div>}</td>
               <td>{manage && !e.voidedAt && <VoidExpense id={e.id} />}</td>
             </tr>
           ))}{!rows.length && <tr><td colSpan={7} className="py-8 text-center text-stone-500">Nothing recorded this month.</td></tr>}</tbody>

@@ -13,8 +13,10 @@ export function offerRefusal(o: { schoolOn: boolean; kind: string; sellerAge: nu
 }
 
 /** Whether a buyer in one school may buy a listing from another. */
-export function crossBuyRefusal(o: { buyerSchoolOn: boolean; sellerSchoolOn: boolean; crossSchool: boolean; kind: string; sellerIsMinor: boolean; status: string }): string | null {
+export function crossBuyRefusal(o: { buyerSchoolOn: boolean; sellerSchoolOn: boolean; crossSchool: boolean; kind: string; sellerIsMinor: boolean; status: string; buyerCurrency?: string; sellerCurrency?: string }): string | null {
   if (!o.buyerSchoolOn) return "Your school hasn't joined selling across schools.";
+  // C-EDU-080: wallets hold the school's own currency, so items only travel between schools that use the same one.
+  if (o.buyerCurrency && o.sellerCurrency && o.buyerCurrency !== o.sellerCurrency) return `This item is priced in ${o.sellerCurrency} and your school uses ${o.buyerCurrency}, so it can't be bought from here.`;
   if (!o.sellerSchoolOn || !o.crossSchool || o.kind !== "digital" || o.sellerIsMinor || o.status !== "live") return "This item is no longer available.";
   return null;
 }

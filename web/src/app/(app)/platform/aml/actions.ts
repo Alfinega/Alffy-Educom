@@ -18,7 +18,7 @@ export async function runChecksNow(): Promise<FormState> {
     await staff();
     const r = await runAmlChecks(new Date());
     revalidatePath("/platform/aml");
-    return `Checked ${r.checked} payments and top-ups: ${r.added} new alert${r.added === 1 ? "" : "s"}.`;
+    return `Checked ${r.checked} payments and top-ups: ${r.added} new alert${r.added === 1 ? "" : "s"}.${r.unrated ? ` ${r.unrated} ${r.unrated === 1 ? "was" : "were"} in a currency with no exchange rate and left out; set the rates under School billing.` : ""}`;
   });
 }
 

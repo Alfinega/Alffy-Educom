@@ -1,4 +1,5 @@
 import "server-only";
+import { formatMoney } from "./money";
 import { and, desc, eq, inArray, isNotNull, isNull, like } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import type { Ctx } from "./auth";
@@ -142,6 +143,11 @@ export async function onAttendanceAlerts(ctx: Ctx, rows: { studentId: string; st
   }
 }
 
+/** The currency a school keeps its money in (C-EDU-080). */
+async function currencyOfSchool(schoolId: string) {
+  return (await db.query.schools.findFirst({ where: eq(s.schools.id, schoolId), columns: { currency: true } }))?.currency ?? "UGX";
+}
+
 /** Fee payment cleared: the family gets the receipt number. */
 export async function onPaymentCleared(paymentId: string) {
   try {
@@ -150,7 +156,7 @@ export async function onPaymentCleared(paymentId: string) {
     if (!p || !inv) return;
     await emit(p.schoolId, "payment.cleared", { paymentId: p.id, invoiceId: inv.id, studentId: inv.studentId, amount: Number(p.amount), receiptNo: p.receiptNo });
     await notifyMany(await familyOf([inv.studentId]), {
-      kind: "school", topic: "fees", title: `Payment received: UGX ${Number(p.amount).toLocaleString("en-GB")}`,
+      kind: "school", topic: "fees", title: `Payment received: ${formatMoney(Number(p.amount), await currencyOfSchool(p.schoolId))}`,
       body: `${await studentName(inv.studentId)} · invoice ${inv.number}${p.receiptNo ? ` · receipt ${p.receiptNo}` : ""}`, href: "/portal",
     });
   } catch (e) { console.error("onPaymentCleared", e); }
@@ -171,7 +177,7 @@ export async function onInvoicesGenerated(invoiceIds: string[]) {
   const invs = await db.select().from(s.invoices).where(inArray(s.invoices.id, invoiceIds));
   for (const inv of invs) {
     await notifyMany(await familyOf([inv.studentId]), {
-      kind: "school", topic: "fees", title: `New fees invoice: UGX ${Number(inv.amount).toLocaleString("en-GB")}`,
+      kind: "school", topic: "fees", title: `New fees invoice: ${formatMoney(Number(inv.amount), await currencyOfSchool(inv.schoolId))}`,
       body: `${await studentName(inv.studentId)} · due ${inv.dueOn}`, href: "/portal",
     });
   }

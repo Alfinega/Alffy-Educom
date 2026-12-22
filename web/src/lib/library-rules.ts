@@ -8,8 +8,8 @@ export type Scope = "person" | "department" | "school";
 export const SCOPE_LABEL: Record<Scope, string> = { person: "Just me", department: "My department", school: "The whole school" };
 
 export function planRefusal(monthly: number, seat: number | null): string | null {
-  if (!Number.isInteger(monthly) || monthly < LIB_MIN || monthly > LIB_MAX) return `Set a monthly price of UGX ${LIB_MIN.toLocaleString("en-GB")} to ${LIB_MAX.toLocaleString("en-GB")}.`;
-  if (seat != null && (!Number.isInteger(seat) || seat < SEAT_MIN || seat > monthly)) return `A price per person for groups must be UGX ${SEAT_MIN} up to the monthly price.`;
+  if (!Number.isInteger(monthly) || monthly < LIB_MIN || monthly > LIB_MAX) return `Set a monthly price of ${LIB_MIN.toLocaleString("en-GB")} to ${LIB_MAX.toLocaleString("en-GB")}.`;
+  if (seat != null && (!Number.isInteger(seat) || seat < SEAT_MIN || seat > monthly)) return `A price per person for groups must be ${SEAT_MIN} up to the monthly price.`;
   return null;
 }
 

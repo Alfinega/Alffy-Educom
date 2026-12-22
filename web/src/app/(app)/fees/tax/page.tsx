@@ -20,31 +20,31 @@ export default async function Tax({ searchParams }: PageProps<"/fees/tax">) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div><Link href="/fees" className="text-sm text-stone-500">← Fees</Link><h1 className="h1">Withholding tax</h1>
-          <p className="muted">Tax kept back from what the school paid suppliers. The school pays it to URA itself and gives each supplier a certificate. Amounts in UGX.</p></div>
+          <p className="muted">Tax kept back from what the school paid suppliers. The school pays it to URA itself and gives each supplier a certificate. Amounts in {ctx.school.currency}.</p></div>
         <div className="flex flex-wrap items-end gap-2">
           <form className="flex items-end gap-2"><div><label className="label" htmlFor="tx-m">Month</label><input id="tx-m" type="month" name="month" defaultValue={month} className="input w-auto" /></div><button className="btn-secondary">Show</button></form>
           <a className="btn-secondary" href={`/api/fees/tax?month=${month}`}>Download (Excel)</a>
         </div>
       </div>
       {wht.rate > 0
-        ? <p className="text-sm text-stone-600">Set to {wht.rate}% on payments of {formatUGX(wht.threshold)} or more{wht.tin ? `, school TIN ${wht.tin}` : ", with no school TIN entered yet"}.{ctx.perms.has("settings.manage") && <> <Link className="text-brand-700 underline" href="/settings">Change in Settings</Link></>}</p>
+        ? <p className="text-sm text-stone-600">Set to {wht.rate}% on payments of {formatUGX(wht.threshold, ctx.school.currency)} or more{wht.tin ? `, school TIN ${wht.tin}` : ", with no school TIN entered yet"}.{ctx.perms.has("settings.manage") && <> <Link className="text-brand-700 underline" href="/settings">Change in Settings</Link></>}</p>
         : <p className="card text-sm">Withholding tax is off for this school, so new expenses are recorded in full.{ctx.perms.has("settings.manage") ? <> An administrator can switch it on in <Link className="text-brand-700 underline" href="/settings">Settings</Link>.</> : " An administrator can switch it on in Settings."}</p>}
       <section className="card space-y-3">
-        <h2 className="h2">{longMonth(month)}: {formatUGX(m.withheld)} owed to URA</h2>
+        <h2 className="h2">{longMonth(month)}: {formatUGX(m.withheld, ctx.school.currency)} owed to URA</h2>
         <div className="overflow-x-auto"><table className="table text-sm">
           <thead><tr><th>Date</th><th>Supplier</th><th>What for</th><th className="text-right">Bill</th><th className="text-right">Rate</th><th className="text-right">Withheld</th><th className="text-right">Paid to supplier</th></tr></thead>
           <tbody>{m.rows.map((r) => (
             <tr key={r.id}><td className="whitespace-nowrap">{r.spentOn}</td><td>{r.paidTo}</td><td>{r.description}{r.reference ? <span className="text-stone-500"> · {r.reference}</span> : null}</td>
-              <td className="text-right tabular-nums">{formatUGX(r.amount)}</td><td className="text-right">{r.rate}%</td><td className="text-right tabular-nums">{formatUGX(r.withheld)}</td><td className="text-right tabular-nums">{formatUGX(r.net)}</td></tr>
+              <td className="text-right tabular-nums">{formatUGX(r.amount, ctx.school.currency)}</td><td className="text-right">{r.rate}%</td><td className="text-right tabular-nums">{formatUGX(r.withheld, ctx.school.currency)}</td><td className="text-right tabular-nums">{formatUGX(r.net, ctx.school.currency)}</td></tr>
           ))}
-          {m.rows.length > 0 && <tr className="font-medium"><td colSpan={3}>Total</td><td className="text-right tabular-nums">{formatUGX(m.gross)}</td><td /><td className="text-right tabular-nums">{formatUGX(m.withheld)}</td><td className="text-right tabular-nums">{formatUGX(m.gross - m.withheld)}</td></tr>}
+          {m.rows.length > 0 && <tr className="font-medium"><td colSpan={3}>Total</td><td className="text-right tabular-nums">{formatUGX(m.gross, ctx.school.currency)}</td><td /><td className="text-right tabular-nums">{formatUGX(m.withheld, ctx.school.currency)}</td><td className="text-right tabular-nums">{formatUGX(m.gross - m.withheld, ctx.school.currency)}</td></tr>}
           {!m.rows.length && <tr><td colSpan={7} className="py-6 text-center text-stone-500">No tax was withheld this month.</td></tr>}</tbody>
         </table></div>
       </section>
       {months.length > 0 && <section className="card space-y-2">
         <h2 className="h2">Recent months</h2>
         <table className="table text-sm"><thead><tr><th>Month</th><th className="text-right">Payments</th><th className="text-right">Bills</th><th className="text-right">Withheld</th></tr></thead>
-          <tbody>{months.map((r) => <tr key={r.month}><td><Link className="text-brand-700 underline" href={`/fees/tax?month=${r.month}`}>{longMonth(r.month)}</Link></td><td className="text-right">{r.count}</td><td className="text-right tabular-nums">{formatUGX(r.gross)}</td><td className="text-right tabular-nums">{formatUGX(r.tax)}</td></tr>)}</tbody></table>
+          <tbody>{months.map((r) => <tr key={r.month}><td><Link className="text-brand-700 underline" href={`/fees/tax?month=${r.month}`}>{longMonth(r.month)}</Link></td><td className="text-right">{r.count}</td><td className="text-right tabular-nums">{formatUGX(r.gross, ctx.school.currency)}</td><td className="text-right tabular-nums">{formatUGX(r.tax, ctx.school.currency)}</td></tr>)}</tbody></table>
       </section>}
     </div>
   );

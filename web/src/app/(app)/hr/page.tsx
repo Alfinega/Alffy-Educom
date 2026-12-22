@@ -38,7 +38,7 @@ export default async function HR({ searchParams }: PageProps<"/hr">) {
           { name: "contractType", label: "Contract", type: "select", required: true, defaultValue: edit?.profile?.contractType ?? "permanent", options: ["permanent", "contract", "part_time", "volunteer"].map((v) => ({ value: v, label: v.replace("_", " ") })) },
           { name: "startDate", label: "Start date", type: "date", required: true, defaultValue: edit?.profile?.startDate },
           { name: "endDate", label: "Contract end", type: "date", defaultValue: edit?.profile?.endDate ?? undefined },
-          { name: "basicSalary", label: "Basic salary (UGX/month)", type: "number", required: true, defaultValue: edit?.profile?.basicSalary },
+          { name: "basicSalary", label: `Basic salary (${ctx.school.currency}/month)`, type: "number", required: true, defaultValue: edit?.profile?.basicSalary },
           { name: "annualLeaveDays", label: "Annual leave days", type: "number", defaultValue: edit?.profile?.annualLeaveDays ?? 21 },
           { name: "allowances", label: "Allowances (Name: amount, …)", placeholder: "Housing: 300000, Transport: 100000", wide: true, defaultValue: lines(edit?.profile?.allowances) },
           { name: "deductions", label: "Other deductions (loans, SACCO)", placeholder: "SACCO: 50000", wide: true, defaultValue: lines(edit?.profile?.deductions) },
@@ -58,7 +58,7 @@ export default async function HR({ searchParams }: PageProps<"/hr">) {
               <td className="capitalize">{x.role.replace("_", " ")}{x.department ? ` · ${x.department}` : ""}</td>
               <td>{x.profile?.jobTitle ?? "—"}</td>
               <td>{x.profile ? `${x.profile.contractType.replace("_", " ")}${x.profile.endDate ? ` to ${x.profile.endDate}` : ""}` : "—"}</td>
-              <td className="text-right">{x.profile ? formatUGX(x.profile.basicSalary) : "—"}</td>
+              <td className="text-right">{x.profile ? formatUGX(x.profile.basicSalary, ctx.school.currency) : "—"}</td>
               <td className="text-xs">{x.profile?.payMethod === "mobile_money" ? x.profile.momoPhone : x.profile?.payMethod === "bank" ? `${x.profile.bankName ?? ""} ${x.profile.accountNo ?? ""}` : x.profile?.payMethod ?? ""}</td>
               <td><Link className="text-xs text-brand-700" href={`/hr?tab=staff&edit=${x.id}`}>Edit</Link></td>
             </tr>
@@ -127,7 +127,7 @@ export default async function HR({ searchParams }: PageProps<"/hr">) {
         {!mine.length && <p className="muted">None yet.</p>}</div>
       <div className="card overflow-x-auto"><h2 className="mb-2 font-semibold">My payslips</h2>
         <table className="table"><thead><tr><th>Month</th><th className="text-right">Gross</th><th className="text-right">PAYE</th><th className="text-right">NSSF</th><th className="text-right">Net</th><th /></tr></thead>
-          <tbody>{slips.map(({ p, month }) => <tr key={p.id}><td>{month}</td><td className="text-right">{formatUGX(p.gross)}</td><td className="text-right">{formatUGX(p.paye)}</td><td className="text-right">{formatUGX(p.nssfEmployee)}</td><td className="text-right font-medium">{formatUGX(p.net)}</td>
+          <tbody>{slips.map(({ p, month }) => <tr key={p.id}><td>{month}</td><td className="text-right">{formatUGX(p.gross, ctx.school.currency)}</td><td className="text-right">{formatUGX(p.paye, ctx.school.currency)}</td><td className="text-right">{formatUGX(p.nssfEmployee, ctx.school.currency)}</td><td className="text-right font-medium">{formatUGX(p.net, ctx.school.currency)}</td>
             <td><Link className="text-xs text-brand-700" href={`/payroll/slip/${p.id}`}>View</Link></td></tr>)}</tbody></table>
         {!slips.length && <p className="muted">No payslips yet.</p>}</div>
     </>);

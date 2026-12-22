@@ -49,7 +49,7 @@ export default async function Order({ params }: PageProps<"/market/orders/[id]">
   return (
     <div className="space-y-6">
       <Link href="/market" className="text-sm text-stone-500">← Marketplace</Link>
-      <div><h1 className="h1">{l?.title}</h1><p className="muted">{formatUGX(p.amount)} · bought by {nm(p.buyerId)} from {nm(p.sellerId)} · <span className="badge" data-testid="order-state">{STATE_LABEL[p.state]}</span></p>
+      <div><h1 className="h1">{l?.title}</h1><p className="muted">{formatUGX(p.amount, ctx.school.currency)} · bought by {nm(p.buyerId)} from {nm(p.sellerId)} · <span className="badge" data-testid="order-state">{STATE_LABEL[p.state]}</span></p>
         {cross && p.buyerSchoolId === ctx.school.id && <p className="muted text-xs" data-testid="cross-note">Bought from another school. Staff at {otherSchool?.name ?? "the seller's school"} decide any problem with this order.</p>}</div>
 
       {digital && (canRead && l?.digitalContent
@@ -110,7 +110,7 @@ export default async function Order({ params }: PageProps<"/market/orders/[id]">
 
       <section className="card text-sm"><h2 className="mb-2 font-semibold">History</h2>
         <ol className="space-y-1">{events.map((e) => <li key={e.id}><span className="muted text-xs">{when(e.createdAt)}</span> · {e.from && e.from !== e.to ? `${STATE_LABEL[e.from]} → ` : ""}<b>{STATE_LABEL[e.to]}</b> · {nm(e.by)}{e.note ? ` · ${e.note}` : ""}</li>)}</ol>
-        {seller && p.state === "SETTLED" && <p className="mt-2">You received {formatUGX(p.amount - p.fee)} after the {formatUGX(p.fee)} fee.</p>}
+        {seller && p.state === "SETTLED" && <p className="mt-2">You received {formatUGX(p.amount - p.fee, ctx.school.currency)} after the {formatUGX(p.fee, ctx.school.currency)} fee.</p>}
       </section>
     </div>
   );
