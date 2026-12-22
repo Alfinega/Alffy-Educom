@@ -12,7 +12,10 @@ import { ROLE_LABEL, type Role } from "@/lib/rbac";
 import { RowAction } from "@/components/quick-form";
 import { Stat, WaitingCard } from "@/components/waiting";
 import { switchSchool } from "@/app/login/actions";
-import { addOutage, onboardSchool, releasePayout } from "./actions";
+import { addOutage, decidePayoutAccount, onboardSchool, releasePayout, saveClearance } from "./actions";
+import { ActionForm, Submit } from "@/components/action-form";
+import { clearanceRows } from "@/lib/payouts";
+import { payoutBlocker, PAYOUT_METHOD_LABEL, type PayoutMethod } from "@/lib/payout-rules";
 import { QuickForm } from "@/components/quick-form";
 import { defaultFirstYear, STAGES } from "@/lib/onboarding-plan";
 
@@ -48,6 +51,13 @@ export default async function Platform() {
     db.select({ a: s.auditLogs, who: s.users.name, school: s.schools.name }).from(s.auditLogs).leftJoin(s.users, eq(s.users.id, s.auditLogs.userId)).leftJoin(s.schools, eq(s.schools.id, s.auditLogs.schoolId))
       .orderBy(desc(s.auditLogs.createdAt)).limit(15),
   ]);
+  const [accounts, clearances] = staff ? await Promise.all([
+    db.select({ a: s.payoutAccounts, school: s.schools.name, asker: s.users.name }).from(s.payoutAccounts).innerJoin(s.schools, eq(s.schools.id, s.payoutAccounts.schoolId))
+      .leftJoin(s.users, eq(s.users.id, s.payoutAccounts.requestedBy)).where(sql`${s.payoutAccounts.status} in ('pending','verified')`).orderBy(s.payoutAccounts.createdAt),
+    clearanceRows(),
+  ]) : [[], []];
+  const checkedFor = new Map(accounts.filter((r) => r.a.status === "verified").map((r) => [r.a.schoolId, r.a]));
+  const toCheck = accounts.filter((r) => r.a.status === "pending");
   const nextYear = defaultFirstYear();
   const due = payouts.filter((p) => p.st.status === "scheduled");
   const per = (r: Role) => Number(schoolPeople.find((x) => x.role === r)?.n ?? 0);
@@ -147,8 +157,51 @@ export default async function Platform() {
           {payouts.length > 0 && <table className="table"><thead><tr><th>School</th><th>Amount</th><th>Scheduled</th><th>Status</th><th></th></tr></thead>
             <tbody>{payouts.map(({ st, school }) => (
               <tr key={st.id}><td>{school}</td><td className="tabular-nums">{formatUGX(st.amount)}</td><td>{st.scheduledFor}</td>
-                <td>{st.status === "paid" ? `Released ${when(st.paidAt)}` : "Waiting for EDUCOM"}</td>
-                <td className="text-right">{st.status === "scheduled" && <RowAction action={releasePayout} hidden={{ id: st.id }} label="Release payout" className="btn btn-sm" />}</td></tr>))}</tbody></table>}
+                <td>{st.status === "paid" ? `Released ${when(st.paidAt)}` : (payoutBlocker(checkedFor.get(st.schoolId) ?? null, new Date()) ?? "Waiting for EDUCOM")}</td>
+                <td className="text-right">{st.status === "scheduled" && !payoutBlocker(checkedFor.get(st.schoolId) ?? null, new Date()) && <RowAction action={releasePayout} hidden={{ id: st.id }} label="Release payout" className="btn btn-sm" />}</td></tr>))}</tbody></table>}
+        </section>
+      )}
+
+      {staff && (
+        <section id="payout-accounts" className="card space-y-3">
+          <h2 className="h2">Payout accounts to check</h2>
+          <p className="muted text-xs">Before approving, confirm the account with the school yourself, on a phone number or email you find in the school&apos;s registration, not one given with the request. Check the registration number and that the name on the account is the school&apos;s. A changed account can be used 48 hours after approval; the school&apos;s admins are told when one is asked for.</p>
+          {!toCheck.length && <p className="muted text-sm">Nothing to check.</p>}
+          {toCheck.map(({ a, school, asker }) => (
+            <div key={a.id} className="rounded border border-stone-200 p-3 text-sm">
+              <p><strong>{school}</strong>: {PAYOUT_METHOD_LABEL[a.method as PayoutMethod]}, {a.accountName}{a.bankName ? `, ${a.bankName}${a.branch ? ` (${a.branch})` : ""}` : ""}, <span className="font-mono">{a.accountNumber}</span></p>
+              <p className="muted text-xs">Asked by {asker ?? "someone removed"} {when(a.createdAt)} · registration {a.registrationNo ?? "not given"}{a.tin ? ` · TIN ${a.tin}` : ""}{checkedFor.get(a.schoolId) ? " · replaces the account in use" : " · the school's first account"}</p>
+              <ActionForm action={decidePayoutAccount} className="mt-2 grid gap-2 sm:grid-cols-3">
+                <input type="hidden" name="id" value={a.id} />
+                <div><label className="label">Registration number you checked</label><input name="registrationNo" defaultValue={a.registrationNo ?? ""} className="input py-1 text-sm" /></div>
+                <div><label className="label">TIN you checked</label><input name="tin" defaultValue={a.tin ?? ""} className="input py-1 text-sm" /></div>
+                <label className="flex items-center gap-2 text-xs"><input type="checkbox" name="nameMatches" /> The name on the account is the school&apos;s</label>
+                <div className="sm:col-span-2"><label className="label">How you confirmed it with the school</label><input name="howConfirmed" className="input py-1 text-sm" placeholder="e.g. called the head teacher on the registered number" /></div>
+                <div><label className="label">Reason, if turning it down</label><input name="reason" className="input py-1 text-sm" /></div>
+                <div className="flex gap-2 sm:col-span-3"><button name="decision" value="verify" className="btn btn-sm">Approve account</button><button name="decision" value="reject" className="btn-secondary btn-sm">Turn down</button></div>
+              </ActionForm>
+            </div>))}
+        </section>
+      )}
+
+      {staff && (
+        <section id="clearance" className="card space-y-3">
+          <h2 className="h2">Payment clearance by country</h2>
+          <p className="text-sm"><Link className="underline" href="/platform/aml">Money-laundering checks</Link></p>
+          <p className="muted text-xs">Collecting and holding school money needs a licence or a licensed partner in each country. Real mobile money only works for schools in a country marked cleared; elsewhere payments stay in sandbox mode and staff confirm them.</p>
+          <table className="table text-sm"><thead><tr><th>Country</th><th>Cleared</th><th>Route and reference</th><th>Since</th></tr></thead>
+            <tbody>{clearances.map((c) => <tr key={c.country}><td>{c.country}</td><td>{c.paymentsCleared ? "Yes" : "No"}</td><td>{[c.route, c.reference].filter(Boolean).join(" · ") || "–"}{c.note ? <span className="muted block text-xs">{c.note}</span> : null}</td><td>{c.clearedOn ?? "–"}</td></tr>)}
+              {!clearances.length && <tr><td colSpan={4} className="py-4 text-center text-stone-500">No country is cleared yet, so every school is in sandbox mode for payments.</td></tr>}</tbody></table>
+          {role === "system_master" && (
+            <ActionForm action={saveClearance} className="grid gap-2 sm:grid-cols-3">
+              <div><label className="label">Country code</label><input name="country" defaultValue="UG" maxLength={2} className="input py-1 text-sm uppercase" /></div>
+              <div><label className="label">Route (licence or partner)</label><input name="route" maxLength={120} className="input py-1 text-sm" /></div>
+              <div><label className="label">Licence or agreement reference</label><input name="reference" maxLength={120} className="input py-1 text-sm" /></div>
+              <div><label className="label">Cleared on</label><input name="clearedOn" type="date" className="input py-1 text-sm" /></div>
+              <div className="sm:col-span-2"><label className="label">Note</label><input name="note" maxLength={300} className="input py-1 text-sm" /></div>
+              <label className="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" name="paymentsCleared" /> Cleared for collecting and holding school money</label>
+              <div className="sm:col-span-3"><Submit>Save clearance</Submit></div>
+            </ActionForm>)}
         </section>
       )}
 

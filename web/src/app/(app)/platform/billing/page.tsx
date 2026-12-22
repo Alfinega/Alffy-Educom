@@ -12,7 +12,8 @@ import { isSystemStaff } from "@/lib/chain-rules";
 import { formatUGX } from "@/lib/money";
 import { ActionForm, Submit } from "@/components/action-form";
 import { QuickForm } from "@/components/quick-form";
-import { recordSchoolPayment, runBillingNow, savePlan, saveVat, setSchoolPlan } from "./actions";
+import { decidePlatformPayment, giveSmsCredits, recordSchoolPayment, runBillingNow, savePlan, saveSmsSettings, saveVat, setSchoolPlan } from "./actions";
+import { payToOf, pendingPlatformPayments, smsPriceOf } from "@/lib/platform-pay";
 
 export const metadata: Metadata = { title: "School billing" };
 const limit = (n: number | null) => (n === null ? "Unlimited" : n.toLocaleString("en-GB"));
@@ -23,7 +24,7 @@ export default async function PlatformBilling() {
   if (!ctx.user.systemRole) redirect("/dashboard");
   const staff = isSystemStaff(ctx.user.systemRole);
   const master = ctx.user.systemRole === "system_master";
-  const [all, subs, invoices, vat, vatMonths] = await Promise.all([
+  const [all, subs, invoices, vat, vatMonths, waiting, sms, payTo] = await Promise.all([
     plans(),
     db.select({ sub: s.schoolSubscriptions, plan: s.subscriptionPlans, school: s.schools }).from(s.schools)
       .leftJoin(s.schoolSubscriptions, eq(s.schoolSubscriptions.schoolId, s.schools.id))
@@ -32,6 +33,8 @@ export default async function PlatformBilling() {
       .orderBy(desc(s.platformInvoices.createdAt)).limit(50),
     vatOf(),
     staff ? platformVatMonths() : Promise.resolve([]),
+    staff ? pendingPlatformPayments() : Promise.resolve([]),
+    smsPriceOf(), payToOf(),
   ]);
   const moduleKeys = Object.keys(FEATURES);
   const use = new Map(await Promise.all(subs.map(async (r) => [r.school.id, await usage(r.school.id)] as const)));
@@ -111,6 +114,40 @@ export default async function PlatformBilling() {
       </section>
 
       <section className="card space-y-3">
+        <h2 className="h2">Payments to EDUCOM waiting</h2>
+        <p className="muted text-xs">Bank transfers, and mobile money while EDUCOM&apos;s account isn&apos;t connected, wait here until someone confirms the money arrived. Confirming adds SMS credits or marks the invoice paid. Mobile money through a connected account confirms itself.</p>
+        {!waiting.length ? <p className="muted text-sm">Nothing waiting.</p> : <table className="table text-sm"><thead><tr><th>Reference</th><th>School</th><th>For</th><th>Amount</th><th>How</th><th>Asked</th><th /></tr></thead>
+          <tbody>{waiting.map(({ p, school, invoice }) => (
+            <tr key={p.id}><td className="font-mono text-xs">{p.reference}</td><td>{school}</td><td>{p.kind === "sms_credits" ? `${(p.credits ?? 0).toLocaleString("en-GB")} SMS credits` : `Invoice ${invoice ?? ""}`}</td>
+              <td className="tabular-nums">{formatUGX(p.amount)}</td><td>{p.method}{p.payerPhone ? <span className="muted block text-xs">{p.payerPhone}</span> : null}</td><td className="text-xs">{p.createdAt.toLocaleString("en-GB", { timeZone: "Africa/Kampala", dateStyle: "medium", timeStyle: "short" })}</td>
+              <td className="text-right">{!p.providerRef || p.providerRef.startsWith("SBX-") ? (
+                <ActionForm action={decidePlatformPayment} className="flex flex-wrap justify-end gap-1">
+                  <input type="hidden" name="id" value={p.id} />
+                  <input name="note" placeholder="Bank ref, or why not" className="input w-36 py-1 text-xs" />
+                  <button name="outcome" value="paid" className="btn-secondary btn-sm">Money arrived</button>
+                  <button name="outcome" value="failed" className="btn-secondary btn-sm">Turn down</button>
+                </ActionForm>) : <span className="muted text-xs">Waiting for the network</span>}</td></tr>))}</tbody></table>}
+        {staff && <QuickForm action={giveSmsCredits} title="Give SMS credits without payment" cols={3} submit="Give credits" fields={[
+          { name: "schoolId", label: "School", type: "select", required: true, options: subs.map((r) => ({ value: r.school.id, label: r.school.name })) },
+          { name: "credits", label: "Credits", required: true },
+          { name: "reason", label: "Why", required: true },
+        ]} />}
+      </section>
+
+      <section className="card space-y-3">
+        <h2 className="h2">SMS credit price and bank details</h2>
+        <p className="text-sm">{sms.pricePerCredit ? `${formatUGX(sms.pricePerCredit)} per credit, at least ${sms.minCredits.toLocaleString("en-GB")} per order. VAT follows the setting above.` : "No price set, so schools can't buy SMS credits yet."}</p>
+        {master && (
+          <ActionForm action={saveSmsSettings} className="grid gap-3 sm:grid-cols-2">
+            <div><label className="label" htmlFor="sms-price">Price per credit (UGX), 0 = not for sale</label><input id="sms-price" name="pricePerCredit" type="number" min={0} max={1000} defaultValue={sms.pricePerCredit} className="input" /></div>
+            <div><label className="label" htmlFor="sms-min">Smallest order (credits)</label><input id="sms-min" name="minCredits" type="number" min={1} max={100000} defaultValue={sms.minCredits} className="input" /></div>
+            <div className="sm:col-span-2"><label className="label" htmlFor="pay-to">How schools pay EDUCOM by bank (shown to school admins)</label><textarea id="pay-to" name="payTo" rows={3} maxLength={500} defaultValue={payTo} className="input" placeholder="Bank, account name, account number, branch" /></div>
+            <div className="sm:col-span-2"><Submit>Save SMS price and bank details</Submit></div>
+          </ActionForm>
+        )}
+      </section>
+
+      <section className="card space-y-3">
         <h2 className="h2">Invoices to schools</h2>
         {!invoices.length && <p className="muted text-sm">No invoices yet.</p>}
         {invoices.length > 0 && <table className="table text-sm"><thead><tr><th>Invoice</th><th>School</th><th>Plan and period</th><th>Amount</th><th>Due</th><th>Status</th><th /></tr></thead>
@@ -125,7 +162,7 @@ export default async function PlatformBilling() {
                   <input name="ref" placeholder="Reference" className="input w-28 py-1 text-xs" />
                   <Submit className="btn-secondary btn-sm">Mark paid</Submit>
                 </ActionForm>)}</td></tr>))}</tbody></table>}
-        <p className="muted text-xs">Payments are recorded by hand for now. Taking them by mobile money inside EDUCOM waits for the payment provider account.</p>
+        <p className="muted text-xs">Schools can pay an invoice by mobile money in EDUCOM once EDUCOM&apos;s MTN or Airtel account is connected; until then payments are recorded here or confirmed above.</p>
       </section>
     </div>
   );

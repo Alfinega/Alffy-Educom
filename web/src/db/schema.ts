@@ -301,6 +301,87 @@ export const platformInvoices = pgTable("platform_invoices", {
   createdAt: created(),
 }, (t) => [index().on(t.schoolId, t.status), uniqueIndex().on(t.subscriptionId, t.periodStart)]);
 
+/* Payout accounts and identity checks (C-EDU-048). Where EDUCOM pays a school's fees out of escrow. A school admin asks
+   for an account; EDUCOM staff check the school's identity and the account before it can be used, and a changed account
+   can only be used 48 hours after it is checked, so a hijacked admin account can't redirect money at once. */
+export const payoutAccountStatus = pgEnum("payout_account_status", ["pending", "verified", "rejected", "replaced"]);
+export type PayoutChecks = { registrationNo: string; tin: string; nameMatches: boolean; howConfirmed: string };
+export const payoutAccounts = pgTable("payout_accounts", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  method: text().notNull(), // bank | mtn_momo | airtel_money
+  bankName: text(),
+  branch: text(),
+  accountName: text().notNull(),
+  accountNumber: text().notNull(), // bank account number, or the mobile money number
+  registrationNo: text(), // as given by the school (Ministry registration or licence number)
+  tin: text(),
+  status: payoutAccountStatus().notNull().default("pending"),
+  requestedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  checkedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  checkedAt: ts(),
+  checks: jsonb().$type<PayoutChecks>(),
+  rejectReason: text(),
+  usableFrom: ts(),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId, t.status)]);
+
+/* Per-country clearance registry (C-EDU-048). Collecting and holding money for schools needs a licence or a licensed
+   partner in each country. Until a country is marked cleared, real mobile money stays off there (the sandbox still works). */
+export const countryClearances = pgTable("country_clearances", {
+  country: text().primaryKey(), // ISO code, e.g. UG
+  paymentsCleared: boolean().notNull().default(false),
+  route: text(), // e.g. "Bank of Uganda payment licence" or "partner collection account"
+  reference: text(),
+  clearedOn: date({ mode: "string" }),
+  note: text(),
+  updatedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  updatedAt: created(),
+});
+
+/* Money-laundering monitoring (C-EDU-049). Alerts from rules over money coming in, for EDUCOM staff to review. */
+export const amlStatus = pgEnum("aml_status", ["open", "cleared", "reported"]);
+export const amlAlerts = pgTable("aml_alerts", {
+  id: uuid().primaryKey().defaultRandom(),
+  key: text().notNull().unique(), // rule plus what it was about, so a rerun never repeats an alert
+  rule: text().notNull(),
+  schoolId: uuid().references(() => schools.id, { onDelete: "cascade" }),
+  phone: text(),
+  amount: bigint({ mode: "number" }).notNull(),
+  subjects: jsonb().$type<string[]>().notNull(),
+  details: text().notNull(),
+  status: amlStatus().notNull().default("open"),
+  decidedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  decidedAt: ts(),
+  note: text(),
+  createdAt: created(),
+}, (t) => [index().on(t.status)]);
+
+/* Paying EDUCOM (C-EDU-047): a school pays one of EDUCOM's invoices in the app, or buys SMS credits. A mobile money
+   payment clears when the provider confirms it; a bank or cash payment, or any payment while no mobile money account is
+   connected, waits for EDUCOM staff to confirm the money arrived. */
+export const platformPaymentKind = pgEnum("platform_payment_kind", ["invoice", "sms_credits"]);
+export const platformPaymentStatus = pgEnum("platform_payment_status", ["pending", "paid", "failed", "cancelled"]);
+export const platformPayments = pgTable("platform_payments", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  kind: platformPaymentKind().notNull(),
+  invoiceId: uuid().references(() => platformInvoices.id, { onDelete: "set null" }),
+  credits: integer(), // sms_credits only
+  amount: bigint({ mode: "number" }).notNull(), // total, VAT included
+  vatAmount: bigint({ mode: "number" }).notNull().default(0),
+  reference: text().notNull().unique(), // what the school quotes when paying, e.g. SMS-7K2Q9M4X or the invoice number
+  method: text().notNull(), // mtn_momo | airtel_money | bank
+  payerPhone: text(),
+  providerRef: text().unique(),
+  status: platformPaymentStatus().notNull().default("pending"),
+  requestedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  decidedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  decidedAt: ts(),
+  note: text(),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId, t.status), index().on(t.status)]);
+
 /* Multi-campus (decision D-010, 2026-12-19): a school can run several campuses. Classes (streams), staff, fees,
    hostels and routes can belong to one campus; null on those rows means "every campus". */
 export const campuses = pgTable("campuses", {

@@ -82,6 +82,10 @@ export async function waitingFor(ctx: Ctx): Promise<Waiting[]> {
       .then((r) => ({ label: "Support sign-in requests to approve", count: n(r), href: "/impersonation", note: ctx.user.systemRole === "system_master" ? undefined : "One approver must be a System Master" })));
     add(db.select({ n: count() }).from(s.settlements).where(eq(s.settlements.status, "scheduled"))
       .then((r) => ({ label: "School payouts to release from escrow", count: n(r), href: "/platform#payouts" })));
+    add(db.select({ n: count() }).from(s.payoutAccounts).where(and(eq(s.payoutAccounts.status, "pending"), ne(s.payoutAccounts.requestedBy, ctx.user.id)))
+      .then((r) => ({ label: "School payout accounts to check", count: n(r), href: "/platform#payout-accounts" })));
+    add(db.select({ n: count() }).from(s.amlAlerts).where(eq(s.amlAlerts.status, "open"))
+      .then((r) => ({ label: "Money-laundering alerts to review", count: n(r), href: "/platform/aml" })));
   }
   if (ctx.user.systemRole === "system_master") {
     add(db.select({ n: count() }).from(s.killSwitches).where(and(eq(s.killSwitches.status, "pending"), ne(s.killSwitches.by, ctx.user.id), isNull(s.killSwitches.liftedAt)))

@@ -9,7 +9,7 @@ import { attempt } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { feeItemSchema, paymentSchema } from "@/lib/validation";
 import { generateInvoices, recordPayment, clearPayment, failPayment, runSettlement } from "@/lib/fees";
-import { providerFor } from "@/lib/providers";
+import { providerForSchool } from "@/lib/payouts";
 import { assertTermEditable } from "@/lib/queries";
 import { formatUGX } from "@/lib/money";
 import type { FormState } from "@/components/action-form";
@@ -68,7 +68,7 @@ export async function takePayment(_: FormState, fd: FormData): Promise<FormState
     let providerRef = v.providerRef;
     if ((v.method === "mtn_momo" || v.method === "airtel_money") && !providerRef) {
       const phone = v.payerPhone!.replace(/[\s-]/g, "").replace(/^0/, "+256").replace(/^256/, "+256");
-      providerRef = (await providerFor(v.method).requestToPay({ amount: v.amount, currency: "UGX", phone, reference: v.invoiceId })).providerRef;
+      providerRef = (await (await providerForSchool(v.method, ctx.school.country)).requestToPay({ amount: v.amount, currency: "UGX", phone, reference: v.invoiceId })).providerRef;
     }
     const p = await recordPayment(ctx, { ...v, providerRef });
     revalidatePath("/fees");

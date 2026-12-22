@@ -8,6 +8,7 @@ import { audit } from "@/lib/audit";
 import { Forbidden, requireCtx } from "@/lib/auth";
 import { UserError } from "@/lib/errors";
 import { payoutApprovalProblem } from "@/lib/chain-rules";
+import { checkPayoutAccount, payoutAccountsOf, payoutBlockerFor, setClearance } from "@/lib/payouts";
 import { formatUGX } from "@/lib/money";
 import type { FormState } from "@/components/action-form";
 import { isSystemStaff } from "@/lib/chain-rules";
@@ -27,10 +28,15 @@ export async function releasePayout(_: FormState, fd: FormData): Promise<FormSta
     const problem = payoutApprovalProblem({ id: ctx.user.id, systemRole: ctx.user.systemRole });
     if (problem) throw new Forbidden(problem);
     const id = z.uuid().parse(fd.get("id"));
+    const due = await db.query.settlements.findFirst({ where: eq(s.settlements.id, id) });
+    if (!due || due.status !== "scheduled") throw new UserError("That payout has already been released.");
+    const blocked = await payoutBlockerFor(due.schoolId);
+    if (blocked) throw new UserError(blocked);
+    const { current } = await payoutAccountsOf(due.schoolId);
     const [st] = await db.update(s.settlements).set({ status: "paid", paidAt: new Date(), approvedBy: ctx.user.id })
       .where(and(eq(s.settlements.id, id), eq(s.settlements.status, "scheduled"))).returning();
     if (!st) throw new UserError("That payout has already been released.");
-    await audit({ ...ctx, school: { id: st.schoolId } }, "fees.payout.released", "settlement", st.id, { amount: st.amount, sandbox: true });
+    await audit({ ...ctx, school: { id: st.schoolId } }, "fees.payout.released", "settlement", st.id, { amount: st.amount, sandbox: true, payoutAccount: current?.id ?? null, last4: current?.accountNumber.slice(-4) ?? null });
     revalidatePath("/platform");
     revalidatePath("/fees");
     return `Released ${formatUGX(st.amount)} to the school (sandbox: no money moved).`;
@@ -88,5 +94,44 @@ export async function addOutage(_: FormState, fd: FormData): Promise<FormState> 
     const r = await recordOutage(ctx, v);
     revalidatePath("/platform");
     return `Outage recorded. ${r.credited} exam attempts got their lost minutes back${r.reopened ? `, ${r.reopened} of them reopened` : ""}.`;
+  });
+}
+
+/* Payout accounts and country clearance (C-EDU-048). */
+
+/** EDUCOM staff record the identity check on a school's payout account and approve it, or turn it down. */
+export async function decidePayoutAccount(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requireCtx();
+    const problem = payoutApprovalProblem({ id: ctx.user.id, systemRole: ctx.user.systemRole });
+    if (problem) throw new Forbidden("Only EDUCOM (a System Admin or System Master) can check payout accounts.");
+    const v = z.object({
+      id: z.uuid(), decision: z.enum(["verify", "reject"]),
+      registrationNo: z.string().trim().max(60).default(""), tin: z.string().trim().max(20).default(""),
+      howConfirmed: z.string().trim().max(300, "Keep it under 300 characters").default(""),
+      reason: z.string().trim().max(300).optional().transform((x) => x || null),
+    }).parse(Object.fromEntries(fd));
+    const r = await checkPayoutAccount(ctx, { ...v, nameMatches: fd.get("nameMatches") === "on" });
+    revalidatePath("/platform");
+    if (v.decision === "reject") return "Turned down. The school sees the reason.";
+    return r.usableFrom && r.usableFrom > new Date() ? `Approved. It replaces the school's earlier account and can be used from ${r.usableFrom.toLocaleString("en-GB", { timeZone: "Africa/Kampala", dateStyle: "medium", timeStyle: "short" })}.` : "Approved. Payouts can go to it now.";
+  });
+}
+
+/** Mark a country cleared (or not) for collecting and holding school money. System Masters only. */
+export async function saveClearance(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requireCtx();
+    if (ctx.user.systemRole !== "system_master") throw new Forbidden("Only a System Master can change a country's payment clearance.");
+    const v = z.object({
+      country: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, "Use the two-letter country code, like UG"),
+      route: opt(120), reference: opt(120), note: opt(300),
+      clearedOn: z.union([z.literal(""), day]).optional().transform((x) => x || null),
+    }).parse(Object.fromEntries(fd));
+    const paymentsCleared = fd.get("paymentsCleared") === "on";
+    if (paymentsCleared && (!v.route || !v.reference || !v.clearedOn)) throw new UserError("To mark a country cleared, give the route (licence or partner), its reference and the date.");
+    await setClearance(ctx, { ...v, paymentsCleared });
+    revalidatePath("/platform");
+    return paymentsCleared ? `${v.country} is cleared: real mobile money works there once the provider keys are set.` : `${v.country} is not cleared: payments there stay in sandbox mode.`;
   });
 }

@@ -7,6 +7,10 @@ import { STATUS_LABEL, type SubStatus } from "@/lib/billing-rules";
 import { formatUGX } from "@/lib/money";
 import { FEATURES } from "@/lib/rbac";
 import { Stat } from "@/components/waiting";
+import { vatOf } from "@/lib/billing";
+import { mobileConnected, payToOf, smsPriceOf } from "@/lib/platform-pay";
+import { PAY_STATUS_LABEL, SMS_PACKS } from "@/lib/platform-pay-rules";
+import { BuySms, CancelOrder, PayInvoice } from "./forms";
 
 export const metadata: Metadata = { title: "Billing" };
 const cap = (n: number | null) => (n === null ? "unlimited" : n.toLocaleString("en-GB"));
@@ -14,10 +18,14 @@ const cap = (n: number | null) => (n === null ? "unlimited" : n.toLocaleString("
 /** The school's own view of its EDUCOM plan, usage and invoices. */
 export default async function Billing() {
   const ctx = await requirePage("settings.manage");
-  const [cur, u, invoices] = await Promise.all([
+  const [cur, u, invoices, price, vat, payTo, orders] = await Promise.all([
     subscriptionOf(ctx.school.id), usage(ctx.school.id),
     db.select().from(s.platformInvoices).where(eq(s.platformInvoices.schoolId, ctx.school.id)).orderBy(desc(s.platformInvoices.createdAt)),
+    smsPriceOf(), vatOf(), payToOf(),
+    db.select().from(s.platformPayments).where(eq(s.platformPayments.schoolId, ctx.school.id)).orderBy(desc(s.platformPayments.createdAt)).limit(20),
   ]);
+  const networks = ([["mtn_momo", "MTN MoMo"], ["airtel_money", "Airtel Money"]] as const).filter(([m]) => mobileConnected(m)).map(([value, label]) => ({ value, label }));
+  const waitingFor = new Set(orders.filter((o) => o.status === "pending" && o.invoiceId).map((o) => o.invoiceId));
   const unpaid = invoices.filter((i) => i.status === "unpaid");
   return (
     <div className="space-y-6">
@@ -37,14 +45,27 @@ export default async function Billing() {
           <p className="mt-2">{cur.plan.features.length
             ? <>Your plan includes: {cur.plan.features.map((k) => FEATURES[k]?.label ?? k).join(", ")}. Not included: {Object.keys(FEATURES).filter((k) => !cur.plan.features.includes(k)).map((k) => FEATURES[k].label).join(", ")}.</>
             : "Your plan includes every EDUCOM module."}</p>
-          <p className="muted mt-2">To pay, use the bank or mobile money details on the invoice EDUCOM sends you, with the invoice number as the reference.</p>
+          <p className="muted mt-2">{networks.length ? "Pay an invoice below by mobile money, or" : "To pay,"} use the bank details {payTo ? "below" : "on the invoice EDUCOM sends you"}, with the invoice number as the reference.</p>
+          {payTo && <p className="mt-2 whitespace-pre-line rounded bg-stone-50 p-2 text-xs">{payTo}</p>}
         </section>
       </>)}
       <section className="card overflow-x-auto p-0">
-        <table className="table"><thead><tr><th>Invoice</th><th>Plan and period</th><th>Amount</th><th>Due</th><th>Status</th></tr></thead>
+        <table className="table"><thead><tr><th>Invoice</th><th>Plan and period</th><th>Amount</th><th>Due</th><th>Status</th>{networks.length > 0 && <th />}</tr></thead>
           <tbody>{invoices.map((i) => (
-            <tr key={i.id}><td className="font-mono text-xs">{i.number}</td><td>{i.planName} · {i.periodStart} to {i.periodEnd}</td><td className="tabular-nums">{formatUGX(i.amount)}{i.vatAmount > 0 && <span className="muted block text-xs">incl. VAT {formatUGX(i.vatAmount)} ({Number(i.vatRate)}%)</span>}</td><td>{i.dueOn}</td><td className="capitalize">{i.status}</td></tr>))}
-            {!invoices.length && <tr><td colSpan={5} className="py-8 text-center text-stone-500">No invoices yet.</td></tr>}</tbody></table>
+            <tr key={i.id}><td className="font-mono text-xs">{i.number}</td><td>{i.planName} · {i.periodStart} to {i.periodEnd}</td><td className="tabular-nums">{formatUGX(i.amount)}{i.vatAmount > 0 && <span className="muted block text-xs">incl. VAT {formatUGX(i.vatAmount)} ({Number(i.vatRate)}%)</span>}</td><td>{i.dueOn}</td><td className="capitalize">{i.status}{waitingFor.has(i.id) && <span className="muted block text-xs">Payment waiting for the network</span>}</td>
+              {networks.length > 0 && <td>{i.status === "unpaid" && !waitingFor.has(i.id) && <PayInvoice invoiceId={i.id} networks={networks} />}</td>}</tr>))}
+            {!invoices.length && <tr><td colSpan={6} className="py-8 text-center text-stone-500">No invoices yet.</td></tr>}</tbody></table>
+      </section>
+      <section className="card space-y-3" id="sms">
+        <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="h2">SMS credits</h2><span className="text-sm">{(ctx.school.settings.smsCredits ?? 0).toLocaleString("en-GB")} left</span></div>
+        {price.pricePerCredit > 0
+          ? <><p className="text-sm">{formatUGX(price.pricePerCredit)} per credit{vat.rate > 0 ? (vat.pricesIncludeVat ? ", VAT included" : ", plus VAT") : ""}, at least {price.minCredits.toLocaleString("en-GB")} credits. {networks.length ? "Mobile money adds the credits as soon as the network confirms; a bank transfer when EDUCOM confirms the money arrived." : "Pay by bank transfer; the credits are added when EDUCOM confirms the money arrived. Mobile money in the app starts once EDUCOM's mobile money account is connected."}</p>
+            <BuySms price={price.pricePerCredit} min={price.minCredits} vatRate={vat.rate} vatIncluded={vat.pricesIncludeVat} networks={networks} packs={SMS_PACKS} /></>
+          : <p className="muted text-sm">EDUCOM hasn&apos;t set a price for SMS credits yet, so they can&apos;t be bought here. Ask EDUCOM to add credits for now.</p>}
+        {orders.length > 0 && <div className="overflow-x-auto"><table className="table text-sm"><thead><tr><th>Reference</th><th>For</th><th>Amount</th><th>How</th><th>Status</th><th /></tr></thead>
+          <tbody>{orders.map((o) => <tr key={o.id}><td className="font-mono text-xs">{o.reference}</td><td>{o.kind === "sms_credits" ? `${(o.credits ?? 0).toLocaleString("en-GB")} SMS credits` : "Invoice"}</td><td className="tabular-nums">{formatUGX(o.amount)}</td>
+            <td>{o.method === "bank" ? "Bank" : o.method === "mtn_momo" ? "MTN MoMo" : "Airtel Money"}</td><td>{PAY_STATUS_LABEL[o.status]}{o.note && o.status !== "paid" ? <span className="muted block text-xs">{o.note}</span> : null}</td>
+            <td>{o.status === "pending" && o.kind === "sms_credits" && !o.providerRef && <CancelOrder id={o.id} />}</td></tr>)}</tbody></table></div>}
       </section>
     </div>
   );

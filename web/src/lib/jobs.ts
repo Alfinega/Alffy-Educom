@@ -13,6 +13,7 @@ import { addDays, fromKampala, kampalaDay, kampalaTime, occurrences } from "./ev
 import { notifyEvent } from "./school-events";
 import { notifyMany, schoolPeople } from "./notify-events";
 import { dueReminders, unebSettings } from "./uneb-pack";
+import { runAmlChecks } from "./aml";
 
 /* The daily jobs (R-002): work that used to happen only when someone opened a page. Each job is independent, so one failing
    doesn't stop the others; the summary says which failed. Every job is safe to run twice. */
@@ -54,6 +55,10 @@ export async function runDailyJobs(now = new Date()): Promise<JobResult[]> {
   results.push(await run("mobile_money", async () => {
     const r = await reconcilePending(now);
     return `checked with the providers: ${r.cleared} cleared, ${r.failed} failed, ${r.pending} still pending, ${r.amount_mismatch} with a different amount (left for staff)`;
+  }));
+  results.push(await run("aml_checks", async () => {
+    const r = await runAmlChecks(now);
+    return `${r.checked} payments and top-ups checked, ${r.added} new money-laundering alerts`;
   }));
   results.push(await run("event_reminders", async () => {
     // Runs at midnight Kampala time, so "tomorrow" gives people a day's notice. One reminder per event day (event_reminders).

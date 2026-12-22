@@ -106,3 +106,15 @@
 
 ## 2026-12-22 · C-EDU-045
 - R-EDU-050 · 2026-12-22 · Withholding is worked out from the school's own rate and threshold; EDUCOM doesn't know URA's current rules, which suppliers must be taxed, or when the tax is due. A wrong figure in Settings gives wrong amounts until it is corrected (past expenses keep the rate they were recorded with). EDUCOM doesn't file returns or issue withholding certificates. Open.
+
+## 2026-12-22 · C-EDU-046
+- R-EDU-051 · 2026-12-22 · Receipt check codes are made with BETTER_AUTH_SECRET. If that secret is ever changed, every code already printed stops matching on the Check a receipt page (the receipts themselves are unaffected). Change it only with that in mind, or give receipt codes their own secret first. The public page has no rate limit; guessing a code is not practical, but heavy automated use would only show up in Vercel's logs. Open.
+
+## 2026-12-22 · C-EDU-047
+- R-EDU-052 · 2026-12-22 · Until the SMS price and bank details are entered on Platform billing (owner's decision), schools can't buy SMS credits and must ask EDUCOM to give them. If staff mark an invoice paid by hand while a mobile money payment for it is also waiting, and the network later confirms that payment too, the invoice stays paid once but EDUCOM has the money twice and must refund it by hand; the payment shows as paid in Billing. Mobile money in the app was tested only against a stand-in for MTN's API, not MTN itself. Open.
+
+## 2026-12-22 · C-EDU-048
+- R-EDU-053 · 2026-12-22 · Every school now needs a checked payout account before EDUCOM can release its next payout; none has one yet, so payouts wait until each school asks and EDUCOM checks. The identity check is manual and as good as the person doing it. Uganda is not marked cleared, so once MTN or Airtel keys are set, fee and wallet payments stay in sandbox mode until a System Master records the licence or partner route. The change-of-account email goes to the school's address on EDUCOM; if that is wrong or unread, only the in-app notice warns other admins (none in a school with one admin). Open.
+
+## 2026-12-22 · C-EDU-049
+- R-EDU-054 · 2026-12-22 · The rules are a starting set, not a full monitoring programme, and the limits are not legal thresholds; EDUCOM's compliance adviser should set them before real money flows. Card payments, marketplace sales and payouts aren't covered yet. The rules only see a payer's phone where one was recorded (cash payments usually have none). Open.
