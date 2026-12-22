@@ -12,6 +12,7 @@ import { ActionForm, FormFieldError, Submit } from "@/components/action-form";
 import { RowAction } from "@/components/quick-form";
 import { buy, createListing, offerToSchools, promoteListing, removeListing, reviewListing, saveCrossSchool, savePromoSettings } from "./actions";
 import { report } from "../feed/actions";
+import { saveCreatorPlan } from "./library/actions";
 import { Appeal } from "@/components/appeal";
 import { AGE_LABEL, AGE_RATINGS, ratingsFor } from "@/lib/moderation-rules";
 import { myAppeals, viewerAge } from "@/lib/moderation-queue";
@@ -60,6 +61,9 @@ export default async function Market() {
     .where(and(ne(s.listings.schoolId, ctx.school.id), eq(s.listings.crossSchool, true), eq(s.listings.status, "live"), eq(s.listings.kind, "digital"), eq(s.listings.sellerIsMinor, false), ne(s.listings.sellerId, me), inArray(s.listings.ageRating, ratings), sql`(${s.schools.settings}->'market'->>'crossSchool')::boolean is true`))
     .orderBy(desc(s.listings.createdAt)).limit(30) : [];
   const awayNames = new Map(away.map((a) => [a.l.sellerId, a.seller]));
+  const plans = await db.select().from(s.creatorPlans).where(and(eq(s.creatorPlans.schoolId, ctx.school.id), eq(s.creatorPlans.active, true)));
+  const planBy = new Map(plans.map((x) => [x.sellerId, Number(x.monthlyPrice)]));
+  const myPlan = (await db.select().from(s.creatorPlans).where(and(eq(s.creatorPlans.schoolId, ctx.school.id), eq(s.creatorPlans.sellerId, me))))[0];
 
   return (
     <div className="space-y-8">
@@ -110,6 +114,7 @@ export default async function Market() {
               <p className="muted flex-1 whitespace-pre-wrap">{l.description}</p>
               <p className="text-xs text-stone-500">{l.kind === "digital" && <span className="badge mr-1">Digital</span>}{l.category} · {nm(l.sellerId)} {(() => { const shown = shownTier(tiers.get(l.sellerId) ?? "new", me, l.sellerId, manage); return shown ? <span className="badge" data-testid="tier">{TIER_LABEL[shown]}</span> : null; })()} · {l.kind === "digital" ? "read straight after paying" : `${l.quantity} left`}{l.ageRating !== "all" ? ` · ${AGE_LABEL[l.ageRating as keyof typeof AGE_LABEL]}` : ""}</p>
               {ctx.perms.has("market.use") && <RowAction action={buy} hidden={{ listingId: l.id }} label={`Buy for ${formatUGX(l.price)}`} className="btn btn-sm" />}
+              {l.kind === "digital" && planBy.has(l.sellerId) && <Link href={`/market/library/${l.sellerId}`} className="text-xs text-brand-700 underline" data-testid="library-link">Or everything they sell, {formatUGX(planBy.get(l.sellerId)!)} a month</Link>}
               {manage ? <RowAction action={removeListing} hidden={{ listingId: l.id }} label="Take down" /> : (
                 <details className="text-xs"><summary className="cursor-pointer text-stone-500">Report</summary>
                   <ActionForm action={report} className="mt-1 flex gap-1"><input type="hidden" name="kind" value="listing" /><input type="hidden" name="targetId" value={l.id} />
@@ -178,6 +183,17 @@ export default async function Market() {
               {(l.status === "live" || l.status === "pending_review") && <RowAction action={removeListing} hidden={{ listingId: l.id }} label="Remove" />}
               {(l.status === "removed" || l.status === "rejected") && l.reviewedBy && l.reviewedBy !== me && <Appeal kind="listing" id={l.id} status={appeals.get(`listing:${l.id}`)} />}</div>)}
             {!mine.length && <p className="muted">You haven&apos;t listed anything.</p>}
+            {(myAge == null || myAge >= 18) && (
+              <ActionForm action={saveCreatorPlan} className="mt-2 space-y-2 rounded-lg bg-stone-50 p-3">
+                <h3 className="font-semibold">Your library</h3>
+                <p className="muted text-xs">{myPlan?.active ? <>Open at {formatUGX(Number(myPlan.monthlyPrice))} a month. <Link className="underline" href={`/market/library/${me}`}>See it</Link></> : "Let people pay monthly to read every digital item you sell. Months don't renew by themselves."}</p>
+                <div className="flex flex-wrap gap-2">
+                  <div><label className="label" htmlFor="monthlyPrice">Monthly price (UGX)</label><input id="monthlyPrice" name="monthlyPrice" type="number" min={500} max={500000} step={100} defaultValue={myPlan ? Number(myPlan.monthlyPrice) : undefined} className="input" /></div>
+                  <div><label className="label" htmlFor="seatPrice">Per person for groups (optional)</label><input id="seatPrice" name="seatPrice" type="number" min={100} step={50} defaultValue={myPlan?.seatPrice ? Number(myPlan.seatPrice) : undefined} className="input" /></div>
+                </div>
+                <div className="flex gap-2"><Submit className="btn-secondary btn-sm">{myPlan?.active ? "Update" : "Open my library"}</Submit>{myPlan?.active && <Submit className="btn-secondary btn-sm" name="off" value="1">Close it</Submit>}</div>
+              </ActionForm>
+            )}
           </div>
         </section>
       )}

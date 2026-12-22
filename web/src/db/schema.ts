@@ -1619,6 +1619,35 @@ export const purchases = pgTable("purchases", {
   createdAt: created(),
 }, (t) => [index().on(t.buyerId), index().on(t.sellerId)]);
 
+/** A seller's library plan (C-EDU-077): pay monthly to read every digital item they sell. seatPrice set = groups (a department or the whole school) may subscribe. */
+export const creatorPlans = pgTable("creator_plans", {
+  sellerId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  monthlyPrice: money().notNull(),
+  seatPrice: money(),
+  active: boolean().notNull().default(true),
+  createdAt: created(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.sellerId, t.schoolId] })]);
+
+/** One paid month of a library: for the payer alone, the payer's department, or the whole school. Never renews by itself. */
+export const librarySubs = pgTable("library_subs", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  creatorId: uuid().notNull().references(() => users.id),
+  payerId: uuid().notNull().references(() => users.id),
+  /** person | department | school */
+  scope: text().notNull(),
+  /** The department name for a department subscription. */
+  department: text(),
+  seats: integer().notNull().default(1),
+  amount: money().notNull(),
+  fee: money().notNull(),
+  startsAt: timestamp({ withTimezone: true }).notNull(),
+  endsAt: timestamp({ withTimezone: true }).notNull(),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId, t.creatorId, t.endsAt)]);
+
 /** Every state change, in order. Nothing changes without a row here. */
 export const purchaseEvents = pgTable("purchase_events", {
   id: uuid().primaryKey().defaultRandom(),

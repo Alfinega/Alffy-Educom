@@ -15,6 +15,10 @@ import { normaliseTag } from "../social-rules";
 import { createListing, offerToSchools, promoteListing, removeListing, reviewListing, saveCrossSchool, savePromoSettings } from "@/app/(app)/market/actions";
 import { PROMO_MAX_PRICE, PROMO_SLOTS, promoOffer } from "../market-promo";
 import { tiersFor } from "../market-seller";
+import { libraryView } from "../library";
+import { LIB_MAX } from "../library-rules";
+import { ageOfStudent, studentOf } from "../wallet";
+import { saveCreatorPlan, subscribeLibrary } from "@/app/(app)/market/library/actions";
 import { appealFields } from "./services-batch7";
 import { mayReadDigital, shownTier } from "../market-tiers";
 import { cancelPoll, castVote, closePoll, createPoll } from "@/app/(app)/voting/actions";
@@ -89,6 +93,19 @@ async function marketSettingsOut(schoolId: string) {
   const offer = promoOffer(school.settings.market);
   const [{ n }] = await db.select({ n: count() }).from(s.listings).where(and(eq(s.listings.schoolId, schoolId), eq(s.listings.status, "live"), gt(s.listings.promotedUntil, new Date())));
   return { promoPrice: BigInt(offer?.promoPrice ?? 0), promoDays: offer?.promoDays ?? school.settings.market?.promoDays ?? 0, promotedNow: n, slots: PROMO_SLOTS, crossSchool: !!school.settings.market?.crossSchool };
+}
+const libSub = (x: typeof s.librarySubs.$inferSelect) => ({ id: x.id, scope: x.scope, department: opt(x.department), seats: x.seats, amount: BigInt(Math.round(Number(x.amount))), startsAt: ts(x.startsAt), endsAt: ts(x.endsAt) });
+async function libraryOut(ctx: Parameters<typeof libraryView>[0], creatorId: string) {
+  const age = ageOfStudent(await studentOf(ctx.user.id, ctx.school.id));
+  const v = await libraryView(ctx, creatorId, ratingsFor(age), age);
+  if (!v) throw notFound("No seller with that id in this school.");
+  return {
+    creatorId, creatorName: v.creatorName, open: !!v.plan?.active, monthlyPrice: BigInt(v.plan?.monthlyPrice ?? 0), seatPrice: v.plan?.seatPrice != null ? BigInt(v.plan.seatPrice) : undefined,
+    coveredBy: v.sub ? libSub(v.sub) : undefined,
+    items: v.items.map((l) => ({ listingId: l.id, title: l.title, description: l.description, price: BigInt(Math.round(Number(l.price))), content: v.canRead ? opt(l.digitalContent) : undefined })),
+    offers: v.offers.map((o) => ({ scope: o.scope, seats: o.seats, price: BigInt(o.price) })),
+    subscriptions: v.subs.map(libSub),
+  };
 }
 const viewerOf = (ctx: { user: { id: string }; school: { id: string }; perms: { has(p: "market.manage"): boolean } }) => ({ id: ctx.user.id, schoolId: ctx.school.id, manage: ctx.perms.has("market.manage") });
 
@@ -294,6 +311,23 @@ export function batch4Routes(r: ConnectRouter) {
       const note = await runAction(promoteListing, { listingId: id });
       const l = await db.query.listings.findFirst({ where: and(eq(s.listings.id, id), eq(s.listings.schoolId, ctx.school.id)) });
       return { listing: (await listingsOut([l!], viewerOf(ctx)))[0], note };
+    },
+    async getLibrary(req, hc) {
+      const ctx = need(hc, ["market.use", "market.manage"], "The marketplace");
+      return { library: await libraryOut(ctx, uuid(req.creatorId, "creator_id", true)!) };
+    },
+    async saveLibraryPlan(req, hc) {
+      const ctx = need(hc, ["market.use"], "Libraries");
+      if (req.monthlyPrice > BigInt(LIB_MAX) || req.monthlyPrice < BigInt(0)) throw invalid(`monthly_price must be up to ${LIB_MAX}.`);
+      const note = await runAction(saveCreatorPlan, req.close ? { off: "1" } : { monthlyPrice: Number(req.monthlyPrice), ...(req.seatPrice != null ? { seatPrice: String(req.seatPrice) } : {}) });
+      return { library: await libraryOut(ctx, ctx.user.id), note };
+    },
+    async subscribeLibrary(req, hc) {
+      const ctx = need(hc, ["market.use"], "Libraries");
+      const creatorId = uuid(req.creatorId, "creator_id", true)!;
+      if (!["person", "department", "school"].includes(req.scope)) throw invalid("scope must be person, department or school.");
+      const note = await runAction(subscribeLibrary, { creatorId, scope: req.scope, ...(req.expectPrice != null ? { expect: String(req.expectPrice) } : {}) });
+      return { library: await libraryOut(ctx, creatorId), note };
     },
     async offerToSchools(req, hc) {
       const ctx = need(hc, ["market.use"], "Selling");
