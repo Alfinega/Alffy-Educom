@@ -650,6 +650,24 @@ export const promotionRuns = pgTable("promotion_runs", {
   createdAt: created(),
 });
 
+/** Carried subjects to resit in the next year (C-EDU-031, R-EDU-016): made when a promotion carries a subject, then marked by the school. */
+export const resitStatus = pgEnum("resit_status", ["pending", "passed", "failed", "waived"]);
+
+export const resits = pgTable("resits", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  studentId: uuid().notNull().references(() => students.id, { onDelete: "cascade" }),
+  subjectName: text().notNull(),
+  fromYearId: uuid().notNull().references(() => academicYears.id),
+  toYearId: uuid().notNull().references(() => academicYears.id),
+  runId: uuid().references(() => promotionRuns.id, { onDelete: "set null" }),
+  status: resitStatus().notNull().default("pending"),
+  note: text(),
+  resolvedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  resolvedAt: ts(),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId, t.status), uniqueIndex("resits_unique").on(t.studentId, t.subjectName, t.toYearId)]);
+
 /* ───────────── Fees and escrow ledger (amounts in whole UGX) ───────────── */
 
 const money = () => bigint({ mode: "number" });
@@ -753,6 +771,8 @@ export type SchoolSettings = {
     mode: "automatic" | "manual";
     /** Carry-over policy (spec 4.x): promote with up to this many failed subjects carried into next year to resit. 0 = off. Core subjects never carry if coreMustPass. */
     carryOverMax?: number;
+    /** Classes on the Lower Secondary Curriculum (C-EDU-031): school policy in place of marks. Missing = everyone with scores moves up. */
+    lsc?: { rule: "all" | "levels"; minLevel: number; maxBasicSubjects: number; requireProject: boolean };
   };
   /** Lower Secondary Curriculum year-end summary: coursework share in percent (end-of-year assessment = the rest). Missing = 20. */
   lsc?: { courseworkWeight: number };
@@ -795,6 +815,10 @@ export type PromotionResult = {
   override?: boolean;
   /** Failed subjects the student carries into the next year under the carry-over policy. */
   carried?: string[];
+  /** "lsc" when decided by the new-curriculum policy: average is the year level out of 3 and failed counts Basic subjects. */
+  model?: "lsc";
+  basic?: string[];
+  noProject?: boolean;
 };
 
 /* ───────────── Batch 1: daily school life ───────────── */

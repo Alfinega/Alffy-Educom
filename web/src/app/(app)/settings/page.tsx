@@ -8,6 +8,8 @@ import { campusesOf, departmentsOf } from "@/lib/queries";
 import { ActionForm, Submit } from "@/components/action-form";
 import { saveSettings, saveReceiptSettings, addMember, removeMember, addYear, activateYear } from "./actions";
 import { receiptSettings } from "@/lib/receipt-rules";
+import { lscRule } from "@/lib/lsc-promotion";
+import { saveLscPromotion } from "../promotion/actions";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -61,6 +63,20 @@ export default async function Settings() {
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="coreMustPass" defaultChecked={st.promotion.coreMustPass} /> Core subjects must be passed</label>
         </section>
         <Submit>Save settings</Submit>
+      </ActionForm>
+
+      <ActionForm action={saveLscPromotion} className="card grid gap-4 sm:grid-cols-3">
+        <h2 className="h2 sm:col-span-3">Promotion on the new curriculum</h2>
+        <p className="muted sm:col-span-3">For S1 to S4 classes on the Lower Secondary Curriculum, which have no marks or pass mark. The year level is each subject&apos;s coursework and end-of-year score out of 3. Learners aren&apos;t ranked, so there are no distinctions.</p>
+        <div className="sm:col-span-3"><label className="label">Rule</label>
+          <select name="lscRule" defaultValue={lscRule(st.promotion.lsc).rule} className="input">
+            <option value="all">Everyone with published scores moves up (you can hold any learner back)</option>
+            <option value="levels">Move up only when the rules below are met</option>
+          </select></div>
+        <div><label className="label">Minimum average year level (0 to 3)</label><input type="number" name="lscMinLevel" step="0.1" min={0} max={3} defaultValue={lscRule(st.promotion.lsc).minLevel} className="input" /></div>
+        <div><label className="label">Most subjects at Basic (below 1.5)</label><input type="number" name="lscMaxBasic" min={0} max={12} defaultValue={lscRule(st.promotion.lsc).maxBasicSubjects} className="input" /></div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="lscRequireProject" defaultChecked={lscRule(st.promotion.lsc).requireProject} /> A scored project that year is required</label>
+        <div className="sm:col-span-3"><Submit>Save new-curriculum rules</Submit></div>
       </ActionForm>
 
       <ActionForm action={saveReceiptSettings} className="card grid gap-4 sm:grid-cols-2">
