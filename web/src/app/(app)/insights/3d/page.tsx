@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/auth";
 import { resultsCube } from "@/lib/chart3d";
 import { termsOf } from "@/lib/queries";
 import { errorMessage } from "@/lib/app-api";
-import { Bars3d } from "@/components/three-views";
+import { Bars3d } from "@/components/views-3d";
 
 export const metadata: Metadata = { title: "Results in 3D" };
 

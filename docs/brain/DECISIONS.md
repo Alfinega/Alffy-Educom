@@ -393,3 +393,4 @@
 - 3D models: seven molecules and lattices (water, carbon dioxide, methane, ammonia, nitrogen, ethanol, sodium chloride) with textbook bond lengths and angles, as data in code (no uploads).
 - AR readiness: the 3D screen checks the device for WebGL and browser AR and VR (WebXR). Where browser AR is supported (for example Chrome on many Android phones), a button places the model about 60 cm in front of the viewer at 1 Å = 5 cm. Elsewhere the 3D view works and the screen says AR isn't available on that device. No app store app is needed.
 - API: InsightsService GetResultsCube (insights:read) and SimService ListModels (lab:read).
+- D-EDU-124 amendment (same day, before merge): drawn with Babylon.js (@babylonjs/core, already used by the campus view) instead of adding three.js, so EDUCOM keeps one 3D library. AR uses Babylon's WebXR experience in immersive-ar mode; the rest of the decision stands.

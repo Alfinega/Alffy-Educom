@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth";
 import { ELEMENTS, MODELS, modelOf } from "@/lib/molecules";
-import { DeviceCheck, MoleculeView } from "@/components/three-views";
+import { DeviceCheck, MoleculeView } from "@/components/views-3d";
 
 export const metadata: Metadata = { title: "3D models and AR" };
 
