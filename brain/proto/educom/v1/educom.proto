@@ -2796,3 +2796,304 @@ message ListConversationsRequest {}
 message ListConversationsResponse {
   repeated Conversation conversations = 1;
 }
+
+// ---------------------------------------------------------------------------
+// Money: marketplace orders, wallets, payroll, EDUCOM billing
+// ---------------------------------------------------------------------------
+
+// Steps on marketplace orders that move money, as the key's owner. Every call is logged against the key.
+// Scopes: market:buy (buy and order steps), market:manage (dispute decisions).
+service OrderService {
+  // Buys one of a live listing with the key owner's wallet. The money is held until the buyer confirms receipt.
+  rpc Buy(BuyRequest) returns (BuyResponse);
+  // handed_over (seller), received (buyer, pays the seller), cancel, dispute (buyer, with text) or respond (seller, with text).
+  rpc OrderStep(OrderStepRequest) returns (OrderStepResponse);
+  // Decides an open dispute for the buyer (refund) or the seller (payment), with a reason.
+  rpc ResolveDispute(ResolveDisputeRequest) returns (ResolveDisputeResponse);
+}
+
+message BuyRequest {
+  string listing_id = 1;
+}
+
+message BuyResponse {
+  Order order = 1;
+  string note = 2;
+}
+
+message OrderStepRequest {
+  string order_id = 1;
+  string step = 2;
+  optional string text = 3;
+}
+
+message OrderStepResponse {
+  Order order = 1;
+  string note = 2;
+}
+
+message ResolveDisputeRequest {
+  string order_id = 1;
+  // buyer or seller.
+  string winner = 2;
+  string reason = 3;
+}
+
+message ResolveDisputeResponse {
+  Order order = 1;
+  string note = 2;
+}
+
+// Wallets. Scopes: wallet:read, wallet:write (top-ups, confirming them, freezing).
+service WalletService {
+  // Every wallet opened at the school, for the bursar; otherwise only the key owner's own.
+  rpc ListWallets(ListWalletsRequest) returns (ListWalletsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListTopups(ListTopupsRequest) returns (ListTopupsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Asks to top up the key owner's wallet by mobile money (a prompt goes to the phone) or cash at the bursar.
+  rpc RequestTopup(RequestTopupRequest) returns (RequestTopupResponse);
+  // The bursar confirms money received, or marks it not received. Nobody confirms a top-up to their own wallet.
+  rpc ConfirmTopup(ConfirmTopupRequest) returns (ConfirmTopupResponse);
+  rpc FreezeWallet(FreezeWalletRequest) returns (FreezeWalletResponse);
+}
+
+message Wallet {
+  string id = 1;
+  string user_id = 2;
+  string owner_name = 3;
+  int64 balance = 4;
+  optional int64 daily_limit = 5;
+  optional int64 approve_above = 6;
+  bool selling_allowed = 7;
+  bool frozen = 8;
+  optional string frozen_reason = 9;
+}
+
+message ListWalletsRequest {
+  PageRequest page = 1;
+}
+
+message ListWalletsResponse {
+  repeated Wallet wallets = 1;
+  PageInfo page = 2;
+}
+
+message Topup {
+  string id = 1;
+  string wallet_id = 2;
+  int64 amount = 3;
+  string method = 4;
+  // pending, cleared or failed.
+  string status = 5;
+  google.protobuf.Timestamp created_at = 6;
+  optional google.protobuf.Timestamp cleared_at = 7;
+}
+
+message ListTopupsRequest {
+  optional string status = 1;
+  PageRequest page = 2;
+}
+
+message ListTopupsResponse {
+  repeated Topup topups = 1;
+  PageInfo page = 2;
+}
+
+message RequestTopupRequest {
+  // 500 to 2,000,000.
+  int64 amount = 1;
+  // mtn_momo, airtel_money or cash.
+  string method = 2;
+  optional string phone = 3;
+}
+
+message RequestTopupResponse {
+  Topup topup = 1;
+  string note = 2;
+}
+
+message ConfirmTopupRequest {
+  string topup_id = 1;
+  // True marks the money as not received.
+  bool failed = 2;
+}
+
+message ConfirmTopupResponse {
+  Topup topup = 1;
+  string note = 2;
+}
+
+message FreezeWalletRequest {
+  string wallet_id = 1;
+  bool freeze = 2;
+  optional string reason = 3;
+}
+
+message FreezeWalletResponse {
+  Wallet wallet = 1;
+  string note = 2;
+}
+
+// Payroll. Payslips leave out bank account and phone numbers. Scopes: payroll:read, payroll:write.
+// Two different people must approve (finance, then the institution admin), as on the screen.
+service PayrollService {
+  rpc ListPayrollRuns(ListPayrollRunsRequest) returns (ListPayrollRunsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetPayrollRun(GetPayrollRunRequest) returns (GetPayrollRunResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Creates a draft run for a month (YYYY-MM) with a payslip for every paid staff member.
+  rpc CreatePayrollRun(CreatePayrollRunRequest) returns (CreatePayrollRunResponse);
+  // recalculate, delete, finance, admin or paid.
+  rpc AdvancePayrollRun(AdvancePayrollRunRequest) returns (AdvancePayrollRunResponse);
+}
+
+message PayrollRun {
+  string id = 1;
+  string month = 2;
+  // draft, finance_approved, approved or paid.
+  string status = 3;
+  int32 payslip_count = 4;
+  int64 gross_total = 5;
+  int64 net_total = 6;
+  optional google.protobuf.Timestamp paid_at = 7;
+}
+
+message Payslip {
+  string id = 1;
+  string staff_id = 2;
+  string name = 3;
+  int64 basic = 4;
+  int64 gross = 5;
+  int64 paye = 6;
+  int64 nssf_employee = 7;
+  int64 nssf_employer = 8;
+  int64 unpaid_leave_deduction = 9;
+  int64 net = 10;
+  // bank, mobile_money or cash.
+  string pay_method = 11;
+}
+
+message ListPayrollRunsRequest {}
+
+message ListPayrollRunsResponse {
+  repeated PayrollRun runs = 1;
+}
+
+message GetPayrollRunRequest {
+  string run_id = 1;
+}
+
+message GetPayrollRunResponse {
+  PayrollRun run = 1;
+  repeated Payslip payslips = 2;
+}
+
+message CreatePayrollRunRequest {
+  string month = 1;
+}
+
+message CreatePayrollRunResponse {
+  PayrollRun run = 1;
+  string note = 2;
+}
+
+message AdvancePayrollRunRequest {
+  string run_id = 1;
+  string step = 2;
+}
+
+message AdvancePayrollRunResponse {
+  optional PayrollRun run = 1;
+  string note = 2;
+}
+
+// The school's account with EDUCOM: invoices, paying them and buying SMS credits. Scopes: billing:read, billing:write.
+service BillingService {
+  rpc ListPlatformInvoices(ListPlatformInvoicesRequest) returns (ListPlatformInvoicesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListPlatformPayments(ListPlatformPaymentsRequest) returns (ListPlatformPaymentsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Sends a mobile money prompt for an EDUCOM invoice.
+  rpc PayPlatformInvoice(PayPlatformInvoiceRequest) returns (PayPlatformInvoiceResponse);
+  // Orders SMS credits by mobile money or bank transfer.
+  rpc BuySmsCredits(BuySmsCreditsRequest) returns (BuySmsCreditsResponse);
+  // Cancels an SMS order paid by bank that EDUCOM hasn't confirmed.
+  rpc CancelSmsOrder(CancelSmsOrderRequest) returns (CancelSmsOrderResponse);
+}
+
+message PlatformInvoice {
+  string id = 1;
+  string number = 2;
+  string plan_name = 3;
+  string period_start = 4;
+  string period_end = 5;
+  int64 amount = 6;
+  int64 vat_amount = 7;
+  string due_on = 8;
+  // unpaid, paid or void.
+  string status = 9;
+}
+
+message ListPlatformInvoicesRequest {}
+
+message ListPlatformInvoicesResponse {
+  repeated PlatformInvoice invoices = 1;
+}
+
+message PlatformPayment {
+  string id = 1;
+  // invoice or sms_credits.
+  string kind = 2;
+  optional string invoice_id = 3;
+  optional int32 credits = 4;
+  int64 amount = 5;
+  string reference = 6;
+  string method = 7;
+  string status = 8;
+  optional string note = 9;
+  google.protobuf.Timestamp created_at = 10;
+}
+
+message ListPlatformPaymentsRequest {}
+
+message ListPlatformPaymentsResponse {
+  repeated PlatformPayment payments = 1;
+}
+
+message PayPlatformInvoiceRequest {
+  string invoice_id = 1;
+  // mtn_momo or airtel_money.
+  string method = 2;
+  string phone = 3;
+}
+
+message PayPlatformInvoiceResponse {
+  string note = 1;
+}
+
+message BuySmsCreditsRequest {
+  int32 credits = 1;
+  // mtn_momo, airtel_money or bank.
+  string method = 2;
+  optional string phone = 3;
+}
+
+message BuySmsCreditsResponse {
+  optional PlatformPayment payment = 1;
+  string note = 2;
+}
+
+message CancelSmsOrderRequest {
+  string payment_id = 1;
+}
+
+message CancelSmsOrderResponse {
+  string note = 1;
+}
