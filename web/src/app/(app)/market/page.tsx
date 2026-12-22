@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { and, desc, eq, ne, or } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, or } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePage, requireModule } from "@/lib/auth";
 import { formatUGX } from "@/lib/money";
@@ -12,6 +12,9 @@ import { ActionForm, FormFieldError, Submit } from "@/components/action-form";
 import { RowAction } from "@/components/quick-form";
 import { buy, createListing, removeListing, reviewListing } from "./actions";
 import { report } from "../feed/actions";
+import { Appeal } from "@/components/appeal";
+import { AGE_LABEL, AGE_RATINGS, ratingsFor } from "@/lib/moderation-rules";
+import { myAppeals, viewerAge } from "@/lib/moderation-queue";
 
 export const metadata: Metadata = { title: "Marketplace" };
 
@@ -21,9 +24,10 @@ export default async function Market() {
   await sweepMarket(ctx.school.id);
   const me = ctx.user.id;
   const wallet = await ensureWallet(me, ctx.school.id);
+  const ratings = ratingsFor(await viewerAge(ctx));
   const [bal, live, mine, orders] = await Promise.all([
     balanceOf(wallet.id),
-    db.select().from(s.listings).where(and(eq(s.listings.schoolId, ctx.school.id), eq(s.listings.status, "live"), ne(s.listings.sellerId, me))).orderBy(desc(s.listings.createdAt)).limit(60),
+    db.select().from(s.listings).where(and(eq(s.listings.schoolId, ctx.school.id), eq(s.listings.status, "live"), ne(s.listings.sellerId, me), inArray(s.listings.ageRating, ratings))).orderBy(desc(s.listings.createdAt)).limit(60),
     db.select().from(s.listings).where(and(eq(s.listings.schoolId, ctx.school.id), eq(s.listings.sellerId, me))).orderBy(desc(s.listings.createdAt)),
     db.select({ p: s.purchases, title: s.listings.title }).from(s.purchases).innerJoin(s.listings, eq(s.listings.id, s.purchases.listingId))
       .where(and(eq(s.purchases.schoolId, ctx.school.id), or(eq(s.purchases.buyerId, me), eq(s.purchases.sellerId, me)))).orderBy(desc(s.purchases.createdAt)).limit(50),
@@ -33,6 +37,7 @@ export default async function Market() {
   const disputes = manage ? await db.select({ p: s.purchases, title: s.listings.title }).from(s.purchases).innerJoin(s.listings, eq(s.listings.id, s.purchases.listingId))
     .where(and(eq(s.purchases.schoolId, ctx.school.id), eq(s.purchases.state, "DISPUTED"))) : [];
   const names = await members(ctx.school.id, [...new Set([...live, ...review].map((l) => l.sellerId).concat(orders.flatMap((o) => [o.p.buyerId, o.p.sellerId])))]);
+  const appeals = await myAppeals(ctx, mine.map((l) => l.id));
   const nm = (id: string) => names.get(id)?.name ?? "Someone";
 
   return (
@@ -65,7 +70,7 @@ export default async function Market() {
             <div key={l.id} className="card flex flex-col gap-2 text-sm">
               <div className="flex justify-between gap-2"><b>{l.title}</b><span className="whitespace-nowrap font-semibold">{formatUGX(l.price)}</span></div>
               <p className="muted flex-1 whitespace-pre-wrap">{l.description}</p>
-              <p className="text-xs text-stone-500">{l.category} · {nm(l.sellerId)} · {l.quantity} left</p>
+              <p className="text-xs text-stone-500">{l.category} · {nm(l.sellerId)} · {l.quantity} left{l.ageRating !== "all" ? ` · ${AGE_LABEL[l.ageRating as keyof typeof AGE_LABEL]}` : ""}</p>
               {ctx.perms.has("market.use") && <RowAction action={buy} hidden={{ listingId: l.id }} label={`Buy for ${formatUGX(l.price)}`} className="btn btn-sm" />}
               {manage ? <RowAction action={removeListing} hidden={{ listingId: l.id }} label="Take down" /> : (
                 <details className="text-xs"><summary className="cursor-pointer text-stone-500">Report</summary>
@@ -96,6 +101,7 @@ export default async function Market() {
               <div><label className="label" htmlFor="category">Category</label><select id="category" name="category" className="input">{["books", "uniform", "stationery", "tutoring", "sports", "other"].map((c) => <option key={c}>{c}</option>)}</select></div>
               <div><label className="label" htmlFor="price">Price (UGX)</label><input id="price" name="price" type="number" min={500} step={100} className="input" required /><FormFieldError name="price" /></div>
               <div><label className="label" htmlFor="quantity">How many</label><input id="quantity" name="quantity" type="number" min={1} max={100} defaultValue={1} className="input" /></div>
+              <div><label className="label" htmlFor="ageRating">Who can see it</label><select id="ageRating" name="ageRating" className="input">{AGE_RATINGS.filter((r) => ratings.includes(r)).map((r) => <option key={r} value={r}>{AGE_LABEL[r]}</option>)}</select></div>
               <div className="sm:col-span-2"><label className="label" htmlFor="description">Description</label><textarea id="description" name="description" className="input min-h-20" required /><FormFieldError name="description" /></div>
             </div>
             <p className="muted text-xs">No phone numbers or meeting places: buyers and sellers talk through the order page. Students under 18 need a parent&apos;s permission, and their listings are checked first.</p>
@@ -105,7 +111,8 @@ export default async function Market() {
             <h2 className="font-semibold">My listings</h2>
             {mine.map((l) => <div key={l.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-1">
               <span>{l.title} · {formatUGX(l.price)} · <span className="badge">{l.status.replace("_", " ")}</span>{l.reviewNote ? <span className="muted"> ({l.reviewNote})</span> : null}</span>
-              {(l.status === "live" || l.status === "pending_review") && <RowAction action={removeListing} hidden={{ listingId: l.id }} label="Remove" />}</div>)}
+              {(l.status === "live" || l.status === "pending_review") && <RowAction action={removeListing} hidden={{ listingId: l.id }} label="Remove" />}
+              {(l.status === "removed" || l.status === "rejected") && l.reviewedBy && l.reviewedBy !== me && <Appeal kind="listing" id={l.id} status={appeals.get(`listing:${l.id}`)} />}</div>)}
             {!mine.length && <p className="muted">You haven&apos;t listed anything.</p>}
           </div>
         </section>
