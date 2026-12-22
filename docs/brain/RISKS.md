@@ -127,3 +127,6 @@
 
 ## 2026-12-22 · C-EDU-052
 - R-EDU-057 · 2026-12-22 · Usernames are predictable (school code and admission number), so the password is the only secret: starting passwords are random 12 characters, sign-in has the usual lockout and limits, and they must be changed at first sign-in. Printed class lists hold working passwords until each student signs in, so schools must hand them out privately; the page says so. Staff who used to see the whole medical record or the NIN now see only allergies; a school that wants its nurse to see medical records puts them in a "Health" department. The mobile app's sign-in still asks for an email; students without one sign in on the web for now. Open.
+
+## 2026-12-22 · C-EDU-053
+- R-EDU-058 · 2026-12-22 · QR codes can be relayed: someone can show a person a QR code from their own computer and ask them to scan it. The approval page names the computer's device and address and warns against approving codes someone sent, and every approval is audited, but a person who ignores the warning lets that computer in. Open.

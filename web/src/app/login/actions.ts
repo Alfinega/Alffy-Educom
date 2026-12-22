@@ -166,3 +166,35 @@ export async function passkeySignIn(response: unknown): Promise<PasskeyResult> {
   }
   redirect("/start");
 }
+
+/* QR sign-in (C-EDU-053): the computer's side. */
+type QrStart = { ok: true; svg: string; number: number; expiresAt: string } | { ok: false; error: string };
+
+export async function qrStart(): Promise<QrStart> {
+  try {
+    const r = await auth.api.startQrSignIn({ headers: await headers() });
+    const base = (process.env.BETTER_AUTH_URL || "https://educom.alfinega.com").replace(/\/$/, "");
+    const QRCode = (await import("qrcode")).default;
+    const svg = await QRCode.toString(`${base}/qr/${r.id}`, { type: "svg", margin: 1, width: 220 });
+    return { ok: true, svg, number: r.number, expiresAt: r.expiresAt };
+  } catch (e) {
+    return { ok: false, error: message(e, "We couldn't make a QR code. Try again.") };
+  }
+}
+
+export async function qrStatus(): Promise<string> {
+  try {
+    return (await auth.api.qrSignInStatus({ headers: await headers() })).status;
+  } catch {
+    return "none";
+  }
+}
+
+export async function qrFinish(): Promise<{ ok: false; error: string }> {
+  try {
+    await auth.api.finishQrSignIn({ headers: await headers() });
+  } catch (e) {
+    return { ok: false, error: message(e, "We couldn't finish signing you in. Show a new code.") };
+  }
+  redirect("/start");
+}

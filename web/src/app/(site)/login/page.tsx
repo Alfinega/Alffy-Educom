@@ -123,6 +123,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <p className="s-muted mt-3 text-center text-xs">If your account uses two-step sign-in, we&apos;ll ask for your code next.</p>
           <div className="mt-4"><PasskeySignIn /></div>
           <p className="mt-2 text-center text-sm"><Link className="underline hover:text-[var(--s-link)]" href="/login/email">Sign in with a code sent to your email</Link></p>
+          <p className="mt-1 text-center text-sm"><Link className="underline hover:text-[var(--s-link)]" href="/login/qr">Sign in with a QR code from your phone</Link></p>
           <div className="mt-8 rounded-2xl border border-[var(--s-line)] bg-[var(--s-wash)] p-5 text-sm">
             <p className="font-semibold">New to EDUCOM?</p>
             <p className="s-muted mt-0.5">See it set up with your own school&apos;s classes and fees.</p>

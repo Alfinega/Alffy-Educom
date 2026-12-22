@@ -20,6 +20,7 @@ import { API_KEY_PREFIX } from "./api-scopes";
 import { activeSanctions, loginBlock } from "./safety";
 import { supportSignIn } from "./impersonation-plugin";
 import { signInPrompts } from "./sign-in-prompt-plugin";
+import { qrSignIn } from "./qr-sign-in-plugin";
 import { deviceName, notify } from "./notifications";
 import { blockedWhileImpersonating, SUPPORT_SESSION_REFUSAL } from "./impersonation-rules";
 
@@ -132,7 +133,7 @@ export const auth = betterAuth({
     modelName: "rateLimits",
     window: 60,
     max: 100,
-    customRules: { [SIGN_IN]: { window: 60, max: 10 }, [SIGN_IN_USERNAME]: { window: 60, max: 10 }, "/email-otp/send-verification-otp": { window: 60, max: 3 }, "/sign-in/email-otp": { window: 60, max: 5 }, "/sign-in/magic-link": { window: 60, max: 3 }, "/magic-link/verify": { window: 60, max: 10 }, "/two-factor/*": { window: 60, max: 10 }, "/educom/prompt/*": { window: 60, max: 60 } },
+    customRules: { [SIGN_IN]: { window: 60, max: 10 }, [SIGN_IN_USERNAME]: { window: 60, max: 10 }, "/email-otp/send-verification-otp": { window: 60, max: 3 }, "/sign-in/email-otp": { window: 60, max: 5 }, "/sign-in/magic-link": { window: 60, max: 3 }, "/magic-link/verify": { window: 60, max: 10 }, "/two-factor/*": { window: 60, max: 10 }, "/educom/prompt/*": { window: 60, max: 60 }, "/educom/qr/*": { window: 60, max: 60 } },
   },
   databaseHooks: {
     session: {
@@ -270,6 +271,7 @@ export const auth = betterAuth({
         },
       },
     }),
+    qrSignIn(), // C-EDU-053: sign in on a computer by scanning a QR code with a phone that is already signed in
     signInPrompts(), // "Is it you?" on the person's other signed-in devices, as a second step
     supportSignIn(), // impersonation under decision 18 (two approvals, reason, time limit, audit)
     nextCookies(), // must stay last

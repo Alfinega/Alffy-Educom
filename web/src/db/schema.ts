@@ -1838,6 +1838,25 @@ export const notifications = pgTable("notifications", {
  * devices to confirm, instead of typing an authenticator code. Bound to that browser's two-step cookie
  * (challenge = sha256 of Better Auth's verification identifier), with number matching, for 2 minutes.
  */
+/** QR sign-in (C-EDU-053): a computer shows a QR code; a phone already signed in to EDUCOM scans it and approves. */
+export const qrSignIns = pgTable("qr_sign_ins", {
+  id: uuid().primaryKey().defaultRandom(),
+  /** SHA-256 of the secret kept in the computer's cookie. Only that browser can turn an approval into a session. */
+  tokenHash: text().notNull().unique(),
+  /** pending | approved | denied | used | expired */
+  status: text().notNull().default("pending"),
+  /** The person who approved on their phone. */
+  userId: uuid().references(() => users.id, { onDelete: "cascade" }),
+  number: integer().notNull(),
+  choices: jsonb().$type<number[]>().notNull(),
+  device: text(),
+  ip: text(),
+  createdAt: created(),
+  expiresAt: ts().notNull(),
+  decidedAt: ts(),
+  decidedSessionId: text(),
+}, (t) => [index().on(t.createdAt)]);
+
 export const signInPrompts = pgTable("sign_in_prompts", {
   id: uuid().primaryKey().defaultRandom(),
   userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
