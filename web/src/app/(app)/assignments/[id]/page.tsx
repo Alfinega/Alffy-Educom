@@ -10,6 +10,8 @@ import { ActionForm, FormFieldError, Submit } from "@/components/action-form";
 import { markWork, submitWork } from "../actions";
 import { idParam } from "@/lib/ids";
 import { RubricTable } from "../rubric-view";
+import { describeMatches } from "@/lib/plagiarism";
+import { FLAG_AT } from "@/lib/moderation-rules";
 
 export const metadata: Metadata = { title: "Assignment" };
 const when = (d: Date) => d.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" });
@@ -31,6 +33,7 @@ export default async function AssignmentPage({ params }: PageProps<"/assignments
     const year = await activeYear(ctx.school.id);
     const kids = year ? await roster(a.streamId, year.id) : [];
     const subs = await db.select().from(s.submissions).where(eq(s.submissions.assignmentId, a.id));
+    const said = await describeMatches(subs, new Set(kids.map((k) => k.id)));
     return (
       <div className="space-y-6">{head}
         <section className="space-y-3">
@@ -42,6 +45,12 @@ export default async function AssignmentPage({ params }: PageProps<"/assignments
                 <div className="flex flex-wrap justify-between gap-2"><b>{k.firstName} {k.lastName}</b>
                   <span className="muted text-xs">{sub ? `Handed in ${when(sub.submittedAt)}${sub.late ? " (late)" : ""}` : "Not handed in"}</span></div>
                 {sub && (<>
+                  {!!sub.similarity?.matches.length && (
+                    <div className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900" data-testid="similarity">
+                      <p className="font-semibold">Possible copying (flagged at {Math.round(FLAG_AT * 100)}% or more matching wording). Check before deciding.</p>
+                      {sub.similarity.matches.map((m) => <p key={m.submissionId}>{said(m)}</p>)}
+                    </div>
+                  )}
                   <p className="whitespace-pre-wrap rounded-lg bg-stone-50 p-3">{sub.body}</p>
                   <ActionForm action={markWork} className="flex flex-wrap items-end gap-2">
                     <input type="hidden" name="submissionId" value={sub.id} />

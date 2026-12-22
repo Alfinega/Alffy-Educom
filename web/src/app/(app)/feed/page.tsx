@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
-import { and, count, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import Link from "next/link";
 import { db, schema as s } from "@/db";
 import { requirePage, requireModule } from "@/lib/auth";
 import { members } from "@/lib/people";
 import { ROLE_LABEL } from "@/lib/rbac";
 import { ActionForm, FormFieldError, Submit } from "@/components/action-form";
 import { RowAction } from "@/components/quick-form";
+import { Appeal } from "@/components/appeal";
 import { addComment, createPost, deleteOwnPost, moderateItem, report, toggleLike } from "./actions";
+import { AGE_LABEL, AGE_RATINGS } from "@/lib/moderation-rules";
+import { myAppeals, viewerAge } from "@/lib/moderation-queue";
+import { ratingsFor } from "@/lib/moderation-rules";
 
 export const metadata: Metadata = { title: "Community" };
 const when = (d: Date) => d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" });
@@ -24,7 +29,11 @@ export default async function Feed() {
   const ctx = await requirePage("feed.use", "feed.manage");
   requireModule(ctx, "feed");
   const manage = ctx.perms.has("feed.manage");
-  const posts = await db.select().from(s.posts).where(manage ? eq(s.posts.schoolId, ctx.school.id) : and(eq(s.posts.schoolId, ctx.school.id), isNull(s.posts.hiddenAt))).orderBy(desc(s.posts.createdAt)).limit(50);
+  const age = await viewerAge(ctx);
+  const ratings = ratingsFor(age);
+  // Students only get posts rated for their age; authors also see their own hidden posts so they can appeal.
+  const visible = manage ? undefined : or(isNull(s.posts.hiddenAt), and(eq(s.posts.authorId, ctx.user.id), or(isNull(s.posts.hiddenBy), ne(s.posts.hiddenBy, ctx.user.id))));
+  const posts = await db.select().from(s.posts).where(and(eq(s.posts.schoolId, ctx.school.id), inArray(s.posts.ageRating, ratings), visible)).orderBy(desc(s.posts.createdAt)).limit(50);
   const ids = posts.map((p) => p.id);
   const [cs, likes, mine, reports] = await Promise.all([
     ids.length ? db.select().from(s.comments).where(inArray(s.comments.postId, ids)).orderBy(s.comments.createdAt) : [],
@@ -35,6 +44,7 @@ export default async function Feed() {
   const people = await members(ctx.school.id, [...new Set([...posts.map((p) => p.authorId), ...cs.map((c) => c.authorId), ...reports.map((r) => r.reporterId)])]);
   const who = (u: string) => { const p = people.get(u); return p ? `${p.name} · ${ROLE_LABEL[p.role]}` : "Former member"; };
   const can = ctx.perms.has("feed.use");
+  const appeals = await myAppeals(ctx, [...posts.map((p) => p.id), ...cs.map((c) => c.id)]);
   const reportCount = (kind: string, id: string) => reports.filter((r) => r.kind === kind && r.targetId === id).length;
 
   return (
@@ -43,34 +53,39 @@ export default async function Feed() {
       {manage && reports.length > 0 && (
         <section className="card space-y-1 border-amber-300 text-sm">
           <h2 className="font-semibold">Reports to review ({reports.length})</h2>
-          {reports.map((r) => <p key={r.id}>{r.kind} · “{r.reason}” · by {who(r.reporterId)}{r.kind === "listing" ? " (see Marketplace)" : ""}</p>)}
+          {reports.slice(0, 5).map((r) => <p key={r.id}>{r.kind} · “{r.reason}” · by {who(r.reporterId)}</p>)}
+          <Link href="/moderation" className="text-brand-700 underline">Open the moderation queue</Link>
         </section>
       )}
       {can && (
         <ActionForm action={createPost} resetOnSuccess className="card space-y-2">
           <label className="label" htmlFor="body">Share something with the school</label>
           <textarea id="body" name="body" className="input min-h-20" required /><FormFieldError name="body" />
-          <Submit>Post</Submit>
+          <div className="flex flex-wrap items-center gap-2"><label className="text-sm" htmlFor="ageRating">Who can see it</label>
+            <select id="ageRating" name="ageRating" className="input w-auto py-1 text-sm">{AGE_RATINGS.filter((r) => ratings.includes(r)).map((r) => <option key={r} value={r}>{AGE_LABEL[r]}</option>)}</select>
+            <Submit>Post</Submit></div>
         </ActionForm>
       )}
       {posts.map((p) => {
         const n = likes.find((l) => l.id === p.id)?.n ?? 0, liked = mine.some((m) => m.id === p.id);
         return (
           <article key={p.id} className={`card space-y-3 ${p.hiddenAt ? "opacity-60" : ""}`} data-testid="post">
-            <div className="flex justify-between gap-2 text-xs text-stone-500"><span className="font-semibold text-stone-800">{who(p.authorId)}</span><span>{when(p.createdAt)}</span></div>
+            <div className="flex justify-between gap-2 text-xs text-stone-500"><span className="font-semibold text-stone-800">{who(p.authorId)}</span><span>{p.ageRating !== "all" && <span className="badge mr-2">{AGE_LABEL[p.ageRating as keyof typeof AGE_LABEL]}</span>}{when(p.createdAt)}</span></div>
             {p.hiddenAt && <p className="rounded bg-amber-50 p-1 text-xs text-amber-900">Hidden: {p.hideReason}{reportCount("post", p.id) ? ` · ${reportCount("post", p.id)} reports` : ""}</p>}
             <p className="whitespace-pre-wrap text-sm">{p.body}</p>
             <div className="flex flex-wrap items-center gap-3">
               {can && !p.hiddenAt && <RowAction action={toggleLike} hidden={{ postId: p.id }} label={`${liked ? "♥" : "♡"} ${n}`} className="btn-secondary btn-sm" />}
               {can && p.authorId !== ctx.user.id && !p.hiddenAt && <Report kind="post" id={p.id} />}
               {p.authorId === ctx.user.id && !p.hiddenAt && <RowAction action={deleteOwnPost} hidden={{ postId: p.id }} label="Delete" />}
+              {p.authorId === ctx.user.id && p.hiddenAt && p.hiddenBy !== ctx.user.id && <Appeal kind="post" id={p.id} status={appeals.get(`post:${p.id}`)} />}
               {manage && (p.hiddenAt ? <RowAction action={moderateItem} hidden={{ kind: "post", targetId: p.id, hide: "0" }} label="Restore" />
                 : <RowAction action={moderateItem} hidden={{ kind: "post", targetId: p.id, hide: "1", reason: "Hidden by the school" }} label="Hide" />)}
             </div>
             <div className="space-y-2 border-t pt-2">
-              {cs.filter((c) => c.postId === p.id && (manage || !c.hiddenAt)).map((c) => (
+              {cs.filter((c) => c.postId === p.id && (manage || !c.hiddenAt || c.authorId === ctx.user.id)).map((c) => (
                 <div key={c.id} className={`text-sm ${c.hiddenAt ? "opacity-60" : ""}`}><span className="text-xs font-semibold">{who(c.authorId)}</span> <span className="whitespace-pre-wrap">{c.body}</span>
                   <span className="ml-2 inline-flex gap-2">{can && c.authorId !== ctx.user.id && !c.hiddenAt && <Report kind="comment" id={c.id} />}
+                    {!manage && c.authorId === ctx.user.id && c.hiddenAt && <><span className="text-xs text-amber-800">Hidden by the school</span><Appeal kind="comment" id={c.id} status={appeals.get(`comment:${c.id}`)} /></>}
                     {manage && <RowAction action={moderateItem} hidden={{ kind: "comment", targetId: c.id, hide: c.hiddenAt ? "0" : "1", reason: "Hidden by the school" }} label={c.hiddenAt ? "Restore" : "Hide"} className="text-xs text-stone-500 underline" />}</span></div>
               ))}
               {can && !p.hiddenAt && (

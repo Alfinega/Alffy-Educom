@@ -15,6 +15,8 @@ import { capture, lockPurchase, move, refund, returnStock, settle } from "@/lib/
 import { ageOfStudent, balanceOf, ensureWallet, lockWallet, spentToday, studentOf } from "@/lib/wallet";
 import type { FormState } from "@/components/action-form";
 import { flag, readField, text } from "@/lib/form";
+import { AGE_RATINGS, ratingAllows } from "@/lib/moderation-rules";
+import { setHidden } from "@/lib/moderation-queue";
 
 const CATEGORIES = ["books", "uniform", "stationery", "tutoring", "sports", "other"] as const;
 const done = (id?: string) => { revalidatePath("/market"); revalidatePath("/wallet"); if (id) revalidatePath(`/market/orders/${id}`); };
@@ -33,7 +35,7 @@ export async function createListing(_: FormState, fd: FormData): Promise<FormSta
     const v = z.object({
       title: z.string().trim().min(3, "Give it a title").max(80), description: z.string().trim().min(5, "Describe it").max(2000),
       category: z.enum(CATEGORIES), price: z.coerce.number().int("Whole shillings only").min(500, "At least UGX 500").max(5_000_000),
-      quantity: z.coerce.number().int().min(1).max(100),
+      quantity: z.coerce.number().int().min(1).max(100), ageRating: z.enum(AGE_RATINGS).catch("all").default("all"),
     }).parse(Object.fromEntries(fd));
     const st = await studentOf(ctx.user.id, ctx.school.id);
     const age = ageOfStudent(st);
@@ -41,11 +43,12 @@ export async function createListing(_: FormState, fd: FormData): Promise<FormSta
     if (w.frozen) throw new UserError("Your wallet is frozen, so you can't sell right now.");
     const rule = sellerRule(age, w.sellingAllowed);
     if (!rule.ok) throw new UserError(rule.reason!);
+    if (!ratingAllows(v.ageRating, age)) throw new UserError("You can't list for an age group older than you.");
     if (age != null && age < 18 && v.category === "tutoring") throw new UserError("Students under 18 can't offer tutoring sessions.");
     const minor = age != null && age < 18;
     const title = await moderate(ctx, "listing", v.title, { minor, studentId: st?.id });
     const description = await moderate(ctx, "listing", v.description, { minor, studentId: st?.id });
-    const [l] = await db.insert(s.listings).values({ schoolId: ctx.school.id, sellerId: ctx.user.id, title, description, category: v.category, price: v.price, quantity: v.quantity, status: rule.review ? "pending_review" : "live", sellerIsMinor: minor }).returning();
+    const [l] = await db.insert(s.listings).values({ schoolId: ctx.school.id, sellerId: ctx.user.id, title, description, category: v.category, price: v.price, quantity: v.quantity, ageRating: v.ageRating, status: rule.review ? "pending_review" : "live", sellerIsMinor: minor }).returning();
     await audit(ctx, "market.list", "listing", l.id, { price: v.price });
     done();
     return rule.review ? "Sent for review. A teacher checks every listing by a student before it goes live." : "Your listing is live.";
@@ -73,8 +76,13 @@ export async function removeListing(_: FormState, fd: FormData): Promise<FormSta
     const l = await db.query.listings.findFirst({ where: and(eq(s.listings.id, z.uuid().parse(fd.get("listingId"))), eq(s.listings.schoolId, ctx.school.id)) });
     if (!l) throw new UserError("Not found");
     if (l.sellerId !== ctx.user.id && !ctx.perms.has("market.manage")) throw new Forbidden();
-    await db.update(s.listings).set({ status: "removed" }).where(eq(s.listings.id, l.id));
-    await audit(ctx, "market.remove", "listing", l.id);
+    if (l.sellerId === ctx.user.id) {
+      await db.update(s.listings).set({ status: "removed", reviewedBy: ctx.user.id, reviewNote: null }).where(eq(s.listings.id, l.id));
+      await audit(ctx, "market.remove", "listing", l.id);
+    } else {
+      // The school taking a listing down: the seller is told and can appeal (C-EDU-056).
+      await setHidden(ctx, "listing", l.id, true, readField(fd, "reason", text(300)).trim() || "Taken down by the school");
+    }
     done();
     return "Removed. Orders already paid carry on.";
   });
@@ -91,7 +99,7 @@ export async function buy(_: FormState, fd: FormData): Promise<FormState> {
     const wallet = await ensureWallet(ctx.user.id, ctx.school.id);
     const r = await db.transaction(async (tx) => {
       const [l] = await tx.select().from(s.listings).where(and(eq(s.listings.id, listingId), eq(s.listings.schoolId, ctx.school.id))).for("update");
-      if (!l || l.status !== "live" || l.quantity < 1) throw new UserError("This item is no longer available.");
+      if (!l || l.status !== "live" || l.quantity < 1 || !ratingAllows(l.ageRating, age)) throw new UserError("This item is no longer available.");
       if (l.sellerId === ctx.user.id) throw new UserError("You can't buy your own item.");
       const w = await lockWallet(tx, wallet.id);
       const check = spendCheck({ balance: await balanceOf(w.id, tx), frozen: w.frozen, dailyLimit: w.dailyLimit, approveAbove: w.approveAbove, spentToday: await spentToday(w.id, tx) }, l.price);

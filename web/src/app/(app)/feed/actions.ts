@@ -12,6 +12,9 @@ import { assertFeature } from "@/lib/safety";
 import { studentOf } from "@/lib/wallet";
 import type { FormState } from "@/components/action-form";
 import { flag, readField } from "@/lib/form";
+import { AGE_RATINGS, ratingAllows } from "@/lib/moderation-rules";
+import { assertRating, fileAppeal, setHidden, viewerAge, type ModKind } from "@/lib/moderation-queue";
+import { ageOfStudent } from "@/lib/wallet";
 
 /** Reports from this many different people hide a post or comment until the school reviews it. */
 const HIDE_AFTER_REPORTS = 3;
@@ -27,12 +30,14 @@ export async function createPost(_: FormState, fd: FormData): Promise<FormState>
   return attempt(async () => {
     const ctx = await feedCtx();
     const body = z.string().trim().min(2, "Write something").max(3000).parse(fd.get("body"));
+    const ageRating = z.enum(AGE_RATINGS).catch("all").parse(fd.get("ageRating") ?? "all");
     const [{ n }] = await db.select({ n: count() }).from(s.posts).where(and(eq(s.posts.authorId, ctx.user.id), gt(s.posts.createdAt, new Date(Date.now() - 3600_000))));
     if (n >= 10) throw new UserError("That's 10 posts this hour. Try again later.");
     const st = await studentOf(ctx.user.id, ctx.school.id);
+    if (!ratingAllows(ageRating, ageOfStudent(st))) throw new UserError("You can't post for an age group older than you.");
     // Everyone in the school can read the feed, children included, so contact details are always hidden.
     const clean = await moderate(ctx, "feed post", body, { minor: true, studentId: st?.id });
-    const [p] = await db.insert(s.posts).values({ schoolId: ctx.school.id, authorId: ctx.user.id, body: clean }).returning();
+    const [p] = await db.insert(s.posts).values({ schoolId: ctx.school.id, authorId: ctx.user.id, body: clean, ageRating }).returning();
     await audit(ctx, "feed.post", "post", p.id);
     done();
     return clean !== body ? "Posted. Some words or contact details were hidden." : "Posted.";
@@ -46,6 +51,7 @@ export async function addComment(_: FormState, fd: FormData): Promise<FormState>
     const body = z.string().trim().min(1, "Write a comment").max(1000).parse(fd.get("body"));
     const p = await db.query.posts.findFirst({ where: and(eq(s.posts.id, postId), eq(s.posts.schoolId, ctx.school.id), isNull(s.posts.hiddenAt)) });
     if (!p) throw new UserError("Post not found");
+    await assertRating(ctx, p.ageRating);
     const st = await studentOf(ctx.user.id, ctx.school.id);
     const clean = await moderate(ctx, "feed comment", body, { minor: true, studentId: st?.id });
     await db.insert(s.comments).values({ postId: p.id, authorId: ctx.user.id, body: clean });
@@ -60,6 +66,7 @@ export async function toggleLike(_: FormState, fd: FormData): Promise<FormState>
     const postId = z.uuid().parse(fd.get("postId"));
     const p = await db.query.posts.findFirst({ where: and(eq(s.posts.id, postId), eq(s.posts.schoolId, ctx.school.id)) });
     if (!p) throw new UserError("Post not found");
+    await assertRating(ctx, p.ageRating);
     const del = await db.delete(s.reactions).where(and(eq(s.reactions.postId, postId), eq(s.reactions.userId, ctx.user.id))).returning();
     if (!del.length) await db.insert(s.reactions).values({ postId, userId: ctx.user.id }).onConflictDoNothing();
     done();
@@ -74,9 +81,10 @@ export async function report(_: FormState, fd: FormData): Promise<FormState> {
     const targetId = z.uuid().parse(fd.get("targetId"));
     const reason = z.string().trim().min(3, "Say what's wrong").max(500).parse(fd.get("reason"));
     const exists = kind === "post" ? await db.query.posts.findFirst({ where: and(eq(s.posts.id, targetId), eq(s.posts.schoolId, ctx.school.id)) })
-      : kind === "comment" ? await db.query.comments.findFirst({ where: eq(s.comments.id, targetId) })
+      : kind === "comment" ? (await db.select({ id: s.comments.id, ageRating: s.posts.ageRating }).from(s.comments).innerJoin(s.posts, eq(s.posts.id, s.comments.postId)).where(and(eq(s.comments.id, targetId), eq(s.posts.schoolId, ctx.school.id))))[0]
       : await db.query.listings.findFirst({ where: and(eq(s.listings.id, targetId), eq(s.listings.schoolId, ctx.school.id)) });
     if (!exists) throw new UserError("Not found");
+    if ("ageRating" in exists && !ratingAllows(exists.ageRating, await viewerAge(ctx))) throw new UserError("Not found");
     await db.insert(s.contentReports).values({ schoolId: ctx.school.id, kind, targetId, reporterId: ctx.user.id, reason }).onConflictDoNothing();
     const [{ n }] = await db.select({ n: count() }).from(s.contentReports).where(and(eq(s.contentReports.kind, kind), eq(s.contentReports.targetId, targetId), isNull(s.contentReports.resolvedAt)));
     if (n >= HIDE_AFTER_REPORTS) {
@@ -96,20 +104,23 @@ export async function moderateItem(_: FormState, fd: FormData): Promise<FormStat
     const kind = z.enum(["post", "comment"]).parse(fd.get("kind"));
     const targetId = z.uuid().parse(fd.get("targetId"));
     const hide = readField(fd, "hide", flag);
-    const reason = hide ? z.string().trim().min(3, "Give a reason").parse(fd.get("reason") || "Hidden by the school") : null;
-    if (kind === "post") {
-      const p = await db.query.posts.findFirst({ where: and(eq(s.posts.id, targetId), eq(s.posts.schoolId, ctx.school.id)) });
-      if (!p) throw new UserError("Not found");
-      await db.update(s.posts).set(hide ? { hiddenAt: new Date(), hiddenBy: ctx.user.id, hideReason: reason } : { hiddenAt: null, hiddenBy: null, hideReason: null }).where(eq(s.posts.id, p.id));
-    } else {
-      const c = await db.select({ id: s.comments.id }).from(s.comments).innerJoin(s.posts, eq(s.posts.id, s.comments.postId)).where(and(eq(s.comments.id, targetId), eq(s.posts.schoolId, ctx.school.id)));
-      if (!c.length) throw new UserError("Not found");
-      await db.update(s.comments).set({ hiddenAt: hide ? new Date() : null }).where(eq(s.comments.id, targetId));
-    }
-    await db.update(s.contentReports).set({ resolvedAt: new Date(), resolvedBy: ctx.user.id }).where(and(eq(s.contentReports.kind, kind), eq(s.contentReports.targetId, targetId), isNull(s.contentReports.resolvedAt)));
-    await audit(ctx, hide ? "feed.hide" : "feed.restore", kind, targetId, { reason });
-    done();
+    const reason = hide ? z.string().trim().min(3, "Give a reason").max(300).parse(fd.get("reason") || "Hidden by the school") : null;
+    await setHidden(ctx, kind, targetId, hide, reason);
+    done(); revalidatePath("/moderation");
     return hide ? "Hidden." : "Restored.";
+  });
+}
+
+/** The author of a post, comment or listing the school hid asks for it to be looked at again. */
+export async function appealItem(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requirePerm("feed.use", "market.use");
+    const kind = z.enum(["post", "comment", "listing"]).parse(fd.get("kind")) as ModKind;
+    const targetId = z.uuid().parse(fd.get("targetId"));
+    const reason = z.string().trim().min(5, "Say why it should come back").max(1000).parse(fd.get("reason"));
+    await fileAppeal(ctx, kind, targetId, reason);
+    done(); revalidatePath("/market"); revalidatePath("/moderation");
+    return "Appeal sent. Someone at the school will decide, and you'll get a notification.";
   });
 }
 

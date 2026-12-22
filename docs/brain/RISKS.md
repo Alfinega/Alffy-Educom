@@ -136,3 +136,6 @@
 
 ## 2026-12-22 · C-EDU-055
 - R-EDU-060 · 2026-12-22 · Erasure isn't undoable after 30 days, by design; two admins at the same school could agree to recover a record that should have stayed erased, which the audit log shows. Students being erased are hidden from the main student list and their enrolments are closed, but other lists that read students directly may still show the name until the wipe. Old database restore points still hold erased data until Neon's history window passes; deletion requests should say so. The break-glass window depends on the owner editing a Vercel variable and redeploying. Open.
+
+## 2026-12-22 · C-EDU-056
+- R-EDU-061 · 2026-12-22 · Age ratings rely on the date of birth the school entered and on authors choosing a rating; an adult who rates something "Everyone" that isn't is caught only by reports and moderators. Plagiarism checks compare at most 600 answers from the last year in the same subject, so very large schools may miss older matches, and shared quotations or set texts can score high: teachers must read before acting. An item can be appealed only once. Open.

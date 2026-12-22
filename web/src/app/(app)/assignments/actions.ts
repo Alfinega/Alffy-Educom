@@ -14,6 +14,7 @@ import type { FormState } from "@/components/action-form";
 import { onAssignmentSet, onWorkMarked, onWorkSubmitted } from "@/lib/notify-events";
 import { parseRubric, rubricMax, rubricScore } from "@/lib/rubric";
 import { readField, text } from "@/lib/form";
+import { checkSubmission } from "@/lib/plagiarism";
 
 const kampala = (local: string) => new Date(`${local}:00+03:00`); // form gives Kampala wall-clock time
 
@@ -64,8 +65,10 @@ export async function submitWork(_: FormState, fd: FormData): Promise<FormState>
     const body = await moderate(ctx, "assignment answer", raw, { minor: isMinor(me.student.dateOfBirth), studentId: me.student.id });
     const prev = await db.query.submissions.findFirst({ where: and(eq(s.submissions.assignmentId, a.id), eq(s.submissions.studentId, me.student.id)) });
     if (prev?.markedAt) throw new UserError("Your teacher has already marked this, so it can't be changed.");
-    if (prev) await db.update(s.submissions).set({ body, submittedAt: new Date(), late }).where(eq(s.submissions.id, prev.id));
-    else await db.insert(s.submissions).values({ assignmentId: a.id, studentId: me.student.id, body, late });
+    const [saved] = prev ? await db.update(s.submissions).set({ body, submittedAt: new Date(), late }).where(eq(s.submissions.id, prev.id)).returning()
+      : await db.insert(s.submissions).values({ assignmentId: a.id, studentId: me.student.id, body, late }).returning();
+    // Compared with other answers in the school; only teachers see the result (C-EDU-056).
+    await checkSubmission(saved.id);
     if (!prev) await onWorkSubmitted(a.id, me.student.id);
     revalidatePath(`/assignments/${a.id}`);
     return late ? "Handed in (late)." : prev ? "Updated. You can change it until the deadline or until it's marked." : "Handed in.";

@@ -1401,6 +1401,8 @@ export const submissions = pgTable("submissions", {
   feedback: text(),
   /** The level chosen for each rubric criterion, in order, when the assignment has a rubric. */
   rubricPicks: jsonb().$type<number[]>(),
+  /** Plagiarism check within the school (C-EDU-056): the closest other answers, with their share of matching wording. */
+  similarity: jsonb().$type<{ checkedAt: string; matches: { submissionId: string; studentId: string; assignmentId: string; score: number }[] }>(),
   markedBy: uuid().references(() => users.id),
   markedAt: ts(),
 }, (t) => [uniqueIndex().on(t.assignmentId, t.studentId)]);
@@ -1546,6 +1548,7 @@ export const listings = pgTable("listings", {
   quantity: integer().notNull().default(1),
   status: listingStatus().notNull().default("pending_review"),
   sellerIsMinor: boolean().notNull().default(false),
+  ageRating: text().notNull().default("all"), // C-EDU-056
   reviewedBy: uuid().references(() => users.id),
   reviewNote: text(),
   createdAt: created(),
@@ -1708,8 +1711,26 @@ export const posts = pgTable("posts", {
   hiddenAt: ts(),
   hiddenBy: uuid().references(() => users.id),
   hideReason: text(),
+  /** Who may see it (C-EDU-056): all | 13 | 16 | 18. Checked on the server against the student's age. */
+  ageRating: text().notNull().default("all"),
   createdAt: created(),
 }, (t) => [index().on(t.schoolId, t.createdAt)]);
+
+/** An author's appeal against their hidden post, comment or listing (C-EDU-056). One per item. */
+export const moderationAppeals = pgTable("moderation_appeals", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  kind: text().notNull(), // post | comment | listing
+  targetId: uuid().notNull(),
+  authorId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  reason: text().notNull(),
+  /** open | upheld | restored */
+  status: text().notNull().default("open"),
+  decidedBy: uuid().references(() => users.id),
+  decidedAt: ts(),
+  note: text(),
+  createdAt: created(),
+}, (t) => [uniqueIndex().on(t.kind, t.targetId), index().on(t.schoolId, t.status)]);
 
 export const comments = pgTable("comments", {
   id: uuid().primaryKey().defaultRandom(),
