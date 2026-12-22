@@ -11,6 +11,7 @@ import { formatUGX } from "@/lib/money";
 import { setStudentIdentifiers, setStudentStatus } from "../actions";
 import { QuickForm } from "@/components/quick-form";
 import { idParam } from "@/lib/ids";
+import { CONSENT_LABEL, consentFlags, type ConsentField } from "@/lib/consent-rules";
 
 export const metadata: Metadata = { title: "Student record" };
 
@@ -42,6 +43,7 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
         <div>
           <h1 className="h1">{st.firstName} {st.otherNames ? `${st.otherNames} ` : ""}{st.lastName}</h1>
           <p className="muted">{st.studentNo} · {st.admissionNo} · {current ? `${label.get(current.e.streamId)} (${current.year})` : "Not enrolled"}</p>
+          {consentFlags(st.consents).length > 0 && <div className="mt-1 flex flex-wrap gap-1">{consentFlags(st.consents).map((f) => <span key={f} className="badge bg-amber-100 text-amber-800">{f}</span>)}</div>}
         </div>
         <div className="flex items-center gap-2">
           <span className="badge capitalize">{st.status.replace("_", " ")}</span>
@@ -76,6 +78,7 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
               <li className="muted pt-2">Given by {st.consents.givenBy} on {new Date(st.consents.givenAt).toLocaleDateString("en-UG")}</li>
             </ul>
           ) : <p className="muted">No consent recorded. The student stays in draft until consent is given.</p>}
+          {tab === "compliance" && <ConsentHistory studentId={st.id} />}
         </div>
       )}
     </div>
@@ -182,6 +185,20 @@ async function Finance({ studentId, logistics }: { studentId: string; logistics:
           })}</tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+/** Every consent change parents made from the portal (C-EDU-029). */
+async function ConsentHistory({ studentId }: { studentId: string }) {
+  const rows = await db.select().from(s.consentChanges).where(eq(s.consentChanges.studentId, studentId)).orderBy(desc(s.consentChanges.createdAt)).limit(50);
+  if (!rows.length) return null;
+  return (
+    <div className="mt-4 border-t border-stone-200 pt-3">
+      <h3 className="mb-1 font-medium">Changes from the parent portal</h3>
+      <ul className="space-y-1 text-xs">{rows.map((r) => (
+        <li key={r.id}>{r.createdAt.toLocaleString("en-GB", { timeZone: "Africa/Kampala", dateStyle: "medium", timeStyle: "short" })}: {r.changedByName} {r.value ? "gave" : r.outcome === "request" ? "asked to withdraw" : "withdrew"} {CONSENT_LABEL[r.field as ConsentField].toLowerCase()}{r.outcome === "request" && <> (<Link className="text-brand-700 underline" href="/privacy">data protection request</Link>)</>}</li>
+      ))}</ul>
     </div>
   );
 }
