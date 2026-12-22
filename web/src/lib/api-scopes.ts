@@ -42,6 +42,13 @@ export const API_SCOPES = {
   "staff:write": { label: "Mark staff attendance", perms: ["hr.manage"] as Perm[] },
   "leave:read": { label: "Leave requests the key's owner may see", perms: ["hr.self", "leave.approve"] as Perm[] },
   "leave:write": { label: "Ask for leave for the key's owner, and decide requests they may decide", perms: ["hr.self", "leave.approve"] as Perm[] },
+  "exams:read": { label: "Online exams the key's owner teaches, with questions and attempts", perms: ["learning.teach"] as Perm[] },
+  "exams:write": { label: "Set, schedule, mark and release online exams", perms: ["learning.teach"] as Perm[] },
+  "grades:read": { label: "Mark sheets at every stage (drafts included) for classes the key's owner teaches", perms: ["grades.enter"] as Perm[] },
+  "grades:write": { label: "Enter, save and submit marks", perms: ["grades.enter"] as Perm[] },
+  "grades:publish": { label: "Publish submitted marks and correct published ones", perms: ["grades.publish", "grades.correct"] as Perm[] },
+  "reports:read": { label: "Report cards from published results", perms: ["students.view"] as Perm[] },
+  "reports:send": { label: "Email report cards to guardians", perms: ["grades.publish"] as Perm[] },
 } as const;
 
 export type ApiScope = keyof typeof API_SCOPES;

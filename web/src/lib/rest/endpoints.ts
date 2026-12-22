@@ -93,6 +93,20 @@ export const REST_ENDPOINTS: RestEndpoint[] = [
   { verb: "GET", path: "/leave", rpc: "StaffService/ListLeave", status: 200, query: ["status"] },
   { verb: "POST", path: "/leave", rpc: "StaffService/RequestLeave", status: 201 },
   { verb: "POST", path: "/leave/{id}/decide", rpc: "StaffService/DecideLeave", status: 200, params: ["id"] },
+  { verb: "GET", path: "/exams", rpc: "ExamService/ListExams", status: 200, query: ["classId", "status", "limit", "offset"] },
+  { verb: "POST", path: "/exams", rpc: "ExamService/CreateExam", status: 201 },
+  { verb: "GET", path: "/exams/{examId}", rpc: "ExamService/GetExam", status: 200, params: ["examId"] },
+  { verb: "POST", path: "/exams/{examId}/questions", rpc: "ExamService/AddExamQuestion", status: 201, params: ["examId"] },
+  { verb: "POST", path: "/exams/{examId}/questions/{questionId}/remove", rpc: "ExamService/RemoveExamQuestion", status: 200, params: ["examId", "questionId"] },
+  { verb: "POST", path: "/exams/{examId}/status", rpc: "ExamService/SetExamStatus", status: 200, params: ["examId"] },
+  { verb: "POST", path: "/exam-attempts/{attemptId}/extra-time", rpc: "ExamService/GrantExtraTime", status: 200, params: ["attemptId"] },
+  { verb: "POST", path: "/exam-attempts/{attemptId}/mark", rpc: "ExamService/MarkAttempt", status: 200, params: ["attemptId"] },
+  { verb: "GET", path: "/mark-sheets", rpc: "GradingService/GetMarkSheet", status: 200, query: ["termId", "classId", "subjectId"] },
+  { verb: "POST", path: "/mark-sheets", rpc: "GradingService/SaveMarks", status: 200 },
+  { verb: "POST", path: "/mark-sheets/publish", rpc: "GradingService/PublishMarks", status: 200 },
+  { verb: "POST", path: "/marks/{assessmentId}/correct", rpc: "GradingService/CorrectMark", status: 200, params: ["assessmentId"] },
+  { verb: "GET", path: "/report-cards", rpc: "ReportCardService/GetReportCard", status: 200, query: ["studentId", "termId"] },
+  { verb: "POST", path: "/report-cards/email", rpc: "ReportCardService/EmailReportCards", status: 200 },
 ];
 
 /** The REST endpoint for a ConnectRPC method name such as "ListStudents". */
