@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { attempt } from "@/lib/action";
@@ -19,6 +19,8 @@ import { AGE_RATINGS, ratingAllows } from "@/lib/moderation-rules";
 import { setHidden } from "@/lib/moderation-queue";
 import { DIGITAL_MAX, DIGITAL_STOCK, LIVE_LIMIT, TIER_LABEL, needsReview } from "@/lib/market-tiers";
 import { liveCount, tiersFor } from "@/lib/market-seller";
+import { PROMO_MAX_DAYS, PROMO_MAX_PRICE, isPromoted, promoOffer, promoRefusal } from "@/lib/market-promo";
+import { post } from "@/lib/wallet";
 
 const CATEGORIES = ["books", "notes", "uniform", "stationery", "tutoring", "sports", "other"] as const;
 const done = (id?: string) => { revalidatePath("/market"); revalidatePath("/wallet"); if (id) revalidatePath(`/market/orders/${id}`); };
@@ -208,5 +210,57 @@ export async function resolveDispute(_: FormState, fd: FormData): Promise<FormSt
     await audit(ctx, "market.resolve", "purchase", id, { winner, reason });
     done(id);
     return winner === "buyer" ? "Refunded to the buyer." : "Released to the seller.";
+  });
+}
+
+/** The school's offer for promoted listings (C-EDU-074). A price of 0 switches it off. */
+export async function savePromoSettings(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requirePerm("market.manage");
+    await assertFeature(ctx.school.id, "marketplace");
+    const v = z.object({
+      promoPrice: z.coerce.number().int("Whole shillings only").min(0).max(PROMO_MAX_PRICE, `At most UGX ${PROMO_MAX_PRICE.toLocaleString("en-GB")}`),
+      promoDays: z.coerce.number().int().min(1, "At least 1 day").max(PROMO_MAX_DAYS, `At most ${PROMO_MAX_DAYS} days`),
+    }).parse(Object.fromEntries(fd));
+    if (v.promoPrice > 0 && v.promoPrice < 500) throw new UserError("Set at least UGX 500, or 0 to switch promotion off.");
+    const school = (await db.query.schools.findFirst({ where: eq(s.schools.id, ctx.school.id) }))!;
+    await db.update(s.schools).set({ settings: { ...school.settings, market: { promoPrice: v.promoPrice, promoDays: v.promoDays } } }).where(eq(s.schools.id, ctx.school.id));
+    await audit(ctx, "market.promo_settings", "school", ctx.school.id, v);
+    done();
+    return v.promoPrice ? `Sellers can promote a listing for ${formatUGX(v.promoPrice)} for ${v.promoDays} days.` : "Promoted listings are switched off.";
+  });
+}
+
+/** A seller pays from their wallet to show a live listing first for the school's set number of days. The money goes to the platform fees account. */
+export async function promoteListing(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await marketCtx();
+    const listingId = z.uuid().parse(fd.get("listingId"));
+    const school = (await db.query.schools.findFirst({ where: eq(s.schools.id, ctx.school.id) }))!;
+    const offer = promoOffer(school.settings.market);
+    const age = ageOfStudent(await studentOf(ctx.user.id, ctx.school.id));
+    const wallet = await ensureWallet(ctx.user.id, ctx.school.id);
+    const until = await db.transaction(async (tx) => {
+      // One promotion at a time per school, so the places can't be overbooked.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"promo:" + ctx.school.id}))`);
+      const [l] = await tx.select().from(s.listings).where(and(eq(s.listings.id, listingId), eq(s.listings.schoolId, ctx.school.id))).for("update");
+      if (!l) throw new UserError("Not found");
+      if (l.sellerId !== ctx.user.id) throw new Forbidden("Only the seller can promote a listing.");
+      const now = new Date();
+      const [{ n }] = await tx.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(s.listings).where(and(eq(s.listings.schoolId, ctx.school.id), eq(s.listings.status, "live"), gt(s.listings.promotedUntil, now)));
+      const w = await lockWallet(tx, wallet.id);
+      const why = promoRefusal({ offer, sellerAge: age, status: l.status, promoted: isPromoted(l, now), slotsTaken: n, balance: await balanceOf(w.id, tx), frozen: w.frozen });
+      if (why) throw new UserError(why);
+      await post(tx, [
+        { account: "wallet", walletId: w.id, amount: -offer!.promoPrice, category: "fee" },
+        { account: "platform_fees", amount: offer!.promoPrice, category: "fee" },
+      ], { memo: `Promoted listing: ${l.title}`.slice(0, 200), by: ctx.user.id, role: role(ctx) });
+      const end = new Date(now.getTime() + offer!.promoDays * 86400_000);
+      await tx.update(s.listings).set({ promotedUntil: end }).where(eq(s.listings.id, l.id));
+      return end;
+    });
+    await audit(ctx, "market.promote", "listing", listingId, { price: offer!.promoPrice, until: until.toISOString() });
+    done();
+    return `Promoted for ${formatUGX(offer!.promoPrice)}. It shows first until ${until.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Kampala" })}.`;
   });
 }

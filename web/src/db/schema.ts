@@ -942,6 +942,8 @@ export type SchoolSettings = {
   payments?: { methods: ("mtn_momo" | "airtel_money" | "bank" | "cash")[] };
   /** Withholding tax on payments to suppliers (C-EDU-045). Missing or rate 0 = switched off. Figures come from the school. */
   tax?: { whtRate: number; whtThreshold: number; tin: string };
+  /** Promoted listings (C-EDU-074): the price a seller pays to show a listing first, and for how many days. Missing or price 0 = switched off. */
+  market?: { promoPrice: number; promoDays: number };
   /** The setup checklist on the dashboard (C-EDU-070): when an admin hid it. Missing = showing until every step is done. */
   onboarding?: { hiddenAt: string; hiddenBy: string };
 };
@@ -1573,6 +1575,8 @@ export const listings = pgTable("listings", {
   kind: text().notNull().default("physical"),
   /** The digital item itself. Shown only to the seller, marketplace managers and buyers who paid. */
   digitalContent: text(),
+  /** Shown first in the marketplace until this time, paid for by the seller (C-EDU-074). */
+  promotedUntil: timestamp({ withTimezone: true }),
   reviewedBy: uuid().references(() => users.id),
   reviewNote: text(),
   createdAt: created(),

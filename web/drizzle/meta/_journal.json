@@ -400,6 +400,13 @@
       "when": 1797955027165,
       "tag": "0056_market_digital",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1797955995566,
+      "tag": "0057_market_promo",
+      "breakpoints": true
     }
   ]
 }

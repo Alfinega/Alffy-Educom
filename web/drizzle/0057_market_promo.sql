@@ -1,0 +1,1 @@
+ALTER TABLE "listings" ADD COLUMN "promoted_until" timestamp with time zone;

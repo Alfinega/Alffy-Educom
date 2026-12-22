@@ -2196,6 +2196,50 @@ service MarketService {
   rpc ListOrders(ListOrdersRequest) returns (ListOrdersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // The school's offer for promoted listings (price 0 = switched off).
+  rpc GetMarketSettings(GetMarketSettingsRequest) returns (GetMarketSettingsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Sets the price and days for promoted listings; a market manager only.
+  rpc SaveMarketSettings(SaveMarketSettingsRequest) returns (SaveMarketSettingsResponse);
+  // The seller pays the school's promotion price from their wallet to show a live listing first. Adults only; 6 at a time per school.
+  rpc PromoteListing(PromoteListingRequest) returns (PromoteListingResponse);
+}
+
+message GetMarketSettingsRequest {}
+
+message GetMarketSettingsResponse {
+  MarketSettings settings = 1;
+}
+
+message MarketSettings {
+  // Whole shillings; 0 means promotion is switched off.
+  int64 promo_price = 1;
+  int32 promo_days = 2;
+  // Promoted places in use now, out of slots.
+  int32 promoted_now = 3;
+  int32 slots = 4;
+}
+
+message SaveMarketSettingsRequest {
+  // 0, or 500 to 100,000.
+  int64 promo_price = 1;
+  // 1 to 30.
+  int32 promo_days = 2;
+}
+
+message SaveMarketSettingsResponse {
+  MarketSettings settings = 1;
+  string note = 2;
+}
+
+message PromoteListingRequest {
+  string listing_id = 1;
+}
+
+message PromoteListingResponse {
+  Listing listing = 1;
+  string note = 2;
 }
 
 message Listing {
@@ -2219,6 +2263,8 @@ message Listing {
   string seller_tier = 15;
   // A digital item's content, shown only to its seller and the school's market managers.
   optional string digital_content = 16;
+  // Shown first in the marketplace until this time, when the seller paid to promote it.
+  optional google.protobuf.Timestamp promoted_until = 17;
 }
 
 message ListListingsRequest {
