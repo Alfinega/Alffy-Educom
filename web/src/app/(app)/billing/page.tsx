@@ -5,6 +5,7 @@ import { requirePage } from "@/lib/auth";
 import { subscriptionOf, usage } from "@/lib/billing";
 import { STATUS_LABEL, type SubStatus } from "@/lib/billing-rules";
 import { formatUGX } from "@/lib/money";
+import { FEATURES } from "@/lib/rbac";
 import { Stat } from "@/components/waiting";
 
 export const metadata: Metadata = { title: "Billing" };
@@ -33,13 +34,16 @@ export default async function Billing() {
           {cur.sub.status === "active" && <p>Current period: {cur.sub.currentPeriodStart} to {cur.sub.currentPeriodEnd}, billed {cur.sub.cycle === "annual" ? "yearly" : "monthly"}.</p>}
           {cur.sub.status === "past_due" && <p className="text-red-700">An EDUCOM invoice is overdue. EDUCOM becomes read-only for the school 21 days after the due date.</p>}
           {cur.sub.status === "suspended" && <p className="text-red-700">EDUCOM is read-only for the school until the overdue invoice is paid.</p>}
+          <p className="mt-2">{cur.plan.features.length
+            ? <>Your plan includes: {cur.plan.features.map((k) => FEATURES[k]?.label ?? k).join(", ")}. Not included: {Object.keys(FEATURES).filter((k) => !cur.plan.features.includes(k)).map((k) => FEATURES[k].label).join(", ")}.</>
+            : "Your plan includes every EDUCOM module."}</p>
           <p className="muted mt-2">To pay, use the bank or mobile money details on the invoice EDUCOM sends you, with the invoice number as the reference.</p>
         </section>
       </>)}
       <section className="card overflow-x-auto p-0">
         <table className="table"><thead><tr><th>Invoice</th><th>Plan and period</th><th>Amount</th><th>Due</th><th>Status</th></tr></thead>
           <tbody>{invoices.map((i) => (
-            <tr key={i.id}><td className="font-mono text-xs">{i.number}</td><td>{i.planName} · {i.periodStart} to {i.periodEnd}</td><td className="tabular-nums">{formatUGX(i.amount)}</td><td>{i.dueOn}</td><td className="capitalize">{i.status}</td></tr>))}
+            <tr key={i.id}><td className="font-mono text-xs">{i.number}</td><td>{i.planName} · {i.periodStart} to {i.periodEnd}</td><td className="tabular-nums">{formatUGX(i.amount)}{i.vatAmount > 0 && <span className="muted block text-xs">incl. VAT {formatUGX(i.vatAmount)} ({Number(i.vatRate)}%)</span>}</td><td>{i.dueOn}</td><td className="capitalize">{i.status}</td></tr>))}
             {!invoices.length && <tr><td colSpan={5} className="py-8 text-center text-stone-500">No invoices yet.</td></tr>}</tbody></table>
       </section>
     </div>

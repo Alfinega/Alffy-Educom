@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { requirePage } from "@/lib/auth";
+import { requirePage, requireModule } from "@/lib/auth";
 import { activeYear, streamsOf, streamLabel } from "@/lib/queries";
 import { AnnouncementForm, TopUp } from "./forms";
 
@@ -25,6 +25,7 @@ async function visibleAudience(ctx: Awaited<ReturnType<typeof requirePage>>) {
 
 export default async function Announcements() {
   const ctx = await requirePage("announce.view", "announce.send");
+  requireModule(ctx, "announcements");
   const vis = await visibleAudience(ctx);
   const where = vis
     ? and(eq(s.announcements.schoolId, ctx.school.id), or(inArray(s.announcements.audience, vis.groups), and(eq(s.announcements.audience, "stream"), inArray(s.announcements.streamId, vis.streamIds.concat("00000000-0000-0000-0000-000000000000")))))

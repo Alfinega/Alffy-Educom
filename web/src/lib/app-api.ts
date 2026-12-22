@@ -81,7 +81,7 @@ export async function snapshot(ctx: Ctx): Promise<AppSnapshot> {
   const isFamily = ctx.perms.has("portal");
   const isStudent = ctx.roles.has("student") && !ctx.roles.has("parent");
 
-  const modules = navFor(ctx.perms, ctx.user.systemRole).map((g) => ({
+  const modules = navFor(ctx.perms, ctx.user.systemRole, ctx.planOff).map((g) => ({
     label: g.label,
     items: g.items.map((i) => ({ ...i, native: (NATIVE[i.href] ?? null) as AppSnapshot["modules"][number]["items"][number]["native"] })),
   }));

@@ -88,4 +88,5 @@
 ## 2026-12-22 · Build sequence (owner: "do all the remaining features, all of them, find a way of sequencing them"; "Live once checks pass")
 - The 76 open items are ordered in five waves in the owner's private Claude Doc "EDUCOM build sequence for the remaining features" (kept out of this public repository, like the gap list).
 - [x] Wave 1 item 1: promotion on the new curriculum and resits (C-EDU-031).
-- [ ] Wave 1 items 2 to 9, then Waves 2 to 5.
+- [x] Wave 1 item 2: VAT on invoices and modules per plan (C-EDU-032). Final prices and VAT rate are the owner's to enter on Platform > School billing.
+- [ ] Wave 1 items 3 to 9, then Waves 2 to 5.

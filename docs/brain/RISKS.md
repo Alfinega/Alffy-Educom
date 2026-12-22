@@ -93,3 +93,7 @@
 - R-EDU-032 resolved by C-EDU-031: new-curriculum classes are promoted by the school's policy (D-EDU-073).
 - R-EDU-016 resolved by C-EDU-031: carried subjects become resits that the school follows up on Promotion > Carried subjects to resit.
 - R-EDU-046 · 2026-12-22 · The new-curriculum default rule ("everyone moves up") is an assumption with no NCDC source. If NCDC or a school's policy says otherwise, the school switches to the levels rule in Settings. Open.
+
+## 2026-12-22 · C-EDU-032
+- R-EDU-009 and R-EDU-010 (amendment): the place to enter final prices and VAT now exists; the figures themselves are still the owner's to set.
+- R-EDU-047 · 2026-12-22 · Some module actions (for example announcements, grading) are refused through permissions, others (assignments, exams, online classes, SMS, email) through assertFeature; a page or action that checks neither stays reachable by direct link when its module is left out. Gating was checked on the library, chat and feed pages; other modules rely on the same code. Open.

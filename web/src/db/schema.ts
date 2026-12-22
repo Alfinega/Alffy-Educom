@@ -245,6 +245,14 @@ export const subscriptionPlans = pgTable("subscription_plans", {
   updatedAt: created(),
 });
 
+/** EDUCOM-wide settings kept as JSON by key (C-EDU-032). "billing" holds VatSettings from billing-rules.ts. */
+export const platformSettings = pgTable("platform_settings", {
+  key: text().primaryKey(),
+  value: jsonb().notNull(),
+  updatedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  updatedAt: created(),
+});
+
 export const schoolSubscriptions = pgTable("school_subscriptions", {
   id: uuid().primaryKey().defaultRandom(),
   schoolId: uuid().notNull().unique().references(() => schools.id, { onDelete: "cascade" }),
@@ -268,7 +276,11 @@ export const platformInvoices = pgTable("platform_invoices", {
   planName: text().notNull(),
   periodStart: date().notNull(),
   periodEnd: date().notNull(),
-  amount: bigint({ mode: "number" }).notNull(),
+  amount: bigint({ mode: "number" }).notNull(), // total due, VAT included
+  /** VAT (C-EDU-032): the amount before VAT and the VAT itself; vatRate 0 = no VAT charged. Older invoices: subtotal = amount. */
+  subtotal: bigint({ mode: "number" }),
+  vatRate: numeric({ precision: 5, scale: 2 }).notNull().default("0"),
+  vatAmount: bigint({ mode: "number" }).notNull().default(0),
   dueOn: date().notNull(),
   status: platformInvoiceStatus().notNull().default("unpaid"),
   paidAt: ts(),

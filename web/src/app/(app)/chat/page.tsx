@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { and, inArray, isNull, max } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { requirePage } from "@/lib/auth";
+import { requirePage, requireModule } from "@/lib/auth";
 import { chatGraph, membersOf, myConversations } from "@/lib/chat";
 import { streamsOf, streamLabel } from "@/lib/queries";
 import { ROLE_LABEL } from "@/lib/rbac";
@@ -14,6 +14,7 @@ const when = (d: Date) => d.toLocaleString("en-GB", { day: "numeric", month: "sh
 
 export default async function Chat() {
   const ctx = await requirePage("chat.use", "safeguarding.manage");
+  requireModule(ctx, "chat");
   const mine = await myConversations(ctx);
   const ids = mine.map((x) => x.c.id);
   const [mem, last] = await Promise.all([membersOf(ids),

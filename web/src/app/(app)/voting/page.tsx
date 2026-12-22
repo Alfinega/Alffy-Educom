@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { count, desc, eq, inArray, and } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { requirePage } from "@/lib/auth";
+import { requirePage, requireModule } from "@/lib/auth";
 import { members } from "@/lib/people";
 import { AUDIENCE_LABEL, STATE_LABEL, eligible, pollState, resultsVisible, tally } from "@/lib/voting";
 import type { Role } from "@/lib/rbac";
@@ -17,6 +17,7 @@ const STAFF: Role[] = ["institution_admin", "hod", "staff"];
 
 export default async function Voting() {
   const ctx = await requirePage("polls.vote", "polls.manage");
+  requireModule(ctx, "voting");
   const sid = ctx.school.id;
   const manage = ctx.perms.has("polls.manage");
   const now = new Date();

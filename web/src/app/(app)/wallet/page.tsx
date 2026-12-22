@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { and, desc, eq, inArray, sum } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { requirePage } from "@/lib/auth";
+import { requirePage, requireModule } from "@/lib/auth";
 import { formatUGX } from "@/lib/money";
 import { members } from "@/lib/people";
 import { myStudents } from "@/lib/queries";
@@ -44,6 +44,7 @@ function History({ rows }: { rows: (typeof s.walletEntries.$inferSelect)[] }) {
 
 export default async function Wallet() {
   const ctx = await requirePage("wallet.use", "wallet.manage");
+  requireModule(ctx, "wallets");
   const me = await ensureWallet(ctx.user.id, ctx.school.id);
   const [bal, rows] = await Promise.all([balanceOf(me.id), history(me.id)]);
   const kids = (await myStudents(ctx.school.id, ctx.user.id)).filter((k) => k.userId && k.userId !== ctx.user.id);

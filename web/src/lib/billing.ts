@@ -4,7 +4,8 @@ import { db, schema as s, type Tx } from "@/db";
 import { audit } from "./audit";
 import { UserError } from "./errors";
 import { todayUG } from "./queries";
-import { addDays, firstPeriod, limitProblem, nextPeriod, periodPrice, platformInvoiceNo, statusOn, type Cycle, type SubStatus } from "./billing-rules";
+import { addDays, firstPeriod, limitProblem, modulesLeftOut, nextPeriod, periodPrice, platformInvoiceNo, statusOn, vatSettings, vatSplit, type Cycle, type SubStatus, type VatSettings } from "./billing-rules";
+import { FEATURES } from "./rbac";
 
 type Actor = { user: { id: string }; school: { id: string } | null; impersonation?: { id: string; by: { id: string } } | null } | null;
 type Q = typeof db | Tx;
@@ -49,6 +50,18 @@ export async function startTrial(actor: Actor, schoolId: string, tx: Tx) {
   return sub;
 }
 
+/** EDUCOM's VAT settings (platform_settings "billing"); none saved = no VAT. */
+export async function vatOf(q: Q = db): Promise<VatSettings> {
+  const [row] = await q.select({ value: s.platformSettings.value }).from(s.platformSettings).where(eq(s.platformSettings.key, "billing"));
+  return vatSettings(row?.value as Partial<VatSettings> | undefined);
+}
+
+/** Modules the school's plan leaves out (C-EDU-032). No subscription, or a plan with no module list, leaves nothing out. */
+export async function planModulesOff(schoolId: string, q: Q = db): Promise<string[]> {
+  const cur = await subscriptionOf(schoolId, q);
+  return cur ? modulesLeftOut(cur.plan.features ?? [], Object.keys(FEATURES)) : [];
+}
+
 const priceOf = (sub: { customPriceUgx: number | null; cycle: string }, plan: { priceMonthlyUgx: number | null }) =>
   sub.customPriceUgx ?? periodPrice(plan.priceMonthlyUgx, sub.cycle as Cycle);
 
@@ -59,13 +72,16 @@ async function nextInvoiceNo(tx: Tx, year: number) {
 
 /** Issues the invoice for a period (idempotent per period). Free and unpriced periods get no invoice. */
 async function invoicePeriod(actor: Actor, tx: Tx, sub: typeof s.schoolSubscriptions.$inferSelect, plan: typeof s.subscriptionPlans.$inferSelect, period: { start: string; end: string }, today = todayUG()) {
-  const amount = priceOf(sub, plan);
-  if (amount === null || amount <= 0) return null;
+  const price = priceOf(sub, plan);
+  if (price === null || price <= 0) return null;
+  const vat = await vatOf(tx);
+  const split = vatSplit(price, vat);
   const [inv] = await tx.insert(s.platformInvoices).values({
     schoolId: sub.schoolId, subscriptionId: sub.id, number: await nextInvoiceNo(tx, Number(today.slice(0, 4))), planName: plan.name,
-    periodStart: period.start, periodEnd: period.end, amount, dueOn: addDays(today > period.start ? today : period.start, PAYMENT_TERMS_DAYS),
+    periodStart: period.start, periodEnd: period.end, amount: split.total, subtotal: split.subtotal, vatRate: String(vat.rate), vatAmount: split.vat,
+    dueOn: addDays(today > period.start ? today : period.start, PAYMENT_TERMS_DAYS),
   }).onConflictDoNothing().returning();
-  if (inv) await audit(actor && { ...actor, school: { id: sub.schoolId } }, "billing.invoice.issue", "platform_invoice", inv.id, { number: inv.number, amount }, tx);
+  if (inv) await audit(actor && { ...actor, school: { id: sub.schoolId } }, "billing.invoice.issue", "platform_invoice", inv.id, { number: inv.number, amount: split.total, subtotal: split.subtotal, vat: split.vat, vatRate: vat.rate }, tx);
   return inv ?? null;
 }
 
