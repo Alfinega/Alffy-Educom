@@ -14,11 +14,18 @@ import { setStudentIdentifiers, setStudentStatus } from "../actions";
 import { QuickForm } from "@/components/quick-form";
 import { idParam } from "@/lib/ids";
 import { CONSENT_LABEL, consentFlags, type ConsentField } from "@/lib/consent-rules";
+import { BIO_SECTIONS, canSee, completeness, type BioAccess, type Store } from "@/lib/biodata-fields";
+import { bioAccess, loadBio } from "@/lib/biodata";
+import { audit } from "@/lib/audit";
+import { openStarting } from "@/lib/pii";
+import { signInName } from "@/lib/student-login-rules";
+import { RowAction } from "@/components/quick-form";
+import { resetStudentPassword } from "./biodata/login-actions";
 
 export const metadata: Metadata = { title: "Student record" };
 
-const TABS = ["bio", "family", "academics", "medical", "finance", "compliance"] as const;
-const TAB_LABEL = { bio: "Bio & Admission", family: "Family", academics: "Academics", medical: "Medical", finance: "Logistics & Finance", compliance: "Docs & Compliance" };
+const TABS = ["bio", "biodata", "family", "academics", "medical", "finance", "compliance"] as const;
+const TAB_LABEL = { bio: "Bio & Admission", biodata: "Full biodata", family: "Family", academics: "Academics", medical: "Medical", finance: "Logistics & Finance", compliance: "Docs & Compliance" };
 
 export default async function StudentPage({ params, searchParams }: PageProps<"/students/[id]">) {
   const ctx = await requirePage("students.view");
@@ -37,14 +44,24 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
   if (visible && !enrols.some((x) => visible.includes(x.e.streamId))) notFound(); // staff: own classes only
   const label = new Map(streams.map((x) => [x.id, streamLabel(x)]));
   const current = enrols[0];
+  const access = bioAccess(ctx.perms);
+  const bio = loadBio(st, access);
+  const done = completeness(bio, access);
+  // Looking at private biodata is logged (C-EDU-052).
+  if (tab === "biodata" && access.private && Object.keys(bio.private).length) await audit(ctx, "students.private_viewed", "student", st.id, {});
+  if (tab === "medical" && access.health && Object.keys(bio.health).length) await audit(ctx, "students.health_viewed", "student", st.id, {});
 
   return (
     <div className="space-y-6">
-      {sp.enrolled && <p className="rounded-lg bg-brand-50 px-4 py-3 text-sm text-brand-700">Enrolment complete. The student is now active.</p>}
+      {sp.enrolled && <p className="rounded-lg bg-brand-50 px-4 py-3 text-sm text-brand-700">Enrolment complete. The student is now active and has a login: their username and starting password are under <Link className="underline" href="?tab=biodata">Full biodata</Link>.</p>}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="h1">{st.firstName} {st.otherNames ? `${st.otherNames} ` : ""}{st.lastName}</h1>
           <p className="muted">{st.studentNo} · {st.admissionNo} · {current ? `${label.get(current.e.streamId)} (${current.year})` : "Not enrolled"}</p>
+          <div className="mt-2 flex items-center gap-2 text-xs" title="Biodata fields filled in, of those you can see">
+            <div className="h-1.5 w-32 overflow-hidden rounded-full bg-stone-200"><div className="h-full bg-brand-600" style={{ width: `${done.pct}%` }} /></div>
+            <Link href="?tab=biodata" className="muted underline">Biodata {done.pct}% complete ({done.filled} of {done.total})</Link>
+          </div>
           {consentFlags(st.consents).length > 0 && <div className="mt-1 flex flex-wrap gap-1">{consentFlags(st.consents).map((f) => <span key={f} className="badge bg-amber-100 text-amber-800">{f}</span>)}</div>}
         </div>
         <div className="flex items-center gap-2">
@@ -65,10 +82,12 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
           <Link key={t} href={`?tab=${t}`} className={`whitespace-nowrap border-b-2 px-3 py-2 text-sm ${t === tab ? "border-brand-600 font-medium text-brand-700" : "border-transparent text-stone-500"}`}>{TAB_LABEL[t]}</Link>
         ))}
       </nav>
-      {tab === "bio" && <Bio st={st} enrols={enrols.map((x) => ({ year: x.year, stream: label.get(x.e.streamId) ?? "", status: x.e.status, admittedOn: x.e.admittedOn }))}  canEdit={ctx.perms.has("students.manage")} />}
+      {tab === "bio" && <Bio st={st} enrols={enrols.map((x) => ({ year: x.year, stream: label.get(x.e.streamId) ?? "", status: x.e.status, admittedOn: x.e.admittedOn }))}  canEdit={ctx.perms.has("students.manage")} showNid={access.private} />}
+      {tab === "biodata" && <Biodata st={st} bio={bio} access={access} canEdit={ctx.perms.has("students.manage")} />}
       {tab === "family" && <Family studentId={st.id} />}
       {tab === "academics" && <Academics studentId={st.id} schoolId={ctx.school.id} />}
-      {tab === "medical" && <KV data={openHealth(st.health)} empty="No medical information recorded." />}
+      {tab === "medical" && (access.health ? <KV data={bio.health} empty="No medical information recorded." />
+        : <div className="space-y-2"><KV data={{ allergies: openHealth(st.health).allergies ?? "" }} empty="No allergies recorded." /><p className="muted text-xs">Only allergies are shown to teachers, for classroom safety. The full medical record is for the school&apos;s administrators and the sick bay.</p></div>)}
       {tab === "finance" && ctx.perms.has("fees.view") ? <Finance studentId={st.id} logistics={st.logistics} /> : tab === "finance" && <KV data={st.logistics as Record<string, string>} empty="" />}
       {tab === "compliance" && (
         <div className="card text-sm">
@@ -100,10 +119,10 @@ function KV({ data, empty }: { data: Record<string, unknown>; empty: string }) {
   );
 }
 
-function Bio({ st, enrols, canEdit }: { st: typeof s.students.$inferSelect; enrols: { year: string; stream: string; status: string; admittedOn: string }[]; canEdit: boolean }) {
+function Bio({ st, enrols, canEdit, showNid }: { st: typeof s.students.$inferSelect; enrols: { year: string; stream: string; status: string; admittedOn: string }[]; canEdit: boolean; showNid: boolean }) {
   return (
     <div className="space-y-4">
-      <KV empty="" data={{ gender: st.gender, dateOfBirth: st.dateOfBirth, nationality: st.nationality, nationalId: openId(st.nationalId), phone: st.phone, studentType: st.studentType, house: st.house, previousSchool: st.previousSchool, transferReason: st.transferReason }} />
+      <KV empty="" data={{ gender: st.gender, dateOfBirth: st.dateOfBirth, nationality: st.nationality, ...(showNid ? { nationalId: openId(st.nationalId) } : {}), phone: st.phone, joinedSchool: st.joinedOn, classJoinedIn: st.entryClass, studentType: st.studentType, house: st.house, previousSchool: st.previousSchool, transferReason: st.transferReason }} />
       <div className="card space-y-2">
         <h2 className="font-semibold">Learner numbers</h2>
         <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-3 text-sm">
@@ -202,6 +221,43 @@ async function ConsentHistory({ studentId }: { studentId: string }) {
       <ul className="space-y-1 text-xs">{rows.map((r) => (
         <li key={r.id}>{r.createdAt.toLocaleString("en-GB", { timeZone: "Africa/Kampala", dateStyle: "medium", timeStyle: "short" })}: {r.changedByName} {r.value ? "gave" : r.outcome === "request" ? "asked to withdraw" : "withdrew"} {CONSENT_LABEL[r.field as ConsentField].toLowerCase()}{r.outcome === "request" && <> (<Link className="text-brand-700 underline" href="/privacy">data protection request</Link>)</>}</li>
       ))}</ul>
+    </div>
+  );
+}
+
+/** Every biodata section the person may see, with the student's login (C-EDU-052). */
+async function Biodata({ st, bio, access, canEdit }: { st: typeof s.students.$inferSelect; bio: Record<Store, Record<string, string>>; access: BioAccess; canEdit: boolean }) {
+  const u = st.userId ? await db.query.users.findFirst({ where: eq(s.users.id, st.userId) }) : null;
+  const starting = u?.mustChangePassword ? openStarting(u.startingPassword) : null;
+  return (
+    <div className="space-y-4">
+      <div className="card flex flex-wrap items-center justify-between gap-3 text-sm">
+        <div>
+          <h2 className="font-semibold">Student login</h2>
+          {u ? <p>Signs in as <span className="font-mono">{signInName(u)}</span>{canEdit && (starting ? <> · starting password <span className="font-mono">{starting}</span> (not used yet)</> : u.mustChangePassword ? " · must choose a new password at next sign-in" : " · has chosen their own password")}</p>
+            : <p className="muted">No login yet.</p>}
+        </div>
+        <div className="flex gap-2">
+          {canEdit && u && <RowAction action={resetStudentPassword} hidden={{ id: st.id }} label="New starting password" />}
+          {canEdit && <Link href={`/students/${st.id}/biodata`} className="btn btn-sm">Edit biodata</Link>}
+        </div>
+      </div>
+      {BIO_SECTIONS.map((sec) => {
+        const fields = sec.fields.filter((f) => canSee(f.store, access));
+        if (!fields.length) return null;
+        const filled = fields.filter((f) => bio[f.store][f.key]);
+        return (
+          <section key={sec.id} className="card">
+            <h3 className="font-semibold">{sec.title}</h3>
+            {filled.length ? (
+              <dl className="mt-2 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
+                {filled.map((f) => <div key={f.key}><dt className="label">{f.label}</dt><dd className="whitespace-pre-line">{bio[f.store][f.key]}</dd></div>)}
+              </dl>
+            ) : <p className="muted mt-1 text-sm">Nothing recorded yet.</p>}
+          </section>
+        );
+      })}
+      {(!access.private || !access.health) && <p className="muted text-xs">Some private or medical sections are hidden because your role can&apos;t see them.</p>}
     </div>
   );
 }

@@ -14,6 +14,7 @@ import { notifyEvent } from "./school-events";
 import { notifyMany, schoolPeople } from "./notify-events";
 import { dueReminders, unebSettings } from "./uneb-pack";
 import { runAmlChecks } from "./aml";
+import { backfillStudentLogins } from "./student-logins";
 
 /* The daily jobs (R-002): work that used to happen only when someone opened a page. Each job is independent, so one failing
    doesn't stop the others; the summary says which failed. Every job is safe to run twice. */
@@ -59,6 +60,12 @@ export async function runDailyJobs(now = new Date()): Promise<JobResult[]> {
   results.push(await run("aml_checks", async () => {
     const r = await runAmlChecks(now);
     return `${r.checked} payments and top-ups checked, ${r.added} new money-laundering alerts`;
+  }));
+  results.push(await run("student_logins", async () => {
+    // Every student has a login (C-EDU-052): students added before that change, or by a path that missed it, get one here.
+    let n = 0;
+    for (const sc of schools) n += await backfillStudentLogins(sc.id);
+    return `${n} students given a login`;
   }));
   results.push(await run("event_reminders", async () => {
     // Runs at midnight Kampala time, so "tomorrow" gives people a day's notice. One reminder per event day (event_reminders).

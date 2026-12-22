@@ -67,12 +67,21 @@ export const enrolmentSchema = z.object({
     studentType: z.enum(["day", "boarding"]),
     previousSchool: opt,
     transferReason: opt,
+    // Students who were at the school before EDUCOM (C-EDU-052): keep their admission number, when and where they joined.
+    admissionNo: z.string().trim().max(40, "Keep the admission number under 40 characters").optional(),
+    joinedOn: z.union([z.iso.date(), z.literal("")]).optional(),
+    entryClass: z.string().trim().max(40).optional(),
   }),
   guardians: z
     .array(guardianSchema)
     .min(1, "Add at least one parent or guardian")
     .refine((g) => g.filter((x) => x.isPrimaryFeePayer).length === 1, "Mark exactly one guardian as the primary fee payer"),
-  health: z.object({ bloodGroup: opt, allergies: opt, conditions: opt, doctorContact: opt, lastClass: opt, lastAverage: opt }),
+  health: z.object({
+    bloodGroup: opt, allergies: opt, conditions: opt, doctorContact: opt, lastClass: opt, lastAverage: opt,
+    // C-EDU-052: the rest of the medical record and the results before this school.
+    medicines: opt, immunisations: opt, disability: opt, specialNeeds: opt, clinic: opt,
+    pleIndex: opt, pleYear: opt, pleAggregate: opt, pleDivision: opt, uceIndex: opt, uceYear: opt, uceResult: opt, combination: opt,
+  }),
   logistics: z.object({
     transport: z.enum(["none", "school_bus", "private"]),
     feePlan: z.enum(["standard", "sibling", "staff_child"]),

@@ -75,7 +75,7 @@ export function EnrolmentWizard({ initial, streams, houses }: { initial: WizardD
             {text("basic", "nationality", "Nationality", "text", true)}
             {text("basic", "nationalId", "National ID / NIN (if any)")}
             {text("basic", "phone", "Student phone (optional)")}
-            <p className="muted sm:col-span-2">Student number, admission number and school email are generated on enrolment. Photo upload arrives with the storage module.</p>
+            <p className="muted sm:col-span-2">The student number is made on enrolment, and so is the admission number unless you give the existing one on the next step. Every student gets a login with a username and a starting password you can print. Photo upload arrives with the storage module.</p>
           </div>
         )}
 
@@ -105,6 +105,15 @@ export function EnrolmentWizard({ initial, streams, houses }: { initial: WizardD
             </div>
             {text("admission", "previousSchool", "Previous school")}
             {text("admission", "transferReason", "Reason for transfer")}
+            <div className="rounded-lg bg-stone-50 p-3 sm:col-span-2">
+              <p className="text-sm font-medium">Already at this school before EDUCOM?</p>
+              <p className="muted text-xs">Keep their existing admission number and record when and in which class they first joined. Leave blank for a new student.</p>
+              <div className="mt-2 grid gap-3 sm:grid-cols-3">
+                {text("admission", "admissionNo", "Existing admission number")}
+                {text("admission", "joinedOn", "First joined this school", "date")}
+                {text("admission", "entryClass", "Class joined in (e.g. S1)")}
+              </div>
+            </div>
           </div>
         )}
 
@@ -150,8 +159,23 @@ export function EnrolmentWizard({ initial, streams, houses }: { initial: WizardD
             {text("health", "allergies", "Allergies")}
             {text("health", "conditions", "Medical conditions")}
             {text("health", "doctorContact", "Doctor or clinic contact")}
+            {text("health", "medicines", "Regular medicines")}
+            {text("health", "immunisations", "Immunisations")}
+            {text("health", "disability", "Disability")}
+            {text("health", "specialNeeds", "Special learning needs")}
+            {text("health", "clinic", "Usual clinic or hospital")}
             {text("health", "lastClass", "Last class completed")}
             {text("health", "lastAverage", "Last results or aggregate")}
+            <p className="text-sm font-medium sm:col-span-2">Past national results (optional)</p>
+            {text("health", "pleIndex", "PLE index number")}
+            {text("health", "pleYear", "PLE year")}
+            {text("health", "pleAggregate", "PLE aggregate")}
+            {text("health", "pleDivision", "PLE division")}
+            {text("health", "uceIndex", "UCE index number (S5 entry)")}
+            {text("health", "uceYear", "UCE year")}
+            {text("health", "uceResult", "UCE result")}
+            {text("health", "combination", "A-level combination")}
+            <p className="muted text-xs sm:col-span-2">Family details, home, religion and the rest of the biodata can be added from the student&apos;s page after enrolling.</p>
           </div>
         )}
 

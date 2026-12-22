@@ -3,7 +3,7 @@ import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
-import { twoFactor } from "better-auth/plugins";
+import { twoFactor, username } from "better-auth/plugins";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { magicLink } from "better-auth/plugins/magic-link";
 import { passkey } from "@better-auth/passkey";
@@ -36,6 +36,13 @@ type U = typeof s.users.$inferSelect;
 
 const lockedMsg = (u: U) => `Too many failed attempts. Try again after ${u.lockedUntil!.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" })}.`;
 const findUser = (email: string) => db.query.users.findFirst({ where: and(eq(s.users.email, email.trim().toLowerCase()), isNull(s.users.deletedAt)) });
+const findByUsername = (name: string) => db.query.users.findFirst({ where: and(eq(s.users.username, name.trim().toLowerCase()), isNull(s.users.deletedAt)) });
+/** The person a password sign-in is for: by email, or by username for students without one (C-EDU-052). */
+async function signInUser(ctx: { path: string; body?: unknown }) {
+  const b = (ctx.body ?? {}) as { email?: string; username?: string };
+  if (ctx.path === SIGN_IN_USERNAME) return b.username ? findByUsername(String(b.username)) : undefined;
+  return b.email ? findUser(String(b.email)) : undefined;
+}
 
 async function logAudit(userId: string | null, schoolId: string | null, action: string, meta: Record<string, unknown> = {}) {
   await db.insert(s.auditLogs).values({ userId, schoolId, action, entity: "user", entityId: userId, meta });
@@ -60,6 +67,7 @@ export async function defaultSchool(userId: string, systemRole: string | null) {
 }
 
 const SIGN_IN = "/sign-in/email";
+const SIGN_IN_USERNAME = "/sign-in/username";
 /** How the magic-link plugin stores a token when storeToken is "hashed": SHA-256, base64url without padding (identifier "magic-link:<hash>"). */
 const hashToken = async (token: string) => createHash("sha256").update(token).digest("base64url");
 /** Signing in with an emailed code or link (C-EDU-050): the step that uses the code or link. */
@@ -73,7 +81,8 @@ export const auth = betterAuth({
   appName: "EDUCOM",
   // Two-step sign-in is TOTP from an authenticator app (plus backup codes) only, for now (person's decision 2026-12-13).
   // The two-factor plugin's code-by-message endpoints stay switched off: no SMS, phone or email codes.
-  disabledPaths: ["/two-factor/send-otp", "/two-factor/verify-otp"],
+  // "/is-username-available" would let anyone check which student usernames exist (C-EDU-052).
+  disabledPaths: ["/two-factor/send-otp", "/two-factor/verify-otp", "/is-username-available"],
   baseURL: process.env.BETTER_AUTH_URL,
   secret: process.env.BETTER_AUTH_SECRET,
   trustedOrigins: [
@@ -123,7 +132,7 @@ export const auth = betterAuth({
     modelName: "rateLimits",
     window: 60,
     max: 100,
-    customRules: { [SIGN_IN]: { window: 60, max: 10 }, "/email-otp/send-verification-otp": { window: 60, max: 3 }, "/sign-in/email-otp": { window: 60, max: 5 }, "/sign-in/magic-link": { window: 60, max: 3 }, "/magic-link/verify": { window: 60, max: 10 }, "/two-factor/*": { window: 60, max: 10 }, "/educom/prompt/*": { window: 60, max: 60 } },
+    customRules: { [SIGN_IN]: { window: 60, max: 10 }, [SIGN_IN_USERNAME]: { window: 60, max: 10 }, "/email-otp/send-verification-otp": { window: 60, max: 3 }, "/sign-in/email-otp": { window: 60, max: 5 }, "/sign-in/magic-link": { window: 60, max: 3 }, "/magic-link/verify": { window: 60, max: 10 }, "/two-factor/*": { window: 60, max: 10 }, "/educom/prompt/*": { window: 60, max: 60 } },
   },
   databaseHooks: {
     session: {
@@ -185,9 +194,11 @@ export const auth = betterAuth({
         if (why) throw new APIError("FORBIDDEN", { message: why });
         return;
       }
-      if (ctx.path !== SIGN_IN) return;
-      const email = String((ctx.body as { email?: string } | undefined)?.email ?? "");
-      const u = email ? await findUser(email) : undefined;
+      // Usernames are given by the school (school code and admission number); people can't change their own.
+      if (ctx.path === "/update-user" && ctx.body && typeof ctx.body === "object" && ("username" in ctx.body || "displayUsername" in ctx.body))
+        throw new APIError("FORBIDDEN", { message: "Usernames are set by the school." });
+      if (ctx.path !== SIGN_IN && ctx.path !== SIGN_IN_USERNAME) return;
+      const u = await signInUser(ctx);
       if (u?.lockedUntil && u.lockedUntil > new Date()) throw new APIError("FORBIDDEN", { message: lockedMsg(u) });
       if (u) {
         const blocked = await loginBlock(u.id, u.systemRole);
@@ -209,9 +220,8 @@ export const auth = betterAuth({
       }
       const failed = ctx.context.returned instanceof APIError && ctx.context.returned.status === "UNAUTHORIZED";
       if (!failed) return;
-      if (ctx.path === SIGN_IN) {
-        const email = String((ctx.body as { email?: string } | undefined)?.email ?? "");
-        const u = email ? await findUser(email) : undefined;
+      if (ctx.path === SIGN_IN || ctx.path === SIGN_IN_USERNAME) {
+        const u = await signInUser(ctx);
         if (u) await recordFailure(u);
       }
     }),
@@ -243,6 +253,8 @@ export const auth = betterAuth({
     emailOTP({ disableSignUp: true, otpLength: 6, expiresIn: 10 * 60, allowedAttempts: 3, storeOTP: "hashed",
       sendVerificationOTP: async ({ email, otp, type }) => { if (type === "sign-in") await sendSignInCode(email, otp); } }),
     magicLink({ disableSignUp: true, expiresIn: 10 * 60, storeToken: "hashed", sendMagicLink: async ({ email, token }) => { await sendSignInLink(email, token); } }),
+    // C-EDU-052: students without an email sign in with a username the school gives them. No sign-up with it.
+    username({ minUsernameLength: 3, maxUsernameLength: 64 }),
     // C-EDU-051: passkeys. The device's own lock is required every time, so a passkey counts as two-step sign-in.
     passkey({
       rpID: passkeyRpId(),

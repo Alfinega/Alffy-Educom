@@ -1,5 +1,5 @@
 export const PERMS = [
-  "admissions.manage", "students.manage", "students.view",
+  "admissions.manage", "students.manage", "students.view", "students.private", "students.health",
   "grades.enter", "grades.publish", "grades.correct", "promotion.run",
   "fees.manage", "fees.record", "fees.view",
   "settings.manage", "members.manage", "audit.view", "portal",
@@ -22,6 +22,8 @@ export type MembershipLike = { role: Role; department: string | null; attributes
 const DEPT_PERMS: Record<string, Perm[]> = {
   Library: ["library.manage"], Transport: ["transport.manage"], Boarding: ["hostel.manage"], Stores: ["inventory.manage"],
   Finance: ["payroll.manage", "inventory.manage"], HR: ["hr.manage"],
+  // C-EDU-052: the sick bay reads and updates students' medical records.
+  Health: ["students.health"],
 };
 
 const COMMUNITY: Perm[] = ["wallet.use", "market.use", "chat.use", "feed.use", "polls.vote"];
@@ -91,7 +93,7 @@ export function rankOf(memberships: { role: Role }[], systemRole: SystemRole): n
 /** Perms a custom role may grant. Anything that changes who can do what stays with the built-in Institution Admin. */
 export const PERM_GROUPS: { group: string; perms: { perm: Perm; label: string }[] }[] = [
   { group: "General & System", perms: [{ perm: "announce.send", label: "Send announcements" }, { perm: "audit.view", label: "Read the audit log" }, { perm: "market.manage", label: "Review marketplace listings and disputes" }, { perm: "feed.manage", label: "Moderate the community feed" }, { perm: "analytics.view", label: "See school analytics" }, { perm: "polls.manage", label: "Run polls and elections" }] },
-  { group: "Student Information", perms: [{ perm: "students.view", label: "View students" }, { perm: "students.manage", label: "Edit students" }, { perm: "admissions.manage", label: "Run admissions" }, { perm: "import.run", label: "Bulk import from CSV" }, { perm: "attendance.mark", label: "Mark attendance" }, { perm: "alumni.manage", label: "Manage alumni" }, { perm: "safeguarding.flag", label: "Flag a safeguarding concern" }] },
+  { group: "Student Information", perms: [{ perm: "students.view", label: "View students" }, { perm: "students.manage", label: "Edit students" }, { perm: "students.private", label: "See and edit private biodata (family, home, religion, IDs)" }, { perm: "students.health", label: "See and edit medical records" }, { perm: "admissions.manage", label: "Run admissions" }, { perm: "import.run", label: "Bulk import from CSV" }, { perm: "attendance.mark", label: "Mark attendance" }, { perm: "alumni.manage", label: "Manage alumni" }, { perm: "safeguarding.flag", label: "Flag a safeguarding concern" }] },
   { group: "Academics", perms: [{ perm: "timetable.view", label: "View timetable" }, { perm: "timetable.manage", label: "Edit timetable" }, { perm: "promotion.run", label: "Run promotion" }] },
   { group: "HR & Staff", perms: [{ perm: "hr.manage", label: "Manage staff records" }, { perm: "leave.approve", label: "Approve leave" }, { perm: "payroll.manage", label: "Prepare payroll" }, { perm: "payroll.approve", label: "Approve payroll" }] },
   { group: "Examinations", perms: [{ perm: "grades.enter", label: "Enter marks" }, { perm: "grades.publish", label: "Publish results" }, { perm: "grades.correct", label: "Correct published grades" }, { perm: "learning.teach", label: "Set assignments and e-exams" }] },

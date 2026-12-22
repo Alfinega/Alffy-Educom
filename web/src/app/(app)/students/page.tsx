@@ -36,6 +36,7 @@ export default async function Students({ searchParams }: PageProps<"/students">)
           <h1 className="h1">Students</h1>
           <p className="muted">{visible ? "Students in the classes you teach." : `All students, ${year?.name ?? ""} enrolment.`}</p>
         </div>
+        {ctx.perms.has("students.manage") && <Link href="/students/logins" className="btn-secondary">Student logins</Link>}
         {ctx.perms.has("students.manage") && <Link href="/students/new" className="btn">Enrol a student</Link>}
       </div>
       <form className="flex flex-wrap gap-2">

@@ -3,6 +3,7 @@ import { and, count, eq, sql } from "drizzle-orm";
 import { schema as s, type Tx } from "@/db";
 import { assertWithinPlan } from "./billing";
 import { sealHealth, sealId } from "./pii";
+import { ensureStudentLogin } from "./student-logins";
 import { audit } from "./audit";
 import { UserError } from "./errors";
 import type { EnrolmentInput } from "./validation";
@@ -29,20 +30,24 @@ export async function enrolInTx(tx: Tx, ctx: EnrolCtx, v: EnrolmentInput, year: 
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"enrol:" + ctx.school.id}))`);
   await assertWithinPlan(ctx.school.id, "students", 1, tx);
   const [{ n }] = await tx.select({ n: count() }).from(s.students).where(eq(s.students.schoolId, ctx.school.id));
-  const seq = String(n + 1).padStart(4, "0");
+  const { studentNo, admissionNo } = await freeNumbers(tx, ctx.school.id, year.name, n + 1, v.admission.admissionNo);
   const now = new Date().toISOString();
   const [stu] = await tx.insert(s.students).values({
     schoolId: ctx.school.id,
-    studentNo: `STU-${year.name}-${seq}`,
-    admissionNo: `ADM/${year.name}/${seq}`,
+    studentNo,
+    admissionNo,
+    joinedOn: v.admission.joinedOn || null,
+    entryClass: v.admission.entryClass || null,
     ...v.basic,
     nationalId: sealId(v.basic.nationalId),
     studentType: v.admission.studentType,
     house: v.admission.house,
     previousSchool: v.admission.previousSchool,
     transferReason: v.admission.transferReason,
-    health: sealHealth(clean({ bloodGroup: v.health.bloodGroup, allergies: v.health.allergies, conditions: v.health.conditions, doctorContact: v.health.doctorContact })),
-    academicHistory: clean({ lastClass: v.health.lastClass, lastAverage: v.health.lastAverage }),
+    health: sealHealth(clean({ bloodGroup: v.health.bloodGroup, allergies: v.health.allergies, conditions: v.health.conditions, doctorContact: v.health.doctorContact,
+      medicines: v.health.medicines, immunisations: v.health.immunisations, disability: v.health.disability, specialNeeds: v.health.specialNeeds, clinic: v.health.clinic })),
+    academicHistory: clean({ lastClass: v.health.lastClass, lastAverage: v.health.lastAverage, pleIndex: v.health.pleIndex, pleYear: v.health.pleYear, pleAggregate: v.health.pleAggregate,
+      pleDivision: v.health.pleDivision, uceIndex: v.health.uceIndex, uceYear: v.health.uceYear, uceResult: v.health.uceResult, combination: v.health.combination }),
     logistics: { ...v.logistics, boarding: v.admission.studentType === "boarding" ? "yes" : "no" },
     consents: { ...v.consent, givenAt: now },
     status: "consent_given",
@@ -58,6 +63,24 @@ export async function enrolInTx(tx: Tx, ctx: EnrolCtx, v: EnrolmentInput, year: 
     await tx.update(s.applications).set({ status: "enrolled", studentId: stu.id, updatedAt: new Date() })
       .where(and(eq(s.applications.id, v.applicationId), eq(s.applications.schoolId, ctx.school.id)));
   }
-  await audit(ctx, "students.enrol", "student", stu.id, { studentNo: stu.studentNo, consentBy: v.consent.givenBy, ...auditMeta }, tx);
-  return stu;
+  // Every student gets a login straight away (C-EDU-052).
+  const school = await tx.query.schools.findFirst({ where: eq(s.schools.id, ctx.school.id), columns: { code: true } });
+  const login = await ensureStudentLogin(tx, stu, school?.code ?? "school");
+  await audit(ctx, "students.enrol", "student", stu.id, { studentNo: stu.studentNo, admissionNo: stu.admissionNo, ownAdmissionNo: !!v.admission.admissionNo, consentBy: v.consent.givenBy, login: login?.username ?? null, ...auditMeta }, tx);
+  return Object.assign(stu, { login, userId: login?.userId ?? stu.userId });
+}
+
+/** The next student and admission numbers, or the school's own admission number when given (checked unique in this school). */
+export async function freeNumbers(tx: Tx, schoolId: string, yearName: string, from: number, own?: string | null) {
+  const taken = async (col: "studentNo" | "admissionNo", v: string) =>
+    !!(await tx.query.students.findFirst({ where: and(eq(s.students.schoolId, schoolId), eq(s.students[col], v)), columns: { id: true } }));
+  const mine = own?.trim();
+  if (mine && await taken("admissionNo", mine)) throw new UserError(`Admission number ${mine} is already used by another student in this school.`);
+  for (let i = from; i < from + 1000; i++) {
+    const seq = String(i).padStart(4, "0");
+    const studentNo = `STU-${yearName}-${seq}`, admissionNo = mine || `ADM/${yearName}/${seq}`;
+    if (await taken("studentNo", studentNo) || (!mine && await taken("admissionNo", admissionNo))) continue;
+    return { studentNo, admissionNo };
+  }
+  throw new UserError("Couldn't find a free student number. Contact EDUCOM support.");
 }

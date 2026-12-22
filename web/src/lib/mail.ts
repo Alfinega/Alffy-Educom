@@ -1,4 +1,5 @@
 import "server-only";
+import { isPlaceholderEmail } from "./student-login-rules";
 import nodemailer, { type Transporter } from "nodemailer";
 
 /**
@@ -32,6 +33,11 @@ export type Mail = { to: string; subject: string; text: string; html: string; re
 
 /** Sends one email. Never throws: returns whether it went, so a form still succeeds if mail is down. */
 export async function sendMail(m: Mail): Promise<{ ok: boolean; error?: string }> {
+  // Students without an email have a placeholder address that can't receive mail (C-EDU-052).
+  // A "to" may hold several addresses separated by commas.
+  const to = m.to.split(",").map((x) => x.trim()).filter((x) => x && !isPlaceholderEmail(x));
+  if (!to.length) return { ok: false, error: "no address" };
+  m = { ...m, to: to.join(", ") };
   if (!mailConfigured()) {
     console.warn(`[mail] SMTP not configured; skipped "${m.subject}"`);
     return { ok: false, error: "not configured" };

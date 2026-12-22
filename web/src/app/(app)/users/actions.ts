@@ -83,7 +83,8 @@ export async function resetPassword(_: FormState, fd: FormData): Promise<FormSta
     const a = await authorityOver(ctx, uid().parse(fd.get("userId")));
     const pw = tempPassword();
     await setPassword(a.user.id, pw);
-    await db.update(s.users).set({ mustChangePassword: true, failedLogins: 0, lockedUntil: null }).where(eq(s.users.id, a.user.id));
+    // Any printed starting password no longer works, so it isn't kept for printing (C-EDU-052).
+    await db.update(s.users).set({ mustChangePassword: true, failedLogins: 0, lockedUntil: null, startingPassword: null }).where(eq(s.users.id, a.user.id));
     await endSessions(a.user.id);
     await audit(ctx, "user.password_reset", "user", a.user.id);
     done(a.user.id);

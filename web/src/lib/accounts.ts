@@ -14,6 +14,7 @@ import { activeYear, todayUG, visibleStreamIds } from "./queries";
 import { under13Problem } from "./consent-rules";
 import { enrolInTx } from "./enrol";
 import { quickStudentToEnrolment, type QuickStudentInput } from "./validation";
+import { isPlaceholderEmail } from "./student-login-rules";
 
 /**
  * Add user (C-EDU-027). Each function re-checks who may add what (add-user-rules.ts) and writes one audit row
@@ -110,11 +111,30 @@ async function giveLogin(tx: Tx, ctx: AddCtx, student: { id: string; firstName: 
   return { user, pw };
 }
 
-/** Gives an enrolled student without a sign-in their own login. */
+/** Puts a real email on a student login that was made without one (C-EDU-052). The username keeps working too. */
+async function giveEmail(tx: Tx, userId: string, email: string) {
+  const u = await tx.query.users.findFirst({ where: eq(s.users.id, userId) });
+  if (!u || !isPlaceholderEmail(u.email)) throw new UserError("That student already has a sign-in with an email.");
+  await emailFree(email, tx);
+  await tx.update(s.users).set({ email }).where(eq(s.users.id, userId));
+  return u;
+}
+
+/** Gives an enrolled student their own login, or puts an email on the login they were given without one. */
 export async function addStudentLogin(ctx: AddCtx, v: { studentId: string; email: string }) {
   const st = await db.query.students.findFirst({ where: and(eq(s.students.id, v.studentId), eq(s.students.schoolId, ctx.school.id)) });
   if (!st) throw new UserError("Student not found.");
-  if (st.userId) throw new UserError("That student already has a sign-in.");
+  if (st.userId) {
+    const reach0 = await studentStreamsInReach(ctx);
+    const mine0 = await db.select({ streamId: s.enrolments.streamId }).from(s.enrolments).where(eq(s.enrolments.studentId, st.id));
+    const problem0 = studentAddProblem(adderOf(ctx), reach0 === null || mine0.some((m) => reach0.includes(m.streamId)));
+    if (problem0) throw new Forbidden(problem0);
+    return db.transaction(async (tx) => {
+      const u = await giveEmail(tx, st.userId!, v.email);
+      await audit(ctx, "users.add", "user", u.id, { kind: "student_email", role: "student", email: v.email, studentId: st.id, byRole: ctx.user.systemRole ?? ctx.memberships.map((x) => x.role) }, tx);
+      return { userId: u.id, message: `${st.firstName} ${st.lastName} can now also sign in with ${v.email}, using the same password.` };
+    });
+  }
   const reach = await studentStreamsInReach(ctx);
   const mine = await db.select({ streamId: s.enrolments.streamId }).from(s.enrolments).where(eq(s.enrolments.studentId, st.id));
   const problem = studentAddProblem(adderOf(ctx), reach === null || mine.some((m) => reach.includes(m.streamId)));
@@ -137,12 +157,10 @@ export async function addStudent(ctx: AddCtx, v: QuickStudentInput) {
   return db.transaction(async (tx) => {
     const stu = await enrolInTx(tx, ctx, enrolment, year, { via: "add_user" });
     const name = `${stu.firstName} ${stu.lastName}`;
-    if (!v.email) {
-      await audit(ctx, "users.add", "student", stu.id, { kind: "student", role: "student", studentNo: stu.studentNo, login: false, byRole: ctx.user.systemRole ?? ctx.memberships.map((x) => x.role) }, tx);
-      return { studentId: stu.id, message: `Enrolled ${name} as ${stu.studentNo}, without a sign-in. Give them one later from this page.` };
-    }
-    const { user, pw } = await giveLogin(tx, ctx, stu, v.email);
-    await audit(ctx, "users.add", "user", user.id, { kind: "student", role: "student", email: v.email, studentId: stu.id, studentNo: stu.studentNo, login: true, newAccount: true, byRole: ctx.user.systemRole ?? ctx.memberships.map((x) => x.role) }, tx);
-    return { studentId: stu.id, message: issued(name, pw, ` Student number ${stu.studentNo}.`) };
+    // enrolInTx has already made their login (username and starting password); an email given here is added to it.
+    if (v.email && stu.userId) await giveEmail(tx, stu.userId, v.email);
+    await audit(ctx, "users.add", "user", stu.userId, { kind: "student", role: "student", email: v.email ?? null, username: stu.login?.username ?? null, studentId: stu.id, studentNo: stu.studentNo, login: true, newAccount: true, byRole: ctx.user.systemRole ?? ctx.memberships.map((x) => x.role) }, tx);
+    const login = stu.login ? ` Username: ${stu.login.username}${v.email ? ` (or ${v.email})` : ""}. Starting password: ${stu.login.password}  They must choose a new one when they first sign in. You can print it again from the student's page until then.` : "";
+    return { studentId: stu.id, message: `Enrolled ${name} as ${stu.studentNo}.${login}` };
   });
 }
