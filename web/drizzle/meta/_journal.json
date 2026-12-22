@@ -239,6 +239,13 @@
       "when": 1797924862035,
       "tag": "0033_vat_and_platform_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797925269534,
+      "tag": "0034_record_reads",
+      "breakpoints": true
     }
   ]
 }

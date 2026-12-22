@@ -42,6 +42,7 @@ export default async function Privacy() {
           <div><label className="label">Phone or email</label><input name="dpoContact" className="input" defaultValue={p?.dpoContact ?? ""} required /></div>
           <div><label className="label">Days to answer a request</label><input name="requestDays" type="number" min={1} max={90} className="input" defaultValue={p?.requestDays ?? DEFAULT_REQUEST_DAYS} required /></div>
           <div><label className="label">Personal-data downloads per person per day</label><input name="exportsPerDay" type="number" min={1} max={500} className="input" defaultValue={p?.exportsPerDay ?? 20} required /></div>
+          <div><label className="label">Personal records out per person or API key per hour</label><input name="recordsPerHour" type="number" min={100} max={100000} className="input" defaultValue={p?.recordsPerHour ?? 1000} required /></div>
           <div className="sm:col-span-3"><Submit className="btn-secondary">Save</Submit></div>
         </ActionForm>
         {!p && <p className="text-sm text-amber-700">No data protection officer is named yet.</p>}

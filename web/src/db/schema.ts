@@ -245,6 +245,17 @@ export const subscriptionPlans = pgTable("subscription_plans", {
   updatedAt: created(),
 });
 
+/** Personal records that left EDUCOM through a download or an API list (C-EDU-033), for the records-per-hour cap. */
+export const recordReads = pgTable("record_reads", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  keyId: text(), // API key id when the records went out through the API
+  source: text().notNull(),
+  records: integer().notNull(),
+  createdAt: created(),
+}, (t) => [index().on(t.userId, t.createdAt), index().on(t.keyId, t.createdAt)]);
+
 /** EDUCOM-wide settings kept as JSON by key (C-EDU-032). "billing" holds VatSettings from billing-rules.ts. */
 export const platformSettings = pgTable("platform_settings", {
   key: text().primaryKey(),
@@ -802,7 +813,7 @@ export type SchoolSettings = {
   /** Prepaid SMS credits. One credit per 160 characters per recipient. */
   smsCredits?: number;
   /** Data protection officer and request deadline (days) for the Uganda Data Protection and Privacy Act. */
-  privacy?: { dpoName: string; dpoContact: string; requestDays: number; exportsPerDay?: number };
+  privacy?: { dpoName: string; dpoContact: string; requestDays: number; exportsPerDay?: number; recordsPerHour?: number };
   /** Security & Privacy. Schools can only make these stricter than the platform defaults. */
   security?: { mfaRoles: ("institution_admin" | "hod" | "staff")[]; maxSessions: number; filterExtraWords: string[]; filterStrict: boolean };
 };

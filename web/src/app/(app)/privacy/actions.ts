@@ -32,7 +32,7 @@ const done = () => revalidatePath("/privacy");
 export async function savePrivacySettings(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requirePerm("settings.manage");
-    const v = z.object({ dpoName: txt(3, 120, "Name the data protection officer"), dpoContact: txt(5, 160, "Give a phone or email"), requestDays: z.coerce.number().int().min(1).max(90), exportsPerDay: z.coerce.number().int().min(1, "At least 1").max(500, "At most 500").default(20) }).parse(Object.fromEntries(fd));
+    const v = z.object({ dpoName: txt(3, 120, "Name the data protection officer"), dpoContact: txt(5, 160, "Give a phone or email"), requestDays: z.coerce.number().int().min(1).max(90), exportsPerDay: z.coerce.number().int().min(1, "At least 1").max(500, "At most 500").default(20), recordsPerHour: z.coerce.number().int().min(100, "At least 100").max(100000, "At most 100,000").default(1000) }).parse(Object.fromEntries(fd));
     const settings = { ...ctx.school.settings, privacy: v };
     await db.update(s.schools).set({ settings }).where(eq(s.schools.id, ctx.school.id));
     await audit(ctx, "privacy.settings", "school", ctx.school.id, v);
