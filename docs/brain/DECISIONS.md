@@ -394,3 +394,13 @@
 - AR readiness: the 3D screen checks the device for WebGL and browser AR and VR (WebXR). Where browser AR is supported (for example Chrome on many Android phones), a button places the model about 60 cm in front of the viewer at 1 Å = 5 cm. Elsewhere the 3D view works and the screen says AR isn't available on that device. No app store app is needed.
 - API: InsightsService GetResultsCube (insights:read) and SimService ListModels (lab:read).
 - D-EDU-124 amendment (same day, before merge): drawn with Babylon.js (@babylonjs/core, already used by the campus view) instead of adding three.js, so EDUCOM keeps one 3D library. AR uses Babylon's WebXR experience in immersive-ar mode; the rest of the decision stands.
+
+## D-EDU-125 · 2026-12-22 · Office suite: documents, spreadsheets and slides (C-EDU-084)
+- One "Office" area for staff and students (anyone who teaches, studies or has a staff self-service page). Parents don't get it.
+- Three kinds of file, all stored as structured text in the database (no uploads): documents (simple formatting written as Markdown-style text and shown safely, raw HTML never runs), spreadsheets (up to 200 rows and 26 columns, with formulas: + - * / ^, &, comparisons, SUM, AVERAGE, MIN, MAX, COUNT, COUNTA, ROUND, ABS, IF, AND, OR, NOT, CONCAT, LEN, UPPER, LOWER, ranges like A1:B5; errors show as #DIV/0!, #REF!, #CYCLE!, #NAME?, #VALUE!), and slide decks (title, points and notes per slide, with a full-screen presenter).
+- Sharing: the owner can share with one person in the same school (read or edit) or, for teachers, with a whole class they can see. Students can share with one person only. Only the owner can share, unshare, restore or bin.
+- Saving checks the version the editor opened; if someone else saved in between, the save is refused and asks them to reload, so no one silently overwrites another person's work.
+- The last 20 versions are kept and any can be restored (restoring makes a new version).
+- Everything saved is screened like other writing: rude words are masked and threats are blocked (and recorded for safeguarding where it is a student).
+- Spreadsheet export to CSV is done in the browser; text that starts like a formula gets a leading apostrophe so it can't run in Excel.
+- API: OfficeService (office:read, office:write): list, get, create, save, share, unshare, versions, restore, bin, and a formula check that works out a grid without saving it.
