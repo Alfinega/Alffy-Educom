@@ -4984,3 +4984,64 @@ message SchoolAiSettings {
   bool parents = 3;
   int32 daily_limit = 4;
 }
+
+// Attendance devices (C-EDU-092): fingerprint, face or card readers that mark attendance. School admins only.
+// Adding a device and making its token stay on the screens (a token is a credential, like an API key); the device itself
+// sends readings to POST /api/devices/punches with its own token.
+service DeviceService {
+  rpc ListAttendanceDevices(ListAttendanceDevicesRequest) returns (ListAttendanceDevicesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Recent readings, newest first, with what each one did.
+  rpc ListDevicePunches(ListDevicePunchesRequest) returns (ListDevicePunchesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc UpdateAttendanceDevice(UpdateAttendanceDeviceRequest) returns (UpdateAttendanceDeviceResponse);
+  rpc RemoveAttendanceDevice(RemoveAttendanceDeviceRequest) returns (RemoveAttendanceDeviceResponse);
+}
+
+message AttendanceDevice {
+  string id = 1;
+  string name = 2;
+  string location = 3;
+  string audience = 4; // students, staff or both
+  string late_after = 5; // HH:MM, Kampala time
+  string token_ends_with = 6;
+  bool active = 7;
+  optional google.protobuf.Timestamp last_seen_at = 8;
+}
+message ListAttendanceDevicesRequest {}
+message ListAttendanceDevicesResponse {
+  repeated AttendanceDevice devices = 1;
+}
+message DevicePunch {
+  string id = 1;
+  string device_id = 2;
+  string device = 3;
+  string code = 4;
+  google.protobuf.Timestamp at = 5;
+  string direction = 6;
+  string outcome = 7;
+  optional string person = 8;
+  optional string student_id = 9;
+}
+message ListDevicePunchesRequest {
+  optional string device_id = 1;
+  int32 limit = 2;
+}
+message ListDevicePunchesResponse {
+  repeated DevicePunch punches = 1;
+}
+message UpdateAttendanceDeviceRequest {
+  string id = 1;
+  string name = 2;
+  string location = 3;
+  string audience = 4;
+  string late_after = 5;
+  bool active = 6;
+}
+message UpdateAttendanceDeviceResponse {}
+message RemoveAttendanceDeviceRequest {
+  string id = 1;
+}
+message RemoveAttendanceDeviceResponse {}

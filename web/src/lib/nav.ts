@@ -72,6 +72,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { href: "/announcements", label: "Announcements", perms: ["announce.view", "announce.send"] },
     { href: "/events", label: "Events calendar", perms: ["announce.view", "announce.send"] },
     { href: "/events/slips", label: "Permission slips", perms: ["announce.send"] },
+    { href: "/attendance/devices", label: "Attendance devices", perms: ["settings.manage"] },
     { href: "/ai", label: "AI workspace", perms: ["learning.teach", "learning.study", "portal", "settings.manage", "hr.self"] },
     { href: "/videos", label: "Video lessons", perms: ["learning.teach", "learning.study", "portal", "settings.manage"] },
     { href: "/mail", label: "Mail", perms: ["announce.view", "portal", "learning.study", "hr.self"] },

@@ -2794,3 +2794,32 @@ export const aiMessages = pgTable("ai_messages", {
   outputTokens: integer(),
   createdAt: created(),
 }, (t) => [index().on(t.conversationId, t.createdAt)]);
+
+/* Attendance from biometric devices (C-EDU-092). Fingerprints stay on the device; EDUCOM keeps only who, when and which way. */
+export const attendanceDevices = pgTable("attendance_devices", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  name: text().notNull(),
+  location: text().notNull().default(""),
+  audience: text().notNull().default("both"), // students | staff | both
+  lateAfter: text().notNull().default("08:00"), // HH:MM Kampala time
+  tokenHash: text().notNull().unique(),
+  tokenHint: text().notNull(),
+  active: boolean().notNull().default(true),
+  lastSeenAt: timestamp({ withTimezone: true }),
+  createdBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId)]);
+
+export const devicePunches = pgTable("device_punches", {
+  id: uuid().primaryKey().defaultRandom(),
+  deviceId: uuid().notNull().references(() => attendanceDevices.id, { onDelete: "cascade" }),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  code: text().notNull(),
+  at: timestamp({ withTimezone: true }).notNull(),
+  direction: text().notNull(),
+  studentId: uuid().references(() => students.id, { onDelete: "set null" }),
+  membershipId: uuid().references(() => memberships.id, { onDelete: "set null" }),
+  outcome: text().notNull(),
+  createdAt: created(),
+}, (t) => [uniqueIndex().on(t.deviceId, t.code, t.at), index().on(t.schoolId, t.createdAt)]);
