@@ -21,6 +21,17 @@ export const API_SCOPES = {
   "classes:write": { label: "Schedule and cancel online classes and staff meetings", perms: ["learning.teach"] as Perm[] },
   "todos:read": { label: "The key owner's to-dos", perms: ["announce.view"] as Perm[] },
   "todos:write": { label: "Add, change and tick off the key owner's to-dos", perms: ["announce.view"] as Perm[] },
+  "events:read": { label: "The events calendar", perms: ["announce.view", "announce.send"] as Perm[] },
+  "events:write": { label: "Add and cancel events", perms: ["announce.send"] as Perm[] },
+  "events:rsvp": { label: "Answer whether the key owner will come to events", perms: ["announce.view", "announce.send"] as Perm[] },
+  "notifications:read": { label: "The key owner's notifications", perms: [] as Perm[] },
+  "notifications:write": { label: "Mark the key owner's notifications read", perms: [] as Perm[] },
+  "admissions:read": { label: "Applications from new students", perms: ["admissions.manage"] as Perm[] },
+  "admissions:write": { label: "Add applications and move them on", perms: ["admissions.manage"] as Perm[] },
+  "assignments:read": { label: "Assignments and handed-in work", perms: ["learning.teach"] as Perm[] },
+  "assignments:write": { label: "Set assignments and mark work", perms: ["learning.teach"] as Perm[] },
+  "library:read": { label: "Library books and loans", perms: ["library.manage"] as Perm[] },
+  "library:write": { label: "Add books, lend and take back copies, fines", perms: ["library.manage"] as Perm[] },
 } as const;
 
 export type ApiScope = keyof typeof API_SCOPES;

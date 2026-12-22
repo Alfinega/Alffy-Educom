@@ -752,3 +752,439 @@ message DeleteTodoRequest {
 }
 
 message DeleteTodoResponse {}
+
+// ---------------------------------------------------------------------------
+// Events calendar
+// ---------------------------------------------------------------------------
+
+// The school events calendar. Scopes: events:read to read, events:write to add and
+// cancel, events:rsvp to answer whether the key's owner will come.
+service EventService {
+  // Events the key's owner can see that happen between from and to (repeating events
+  // are listed once, with each date they fall on in the range).
+  rpc ListEvents(ListEventsRequest) returns (ListEventsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Adds an event and tells its audience in the app.
+  rpc CreateEvent(CreateEventRequest) returns (CreateEventResponse);
+  // Cancels an event (it stays on record as cancelled) and tells its audience.
+  rpc CancelEvent(CancelEventRequest) returns (CancelEventResponse);
+  rpc RsvpEvent(RsvpEventRequest) returns (RsvpEventResponse);
+}
+
+message SchoolEvent {
+  string id = 1;
+  string title = 2;
+  string details = 3;
+  string location = 4;
+  google.protobuf.Timestamp starts_at = 5;
+  optional google.protobuf.Timestamp ends_at = 6;
+  bool all_day = 7;
+  // all, staff, parents, students or stream.
+  string audience = 8;
+  optional string class_id = 9;
+  optional string campus_id = 10;
+  // none, weekly or monthly.
+  string repeat = 11;
+  optional string repeat_until = 12;
+  bool ask_rsvp = 13;
+  bool cancelled = 14;
+  // YYYY-MM-DD dates the event falls on in the asked range.
+  repeated string dates = 15;
+  // The key owner's answer: yes, maybe or no.
+  optional string my_rsvp = 16;
+  // For those who manage events: how many said yes, maybe and no.
+  optional RsvpCounts rsvp_counts = 17;
+}
+
+message RsvpCounts {
+  int32 yes = 1;
+  int32 maybe = 2;
+  int32 no = 3;
+}
+
+message ListEventsRequest {
+  // YYYY-MM-DD. Defaults to today.
+  optional string from = 1;
+  // YYYY-MM-DD, at most 366 days after from. Defaults to 60 days after from.
+  optional string to = 2;
+}
+
+message ListEventsResponse {
+  repeated SchoolEvent events = 1;
+}
+
+message CreateEventRequest {
+  // Up to 120 characters.
+  string title = 1;
+  optional string details = 2;
+  optional string location = 3;
+  // YYYY-MM-DD, Kampala time.
+  string day = 4;
+  // HH:MM, Kampala time. Leave out for an all-day event.
+  optional string start_time = 5;
+  optional string end_time = 6;
+  // all, staff, parents, students or stream.
+  string audience = 7;
+  // Required when audience is stream.
+  optional string class_id = 8;
+  optional string campus_id = 9;
+  // none (default), weekly or monthly.
+  optional string repeat = 10;
+  optional string repeat_until = 11;
+  bool ask_rsvp = 12;
+}
+
+message CreateEventResponse {
+  SchoolEvent event = 1;
+}
+
+message CancelEventRequest {
+  string id = 1;
+}
+
+message CancelEventResponse {
+  SchoolEvent event = 1;
+}
+
+message RsvpEventRequest {
+  string id = 1;
+  // yes, maybe or no.
+  string response = 2;
+}
+
+message RsvpEventResponse {}
+
+// ---------------------------------------------------------------------------
+// Notifications
+// ---------------------------------------------------------------------------
+
+// The key owner's EDUCOM notifications (the bell). Sign-in approvals stay in the app.
+// Scopes: notifications:read, notifications:write to mark them read.
+service NotificationService {
+  rpc ListNotifications(ListNotificationsRequest) returns (ListNotificationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc MarkNotificationsRead(MarkNotificationsReadRequest) returns (MarkNotificationsReadResponse);
+}
+
+message Notification {
+  string id = 1;
+  // school, approval, security, system, new_sign_in or sign_in_prompt.
+  string kind = 2;
+  string title = 3;
+  string body = 4;
+  // An EDUCOM page, if any.
+  optional string url = 5;
+  bool read = 6;
+  google.protobuf.Timestamp created_at = 7;
+}
+
+message ListNotificationsRequest {
+  // 1 to 100. Defaults to 30.
+  optional int32 limit = 1;
+  bool unread_only = 2;
+}
+
+message ListNotificationsResponse {
+  repeated Notification notifications = 1;
+  int32 unread = 2;
+}
+
+message MarkNotificationsReadRequest {
+  // Up to 100 ids. Leave empty and set all to mark every notification read.
+  repeated string ids = 1;
+  bool all = 2;
+}
+
+message MarkNotificationsReadResponse {
+  int32 unread = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Admissions
+// ---------------------------------------------------------------------------
+
+// Applications from new students. Scopes: admissions:read, admissions:write.
+service AdmissionService {
+  rpc ListApplications(ListApplicationsRequest) returns (ListApplicationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc CreateApplication(CreateApplicationRequest) returns (CreateApplicationResponse);
+  // Moves an application on: applied, under_review, docs_missing, interview_set (needs
+  // interview_at), interview_done, payment_pending or rejected. Enrolment happens in the app.
+  rpc UpdateApplicationStatus(UpdateApplicationStatusRequest) returns (UpdateApplicationStatusResponse);
+}
+
+message Application {
+  string id = 1;
+  string ref = 2;
+  string status = 3;
+  string applicant_name = 4;
+  optional string level_id = 5;
+  optional google.protobuf.Timestamp interview_at = 6;
+  optional string decision_note = 7;
+  optional string student_id = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+  // What the form held, by section (student, academic, guardian, documents, notes).
+  map<string, string> details = 11;
+}
+
+message ListApplicationsRequest {
+  PageRequest page = 1;
+  optional string status = 2;
+}
+
+message ListApplicationsResponse {
+  repeated Application applications = 1;
+  PageInfo page = 2;
+}
+
+message CreateApplicationRequest {
+  string first_name = 1;
+  string last_name = 2;
+  // female or male.
+  string gender = 3;
+  // YYYY-MM-DD.
+  string date_of_birth = 4;
+  string nationality = 5;
+  // The class level applied for (ListClasses gives level ids).
+  string level_id = 6;
+  optional string previous_school = 7;
+  optional string last_results = 8;
+  string guardian_name = 9;
+  string guardian_relationship = 10;
+  // A Ugandan phone number.
+  string guardian_phone = 11;
+  optional string guardian_email = 12;
+  bool has_birth_certificate = 13;
+  bool has_report_card = 14;
+  bool has_photo = 15;
+  optional string notes = 16;
+}
+
+message CreateApplicationResponse {
+  Application application = 1;
+}
+
+message UpdateApplicationStatusRequest {
+  string id = 1;
+  string status = 2;
+  // YYYY-MM-DDTHH:MM, Kampala time. Required for interview_set.
+  optional string interview_at = 3;
+  optional string decision_note = 4;
+}
+
+message UpdateApplicationStatusResponse {
+  Application application = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Assignments
+// ---------------------------------------------------------------------------
+
+// Homework set online and marked online. Scopes: assignments:read, assignments:write.
+// Students hand in their work in the app.
+service AssignmentService {
+  // Assignments for the classes and subjects the key's owner teaches (all, for admins).
+  rpc ListAssignments(ListAssignmentsRequest) returns (ListAssignmentsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc CreateAssignment(CreateAssignmentRequest) returns (CreateAssignmentResponse);
+  rpc ListSubmissions(ListSubmissionsRequest) returns (ListSubmissionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Marks a submission that has no rubric. Rubric marking happens in the app.
+  rpc MarkSubmission(MarkSubmissionRequest) returns (MarkSubmissionResponse);
+}
+
+message Assignment {
+  string id = 1;
+  string class_id = 2;
+  string subject_id = 3;
+  string title = 4;
+  string instructions = 5;
+  google.protobuf.Timestamp due_at = 6;
+  int32 max_score = 7;
+  bool allow_late = 8;
+  bool has_rubric = 9;
+  google.protobuf.Timestamp created_at = 10;
+  int32 submissions = 11;
+}
+
+message ListAssignmentsRequest {
+  PageRequest page = 1;
+  optional string class_id = 2;
+}
+
+message ListAssignmentsResponse {
+  repeated Assignment assignments = 1;
+  PageInfo page = 2;
+}
+
+message CreateAssignmentRequest {
+  string class_id = 1;
+  string subject_id = 2;
+  // 3 to 120 characters.
+  string title = 3;
+  // 5 to 8000 characters.
+  string instructions = 4;
+  google.protobuf.Timestamp due_at = 5;
+  // 1 to 100.
+  int32 max_score = 6;
+  bool allow_late = 7;
+}
+
+message CreateAssignmentResponse {
+  Assignment assignment = 1;
+}
+
+message ListSubmissionsRequest {
+  string assignment_id = 1;
+}
+
+message Submission {
+  string id = 1;
+  string student_id = 2;
+  string student_name = 3;
+  string body = 4;
+  google.protobuf.Timestamp submitted_at = 5;
+  bool late = 6;
+  optional int32 score = 7;
+  optional string feedback = 8;
+  optional google.protobuf.Timestamp marked_at = 9;
+  // Highest share of wording that matches another answer in the school, 0 to 100.
+  optional int32 similarity = 10;
+}
+
+message ListSubmissionsResponse {
+  Assignment assignment = 1;
+  repeated Submission submissions = 2;
+}
+
+message MarkSubmissionRequest {
+  string submission_id = 1;
+  int32 score = 2;
+  optional string feedback = 3;
+}
+
+message MarkSubmissionResponse {
+  Submission submission = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Library
+// ---------------------------------------------------------------------------
+
+// The school library. Scopes: library:read, library:write.
+service LibraryService {
+  rpc ListBooks(ListBooksRequest) returns (ListBooksResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc AddBook(AddBookRequest) returns (AddBookResponse);
+  rpc ListLoans(ListLoansRequest) returns (ListLoansResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Lends a copy to a student or staff member.
+  rpc IssueBook(IssueBookRequest) returns (IssueBookResponse);
+  // Takes a copy back; a fine is worked out from the school's settings if it is late.
+  rpc ReturnBook(ReturnBookRequest) returns (ReturnBookResponse);
+  rpc MarkFinePaid(MarkFinePaidRequest) returns (MarkFinePaidResponse);
+}
+
+message Book {
+  string id = 1;
+  string title = 2;
+  string author = 3;
+  optional string isbn = 4;
+  optional string category = 5;
+  int32 copies = 6;
+  int32 on_shelf = 7;
+  optional string campus_id = 8;
+}
+
+message ListBooksRequest {
+  PageRequest page = 1;
+  // Part of the title, author or ISBN.
+  optional string query = 2;
+}
+
+message ListBooksResponse {
+  repeated Book books = 1;
+  PageInfo page = 2;
+}
+
+message AddBookRequest {
+  string title = 1;
+  string author = 2;
+  optional string isbn = 3;
+  optional string category = 4;
+  // 1 to 500.
+  int32 copies = 5;
+  optional string campus_id = 6;
+}
+
+message AddBookResponse {
+  Book book = 1;
+}
+
+message Loan {
+  string id = 1;
+  string book_id = 2;
+  string book_title = 3;
+  // student or staff.
+  string borrower_type = 4;
+  optional string student_id = 5;
+  // The staff member's membership id.
+  optional string staff_id = 6;
+  string borrower_name = 7;
+  string issued_on = 8;
+  string due_on = 9;
+  optional string returned_on = 10;
+  // UGX.
+  int64 fine = 11;
+  bool fine_paid = 12;
+}
+
+message ListLoansRequest {
+  PageRequest page = 1;
+  // out (default), overdue, returned or all.
+  optional string status = 2;
+}
+
+message ListLoansResponse {
+  repeated Loan loans = 1;
+  PageInfo page = 2;
+}
+
+message IssueBookRequest {
+  string book_id = 1;
+  // Give one of these.
+  optional string student_id = 2;
+  optional string staff_id = 3;
+  // 1 to 60.
+  int32 days = 4;
+}
+
+message IssueBookResponse {
+  Loan loan = 1;
+  string note = 2;
+}
+
+message ReturnBookRequest {
+  string loan_id = 1;
+}
+
+message ReturnBookResponse {
+  Loan loan = 1;
+  string note = 2;
+}
+
+message MarkFinePaidRequest {
+  string loan_id = 1;
+}
+
+message MarkFinePaidResponse {
+  Loan loan = 1;
+}
