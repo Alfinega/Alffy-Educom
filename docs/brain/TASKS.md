@@ -111,3 +111,4 @@
 - [ ] Before the next payout: each school's admin adds a payout account and EDUCOM checks it. Owner: record Uganda's clearance route when it is settled.
 - [x] 2026-12-22 Wave 2 item 14 (part): money-laundering checks (C-EDU-049). Wave 2 is built except what needs outside accounts: real MTN and Airtel sandboxes (item 10), sending payouts through a bank or mobile money API, and an identity-check service.
 - [x] 2026-12-22 Wave 3 item 16 (part): sign in with a code or link sent by email (C-EDU-050). Next: passkeys, QR sign-in.
+- [x] 2026-12-22 Wave 3 item 16 (part): passkeys (C-EDU-051). Next: student biodata and a login for every student (his asks of 22 Dec), then QR sign-in.

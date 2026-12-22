@@ -6,6 +6,8 @@ import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { magicLink } from "better-auth/plugins/magic-link";
+import { passkey } from "@better-auth/passkey";
+import { MAX_PASSKEYS, passkeyBlock, passkeyCount, passkeyRpId, takePasskeyIntent } from "./passkeys";
 import { emailSignInBlock, findActiveUser, sendSignInCode, sendSignInLink } from "./email-sign-in";
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned";
 import { apiKey } from "@better-auth/api-key";
@@ -62,6 +64,10 @@ const SIGN_IN = "/sign-in/email";
 const hashToken = async (token: string) => createHash("sha256").update(token).digest("base64url");
 /** Signing in with an emailed code or link (C-EDU-050): the step that uses the code or link. */
 const EMAIL_SIGN_IN = new Set(["/sign-in/email-otp", "/magic-link/verify"]);
+/** Passkeys (C-EDU-051). Adding one needs the password confirmed in the last few minutes, by whatever route it is called. */
+const PASSKEY_REGISTER_OPTIONS = "/passkey/generate-register-options";
+const PASSKEY_ADDED = "/passkey/verify-registration";
+const PASSKEY_REMOVED = "/passkey/delete-passkey";
 
 export const auth = betterAuth({
   appName: "EDUCOM",
@@ -82,7 +88,7 @@ export const auth = betterAuth({
   ],
   database: drizzleAdapter(db, {
     provider: "pg",
-    schema: { users: s.users, sessions: s.sessions, accounts: s.accounts, verifications: s.verifications, twoFactors: s.twoFactors, apiKeys: s.apiKeys, rateLimits: s.rateLimits },
+    schema: { users: s.users, sessions: s.sessions, accounts: s.accounts, verifications: s.verifications, twoFactors: s.twoFactors, apiKeys: s.apiKeys, rateLimits: s.rateLimits, passkeys: s.passkeys },
   }),
   advanced: {
     cookiePrefix: AUTH_COOKIE_PREFIX,
@@ -158,6 +164,13 @@ export const auth = betterAuth({
         const found = await getSessionFromCtx(ctx).catch(() => null);
         if ((found?.session as { impersonatedBy?: string | null } | undefined)?.impersonatedBy) throw new APIError("FORBIDDEN", { message: SUPPORT_SESSION_REFUSAL });
       }
+      if (ctx.path === PASSKEY_REGISTER_OPTIONS) {
+        const found = await getSessionFromCtx(ctx).catch(() => null);
+        if (!found) throw new APIError("UNAUTHORIZED", { message: "Sign in first." });
+        if (await passkeyCount(found.user.id) >= MAX_PASSKEYS) throw new APIError("FORBIDDEN", { message: `You already have ${MAX_PASSKEYS} passkeys. Remove one first.` });
+        if (!(await takePasskeyIntent(found.user.id))) throw new APIError("FORBIDDEN", { message: "Confirm your password first, then add the passkey within 5 minutes." });
+        return;
+      }
       if (EMAIL_SIGN_IN.has(ctx.path)) {
         // Checked again when the code or link is used: the account may have been locked, or set up two-step sign-in, since.
         const email = String((ctx.body as { email?: string } | undefined)?.email ?? "");
@@ -182,6 +195,18 @@ export const auth = betterAuth({
       }
     }),
     after: createAuthMiddleware(async (ctx) => {
+      if ((ctx.path === PASSKEY_ADDED || ctx.path === PASSKEY_REMOVED) && !(ctx.context.returned instanceof APIError)) {
+        const found = await getSessionFromCtx(ctx).catch(() => null);
+        if (found) {
+          const added = ctx.path === PASSKEY_ADDED;
+          const sid = (found.session as { activeSchoolId?: string | null }).activeSchoolId ?? null;
+          await logAudit(found.user.id, sid, added ? "account.passkey_added" : "account.passkey_removed");
+          await notify(found.user.id, added
+            ? { kind: "security", title: "A passkey was added to your account", body: "It can sign in to EDUCOM with that device's fingerprint, face or PIN. If this wasn't you, remove it and change your password.", href: "/account" }
+            : { kind: "security", title: "A passkey was removed from your account", body: "If this wasn't you, change your password now.", href: "/account" });
+        }
+        return;
+      }
       const failed = ctx.context.returned instanceof APIError && ctx.context.returned.status === "UNAUTHORIZED";
       if (!failed) return;
       if (ctx.path === SIGN_IN) {
@@ -218,6 +243,21 @@ export const auth = betterAuth({
     emailOTP({ disableSignUp: true, otpLength: 6, expiresIn: 10 * 60, allowedAttempts: 3, storeOTP: "hashed",
       sendVerificationOTP: async ({ email, otp, type }) => { if (type === "sign-in") await sendSignInCode(email, otp); } }),
     magicLink({ disableSignUp: true, expiresIn: 10 * 60, storeToken: "hashed", sendMagicLink: async ({ email, token }) => { await sendSignInLink(email, token); } }),
+    // C-EDU-051: passkeys. The device's own lock is required every time, so a passkey counts as two-step sign-in.
+    passkey({
+      rpID: passkeyRpId(),
+      rpName: "EDUCOM",
+      schema: { passkey: { modelName: "passkeys" } },
+      authenticatorSelection: { residentKey: "required", userVerification: "required" },
+      authentication: {
+        afterVerification: async ({ clientData }) => {
+          const pk = await db.query.passkeys.findFirst({ where: eq(s.passkeys.credentialID, clientData.id) });
+          const why = pk ? await passkeyBlock(pk.userId) : "That passkey isn't known to EDUCOM.";
+          if (why) throw new APIError("FORBIDDEN", { message: why });
+          await db.update(s.passkeys).set({ lastUsedAt: new Date() }).where(eq(s.passkeys.id, pk!.id));
+        },
+      },
+    }),
     signInPrompts(), // "Is it you?" on the person's other signed-in devices, as a second step
     supportSignIn(), // impersonation under decision 18 (two approvals, reason, time limit, audit)
     nextCookies(), // must stay last

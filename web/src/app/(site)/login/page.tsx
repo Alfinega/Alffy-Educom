@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ActionForm, Submit } from "@/components/action-form";
 import { getCtx } from "@/lib/auth";
 import { login } from "@/app/login/actions";
+import { PasskeySignIn } from "@/components/passkey-sign-in";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -119,6 +120,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <Submit className="btn w-full py-2.5">Sign in</Submit>
           </ActionForm>
           <p className="s-muted mt-3 text-center text-xs">If your account uses two-step sign-in, we&apos;ll ask for your code next.</p>
+          <div className="mt-4"><PasskeySignIn /></div>
           <p className="mt-2 text-center text-sm"><Link className="underline hover:text-[var(--s-link)]" href="/login/email">Sign in with a code sent to your email</Link></p>
           <div className="mt-8 rounded-2xl border border-[var(--s-line)] bg-[var(--s-wash)] p-5 text-sm">
             <p className="font-semibold">New to EDUCOM?</p>

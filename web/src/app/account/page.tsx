@@ -14,6 +14,9 @@ import { cancelMfaSetup, changePassword, confirmMfa, disableMfa, endSession, new
 import { NOTICE_TOPICS, cleanMuted } from "@/lib/notice-topics";
 import { logout } from "../login/actions";
 import { SupportBanner } from "@/components/support-banner";
+import { listPasskeys } from "@/lib/passkeys";
+import { removePasskey } from "./passkey-actions";
+import { PasskeyAdd } from "./passkey-add";
 
 export const metadata: Metadata = { title: "My account" };
 
@@ -28,11 +31,12 @@ export default async function Account() {
   const muted = cleanMuted((await db.query.users.findFirst({ where: eq(s.users.id, ctx.user.id), columns: { mutedTopics: true } }))?.mutedTopics);
   // Required for this role and not set up yet: start setup now so the QR code and key show straight away.
   if (!ctx.impersonation && !ctx.mustChangePassword && ctx.needsMfaSetup) await ensurePendingTwoFactor(ctx.user.id);
-  const [u, sessions, sanctions, tf] = await Promise.all([
+  const [u, sessions, sanctions, tf, keys] = await Promise.all([
     db.query.users.findFirst({ where: eq(s.users.id, ctx.user.id) }),
     db.select().from(s.sessions).where(and(eq(s.sessions.userId, ctx.user.id), isNull(s.sessions.impersonatedBy))).orderBy(desc(s.sessions.lastSeenAt)),
     activeSanctions(ctx.user.id),
     twoFactorState(ctx.user.id, ctx.user.email).catch(() => null),
+    listPasskeys(ctx.user.id),
   ]);
   const pending = tf && !u?.twoFactorEnabled ? tf.key : null;
   // Better Auth stamps updatedAt when two-step turns on; show the backup codes for the first 10 minutes only.
@@ -148,6 +152,21 @@ export default async function Account() {
             <p className="text-sm">Use a code from an authenticator app (Google Authenticator, Microsoft Authenticator or Authy) each time you sign in, so a stolen password alone can&apos;t open your account. EDUCOM never sends sign-in codes by SMS or email.</p>
             <ActionForm action={startMfa}><Submit>Set up two-step sign-in</Submit></ActionForm>
           </>)}
+        </section>
+      )}
+
+      {!forced && (
+        <section className="card space-y-3" data-testid="passkeys">
+          <div><h2 className="font-semibold">Passkeys</h2>
+            <p className="muted text-sm">Sign in with this phone&apos;s or computer&apos;s fingerprint, face or PIN instead of your password. A passkey counts as two-step sign-in, and it only works on EDUCOM&apos;s own site, so it can&apos;t be phished.</p></div>
+          {keys.length > 0 && (
+            <table className="table"><thead><tr><th>Name</th><th>Added</th><th>Last used</th><th></th></tr></thead>
+              <tbody>{keys.map((k) => (
+                <tr key={k.id}><td>{k.name || "Passkey"}{k.backedUp && <span className="badge ml-2">Synced</span>}</td><td>{when(k.createdAt)}</td><td>{when(k.lastUsedAt)}</td>
+                  <td>{!ctx.impersonation && <RowAction action={removePasskey} hidden={{ id: k.id }} label="Remove" />}</td></tr>
+              ))}</tbody></table>
+          )}
+          {ctx.impersonation ? <p className="muted text-xs">Passkeys can&apos;t be added or removed during a support session.</p> : <PasskeyAdd />}
         </section>
       )}
 

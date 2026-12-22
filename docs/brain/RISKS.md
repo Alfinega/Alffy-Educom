@@ -121,3 +121,6 @@
 
 ## 2026-12-22 · C-EDU-050
 - R-EDU-055 · 2026-12-22 · Email sign-in is only as safe as the person's mailbox: whoever controls an inbox can sign in to an account without two-step sign-in. That is why it is refused for anyone with two-step sign-in or a role that requires it. Better Auth's own request limits don't apply to EDUCOM's server actions (this was already true of password sign-in), so the email pages use their own limits; password sign-in still relies on the account lockout. Open.
+
+## 2026-12-22 · C-EDU-051
+- R-EDU-056 · 2026-12-22 · If EDUCOM ever moves to another domain, passkeys made for educom.alfinega.com stop working there and people fall back to their password. Passkey sign-in has no failed-attempt lockout of its own (there is nothing to guess; each try needs the device), only the 30-per-network limit in 15 minutes. Upgrading Better Auth from 1.7.30 to 1.7.31 came with the plugin; the full test suite and the sign-in flows were re-run. Open.

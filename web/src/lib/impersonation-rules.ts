@@ -61,8 +61,9 @@ export function startProblem(r: ReqState & { requestedBy: string }, userId: stri
 const BLOCKED = [
   /^\/change-password/, /^\/set-password/, /^\/change-email/, /^\/update-user/, /^\/delete-user/,
   /^\/two-factor\//, /^\/api-key\//, /^\/revoke-session/, /^\/revoke-other-sessions/, /^\/link-social/, /^\/unlink-account/,
+  /^\/passkey\/(generate-register-options|verify-registration|delete-passkey|update-passkey)/,
   /^\/educom\/impersonation\/start/,
 ];
 export const blockedWhileImpersonating = (path: string) => BLOCKED.some((r) => r.test(path));
 
-export const SUPPORT_SESSION_REFUSAL = "Not allowed during a support session: passwords, two-step sign-in, sessions, email and API keys stay with the account owner.";
+export const SUPPORT_SESSION_REFUSAL = "Not allowed during a support session: passwords, passkeys, two-step sign-in, sessions, email and API keys stay with the account owner.";

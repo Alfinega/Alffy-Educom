@@ -190,7 +190,7 @@ export function requireModule(ctx: Ctx, module: string) {
   if (ctx.planOff.includes(module)) redirect(`/denied?module=${encodeURIComponent(module)}`);
 }
 
-/** Refuses changes to passwords, two-step sign-in, sessions, email and API keys while EDUCOM staff are signed in as someone. */
+/** Refuses changes to passwords, passkeys, two-step sign-in, sessions, email and API keys while EDUCOM staff are signed in as someone. */
 export function refuseInSupportSession(ctx: Ctx) {
   if (ctx.impersonation) throw new Forbidden(SUPPORT_SESSION_REFUSAL);
 }

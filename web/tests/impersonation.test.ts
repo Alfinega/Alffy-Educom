@@ -49,3 +49,8 @@ test("credentials, sessions and API keys are locked during a support session", (
     assert.ok(blockedWhileImpersonating(p), p);
   for (const p of ["/get-session", "/sign-out", "/educom/impersonation/stop", "/sign-in/email"]) assert.ok(!blockedWhileImpersonating(p), p);
 });
+
+test("a support session can't add, rename or remove the person's passkeys, but passkey sign-in itself isn't affected", () => {
+  for (const p of ["/passkey/generate-register-options", "/passkey/verify-registration", "/passkey/delete-passkey", "/passkey/update-passkey"]) assert.ok(blockedWhileImpersonating(p), p);
+  for (const p of ["/passkey/generate-authenticate-options", "/passkey/verify-authentication", "/passkey/list-user-passkeys"]) assert.ok(!blockedWhileImpersonating(p), p);
+});
