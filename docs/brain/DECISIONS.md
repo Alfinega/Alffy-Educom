@@ -148,3 +148,7 @@
 - PDFs are drawn on the server with pdfkit and its standard fonts, so they look the same in every app and need no browser or font files. The content matches the printable report card page (published results only). A class PDF has one learner per page for bulk printing.
 - Email goes one message per learner, only to that learner's guardians, with the PDF attached and the school's email as the reply address. Sending needs grades.publish and a ticked confirmation that results are final, because an email can't be taken back. When EDUCOM's email isn't set up, nothing is sent and the sender is told to print instead.
 - A class download counts as a personal-data download (daily cap) and its learners count toward the records-per-hour limit; a single learner's card doesn't, since parents download their own child's.
+
+## D-EDU-079 · 2026-12-22 · Searching the audit log
+- Search stays inside one school, for people with audit.view, as before. Filter values are checked against a fixed pattern before they reach the database (ids must be ids, actions and record types plain words), and words in the details are matched literally. Dates are Kampala calendar days, and the To day is included in full.
+- The CSV download is capped at 10,000 rows, guarded against spreadsheet formulas (safeCell), counted as a personal-data download because the log holds names, emails and IP addresses, and itself written to the log with the filter used.

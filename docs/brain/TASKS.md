@@ -95,3 +95,4 @@
 - [ ] Wave 1 items 6 to 9, then Waves 2 to 5.
 
 - [x] 2026-12-22 Wave 1 item 6: report card PDFs, bulk class download and email to parents (C-EDU-036). Real email needs SMTP settings on Vercel.
+- [x] 2026-12-22 Wave 1 item 7: audit log search, filters and CSV download (C-EDU-037).
