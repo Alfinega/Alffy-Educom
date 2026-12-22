@@ -32,7 +32,7 @@ export function SideNav({ groups }: { groups: Groups }) {
               className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-semibold hover:bg-stone-100 ${g.label === current ? "text-ink" : "text-stone-600"}`}>
               {g.label}<Chevron open={open} />
             </button>
-            <ul id={id} hidden={!open} className="mb-1 ml-3 border-l border-stone-200 pl-2">
+            <ul id={id} hidden={!open} className="mb-1 ms-3 border-s border-stone-200 ps-2">
               {g.items.map((i) => {
                 const here = isCurrent(path, i.href, g.items);
                 return (

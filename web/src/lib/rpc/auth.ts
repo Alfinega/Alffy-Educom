@@ -39,6 +39,8 @@ export const METHOD_SCOPES: Record<string, ApiScope> = {
   "educom.v1.OfficeService/ListFileVersions": "office:read",
   "educom.v1.OfficeService/EvaluateSheet": "office:read",
   "educom.v1.OfficeService/ExportFile": "office:read",
+  "educom.v1.LanguageService/ListLanguages": "school:read",
+  "educom.v1.LanguageService/SetMyLanguage": "language:write",
   "educom.v1.SiteService/ListSitePages": "site:read",
   "educom.v1.SiteService/GetSitePage": "site:read",
   "educom.v1.SiteService/GetSiteDomain": "site:read",

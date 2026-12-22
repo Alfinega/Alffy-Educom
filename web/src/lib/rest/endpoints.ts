@@ -38,6 +38,8 @@ export const REST_ENDPOINTS: RestEndpoint[] = [
   { verb: "GET", path: "/simulations", rpc: "SimService/ListSimulations", status: 200 },
   { verb: "GET", path: "/files", rpc: "OfficeService/ListFiles", status: 200, query: ["kind"] },
   { verb: "POST", path: "/files", rpc: "OfficeService/CreateFile", status: 201 },
+  { verb: "GET", path: "/languages", rpc: "LanguageService/ListLanguages", status: 200, query: ["wordsFor"] },
+  { verb: "POST", path: "/me/language", rpc: "LanguageService/SetMyLanguage", status: 200 },
   { verb: "GET", path: "/website/pages", rpc: "SiteService/ListSitePages", status: 200 },
   { verb: "POST", path: "/website/pages", rpc: "SiteService/CreateSitePage", status: 201 },
   { verb: "GET", path: "/website/pages/{id}", rpc: "SiteService/GetSitePage", status: 200, params: ["id"] },

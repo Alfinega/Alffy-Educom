@@ -4621,3 +4621,40 @@ message CheckSiteDomainResponse {
 }
 message RemoveSiteDomainRequest {}
 message RemoveSiteDomainResponse {}
+
+// Languages (C-EDU-087): the languages EDUCOM's screens come in, the key owner's choice, and the words EDUCOM shows
+// for its menus and frame in each language (with EDUCOM staff's corrections), so apps can show the same words.
+service LanguageService {
+  rpc ListLanguages(ListLanguagesRequest) returns (ListLanguagesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc SetMyLanguage(SetMyLanguageRequest) returns (SetMyLanguageResponse);
+}
+
+message Language {
+  // en, sw, fr, lg or ar.
+  string code = 1;
+  string name = 2;
+  // ltr or rtl.
+  string direction = 3;
+}
+message Translation {
+  string english = 1;
+  string text = 2;
+}
+message ListLanguagesRequest {
+  // When set, the response includes EDUCOM's words in this language.
+  string words_for = 1;
+}
+message ListLanguagesResponse {
+  repeated Language languages = 1;
+  // The key owner's chosen language, empty when they haven't chosen.
+  string my_language = 2;
+  repeated Translation words = 3;
+}
+message SetMyLanguageRequest {
+  string code = 1;
+}
+message SetMyLanguageResponse {
+  string my_language = 1;
+}

@@ -79,6 +79,7 @@ export const API_SCOPES = {
   "lab:read": { label: "Learning lab games the key's owner hosted or played, simulations and simulation activities", perms: ["learning.teach", "learning.study"] as Perm[] },
   "office:read": { label: "The key owner's office files (documents, spreadsheets, slides) and those shared with them", perms: ["learning.teach", "learning.study", "hr.self"] as Perm[] },
   "office:write": { label: "Create, edit, share and bin the key owner's office files", perms: ["learning.teach", "learning.study", "hr.self"] as Perm[] },
+  "language:write": { label: "Set the key owner's language for EDUCOM's screens", perms: [] as Perm[] },
   "site:read": { label: "The school website's pages and its own domain's status", perms: ["settings.manage"] as Perm[] },
   "site:write": { label: "Create, edit, publish and delete school website pages; set and check the school's own domain", perms: ["settings.manage"] as Perm[] },
   "lab:write": { label: "Host, join and play learning lab games; set and answer simulation activities", perms: ["learning.teach", "learning.study"] as Perm[] },

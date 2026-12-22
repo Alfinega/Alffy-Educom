@@ -17,6 +17,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { href: "/platform", label: "Platform console", perms: [], platform: true },
     { href: "/platform/billing", label: "School billing", perms: [], platform: true },
     { href: "/platform/domains", label: "School domains", perms: [], systemOnly: true },
+    { href: "/platform/translations", label: "Translations", perms: [], systemOnly: true },
     { href: "/dashboard", label: "Dashboard", perms: ["students.view", "fees.view", "settings.manage", "hr.self"] },
     { href: "/analytics", label: "Analytics", perms: ["analytics.view"] },
     { href: "/portal", label: "Portal", perms: ["portal"] },

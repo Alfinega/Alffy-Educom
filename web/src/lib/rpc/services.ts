@@ -35,6 +35,7 @@ import { gameRoutes } from "./services-games";
 import { simRoutes } from "./services-sims";
 import { officeRoutes } from "./services-office";
 import { siteRoutes } from "./services-site";
+import { languageRoutes } from "./services-language";
 import { runAction } from "./bridge";
 import { COUNTRIES } from "../currency";
 import { fxOf } from "../school-currency";
@@ -100,6 +101,7 @@ export function routes(r: ConnectRouter) {
   simRoutes(r);
   officeRoutes(r);
   siteRoutes(r);
+  languageRoutes(r);
   r.service(SchoolService, {
     async getSchool(_req, hc) {
       const sc = callOf(hc).ctx.school;

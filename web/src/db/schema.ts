@@ -56,6 +56,7 @@ export const users = pgTable("users", {
   twoFactorEnabled: boolean().default(false),
   /* Security (batch 3) */
   mustChangePassword: boolean().notNull().default(false),
+  language: text(), // C-EDU-087: the person's chosen language (en, sw, fr, lg, ar); null = the browser's
   mfaRequired: boolean().notNull().default(false), // the "2FA flag" an admin can set
   failedLogins: integer().notNull().default(0),
   firstFailedAt: ts(),
