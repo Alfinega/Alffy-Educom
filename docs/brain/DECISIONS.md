@@ -152,3 +152,7 @@
 ## D-EDU-079 · 2026-12-22 · Searching the audit log
 - Search stays inside one school, for people with audit.view, as before. Filter values are checked against a fixed pattern before they reach the database (ids must be ids, actions and record types plain words), and words in the details are matched literally. Dates are Kampala calendar days, and the To day is included in full.
 - The CSV download is capped at 10,000 rows, guarded against spreadsheet formulas (safeCell), counted as a personal-data download because the log holds names, emails and IP addresses, and itself written to the log with the filter used.
+
+## D-EDU-082 · 2026-12-22 · The school's own data export
+- A school can take a copy of its records (data portability, and a backup it controls) as one Excel workbook. National ID numbers and medical records stay sealed in EDUCOM and are not in the file; they are given only through a data protection request, because a lost spreadsheet is the most common way such data leaks.
+- Only Institution Admins (and EDUCOM staff) can download it. It counts as a personal-data download and each learner, guardian and staff member counts toward the records-per-hour limit, so a large school raises that limit for a moment on purpose, which is itself logged.
