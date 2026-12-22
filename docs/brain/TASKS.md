@@ -96,3 +96,4 @@
 
 - [x] 2026-12-22 Wave 1 item 6: report card PDFs, bulk class download and email to parents (C-EDU-036). Real email needs SMTP settings on Vercel.
 - [x] 2026-12-22 Wave 1 item 7: audit log search, filters and CSV download (C-EDU-037).
+- [x] 2026-12-22 Wave 1 item 9 (part): welcome email for new schools; school colour, email name and reply address, payment ways (C-EDU-039). Still to do: whole-school data export.

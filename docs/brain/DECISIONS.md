@@ -152,3 +152,8 @@
 ## D-EDU-079 · 2026-12-22 · Searching the audit log
 - Search stays inside one school, for people with audit.view, as before. Filter values are checked against a fixed pattern before they reach the database (ids must be ids, actions and record types plain words), and words in the details are matched literally. Dates are Kampala calendar days, and the To day is included in full.
 - The CSV download is capped at 10,000 rows, guarded against spreadsheet formulas (safeCell), counted as a personal-data download because the log holds names, emails and IP addresses, and itself written to the log with the filter used.
+
+## D-EDU-081 · 2026-12-22 · Welcome emails and school email settings
+- The welcome email never carries the temporary password: it tells the new admin that EDUCOM gives it separately. The System Admin still sees it once on screen, as before. Email from a school keeps EDUCOM's verified sending address and shows "{school} via EDUCOM" as the name, with replies going to the school, so mail isn't treated as spoofed.
+- The school colour is used where EDUCOM draws for the school (email header, report card PDF). The web app keeps EDUCOM's own colours, so every school's screens stay readable in light and dark modes.
+- A school can turn off ways of paying it doesn't take (MTN MoMo, Airtel Money, bank, cash). This only limits what EDUCOM offers and accepts; it changes no payment provider keys. Currency stays UGX for now.
