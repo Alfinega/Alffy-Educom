@@ -1,8 +1,12 @@
+import { createHash } from "node:crypto";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins";
+import { emailOTP } from "better-auth/plugins/email-otp";
+import { magicLink } from "better-auth/plugins/magic-link";
+import { emailSignInBlock, findActiveUser, sendSignInCode, sendSignInLink } from "./email-sign-in";
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned";
 import { apiKey } from "@better-auth/api-key";
 import { expo } from "@better-auth/expo";
@@ -54,6 +58,10 @@ export async function defaultSchool(userId: string, systemRole: string | null) {
 }
 
 const SIGN_IN = "/sign-in/email";
+/** How the magic-link plugin stores a token when storeToken is "hashed": SHA-256, base64url without padding (identifier "magic-link:<hash>"). */
+const hashToken = async (token: string) => createHash("sha256").update(token).digest("base64url");
+/** Signing in with an emailed code or link (C-EDU-050): the step that uses the code or link. */
+const EMAIL_SIGN_IN = new Set(["/sign-in/email-otp", "/magic-link/verify"]);
 
 export const auth = betterAuth({
   appName: "EDUCOM",
@@ -109,7 +117,7 @@ export const auth = betterAuth({
     modelName: "rateLimits",
     window: 60,
     max: 100,
-    customRules: { [SIGN_IN]: { window: 60, max: 10 }, "/two-factor/*": { window: 60, max: 10 }, "/educom/prompt/*": { window: 60, max: 60 } },
+    customRules: { [SIGN_IN]: { window: 60, max: 10 }, "/email-otp/send-verification-otp": { window: 60, max: 3 }, "/sign-in/email-otp": { window: 60, max: 5 }, "/sign-in/magic-link": { window: 60, max: 3 }, "/magic-link/verify": { window: 60, max: 10 }, "/two-factor/*": { window: 60, max: 10 }, "/educom/prompt/*": { window: 60, max: 60 } },
   },
   databaseHooks: {
     session: {
@@ -149,6 +157,20 @@ export const auth = betterAuth({
       if (blockedWhileImpersonating(ctx.path)) {
         const found = await getSessionFromCtx(ctx).catch(() => null);
         if ((found?.session as { impersonatedBy?: string | null } | undefined)?.impersonatedBy) throw new APIError("FORBIDDEN", { message: SUPPORT_SESSION_REFUSAL });
+      }
+      if (EMAIL_SIGN_IN.has(ctx.path)) {
+        // Checked again when the code or link is used: the account may have been locked, or set up two-step sign-in, since.
+        const email = String((ctx.body as { email?: string } | undefined)?.email ?? "");
+        const token = String((ctx.query as { token?: string } | undefined)?.token ?? "");
+        let u = email ? await findActiveUser(email) : undefined;
+        if (!u && token) {
+          const v = await ctx.context.internalAdapter.findVerificationValue(`magic-link:${await hashToken(token)}`).catch(() => null);
+          const who = v ? (JSON.parse(v.value) as { email?: string }).email : undefined;
+          u = who ? await findActiveUser(who) : undefined;
+        }
+        const why = u ? await emailSignInBlock(u) : null;
+        if (why) throw new APIError("FORBIDDEN", { message: why });
+        return;
       }
       if (ctx.path !== SIGN_IN) return;
       const email = String((ctx.body as { email?: string } | undefined)?.email ?? "");
@@ -192,6 +214,10 @@ export const auth = betterAuth({
       rateLimit: { enabled: true, timeWindow: 60_000, maxRequests: 120 },
       keyExpiration: { defaultExpiresIn: null },
     }),
+    // C-EDU-050: sign in with a code or a link sent by email, for people without two-step sign-in. No new accounts this way.
+    emailOTP({ disableSignUp: true, otpLength: 6, expiresIn: 10 * 60, allowedAttempts: 3, storeOTP: "hashed",
+      sendVerificationOTP: async ({ email, otp, type }) => { if (type === "sign-in") await sendSignInCode(email, otp); } }),
+    magicLink({ disableSignUp: true, expiresIn: 10 * 60, storeToken: "hashed", sendMagicLink: async ({ email, token }) => { await sendSignInLink(email, token); } }),
     signInPrompts(), // "Is it you?" on the person's other signed-in devices, as a second step
     supportSignIn(), // impersonation under decision 18 (two approvals, reason, time limit, audit)
     nextCookies(), // must stay last

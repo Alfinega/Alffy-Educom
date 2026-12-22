@@ -118,3 +118,6 @@
 
 ## 2026-12-22 · C-EDU-049
 - R-EDU-054 · 2026-12-22 · The rules are a starting set, not a full monitoring programme, and the limits are not legal thresholds; EDUCOM's compliance adviser should set them before real money flows. Card payments, marketplace sales and payouts aren't covered yet. The rules only see a payer's phone where one was recorded (cash payments usually have none). Open.
+
+## 2026-12-22 · C-EDU-050
+- R-EDU-055 · 2026-12-22 · Email sign-in is only as safe as the person's mailbox: whoever controls an inbox can sign in to an account without two-step sign-in. That is why it is refused for anyone with two-step sign-in or a role that requires it. Better Auth's own request limits don't apply to EDUCOM's server actions (this was already true of password sign-in), so the email pages use their own limits; password sign-in still relies on the account lockout. Open.
