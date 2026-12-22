@@ -5,6 +5,7 @@ import type { Ctx } from "./auth";
 import { waitingFor } from "./approvals";
 import type { NotificationKind } from "./notifications";
 import { wantsNotice, type NoticeTopic } from "./notice-topics";
+import { emit } from "@/lib/webhooks";
 
 /**
  * Who hears about what. Every module calls one of these after its change is saved; a failure here never
@@ -118,7 +119,8 @@ export async function onAnnouncement(ctx: Ctx, a: { title: string; body: string;
 }
 
 /** Class results published: the students and their parents. */
-export async function onResultsPublished(ctx: Ctx, streamId: string, subjectId: string) {
+export async function onResultsPublished(ctx: Ctx, streamId: string, subjectId: string, termId?: string) {
+  await emit(ctx.school.id, "results.published", { streamId, subjectId, termId: termId ?? null });
   const subject = await db.query.subjects.findFirst({ where: eq(s.subjects.id, subjectId), columns: { name: true } });
   const ids = await db.selectDistinct({ id: s.assessments.studentId }).from(s.assessments)
     .where(and(eq(s.assessments.streamId, streamId), eq(s.assessments.subjectId, subjectId), eq(s.assessments.status, "published")));
@@ -144,6 +146,7 @@ export async function onPaymentCleared(paymentId: string) {
     const p = await db.query.payments.findFirst({ where: eq(s.payments.id, paymentId) });
     const inv = p && await db.query.invoices.findFirst({ where: eq(s.invoices.id, p.invoiceId) });
     if (!p || !inv) return;
+    await emit(p.schoolId, "payment.cleared", { paymentId: p.id, invoiceId: inv.id, studentId: inv.studentId, amount: Number(p.amount), receiptNo: p.receiptNo });
     await notifyMany(await familyOf([inv.studentId]), {
       kind: "school", topic: "fees", title: `Payment received: UGX ${Number(p.amount).toLocaleString("en-GB")}`,
       body: `${await studentName(inv.studentId)} · invoice ${inv.number}${p.receiptNo ? ` · receipt ${p.receiptNo}` : ""}`, href: "/portal",

@@ -14,6 +14,7 @@ import type { FormState } from "@/components/action-form";
 import { formId, tryReadForm } from "@/lib/form";
 import { enrolInTx } from "@/lib/enrol";
 import { z } from "zod";
+import { emit } from "@/lib/webhooks";
 
 export async function enrolStudent(_: FormState, fd: FormData): Promise<FormState> {
   let id = "";
@@ -24,6 +25,7 @@ export async function enrolStudent(_: FormState, fd: FormData): Promise<FormStat
     if (!year) throw new UserError("Set an active academic year in Settings first");
 
     id = await db.transaction(async (tx) => (await enrolInTx(tx, ctx, v, year)).id);
+    await emit(ctx.school.id, "student.enrolled", { studentId: id, via: "enrolment" });
   });
   if (res?.error) return res;
   revalidatePath("/students");

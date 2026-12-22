@@ -78,7 +78,7 @@ export async function publishSheet(_: FormState, fd: FormData): Promise<FormStat
     if (!rows.length) throw new UserError("Nothing submitted to publish.");
     await audit(ctx, "grades.publish", "assessment_sheet", `${termId}:${streamId}:${subjectId}`, { count: rows.length });
     await audit(ctx, "notify.results_published", "assessment_sheet", `${termId}:${streamId}:${subjectId}`, { count: rows.length });
-    await onResultsPublished(ctx, streamId, subjectId);
+    await onResultsPublished(ctx, streamId, subjectId, termId);
     revalidatePath("/grading");
     return `Published ${rows.length} results.`;
   });

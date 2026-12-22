@@ -15,6 +15,7 @@ import { createUserWithPassword } from "@/lib/credentials";
 import { activeYear, streamsOf } from "@/lib/queries";
 import { flag } from "@/lib/form";
 import { z } from "zod";
+import { emit } from "@/lib/webhooks";
 
 export type ImportState = {
   error?: string;
@@ -57,6 +58,7 @@ export async function importCsv(_: ImportState, fd: FormData): Promise<ImportSta
       if (!form.data.consent) return { preview, error: "Confirm the school holds signed enrolment and data-privacy consent for every student." };
       const year = await activeYear(ctx.school.id);
       if (!year) return { preview, error: "Set an active academic year in Settings first." };
+      const enrolled: string[] = [];
       const n = await db.transaction(async (tx) => {
         // Capacity per class, counting this file.
         const ids = [...new Set(rows.map((r) => r.streamId))];
@@ -115,11 +117,13 @@ export async function importCsv(_: ImportState, fd: FormData): Promise<ImportSta
           }
           await tx.insert(s.enrolments).values({ schoolId: ctx.school.id, studentId: stu.id, yearId: year.id, streamId: r.streamId, admittedOn: r.admitted_on ?? givenAt.slice(0, 10) });
           if (await ensureStudentLogin(tx, stu, school?.code ?? "school")) logins++;
+          enrolled.push(stu.id);
         }
         await tx.insert(s.importRuns).values({ schoolId: ctx.school.id, kind, rows: rows.length, by: ctx.user.id });
         await audit(ctx, "import.students", "school", ctx.school.id, { rows: rows.length, logins, ownAdmissionNos: own.length }, tx);
         return { n: rows.length, logins, privateSkipped };
       });
+      for (const id of enrolled) await emit(ctx.school.id, "student.enrolled", { studentId: id, via: "import" });
       revalidatePath("/students");
       return { ok: `Imported ${n.n} students, each with a login (print their usernames and starting passwords from Students, then Student logins). Media and cross-border consents follow the file's consent columns (off when blank).${n.privateSkipped ? ` Private biodata in ${n.privateSkipped} rows wasn't saved, because your role can't see private biodata.` : ""}` };
     }

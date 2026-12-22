@@ -1,6 +1,8 @@
 import "server-only";
 import { Code, ConnectError, createContextKey, type HandlerContext, type Interceptor } from "@connectrpc/connect";
 import { ZodError } from "zod";
+import { and, eq, isNull } from "drizzle-orm";
+import { db, schema as s } from "@/db";
 import { auth } from "../better-auth";
 import { buildCtx, Forbidden, type Ctx } from "../auth";
 import { audit } from "../audit";
@@ -59,8 +61,16 @@ async function checkKey(h: Headers, scope: ApiScope): Promise<KeyCall> {
     if (/DISABLED/i.test(code)) throw err(Code.Unauthenticated, "revoked_api_key", "This API key has been revoked.");
     throw err(Code.Unauthenticated, "invalid_api_key", "That API key isn't valid.");
   }
-  const schoolId = (res.key.metadata as { schoolId?: string } | null)?.schoolId;
+  const meta = res.key.metadata as { schoolId?: string; providerId?: string } | null;
+  const schoolId = meta?.schoolId;
   if (!schoolId) throw err(Code.PermissionDenied, "no_school", "This key isn't tied to a school. Make keys in EDUCOM under Developer API.");
+  if (meta?.providerId) {
+    // A provider's key works only while EDUCOM approves the provider and the school keeps it connected (C-EDU-057).
+    const [link] = await db.select({ status: s.providers.status }).from(s.providerLinks).innerJoin(s.providers, eq(s.providers.id, s.providerLinks.providerId))
+      .where(and(eq(s.providerLinks.apiKeyId, res.key.id), eq(s.providerLinks.schoolId, schoolId), eq(s.providerLinks.providerId, meta.providerId), isNull(s.providerLinks.revokedAt)));
+    if (!link) throw err(Code.Unauthenticated, "revoked_api_key", "The school has disconnected this provider.");
+    if (link.status !== "approved") throw err(Code.PermissionDenied, "provider_suspended", "EDUCOM has suspended this provider.");
+  }
   const ctx = await buildCtx(res.key.referenceId, schoolId, "");
   if (!ctx || ctx.school.id !== schoolId) throw err(Code.PermissionDenied, "owner_no_access", "The person who made this key no longer has access to this school.");
   const need = API_SCOPES[scope].perms;
