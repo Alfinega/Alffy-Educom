@@ -2713,3 +2713,30 @@ export const siteDomains = pgTable("site_domains", {
   connectedAt: timestamp({ withTimezone: true }),
   createdAt: created(),
 }, (t) => [uniqueIndex().on(t.schoolId)]);
+
+/* School mail inside EDUCOM (C-EDU-089). Bodies are sealed at rest like chat. A draft has no sent_at. */
+export const mailMessages = pgTable("mail_messages", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  senderId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  threadId: uuid(), // the first message of the conversation; null on the first message itself
+  replyToId: uuid(),
+  subject: text().notNull(),
+  body: text().notNull(), // sealed
+  draftTo: jsonb().$type<{ to: string[]; cc: string[] }>(), // a draft's chosen people
+  sentAt: timestamp({ withTimezone: true }),
+  senderFolder: text().notNull().default("sent"), // sent | trash
+  senderGone: boolean().notNull().default(false), // emptied from the sender's bin
+  createdAt: created(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index().on(t.schoolId, t.senderId, t.sentAt), index().on(t.threadId)]);
+
+export const mailRecipients = pgTable("mail_recipients", {
+  id: uuid().primaryKey().defaultRandom(),
+  messageId: uuid().notNull().references(() => mailMessages.id, { onDelete: "cascade" }),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  kind: text().notNull(), // to | cc
+  folder: text().notNull().default("inbox"), // inbox | archive | trash
+  gone: boolean().notNull().default(false), // emptied from the bin
+  readAt: timestamp({ withTimezone: true }),
+}, (t) => [uniqueIndex().on(t.messageId, t.userId), index().on(t.userId, t.folder)]);

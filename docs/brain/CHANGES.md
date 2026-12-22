@@ -366,3 +366,7 @@
 ## C-EDU-088 · 2026-12-22 · Sign-in page and parent and student portal in the other languages
 - Files: `web/src/lib/i18n-dict.ts` (sign-in and portal lines, attendance and fee status words), `web/src/app/(app)/portal/page.tsx` (every label through the translator), `web/src/app/(site)/login/page.tsx` (the sign-in column and a language picker; the left showcase stays English like the rest of the public site), `web/tests/i18n.test.ts` (every t("…") on these pages has drafts).
 - Wave 5 item 31, second step. Decisions: D-EDU-128 (same rules). Verification: V-EDU-168.
+
+## C-EDU-089 · 2026-12-22 · School mail inside EDUCOM, with API
+- Files: `web/src/lib/mail-rules.ts` (limits, folders, Re:/Fwd:, quoting, recipient plan), `web/src/lib/school-mail.ts` (contacts and classes by chat's rule, send, drafts, list, conversation, move, mark), `web/src/db/schema.ts` (mail_messages, mail_recipients), `web/drizzle/0068_mail.sql` + meta, `web/src/app/(app)/mail/{actions.ts,page.tsx,new/page.tsx,new/compose.tsx,[id]/page.tsx}`, `web/src/lib/nav.ts` (Mail), `web/src/lib/i18n-dict.ts` (Mail in four languages), `brain/proto/educom/v1/educom.proto` + generated code (MailService), `web/src/lib/rpc/services-mail.ts`, `rpc/services.ts`, `rpc/auth.ts`, `rest/endpoints.ts`, `api-scopes.ts` (mail:read, mail:write), `web/tests/mail-rules.test.ts`.
+- Wave 5 item 28, first part. Decisions: D-EDU-129. Verification: V-EDU-169.

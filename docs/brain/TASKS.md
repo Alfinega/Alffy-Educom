@@ -148,3 +148,4 @@
 - [x] Wave 5 item 29d: school website builder with the school's own domain, with API (C-EDU-086). Item 29 complete. EDUCOM's part when a school adds a domain: set VERCEL_API_TOKEN and VERCEL_PROJECT_ID so domains connect by themselves, or add them by hand from School domains. Waiting to go live: Vercel's daily deploy limit. Next: item 31 (other languages and right-to-left scripts).
 - [x] Wave 5 item 31, first step: languages for menus and frame (Kiswahili, French, Luganda, Arabic right to left), corrections page, with API (C-EDU-087). Still to do in item 31: page contents in other languages. Needs native speakers to check the drafts.
 - [x] Wave 5 item 31, second step: sign-in page and parent and student portal in the other languages (C-EDU-088). Still English: other pages' contents, emails and SMS. Next: item 28 (email client; streaming and video).
+- [x] Wave 5 item 28, first part: school mail inside EDUCOM, with API (C-EDU-089). Next: video lessons library.

@@ -425,3 +425,10 @@
 - The choice is saved on the person's account (users.language) and on the device (cookie). A device without the cookie picks up the account's choice. Until someone chooses, everything is English, even if the browser asks for another language, so English pages are never wrapped in a right-to-left frame by accident.
 - Right to left: the page gets dir="rtl"; the sidebar, its border and the drawer use start/end sides so they flip.
 - API: LanguageService ListLanguages (school:read; with words_for, EDUCOM's words in that language) and SetMyLanguage (new scope language:write).
+
+## D-EDU-129 · 2026-12-22 · School mail inside EDUCOM (C-EDU-089)
+- Mail between people in the same school, inside EDUCOM: Inbox, Sent, Drafts, Archive and Bin; subject, To and Cc; replies and forwards kept as one conversation; search; mark unread; delete for yourself only.
+- Who may write to whom is exactly chat's rule (community-rules canStartChat): staff with staff, teachers and heads of department with the students and parents of classes they teach, students with classmates, and the school's admins with everyone. Teachers (and admins) can write to a whole class's students or parents; it expands to the people when sent, each checked against the same rule. Up to 200 people a message; for a whole school, Announcements.
+- Bodies are sealed at rest like chat messages. Subject and text are screened when sent (rude words masked, threats blocked; with a student involved, the minor setting applies and safeguarding records follow the usual moderation path). Drafts aren't screened until sent.
+- Mail doesn't leave EDUCOM. Each recipient gets an in-app notification with the subject only; nothing goes to outside email addresses.
+- API: MailService (mail:read, mail:write) with REST /mail....

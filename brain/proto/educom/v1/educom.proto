@@ -4658,3 +4658,123 @@ message SetMyLanguageRequest {
 message SetMyLanguageResponse {
   string my_language = 1;
 }
+
+// School mail inside EDUCOM (C-EDU-089). The key owner's mail: who they may write to follows the same rules as chat.
+service MailService {
+  // A folder: inbox, sent, drafts, archive or trash, newest first. query searches subject, text and names.
+  rpc ListMail(ListMailRequest) returns (ListMailResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // One message with the rest of its conversation that the key owner may see. Opening it marks it read.
+  rpc GetMail(GetMailRequest) returns (GetMailResponse);
+  rpc ListMailContacts(ListMailContactsRequest) returns (ListMailContactsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Sends now. With draft_id, sends that draft.
+  rpc SendMail(SendMailRequest) returns (SendMailResponse);
+  // Saves a draft (new, or the one named by draft_id). Drafts aren't sent until SendMail.
+  rpc SaveMailDraft(SaveMailDraftRequest) returns (SaveMailDraftResponse);
+  rpc DeleteMailDraft(DeleteMailDraftRequest) returns (DeleteMailDraftResponse);
+  // folder: inbox, archive or trash for mail received; sent or trash for mail sent; gone deletes it for the key owner.
+  rpc MoveMail(MoveMailRequest) returns (MoveMailResponse);
+  rpc MarkMail(MarkMailRequest) returns (MarkMailResponse);
+}
+
+message MailSummary {
+  string id = 1;
+  string from_id = 2;
+  string from_name = 3;
+  repeated string to_names = 4;
+  string subject = 5;
+  string snippet = 6;
+  google.protobuf.Timestamp at = 7;
+  bool unread = 8;
+  bool mine = 9;
+}
+message MailPerson {
+  string user_id = 1;
+  string name = 2;
+}
+message MailItem {
+  string id = 1;
+  MailPerson from = 2;
+  repeated MailPerson to = 3;
+  repeated MailPerson cc = 4;
+  string subject = 5;
+  string body = 6;
+  google.protobuf.Timestamp at = 7;
+}
+message MailClassGroup {
+  string class_id = 1;
+  // students or parents.
+  string who = 2;
+}
+message ListMailRequest {
+  string folder = 1;
+  string query = 2;
+}
+message ListMailResponse {
+  repeated MailSummary messages = 1;
+  int32 unread_in_inbox = 2;
+}
+message GetMailRequest {
+  string id = 1;
+}
+message GetMailResponse {
+  string id = 1;
+  string subject = 2;
+  string folder = 3;
+  bool draft = 4;
+  repeated MailItem conversation = 5;
+}
+message ListMailContactsRequest {}
+message MailContact {
+  string user_id = 1;
+  string name = 2;
+  string role = 3;
+}
+message MailClass {
+  string class_id = 1;
+  string name = 2;
+}
+message ListMailContactsResponse {
+  repeated MailContact people = 1;
+  repeated MailClass classes = 2;
+}
+message SendMailRequest {
+  repeated string to = 1;
+  repeated string cc = 2;
+  repeated MailClassGroup classes = 3;
+  string subject = 4;
+  string body = 5;
+  string reply_to_id = 6;
+  string draft_id = 7;
+}
+message SendMailResponse {
+  string id = 1;
+}
+message SaveMailDraftRequest {
+  repeated string to = 1;
+  repeated string cc = 2;
+  string subject = 3;
+  string body = 4;
+  string reply_to_id = 5;
+  string draft_id = 6;
+}
+message SaveMailDraftResponse {
+  string id = 1;
+}
+message DeleteMailDraftRequest {
+  string id = 1;
+}
+message DeleteMailDraftResponse {}
+message MoveMailRequest {
+  string id = 1;
+  string folder = 2;
+}
+message MoveMailResponse {}
+message MarkMailRequest {
+  string id = 1;
+  bool read = 2;
+}
+message MarkMailResponse {}
