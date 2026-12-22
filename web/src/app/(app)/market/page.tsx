@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { and, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePage, requireModule } from "@/lib/auth";
 import { formatUGX } from "@/lib/money";
@@ -40,7 +40,7 @@ export default async function Market() {
   const manage = ctx.perms.has("market.manage");
   const review = manage ? await db.select().from(s.listings).where(and(eq(s.listings.schoolId, ctx.school.id), eq(s.listings.status, "pending_review"))) : [];
   const disputes = manage ? await db.select({ p: s.purchases, title: s.listings.title }).from(s.purchases).innerJoin(s.listings, eq(s.listings.id, s.purchases.listingId))
-    .where(and(eq(s.purchases.schoolId, ctx.school.id), eq(s.purchases.state, "DISPUTED"))) : [];
+    .where(and(eq(s.purchases.schoolId, ctx.school.id), or(eq(s.purchases.state, "DISPUTED"), and(isNotNull(s.purchases.appealedAt), isNull(s.purchases.appealOutcome), inArray(s.purchases.state, ["DISPUTE_RESOLVED_BUYER", "DISPUTE_RESOLVED_SELLER"]))))) : [];
   const names = await members(ctx.school.id, [...new Set([...live, ...review].map((l) => l.sellerId).concat(orders.flatMap((o) => [o.p.buyerId, o.p.sellerId])))]);
   const appeals = await myAppeals(ctx, mine.map((l) => l.id));
   const nm = (id: string) => names.get(id)?.name ?? "Someone";
@@ -72,7 +72,7 @@ export default async function Market() {
               </div>
             </div>
           ))}
-          {disputes.map(({ p, title }) => <p key={p.id} className="text-sm">Dispute: <Link className="text-brand-700 underline" href={`/market/orders/${p.id}`}>{title}</Link> ({nm(p.buyerId)} vs {nm(p.sellerId)})</p>)}
+          {disputes.map(({ p, title }) => <p key={p.id} className="text-sm">{p.state === "DISPUTED" ? "Dispute" : "Appeal"}: <Link className="text-brand-700 underline" href={`/market/orders/${p.id}`}>{title}</Link> ({nm(p.buyerId)} vs {nm(p.sellerId)})</p>)}
         </section>
       )}
 

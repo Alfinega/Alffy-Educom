@@ -142,6 +142,8 @@ export const METHOD_SCOPES: Record<string, ApiScope> = {
   "educom.v1.OrderService/Buy": "market:buy",
   "educom.v1.OrderService/OrderStep": "market:buy",
   "educom.v1.OrderService/ResolveDispute": "market:manage",
+  "educom.v1.OrderService/AppealDecision": "market:buy",
+  "educom.v1.OrderService/DecideAppeal": "market:manage",
   "educom.v1.WalletService/ListWallets": "wallet:read",
   "educom.v1.WalletService/ListTopups": "wallet:read",
   "educom.v1.WalletService/RequestTopup": "wallet:write",

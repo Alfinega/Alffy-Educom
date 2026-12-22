@@ -15,6 +15,7 @@ import { normaliseTag } from "../social-rules";
 import { createListing, promoteListing, removeListing, reviewListing, savePromoSettings } from "@/app/(app)/market/actions";
 import { PROMO_MAX_PRICE, PROMO_SLOTS, promoOffer } from "../market-promo";
 import { tiersFor } from "../market-seller";
+import { appealFields } from "./services-batch7";
 import { mayReadDigital, shownTier } from "../market-tiers";
 import { cancelPoll, castVote, closePoll, createPoll } from "@/app/(app)/voting/actions";
 import { decideTranscript, requestTranscript, saveAlumnus } from "@/app/(app)/alumni/actions";
@@ -284,6 +285,7 @@ export function batch4Routes(r: ConnectRouter) {
       ]);
       return {
         orders: rows.map(({ p: o, title, kind, content }) => ({
+          ...appealFields(o),
           kind, digitalContent: kind === "digital" && mayReadDigital(ctx.user.id, o.sellerId, ctx.perms.has("market.manage"), o.buyerId === ctx.user.id ? [o.state] : []) ? opt(content) : undefined,
           id: o.id, listingId: o.listingId, listingTitle: title, buyerId: o.buyerId, sellerId: o.sellerId, amount: BigInt(Math.round(Number(o.amount))), fee: BigInt(Math.round(Number(o.fee))),
           state: o.state, handedOverAt: ts(o.handedOverAt), disputeReason: opt(o.disputeReason), resolution: opt(o.resolution), createdAt: ts(o.createdAt),

@@ -4,6 +4,7 @@ import { db, schema as s, type Tx } from "@/db";
 import { UserError } from "./errors";
 import { AUTO_CONFIRM_HOURS, canMove, SELLER_RESPONSE_HOURS, type PurchaseState } from "./community-rules";
 import { ensureWallet, post } from "./wallet";
+import { APPEAL_DECIDE_DAYS, APPEAL_HOURS, sweepStep } from "./market-appeal";
 
 type Purchase = typeof s.purchases.$inferSelect;
 type By = { id: string | null; role: string };
@@ -57,6 +58,15 @@ export async function refund(tx: Tx, p: Purchase, by: By) {
   return p;
 }
 
+/** Carries out a decided dispute (C-EDU-075): a refund for the buyer, or payment to the seller. */
+export async function finishDecision(tx: Tx, p: Purchase, by: By, note?: string) {
+  if (p.state === "DISPUTE_RESOLVED_SELLER") return settle(tx, p, by, note);
+  if (p.state !== "DISPUTE_RESOLVED_BUYER") throw new UserError("This order has no decision waiting to be carried out.");
+  p = await move(tx, p, "REFUND_INITIATED", by, note);
+  await refund(tx, p, by);
+  return move(tx, p, "REFUNDED", by);
+}
+
 export async function lockPurchase(tx: Tx, id: string) {
   const [p] = await tx.select().from(s.purchases).where(eq(s.purchases.id, id)).for("update");
   if (!p) throw new UserError("Purchase not found");
@@ -74,6 +84,7 @@ export async function sweepMarket(schoolId: string, now = new Date()) {
   const due = await db.select({ id: s.purchases.id }).from(s.purchases).where(and(eq(s.purchases.schoolId, schoolId), or(
     and(eq(s.purchases.state, "CAPTURED"), isNotNull(s.purchases.handedOverAt), lt(s.purchases.handedOverAt, confirmBefore)),
     and(eq(s.purchases.state, "DISPUTED"), isNull(s.purchases.respondedAt), lt(s.purchases.disputedAt, answerBefore)),
+    and(inArray(s.purchases.state, ["DISPUTE_RESOLVED_BUYER", "DISPUTE_RESOLVED_SELLER"]), isNotNull(s.purchases.decidedAt)),
   )));
   for (const { id } of due) {
     await db.transaction(async (tx) => {
@@ -87,6 +98,13 @@ export async function sweepMarket(schoolId: string, now = new Date()) {
         p = await move(tx, p, "REFUND_INITIATED", system);
         await refund(tx, p, system);
         await move(tx, p, "REFUNDED", system);
+      } else {
+        const step = sweepStep(p, now);
+        if (step === "finish") await finishDecision(tx, p, system, `No appeal within ${APPEAL_HOURS} hours`);
+        else if (step === "finish_lapsed") {
+          await tx.update(s.purchases).set({ appealOutcome: "lapsed" }).where(eq(s.purchases.id, p.id));
+          await finishDecision(tx, p, system, `Appeal not decided within ${APPEAL_DECIDE_DAYS} days, so the first decision stands`);
+        }
       }
     });
   }

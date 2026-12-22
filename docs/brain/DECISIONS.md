@@ -331,3 +331,10 @@
 - Only the seller can promote, only a live listing, and only adults: students under 18 can't pay for promotion, so children aren't pushed to spend on adverts. At most 6 listings promoted at once per school so promotion stays useful and the page isn't all adverts; a per-school lock stops two promotions taking the last place at once.
 - The price is paid from the seller's wallet to the platform fees account in one balanced ledger entry (category fee). No refund if the listing sells or is removed early; the screen and API say what it costs before the press.
 - Promoted listings show first with a Promoted badge until the end time, on the screen and in the API's listing order; afterwards they drop back into the normal order on their own.
+
+## D-EDU-116 · 2026-12-22 · Appeals against marketplace dispute decisions (C-EDU-075)
+- A manager's dispute decision no longer moves money at once. The order waits as decided for 72 hours; if nobody appeals, the refund or payment happens when the marketplace is next opened (the same sweep that confirms hand-overs). This changes C-EDU-067's immediate refund/payment on ResolveDispute, on the screen and the API.
+- Only the side the decision went against can appeal, once, within the 72 hours, with a reason of at least 10 characters that goes through the content filter.
+- The appeal is decided by a market manager other than the one who made the first decision and not a party to the order. They keep or overturn the first decision with a recorded reason; then the money moves. If nobody decides within 7 days the first decision stands, so money is never held forever in a school with only one manager.
+- Seller tiers count only buyer wins that stood: an order overturned on appeal for the seller no longer counts against them.
+- A seller who didn't answer a dispute within 48 hours still loses at once with no appeal (no decision was made by a person).

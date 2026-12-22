@@ -2339,6 +2339,37 @@ message Order {
   string kind = 13;
   // A digital item's content, once the buyer's payment went through (and always for the seller and market managers).
   optional string digital_content = 14;
+  // When the school decided the dispute, and when appeals close (the money moves then if nobody appeals).
+  optional google.protobuf.Timestamp decided_at = 15;
+  optional google.protobuf.Timestamp appeal_closes_at = 16;
+  optional google.protobuf.Timestamp appealed_at = 17;
+  optional string appeal_reason = 18;
+  // upheld, overturned, or lapsed (not decided within 7 days, so the first decision stood).
+  optional string appeal_outcome = 19;
+  optional string appeal_note = 20;
+}
+
+message AppealDecisionRequest {
+  string order_id = 1;
+  // At least 10 characters.
+  string reason = 2;
+}
+
+message AppealDecisionResponse {
+  Order order = 1;
+  string note = 2;
+}
+
+message DecideAppealRequest {
+  string order_id = 1;
+  // true keeps the first decision; false overturns it.
+  bool uphold = 2;
+  string note = 3;
+}
+
+message DecideAppealResponse {
+  Order order = 1;
+  string note = 2;
 }
 
 message ListOrdersRequest {
@@ -2956,8 +2987,12 @@ service OrderService {
   rpc Buy(BuyRequest) returns (BuyResponse);
   // handed_over (seller), received (buyer, pays the seller), cancel, dispute (buyer, with text) or respond (seller, with text).
   rpc OrderStep(OrderStepRequest) returns (OrderStepResponse);
-  // Decides an open dispute for the buyer (refund) or the seller (payment), with a reason.
+  // Decides an open dispute for the buyer (refund) or the seller (payment), with a reason. The money moves 72 hours later unless the losing side appeals.
   rpc ResolveDispute(ResolveDisputeRequest) returns (ResolveDisputeResponse);
+  // The side a dispute decision went against appeals it, once, within 72 hours of the decision.
+  rpc AppealDecision(AppealDecisionRequest) returns (AppealDecisionResponse);
+  // A market manager other than the one who made the first decision keeps or overturns it; then the money moves.
+  rpc DecideAppeal(DecideAppealRequest) returns (DecideAppealResponse);
 }
 
 message BuyRequest {

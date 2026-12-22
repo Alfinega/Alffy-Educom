@@ -1601,6 +1601,16 @@ export const purchases = pgTable("purchases", {
   sellerResponse: text(),
   respondedAt: ts(),
   resolution: text(),
+  /** The school's decision on a dispute (C-EDU-075). Money moves once the appeal window passes or the appeal is decided. */
+  decidedAt: ts(),
+  decidedBy: uuid().references(() => users.id),
+  appealReason: text(),
+  appealedAt: ts(),
+  appealedBy: uuid().references(() => users.id),
+  /** upheld | overturned, decided by a different manager. */
+  appealOutcome: text(),
+  appealDecidedBy: uuid().references(() => users.id),
+  appealNote: text(),
   createdAt: created(),
 }, (t) => [index().on(t.buyerId), index().on(t.sellerId)]);
 

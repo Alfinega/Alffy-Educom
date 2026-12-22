@@ -10,7 +10,8 @@ import { AUTO_CONFIRM_HOURS, SELLER_RESPONSE_HOURS, STATE_LABEL } from "@/lib/co
 import { sweepMarket } from "@/lib/market";
 import { ActionForm, FormFieldError, Submit } from "@/components/action-form";
 import { RowAction } from "@/components/quick-form";
-import { orderAction, resolveDispute } from "../../actions";
+import { appealDecision, decideAppeal, orderAction, resolveDispute } from "../../actions";
+import { APPEAL_DECIDE_DAYS, appealCloses, appealDecisionRefusal, appealRefusal, isDecided } from "@/lib/market-appeal";
 import { idParam } from "@/lib/ids";
 import { mayReadDigital } from "@/lib/market-tiers";
 
@@ -27,7 +28,7 @@ export default async function Order({ params }: PageProps<"/market/orders/[id]">
   const buyer = p.buyerId === ctx.user.id, seller = p.sellerId === ctx.user.id, manage = ctx.perms.has("market.manage");
   if (!buyer && !seller && !manage) notFound();
   const [l, events] = await Promise.all([db.query.listings.findFirst({ where: eq(s.listings.id, p.listingId) }), db.select().from(s.purchaseEvents).where(eq(s.purchaseEvents.purchaseId, p.id)).orderBy(asc(s.purchaseEvents.createdAt))]);
-  const names = await members(ctx.school.id, [p.buyerId, p.sellerId, ...events.map((e) => e.by).filter((x): x is string => !!x)]);
+  const names = await members(ctx.school.id, [p.buyerId, p.sellerId, ...(p.appealedBy ? [p.appealedBy] : []), ...events.map((e) => e.by).filter((x): x is string => !!x)]);
   const nm = (u: string | null) => (u ? names.get(u)?.name ?? "Someone" : "EDUCOM (automatic)");
   const digital = l?.kind === "digital";
   const canRead = digital && mayReadDigital(ctx.user.id, p.sellerId, manage, buyer ? [p.state] : []);
@@ -74,6 +75,25 @@ export default async function Order({ params }: PageProps<"/market/orders/[id]">
         </div>
       )}
       {p.resolution && <p className="card text-sm"><b>Decision:</b> {p.resolution}</p>}
+      {isDecided(p.state) && p.decidedAt && (
+        <div className="card space-y-3 text-sm" data-testid="appeal-box">
+          {!p.appealedAt && <p>{p.state === "DISPUTE_RESOLVED_BUYER" ? "The buyer is refunded" : "The seller is paid"} on {when(appealCloses(p.decidedAt))} unless {p.state === "DISPUTE_RESOLVED_BUYER" ? "the seller" : "the buyer"} appeals before then. The money stays held until then.</p>}
+          {p.appealedAt && <p><b>Appealed</b> by {nm(p.appealedBy)} on {when(p.appealedAt)}: {p.appealReason}<br /><span className="muted">Another member of staff decides. If nobody does within {APPEAL_DECIDE_DAYS} days, the first decision stands.</span></p>}
+          {!appealRefusal(p, ctx.user.id) && (
+            <ActionForm action={appealDecision} className="space-y-2"><input type="hidden" name="purchaseId" value={p.id} />
+              <label className="label" htmlFor="appealReason">Why the decision is wrong</label><textarea id="appealReason" name="reason" className="input min-h-16" required /><FormFieldError name="reason" />
+              <Submit className="btn-secondary">Appeal the decision</Submit><p className="muted text-xs">You can appeal once.</p></ActionForm>
+          )}
+          {manage && p.appealedAt && !appealDecisionRefusal(p, ctx.user.id) && (
+            <ActionForm action={decideAppeal} className="space-y-2 rounded-lg bg-stone-50 p-3"><input type="hidden" name="purchaseId" value={p.id} />
+              <label className="label" htmlFor="appealNote">Your decision on the appeal, and why</label><textarea id="appealNote" name="note" className="input min-h-16" required /><FormFieldError name="note" />
+              <div className="flex gap-2"><Submit className="btn-secondary btn-sm" name="outcome" value="upheld">Keep the first decision</Submit><Submit className="btn btn-sm" name="outcome" value="overturned">Overturn it</Submit></div></ActionForm>
+          )}
+          {manage && p.appealedAt && p.decidedBy === ctx.user.id && <p className="muted text-xs">You made the first decision, so another member of staff has to decide the appeal.</p>}
+        </div>
+      )}
+      {p.appealOutcome && p.appealOutcome !== "lapsed" && <p className="card text-sm"><b>Appeal {p.appealOutcome === "upheld" ? "turned down" : "upheld, decision overturned"}:</b> {p.appealNote}</p>}
+      {p.appealOutcome === "lapsed" && <p className="card text-sm">The appeal wasn&apos;t decided within {APPEAL_DECIDE_DAYS} days, so the first decision stands.</p>}
 
       <section className="card text-sm"><h2 className="mb-2 font-semibold">History</h2>
         <ol className="space-y-1">{events.map((e) => <li key={e.id}><span className="muted text-xs">{when(e.createdAt)}</span> · {e.from && e.from !== e.to ? `${STATE_LABEL[e.from]} → ` : ""}<b>{STATE_LABEL[e.to]}</b> · {nm(e.by)}{e.note ? ` · ${e.note}` : ""}</li>)}</ol>
