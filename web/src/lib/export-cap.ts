@@ -2,7 +2,7 @@
    Pure rules, unit-tested without a database. */
 
 /** Downloads that carry personal data (names, marks, salaries). Each one is already written to the audit log. */
-export const PERSONAL_EXPORTS = ["uneb.export", "payroll.export", "reports.pdf", "audit.export"] as const;
+export const PERSONAL_EXPORTS = ["uneb.export", "payroll.export", "reports.pdf", "audit.export", "school.export"] as const;
 
 export const DEFAULT_EXPORTS_PER_DAY = 20;
 
