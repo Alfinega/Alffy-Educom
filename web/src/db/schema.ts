@@ -943,7 +943,7 @@ export type SchoolSettings = {
   /** Withholding tax on payments to suppliers (C-EDU-045). Missing or rate 0 = switched off. Figures come from the school. */
   tax?: { whtRate: number; whtThreshold: number; tin: string };
   /** Promoted listings (C-EDU-074): the price a seller pays to show a listing first, and for how many days. Missing or price 0 = switched off. */
-  market?: { promoPrice: number; promoDays: number };
+  market?: { promoPrice?: number; promoDays?: number; crossSchool?: boolean };
   /** The setup checklist on the dashboard (C-EDU-070): when an admin hid it. Missing = showing until every step is done. */
   onboarding?: { hiddenAt: string; hiddenBy: string };
 };
@@ -1577,6 +1577,8 @@ export const listings = pgTable("listings", {
   digitalContent: text(),
   /** Shown first in the marketplace until this time, paid for by the seller (C-EDU-074). */
   promotedUntil: timestamp({ withTimezone: true }),
+  /** Offered to buyers in other EDUCOM schools that have joined (C-EDU-076). Digital items by adults only. */
+  crossSchool: boolean().notNull().default(false),
   reviewedBy: uuid().references(() => users.id),
   reviewNote: text(),
   createdAt: created(),
@@ -1588,7 +1590,10 @@ export const purchaseState = pgEnum("purchase_state", [
 ]);
 export const purchases = pgTable("purchases", {
   id: uuid().primaryKey().defaultRandom(),
+  /** The seller's school, which runs the order, disputes and appeals. */
   schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  /** Set when the buyer is in another school (C-EDU-076). */
+  buyerSchoolId: uuid().references(() => schools.id, { onDelete: "set null" }),
   listingId: uuid().notNull().references(() => listings.id),
   buyerId: uuid().notNull().references(() => users.id),
   sellerId: uuid().notNull().references(() => users.id),

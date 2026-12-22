@@ -10,7 +10,7 @@ import { sweepMarket } from "@/lib/market";
 import { balanceOf, ensureWallet } from "@/lib/wallet";
 import { ActionForm, FormFieldError, Submit } from "@/components/action-form";
 import { RowAction } from "@/components/quick-form";
-import { buy, createListing, promoteListing, removeListing, reviewListing, savePromoSettings } from "./actions";
+import { buy, createListing, offerToSchools, promoteListing, removeListing, reviewListing, saveCrossSchool, savePromoSettings } from "./actions";
 import { report } from "../feed/actions";
 import { Appeal } from "@/components/appeal";
 import { AGE_LABEL, AGE_RATINGS, ratingsFor } from "@/lib/moderation-rules";
@@ -35,7 +35,7 @@ export default async function Market() {
     db.select().from(s.listings).where(and(eq(s.listings.schoolId, ctx.school.id), eq(s.listings.status, "live"), ne(s.listings.sellerId, me), inArray(s.listings.ageRating, ratings))).orderBy(promotedOrder, desc(s.listings.createdAt)).limit(60),
     db.select().from(s.listings).where(and(eq(s.listings.schoolId, ctx.school.id), eq(s.listings.sellerId, me))).orderBy(desc(s.listings.createdAt)),
     db.select({ p: s.purchases, title: s.listings.title }).from(s.purchases).innerJoin(s.listings, eq(s.listings.id, s.purchases.listingId))
-      .where(and(eq(s.purchases.schoolId, ctx.school.id), or(eq(s.purchases.buyerId, me), eq(s.purchases.sellerId, me)))).orderBy(desc(s.purchases.createdAt)).limit(50),
+      .where(and(or(eq(s.purchases.schoolId, ctx.school.id), eq(s.purchases.buyerSchoolId, ctx.school.id)), or(eq(s.purchases.buyerId, me), eq(s.purchases.sellerId, me)))).orderBy(desc(s.purchases.createdAt)).limit(50),
   ]);
   const manage = ctx.perms.has("market.manage");
   const review = manage ? await db.select().from(s.listings).where(and(eq(s.listings.schoolId, ctx.school.id), eq(s.listings.status, "pending_review"))) : [];
@@ -44,6 +44,8 @@ export default async function Market() {
   const names = await members(ctx.school.id, [...new Set([...live, ...review].map((l) => l.sellerId).concat(orders.flatMap((o) => [o.p.buyerId, o.p.sellerId])))]);
   const appeals = await myAppeals(ctx, mine.map((l) => l.id));
   const nm = (id: string) => names.get(id)?.name ?? "Someone";
+  const nmOrder = (p: { buyerId: string; sellerId: string; buyerSchoolId: string | null }, who: "buyer" | "seller") =>
+    who === "seller" ? names.get(p.sellerId)?.name ?? awayNames.get(p.sellerId) ?? "a seller at another school" : p.buyerSchoolId && p.buyerSchoolId !== ctx.school.id ? "a buyer at another school" : nm(p.buyerId);
   const tiers = await tiersFor(ctx.school.id, [...new Set([me, ...live.map((l) => l.sellerId), ...review.map((l) => l.sellerId)])]);
   const myTier = tiers.get(me)!;
   const school = (await db.query.schools.findFirst({ where: eq(s.schools.id, ctx.school.id), columns: { settings: true } }))!;
@@ -51,6 +53,13 @@ export default async function Market() {
   const myAge = ageOfStudent(await studentOf(me, ctx.school.id));
   const canPromote = !!offer && (myAge == null || myAge >= 18);
   const shown = promotedFirst(live);
+  const crossOn = !!school.settings.market?.crossSchool;
+  // Digital items adults in other joined schools offer (C-EDU-076).
+  const away = crossOn ? await db.select({ l: s.listings, seller: s.users.name, school: s.schools.name }).from(s.listings)
+    .innerJoin(s.schools, eq(s.schools.id, s.listings.schoolId)).innerJoin(s.users, eq(s.users.id, s.listings.sellerId))
+    .where(and(ne(s.listings.schoolId, ctx.school.id), eq(s.listings.crossSchool, true), eq(s.listings.status, "live"), eq(s.listings.kind, "digital"), eq(s.listings.sellerIsMinor, false), ne(s.listings.sellerId, me), inArray(s.listings.ageRating, ratings), sql`(${s.schools.settings}->'market'->>'crossSchool')::boolean is true`))
+    .orderBy(desc(s.listings.createdAt)).limit(30) : [];
+  const awayNames = new Map(away.map((a) => [a.l.sellerId, a.seller]));
 
   return (
     <div className="space-y-8">
@@ -84,6 +93,12 @@ export default async function Market() {
           <Submit className="btn-secondary">Save</Submit>
         </ActionForm>
       )}
+      {manage && (
+        <div className="card flex flex-wrap items-center justify-between gap-2 text-sm">
+          <div><h2 className="font-semibold">Selling across schools</h2><p className="muted text-xs">{crossOn ? "Your school has joined. Adults can offer digital items to other schools that have joined, and your community can buy theirs." : "Off. When on, adults can offer digital items to other EDUCOM schools that have joined, and your community can buy theirs. Students under 18 only sell inside the school."}</p></div>
+          <RowAction action={saveCrossSchool} hidden={{ on: crossOn ? "0" : "1" }} label={crossOn ? "Leave" : "Join"} />
+        </div>
+      )}
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">For sale</h2>
@@ -105,12 +120,29 @@ export default async function Market() {
         </div>
       </section>
 
+      {away.length > 0 && (
+        <section className="space-y-3" aria-labelledby="away">
+          <h2 id="away" className="text-lg font-semibold">From other schools</h2>
+          <p className="muted text-xs">Digital items offered by staff and adult sellers at other EDUCOM schools. Their school decides any problem with an order.</p>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {away.map(({ l, seller, school: from }) => (
+              <div key={l.id} className="card flex flex-col gap-2 text-sm" data-testid="away-listing">
+                <div className="flex justify-between gap-2"><b>{l.title}</b><span className="whitespace-nowrap font-semibold">{formatUGX(l.price)}</span></div>
+                <p className="muted flex-1 whitespace-pre-wrap">{l.description}</p>
+                <p className="text-xs text-stone-500"><span className="badge mr-1">Digital</span>{l.category} · {seller}, {from}</p>
+                {ctx.perms.has("market.use") && <RowAction action={buy} hidden={{ listingId: l.id }} label={`Buy for ${formatUGX(l.price)}`} className="btn btn-sm" />}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {orders.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-lg font-semibold">My orders and sales</h2>
           <div className="card overflow-x-auto p-0"><table className="table text-sm"><thead><tr><th>Item</th><th>With</th><th className="text-right">Amount</th><th>Status</th></tr></thead>
             <tbody>{orders.map(({ p, title }) => <tr key={p.id}><td><Link className="text-brand-700 underline" href={`/market/orders/${p.id}`}>{title}</Link></td>
-              <td>{p.buyerId === me ? `Bought from ${nm(p.sellerId)}` : `Sold to ${nm(p.buyerId)}`}</td><td className="text-right">{formatUGX(p.amount)}</td>
+              <td>{p.buyerId === me ? `Bought from ${nmOrder(p, "seller")}` : `Sold to ${nmOrder(p, "buyer")}`}</td><td className="text-right">{formatUGX(p.amount)}</td>
               <td><span className="badge" data-testid={`state-${title}`}>{STATE_LABEL[p.state]}{p.state === "CAPTURED" && p.handedOverAt ? " · handed over" : ""}</span></td></tr>)}</tbody></table></div>
         </section>
       )}
@@ -128,7 +160,8 @@ export default async function Market() {
               <div><label className="label" htmlFor="ageRating">Who can see it</label><select id="ageRating" name="ageRating" className="input">{AGE_RATINGS.filter((r) => ratings.includes(r)).map((r) => <option key={r} value={r}>{AGE_LABEL[r]}</option>)}</select></div>
               <div className="sm:col-span-2"><label className="label" htmlFor="description">Description</label><textarea id="description" name="description" className="input min-h-20" required /><FormFieldError name="description" /></div>
               <div className="sm:col-span-2"><label className="label" htmlFor="digitalContent">For a digital item: the item itself</label><textarea id="digitalContent" name="digitalContent" className="input min-h-24" maxLength={20000} placeholder="Only buyers who have paid can read this." />
-                <label className="mt-1 block text-xs"><input type="checkbox" name="ownWork" /> This digital item is my own work</label></div>
+                <label className="mt-1 block text-xs"><input type="checkbox" name="ownWork" /> This digital item is my own work</label>
+                {crossOn && (myAge == null || myAge >= 18) && <label className="mt-1 block text-xs"><input type="checkbox" name="crossSchool" /> Offer it to other EDUCOM schools too</label>}</div>
             </div>
             <p className="muted text-xs">No phone numbers or meeting places: buyers and sellers talk through the order page. Students under 18 need a parent&apos;s permission, and their listings are checked first.</p>
             <Submit>List it</Submit>
@@ -139,6 +172,8 @@ export default async function Market() {
             {mine.map((l) => <div key={l.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-1">
               <span>{l.title} · {formatUGX(l.price)} · <span className="badge">{l.status.replace("_", " ")}</span>{l.reviewNote ? <span className="muted"> ({l.reviewNote})</span> : null}</span>
               {isPromoted(l) && <span className="badge">Promoted until {l.promotedUntil!.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Kampala" })}</span>}
+              {l.crossSchool && <span className="badge">Other schools too</span>}
+              {crossOn && (myAge == null || myAge >= 18) && l.kind === "digital" && l.status === "live" && <RowAction action={offerToSchools} hidden={{ listingId: l.id, on: l.crossSchool ? "0" : "1" }} label={l.crossSchool ? "Only my school" : "Offer to other schools"} />}
               {canPromote && l.status === "live" && !isPromoted(l) && <RowAction action={promoteListing} hidden={{ listingId: l.id }} label={`Promote for ${formatUGX(offer!.promoPrice)} (${offer!.promoDays} days)`} />}
               {(l.status === "live" || l.status === "pending_review") && <RowAction action={removeListing} hidden={{ listingId: l.id }} label="Remove" />}
               {(l.status === "removed" || l.status === "rejected") && l.reviewedBy && l.reviewedBy !== me && <Appeal kind="listing" id={l.id} status={appeals.get(`listing:${l.id}`)} />}</div>)}

@@ -110,6 +110,7 @@ export const METHOD_SCOPES: Record<string, ApiScope> = {
   "educom.v1.MarketService/GetMarketSettings": "market:read",
   "educom.v1.MarketService/SaveMarketSettings": "market:manage",
   "educom.v1.MarketService/PromoteListing": "market:buy",
+  "educom.v1.MarketService/OfferToSchools": "market:write",
   "educom.v1.PollService/ListPolls": "polls:read",
   "educom.v1.PollService/CreatePoll": "polls:write",
   "educom.v1.PollService/CastVote": "polls:vote",

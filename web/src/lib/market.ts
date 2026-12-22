@@ -81,7 +81,7 @@ export async function sweepMarket(schoolId: string, now = new Date()) {
   const system: By = { id: null, role: "system" };
   const confirmBefore = new Date(now.getTime() - AUTO_CONFIRM_HOURS * 3600_000);
   const answerBefore = new Date(now.getTime() - SELLER_RESPONSE_HOURS * 3600_000);
-  const due = await db.select({ id: s.purchases.id }).from(s.purchases).where(and(eq(s.purchases.schoolId, schoolId), or(
+  const due = await db.select({ id: s.purchases.id }).from(s.purchases).where(and(or(eq(s.purchases.schoolId, schoolId), eq(s.purchases.buyerSchoolId, schoolId)), or(
     and(eq(s.purchases.state, "CAPTURED"), isNotNull(s.purchases.handedOverAt), lt(s.purchases.handedOverAt, confirmBefore)),
     and(eq(s.purchases.state, "DISPUTED"), isNull(s.purchases.respondedAt), lt(s.purchases.disputedAt, answerBefore)),
     and(inArray(s.purchases.state, ["DISPUTE_RESOLVED_BUYER", "DISPUTE_RESOLVED_SELLER"]), isNotNull(s.purchases.decidedAt)),

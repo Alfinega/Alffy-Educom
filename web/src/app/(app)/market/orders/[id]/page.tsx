@@ -14,6 +14,7 @@ import { appealDecision, decideAppeal, orderAction, resolveDispute } from "../..
 import { APPEAL_DECIDE_DAYS, appealCloses, appealDecisionRefusal, appealRefusal, isDecided } from "@/lib/market-appeal";
 import { idParam } from "@/lib/ids";
 import { mayReadDigital } from "@/lib/market-tiers";
+import { orderVisible } from "@/lib/market-cross";
 
 export const metadata: Metadata = { title: "Order" };
 const when = (d: Date) => d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" });
@@ -22,14 +23,25 @@ export default async function Order({ params }: PageProps<"/market/orders/[id]">
   const ctx = await requirePage("market.use", "market.manage");
   const id = idParam((await params).id);
   const pre = await db.query.purchases.findFirst({ where: eq(s.purchases.id, id) });
-  if (!pre || pre.schoolId !== ctx.school.id) notFound();
-  await sweepMarket(ctx.school.id);
+  if (!pre || !orderVisible(pre, ctx.school.id, ctx.user.id)) notFound();
+  await sweepMarket(pre.schoolId);
   const p = (await db.query.purchases.findFirst({ where: eq(s.purchases.id, id) }))!;
-  const buyer = p.buyerId === ctx.user.id, seller = p.sellerId === ctx.user.id, manage = ctx.perms.has("market.manage");
+  // Managers act only on their own school's orders; a buyer from another school sees theirs here too (C-EDU-076).
+  const buyer = p.buyerId === ctx.user.id, seller = p.sellerId === ctx.user.id, manage = ctx.perms.has("market.manage") && p.schoolId === ctx.school.id;
   if (!buyer && !seller && !manage) notFound();
   const [l, events] = await Promise.all([db.query.listings.findFirst({ where: eq(s.listings.id, p.listingId) }), db.select().from(s.purchaseEvents).where(eq(s.purchaseEvents.purchaseId, p.id)).orderBy(asc(s.purchaseEvents.createdAt))]);
   const names = await members(ctx.school.id, [p.buyerId, p.sellerId, ...(p.appealedBy ? [p.appealedBy] : []), ...events.map((e) => e.by).filter((x): x is string => !!x)]);
-  const nm = (u: string | null) => (u ? names.get(u)?.name ?? "Someone" : "EDUCOM (automatic)");
+  const cross = !!p.buyerSchoolId;
+  const [otherSchool] = cross ? await db.select({ name: s.schools.name }).from(s.schools).where(eq(s.schools.id, p.buyerSchoolId === ctx.school.id ? p.schoolId : p.buyerSchoolId!)) : [];
+  const sellerName = cross && !names.get(p.sellerId) ? (await db.query.users.findFirst({ where: eq(s.users.id, p.sellerId), columns: { name: true } }))?.name : undefined;
+  const nm = (u: string | null) => {
+    if (!u) return "EDUCOM (automatic)";
+    const n = names.get(u)?.name;
+    if (n) return n;
+    if (u === p.sellerId && sellerName) return `${sellerName} (${otherSchool?.name ?? "another school"})`;
+    if (u === p.buyerId && cross) return `a buyer at ${otherSchool?.name ?? "another school"}`;
+    return cross ? "staff at the seller's school" : "Someone";
+  };
   const digital = l?.kind === "digital";
   const canRead = digital && mayReadDigital(ctx.user.id, p.sellerId, manage, buyer ? [p.state] : []);
   const step = (st: string, label: string, cls?: string) => <RowAction action={orderAction} hidden={{ purchaseId: p.id, step: st }} label={label} className={cls} />;
@@ -37,7 +49,8 @@ export default async function Order({ params }: PageProps<"/market/orders/[id]">
   return (
     <div className="space-y-6">
       <Link href="/market" className="text-sm text-stone-500">← Marketplace</Link>
-      <div><h1 className="h1">{l?.title}</h1><p className="muted">{formatUGX(p.amount)} · bought by {nm(p.buyerId)} from {nm(p.sellerId)} · <span className="badge" data-testid="order-state">{STATE_LABEL[p.state]}</span></p></div>
+      <div><h1 className="h1">{l?.title}</h1><p className="muted">{formatUGX(p.amount)} · bought by {nm(p.buyerId)} from {nm(p.sellerId)} · <span className="badge" data-testid="order-state">{STATE_LABEL[p.state]}</span></p>
+        {cross && p.buyerSchoolId === ctx.school.id && <p className="muted text-xs" data-testid="cross-note">Bought from another school. Staff at {otherSchool?.name ?? "the seller's school"} decide any problem with this order.</p>}</div>
 
       {digital && (canRead && l?.digitalContent
         ? <section className="card space-y-2" aria-labelledby="digital"><h2 id="digital" className="font-semibold">Your digital item</h2><div className="whitespace-pre-wrap rounded bg-stone-50 p-3 text-sm" data-testid="digital-content">{l.digitalContent}</div></section>

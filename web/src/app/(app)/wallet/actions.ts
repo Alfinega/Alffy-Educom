@@ -110,7 +110,7 @@ export async function decidePurchase(_: FormState, fd: FormData): Promise<FormSt
     const id = z.uuid().parse(fd.get("purchaseId"));
     const approve = readField(fd, "approve", flag);
     const pre = await db.query.purchases.findFirst({ where: eq(s.purchases.id, id) });
-    if (!pre || pre.schoolId !== ctx.school.id) throw new UserError("Purchase not found");
+    if (!pre || (pre.schoolId !== ctx.school.id && pre.buyerSchoolId !== ctx.school.id)) throw new UserError("Purchase not found");
     const buyerWallet = await ensureWallet(pre.buyerId, ctx.school.id);
     const { asParent } = await operable(ctx, buyerWallet.id);
     if (!asParent) throw new Forbidden("Only the child's parent can approve this.");
