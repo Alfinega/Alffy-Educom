@@ -6,6 +6,8 @@ import { activeYear, currentTerm, streamLabel, streamsOf, termsOf, todayUG } fro
 import { formatUGX } from "@/lib/money";
 import { attendanceRate, pct, schoolDays, shortDate } from "@/lib/analytics";
 import { BarList, ChartCard, Columns, StatTile, TableView } from "@/components/charts";
+import { usageOf } from "@/lib/usage";
+import { ROLE_LABEL } from "@/lib/rbac";
 
 export const metadata: Metadata = { title: "Analytics" };
 
@@ -56,6 +58,8 @@ export default async function Analytics() {
   const termFee = term ? feeRows.find((r) => r.t.id === term.id) : undefined;
   const asg = recentAsg.map((a) => ({ ...a, of: enrolled.get(a.streamId) ?? 0 }));
   const [[posts], [sales], [disputes], [orders], [topups], [pollsN]] = community;
+  const usage = await usageOf(sid, 30);
+  const busiest = Math.max(1, ...usage.daily.map((d) => d.n));
 
   return (
     <div className="space-y-6">
@@ -112,6 +116,20 @@ export default async function Analytics() {
             <div><dt className="text-stone-500">Wallet top-ups</dt><dd className="text-xl font-semibold tabular-nums">{formatUGX(Number(topups.v ?? 0))}</dd></div>
             <div><dt className="text-stone-500">Polls and elections</dt><dd className="text-xl font-semibold tabular-nums">{pollsN.n}</dd></div>
           </dl>
+        </ChartCard>
+
+        <ChartCard title="Who uses EDUCOM" sub="People who signed in, by role. Support sign-ins by EDUCOM staff aren't counted.">
+          <BarList max={100} rows={usage.roles.map((r) => ({ label: ROLE_LABEL[r.role] ?? r.role, value: pct(r.active30, r.people), display: `${r.active30} / ${r.people}`, note: `${r.active7} in the last 7 days, ${r.active30} in 30` }))} empty="Nobody has signed in yet." />
+          <TableView head={["Role", "People", "Last 7 days", "Last 30 days"]} rows={usage.roles.map((r) => [ROLE_LABEL[r.role] ?? r.role, r.people, r.active7, r.active30])} />
+        </ChartCard>
+
+        <ChartCard title="What people use, last 30 days" sub="Changes saved in each part of EDUCOM.">
+          <BarList rows={usage.areas.slice(0, 12).map((a) => ({ label: a.area, value: a.n, display: String(a.n) }))} empty="No changes saved in the last 30 days." />
+          <TableView head={["Part of EDUCOM", "Changes"]} rows={usage.areas.map((a) => [a.area, a.n])} />
+        </ChartCard>
+
+        <ChartCard title="Busiest days, last 30 days" sub="Changes saved each day, Kampala time.">
+          <Columns max={busiest} unit="" points={usage.daily.map((d) => ({ label: shortDate(d.day), value: d.n }))} empty="No changes saved in the last 30 days." />
         </ChartCard>
       </div>
     </div>

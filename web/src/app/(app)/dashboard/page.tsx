@@ -11,6 +11,7 @@ import { waitingFor } from "@/lib/approvals";
 import { ROLE_LABEL } from "@/lib/rbac";
 import { isSystemStaff, SYSTEM_ROLE_LABEL } from "@/lib/chain-rules";
 import { Stat, WaitingCard } from "@/components/waiting";
+import { SetupChecklist } from "./setup-checklist";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -51,6 +52,7 @@ export default async function Dashboard() {
       </div>
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
+          {ctx.perms.has("settings.manage") && <SetupChecklist ctx={ctx} />}
           {isAdmin && <AdminBlock ctx={ctx} termId={term?.id ?? null} termLabel={term ? `${term.name} ${term.year}` : ""} />}
           {isFinance && <FinanceBlock ctx={ctx} termId={term?.id ?? null} />}
           {hodDepts.length > 0 && <HodBlock ctx={ctx} depts={hodDepts} />}

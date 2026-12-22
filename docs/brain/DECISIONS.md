@@ -304,3 +304,8 @@
 - A learner's next-term score in a subject is halfway between their latest published total and where the best-fitting straight line through their last four published totals points. One term repeats itself and is marked low confidence; two is medium; three or more is high. Results stay within 0 to 100.
 - Below the school's pass mark is "below the pass mark"; within 5 marks above it is "close to the pass mark". Only published results count, so drafts and corrections in progress never move a prediction.
 - Teaching insights show this term's average counting marks entered but not yet published (and say how many aren't published), last term's published average, hand-in for assignments due in the last 30 days, and what is waiting to be marked. Teachers see the classes and subjects they teach; heads and admins choose a class.
+
+## D-EDU-111 · 2026-12-22 · Setup checklist, help centre and usage analytics (C-EDU-070)
+- The setup checklist shows on the dashboard of anyone who manages settings, with ten steps that tick themselves from the school's own data (contact details, an active year, classes, subjects, staff, who teaches what, students, guardians, fees, timetable). Admins can hide it; Settings offers to bring it back. Nothing is stored but when it was hidden and by whom.
+- The help centre is a set of short guides written for EDUCOM's screens, kept in the code (no uploads, no outside service). Families see the family guides and shared ones; staff see staff guides; admin guides only for those who manage settings. Search needs every word.
+- Usage analytics count people with a sign-in session in the period by role (support sign-ins left out) and saved changes from the audit log by part of EDUCOM, so no new tracking is added.

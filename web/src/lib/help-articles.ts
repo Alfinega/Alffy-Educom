@@ -1,0 +1,71 @@
+/* The help centre's articles (C-EDU-070): short guides written for EDUCOM's own screens. */
+
+export type HelpArticle = { slug: string; section: string; title: string; summary: string; steps: string[]; links: { href: string; label: string }[]; who: "everyone" | "staff" | "admin" | "families" };
+
+export const HELP_SECTIONS = ["Getting started", "Students", "Teaching", "Money", "Community", "Safety and privacy", "Families", "Developers"] as const;
+
+export const HELP_ARTICLES: HelpArticle[] = [
+  { slug: "set-up-your-school", section: "Getting started", who: "admin", title: "Set up your school", summary: "The dashboard shows a checklist of the first steps. Work down it, and each step ticks itself when your data shows it is done.",
+    steps: ["Open Settings and add the school's address and phone.", "Add the school year; EDUCOM splits it into three terms you can adjust.", "Check the classes and choose your subjects under Curriculum and subjects.", "Add staff under Users, then say who teaches which class and subject.", "Import or add students, link their parents, set fees and build the timetable."],
+    links: [{ href: "/dashboard", label: "Dashboard checklist" }, { href: "/settings", label: "Settings" }] },
+  { slug: "add-staff", section: "Getting started", who: "admin", title: "Add teachers and staff", summary: "Every person has their own login and sees only the work their role allows.",
+    steps: ["Open Users and choose Add user.", "Pick the role (teacher, head of department, bursar and so on) and the department.", "EDUCOM emails a sign-in link; they choose their own password.", "Use Roles to give someone extra permissions without changing their role."],
+    links: [{ href: "/users", label: "Users" }, { href: "/roles", label: "Roles" }] },
+  { slug: "import-students", section: "Students", who: "admin", title: "Import students from Excel", summary: "Download the template, fill one row per student and upload it. EDUCOM checks every row before anything is saved, and the file itself is never kept.",
+    steps: ["Open Import and download the template.", "Fill the columns; admission numbers must be unique.", "Choose the file: EDUCOM reads it in your browser and shows any problems row by row.", "Fix the rows it flags, then confirm. Each student gets a login made from the school code and admission number."],
+    links: [{ href: "/import", label: "Import" }, { href: "/students/logins", label: "Printable logins" }] },
+  { slug: "attendance", section: "Students", who: "staff", title: "Take attendance", summary: "Mark a class register on the Attendance page, or let students check in by scanning a changing QR code.",
+    steps: ["Open Attendance, choose the class and date, and mark each learner.", "For a QR register, open QR register, start it, and show the code on a screen.", "Students scan it on their own phones; the code changes every few seconds so it can't be shared.", "Close the register to mark everyone who didn't check in as absent."],
+    links: [{ href: "/attendance", label: "Attendance" }, { href: "/attendance/qr", label: "QR register" }] },
+  { slug: "mark-sheets", section: "Teaching", who: "staff", title: "Enter marks and publish results", summary: "Teachers enter coursework and exam marks; the head of department publishes them. Published marks change only through a correction with a reason.",
+    steps: ["Open Grading, choose the term, class and subject.", "Enter marks and save a draft, or submit when the sheet is complete.", "The head of department checks submitted sheets and publishes them.", "To change a published mark, use Correct, give the reason, and the student and parents are told."],
+    links: [{ href: "/grading", label: "Grading" }, { href: "/gradebook", label: "Competency scores" }] },
+  { slug: "exams-and-question-bank", section: "Teaching", who: "staff", title: "Set an online exam and use the question bank", summary: "Build an exam from your own questions or the school's shared question bank, schedule it, then mark short answers and release results.",
+    steps: ["Open Exams and create a draft for your class and subject.", "Add questions, or tick questions from the question bank.", "Schedule it; students start within the window and their answers save as they go.", "After it closes, mark any short answers and release the results.", "Use Save to question bank on a good question so colleagues can reuse it."],
+    links: [{ href: "/exams", label: "Exams" }, { href: "/exams/bank", label: "Question bank" }] },
+  { slug: "teaching-insights", section: "Teaching", who: "staff", title: "Read your teaching insights", summary: "See each class's average against last term, what is waiting to be marked, and which learners may fall below the pass mark.",
+    steps: ["Open Teaching insights.", "Each line is one class and subject you teach.", "Learners to watch lists predictions below or close to the pass mark, from their published results so far.", "Predictions are a guide for where to spend time, not a verdict on a learner."],
+    links: [{ href: "/insights", label: "Teaching insights" }] },
+  { slug: "report-cards", section: "Teaching", who: "staff", title: "Print and send report cards", summary: "Report cards are built from published results only. Download one or a whole class as a PDF, or email them to parents.",
+    steps: ["Open Report cards and choose the term and class.", "Download the PDF to print, or choose Email to parents and confirm the results are final.", "Parents also see the report card in the portal."],
+    links: [{ href: "/reports", label: "Report cards" }] },
+  { slug: "fees", section: "Money", who: "staff", title: "Set fees and record payments", summary: "Fees are set per term. Invoices follow from the fee list, and every payment gets a receipt.",
+    steps: ["Open Fees and add this term's fee items (by class or day and boarding if needed).", "Generate invoices for the term.", "Record payments as they come in; mobile money payments clear automatically once the network confirms them.", "Finance reports show what was billed and collected."],
+    links: [{ href: "/fees", label: "Fees" }, { href: "/fees/reports", label: "Finance reports" }] },
+  { slug: "wallets-and-market", section: "Money", who: "everyone", title: "Wallets and the school marketplace", summary: "Wallets hold money for the school marketplace. Payments are held safely until the buyer confirms they received the item.",
+    steps: ["Top up a wallet by mobile money or cash at the bursar.", "Buy a live listing; the money is held until you confirm receipt.", "If something is wrong, raise a problem before confirming and the school decides.", "Parents can set a daily limit and approve larger purchases for their children."],
+    links: [{ href: "/wallet", label: "Wallet" }, { href: "/market", label: "Marketplace" }] },
+  { slug: "announcements-and-events", section: "Community", who: "staff", title: "Send announcements and plan events", summary: "Announcements reach the people you choose in the app, and by email or SMS where the school has turned them on.",
+    steps: ["Open Announcements, write the message and pick who it is for.", "Add events to the calendar, and ask for replies if you need numbers.", "Use permission slips when parents need to agree to a trip."],
+    links: [{ href: "/announcements", label: "Announcements" }, { href: "/events", label: "Events calendar" }] },
+  { slug: "chat", section: "Community", who: "everyone", title: "Chat safely", summary: "Chats are end to end encrypted: only the people in a conversation can read the messages. Who may message whom follows the school's rules.",
+    steps: ["Open Chat and start a conversation with someone you're allowed to message.", "Teachers can make a class group for their class.", "Report anything worrying; the school's safeguarding lead is told."],
+    links: [{ href: "/chat", label: "Chat" }] },
+  { slug: "privacy-requests", section: "Safety and privacy", who: "admin", title: "Handle data requests and breaches", summary: "Keep a record of every request from the public about their data, and of any data breach, with the dates the law expects.",
+    steps: ["Open Data protection and record the request with the date it was received.", "EDUCOM shows the date the answer is due.", "Record what was done, or why it was refused, to close it.", "For a breach, record what happened and mark when you reported it and told the people affected."],
+    links: [{ href: "/privacy", label: "Data protection" }] },
+  { slug: "safeguarding", section: "Safety and privacy", who: "staff", title: "Raise a safeguarding concern", summary: "Anyone can flag a concern about a learner. Only the safeguarding lead and those they allow see the case.",
+    steps: ["Open Safeguarding and choose Raise a concern.", "Say what you saw or heard, in your own words.", "The safeguarding lead is told straight away and keeps the case notes."],
+    links: [{ href: "/safeguarding", label: "Safeguarding" }] },
+  { slug: "parents-portal", section: "Families", who: "families", title: "Use the parent portal", summary: "See your children's results, attendance, fees and messages from the school in one place.",
+    steps: ["Sign in with the email the school has for you.", "Choose a child to see their report card, attendance and balance.", "Ask the school to correct your details from the portal.", "Answer permission slips and event replies there too."],
+    links: [{ href: "/portal", label: "Portal" }] },
+  { slug: "students-start", section: "Families", who: "families", title: "For students: your first sign-in", summary: "Sign in with the username and starting password the school gave you, then choose your own password.",
+    steps: ["Type your username (it includes your school code) and the starting password.", "Choose a new password you haven't used anywhere else.", "Your timetable, assignments and exams are on the menu."],
+    links: [{ href: "/account", label: "Your account" }] },
+  { slug: "developer-api", section: "Developers", who: "admin", title: "Connect another system with the API", summary: "Every feature can be used from your own systems through EDUCOM's API, with keys that only do what you allow.",
+    steps: ["Open Developer API and create a key, ticking only the scopes it needs.", "Send the key as a bearer token; it acts as you, with your permissions.", "Scopes marked as moving money can buy, refund and approve payroll, so give them only to keys that need them.", "Every change made with a key is in the audit log."],
+    links: [{ href: "/api-keys", label: "Developer API" }, { href: "/docs/api", label: "API reference" }] },
+];
+
+/** Articles for this reader that contain every word searched for. */
+export function searchHelp(articles: HelpArticle[], q: string) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return articles;
+  return articles.filter((a) => { const hay = `${a.title} ${a.summary} ${a.steps.join(" ")}`.toLowerCase(); return words.every((w) => hay.includes(w)); });
+}
+
+/** Which articles a person sees: families see family guides and the shared ones; staff see all but admin-only ones unless they run settings. */
+export function articlesFor(o: { family: boolean; admin: boolean }) {
+  return HELP_ARTICLES.filter((a) => a.who === "everyone" || (o.family ? a.who === "families" : a.who === "staff" || (a.who === "admin" && o.admin) || a.who === "families"));
+}
