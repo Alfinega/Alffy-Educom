@@ -170,6 +170,8 @@ export const REST_ENDPOINTS: RestEndpoint[] = [
   { verb: "POST", path: "/question-bank/{questionId}/remove", rpc: "QuestionBankService/RemoveBankQuestion", status: 200, params: ["questionId"] },
   { verb: "POST", path: "/exam-questions/{examQuestionId}/save-to-bank", rpc: "QuestionBankService/SaveExamQuestionToBank", status: 201, params: ["examQuestionId"] },
   { verb: "POST", path: "/exams/{examId}/questions-from-bank", rpc: "QuestionBankService/AddBankQuestionsToExam", status: 200, params: ["examId"] },
+  { verb: "GET", path: "/predictions", rpc: "InsightsService/GetPredictions", status: 200, query: ["classId", "subjectId"] },
+  { verb: "GET", path: "/teaching-insights", rpc: "InsightsService/GetTeachingInsights", status: 200, query: ["classId"] },
 ];
 
 /** The REST endpoint for a ConnectRPC method name such as "ListStudents". */
