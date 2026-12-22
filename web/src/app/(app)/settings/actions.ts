@@ -8,7 +8,7 @@ import { Forbidden, requirePerm } from "@/lib/auth";
 import { addableRoles } from "@/lib/add-user-rules";
 import { attempt } from "@/lib/action";
 import { audit } from "@/lib/audit";
-import { settingsSchema, memberSchema, schoolPrefsFormSchema } from "@/lib/validation";
+import { settingsSchema, memberSchema, schoolPrefsFormSchema, taxSettingsFormSchema } from "@/lib/validation";
 import { readableOnWhite } from "@/lib/school-prefs";
 import { createUserWithPassword } from "@/lib/credentials";
 import { tempPassword } from "@/lib/authority";
@@ -140,5 +140,20 @@ export async function saveSchoolPrefs(_: FormState, fd: FormData): Promise<FormS
     await audit(ctx, "settings.school_prefs", "school", ctx.school.id, { before, after: { branding: settings.branding, communication: settings.communication, payments: settings.payments } });
     revalidatePath("/settings");
     return readableOnWhite(v.colour) ? "Saved." : "Saved. That colour is light, so white text on it may be hard to read; a darker shade works better.";
+  });
+}
+
+/** Withholding tax on payments to suppliers (C-EDU-045). The school enters its own rate and threshold; 0 switches it off. */
+export async function saveTaxSettings(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requirePerm("settings.manage");
+    const v = taxSettingsFormSchema.parse(Object.fromEntries(fd));
+    const before = ctx.school.settings.tax ?? null;
+    const tax = { whtRate: Math.round(v.whtRate * 100) / 100, whtThreshold: v.whtThreshold, tin: v.tin };
+    await db.update(s.schools).set({ settings: { ...ctx.school.settings, tax } }).where(eq(s.schools.id, ctx.school.id));
+    await audit(ctx, "settings.tax", "school", ctx.school.id, { before, after: tax });
+    revalidatePath("/settings");
+    revalidatePath("/fees/expenses");
+    return tax.whtRate > 0 ? "Saved. New expenses at or over the threshold now have tax withheld." : "Saved. Withholding tax is off.";
   });
 }

@@ -2,7 +2,7 @@
 import { ActionForm, Submit } from "@/components/action-form";
 import { addExpense, voidExpense } from "./actions";
 
-export function ExpenseForm({ categories, campuses, today }: { categories: readonly string[]; campuses: { id: string; name: string }[]; today: string }) {
+export function ExpenseForm({ categories, campuses, today, wht }: { categories: readonly string[]; campuses: { id: string; name: string }[]; today: string; wht: { rate: number; threshold: number } | null }) {
   return (
     <ActionForm action={addExpense} resetOnSuccess className="card grid gap-3 sm:grid-cols-3">
       <div><label className="label" htmlFor="e-date">Date paid</label><input id="e-date" type="date" name="spentOn" max={today} defaultValue={today} className="input" /></div>
@@ -13,6 +13,7 @@ export function ExpenseForm({ categories, campuses, today }: { categories: reado
       <div><label className="label" htmlFor="e-how">How</label><select id="e-how" name="method" className="input"><option value="cash">Cash</option><option value="bank">Bank</option><option value="mtn_momo">MTN MoMo</option><option value="airtel_money">Airtel Money</option></select></div>
       <div><label className="label" htmlFor="e-ref">Reference (optional)</label><input id="e-ref" name="reference" className="input" placeholder="Receipt or cheque no." /></div>
       {campuses.length > 1 ? <div><label className="label" htmlFor="e-campus">Campus</label><select id="e-campus" name="campusId" className="input"><option value="">Whole school</option>{campuses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div> : <div />}
+      {wht && <label className="flex items-start gap-2 text-sm sm:col-span-3"><input type="checkbox" name="whtExempt" className="mt-1" /> <span>The supplier has a withholding tax exemption. Otherwise {wht.rate}% is kept back for URA on payments of UGX {wht.threshold.toLocaleString("en-GB")} or more.</span></label>}
       <div className="sm:col-span-3"><Submit>Record expense</Submit></div>
     </ActionForm>
   );

@@ -824,6 +824,8 @@ export type SchoolSettings = {
   communication?: { fromName: string; replyTo: string };
   /** Which ways the school takes fees and wallet top-ups (C-EDU-039). Missing = all of them. */
   payments?: { methods: ("mtn_momo" | "airtel_money" | "bank" | "cash")[] };
+  /** Withholding tax on payments to suppliers (C-EDU-045). Missing or rate 0 = switched off. Figures come from the school. */
+  tax?: { whtRate: number; whtThreshold: number; tin: string };
 };
 
 export type Consents = {
@@ -1969,6 +1971,10 @@ export const expenses = pgTable("expenses", {
   paidTo: text().notNull(),
   method: paymentMethod().notNull(),
   reference: text(),
+  /** Withholding tax (C-EDU-045): amount stays the supplier's full bill; whtAmount is kept back and owed to URA. 0 = none. */
+  whtRate: numeric({ precision: 5, scale: 2 }).notNull().default("0"),
+  whtAmount: money().notNull().default(0),
+  whtExempt: boolean().notNull().default(false),
   recordedBy: uuid().references(() => users.id, { onDelete: "set null" }),
   voidedAt: ts(),
   voidedBy: uuid().references(() => users.id, { onDelete: "set null" }),

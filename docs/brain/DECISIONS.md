@@ -181,3 +181,9 @@
 - The income statement is on a cash basis (when money came in or went out), because that is what a school's bank and MoMo statements show; the finance report (D-EDU-083) covers billed against collected per term. EDUCOM has no record of assets, so there is no balance sheet.
 - Debts are aged from each amount's due date into 5 bands (not yet due, 1 to 30, 31 to 60, 61 to 90, over 90 days late); a monthly part counts from its own date.
 - Statement matching reads the file in the browser and sends only the rows; nothing is stored (uploads still wait). A line matches a payment by its transaction or receipt number, otherwise only when exactly one unmatched payment has the same amount within 3 days, so a guess is never made between two candidates. Dates are read day first, as in Uganda.
+
+## D-EDU-087 · 2026-12-22 · Tax engine
+- School fees are not taxed by EDUCOM. The tax a school handles in EDUCOM is withholding tax: the school keeps part of a supplier's payment back and pays it to URA. EDUCOM also shows VAT on its own invoices to schools by month (C-EDU-032 set the rate).
+- EDUCOM does not assert tax law. Withholding starts switched off; the school enters its own rate (0 to 30%), the smallest payment it applies to, and its TIN, and the page says to confirm them with URA or an accountant. Only someone with settings.manage can change them, and each change is audited.
+- The rate is worked out when an expense is recorded and kept on it, so a later change of rate does not rewrite past months. The expense amount stays the supplier's full bill (the school's cost); the withheld part is shown beside it and listed under Fees, Withholding tax. A supplier with an exemption is recorded with the box ticked and nothing withheld. A voided expense drops out.
+- The withholding download lists suppliers, not learners or staff, so it is audited but not counted against the personal-data download limit.

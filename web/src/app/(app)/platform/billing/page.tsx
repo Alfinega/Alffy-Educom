@@ -4,6 +4,8 @@ import { asc, desc, eq } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requireCtx } from "@/lib/auth";
 import { plans, usage, vatOf } from "@/lib/billing";
+import { platformVatMonths } from "@/lib/tax";
+import { longMonth } from "@/lib/tax-rules";
 import { FEATURES } from "@/lib/rbac";
 import { STATUS_LABEL, type SubStatus } from "@/lib/billing-rules";
 import { isSystemStaff } from "@/lib/chain-rules";
@@ -21,7 +23,7 @@ export default async function PlatformBilling() {
   if (!ctx.user.systemRole) redirect("/dashboard");
   const staff = isSystemStaff(ctx.user.systemRole);
   const master = ctx.user.systemRole === "system_master";
-  const [all, subs, invoices, vat] = await Promise.all([
+  const [all, subs, invoices, vat, vatMonths] = await Promise.all([
     plans(),
     db.select({ sub: s.schoolSubscriptions, plan: s.subscriptionPlans, school: s.schools }).from(s.schools)
       .leftJoin(s.schoolSubscriptions, eq(s.schoolSubscriptions.schoolId, s.schools.id))
@@ -29,6 +31,7 @@ export default async function PlatformBilling() {
     db.select({ inv: s.platformInvoices, school: s.schools.name }).from(s.platformInvoices).innerJoin(s.schools, eq(s.schools.id, s.platformInvoices.schoolId))
       .orderBy(desc(s.platformInvoices.createdAt)).limit(50),
     vatOf(),
+    staff ? platformVatMonths() : Promise.resolve([]),
   ]);
   const moduleKeys = Object.keys(FEATURES);
   const use = new Map(await Promise.all(subs.map(async (r) => [r.school.id, await usage(r.school.id)] as const)));
@@ -77,6 +80,11 @@ export default async function PlatformBilling() {
           </ActionForm>
         )}
         <p className="muted text-xs">Uganda&apos;s standard VAT rate is 18%. Whether EDUCOM charges VAT, and at what rate, is the company&apos;s decision with its tax adviser.</p>
+        {staff && vatMonths.length > 0 && (
+          <div className="overflow-x-auto"><h3 className="font-medium">VAT by month (C-EDU-045)</h3><p className="muted text-xs">By the month each invoice was issued, void invoices left out. Download a month for EDUCOM&apos;s VAT return.</p>
+            <table className="table text-sm"><thead><tr><th>Month</th><th className="text-right">Invoices</th><th className="text-right">Total billed</th><th className="text-right">VAT</th><th /></tr></thead>
+              <tbody>{vatMonths.map((r) => <tr key={r.month}><td>{longMonth(r.month)}</td><td className="text-right">{r.count}</td><td className="text-right tabular-nums">{formatUGX(r.gross)}</td><td className="text-right tabular-nums">{formatUGX(r.tax)}</td><td><a className="btn-secondary btn-sm" href={`/api/platform/vat?month=${r.month}`}>Excel</a></td></tr>)}</tbody></table></div>
+        )}
       </section>
 
       <section className="card space-y-3">

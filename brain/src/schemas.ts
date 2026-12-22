@@ -645,6 +645,8 @@ export const expenseFormSchema = z.object({
   method: z.enum(["mtn_momo", "airtel_money", "bank", "cash"], "Choose how it was paid"),
   reference: z.string().trim().max(80).optional().transform((v) => v || null),
   campusId: z.union([z.literal(""), z.uuid()]).optional().transform((v) => v || null),
+  /** Ticked when the supplier shows a withholding tax exemption (C-EDU-045). */
+  whtExempt: z.literal("on").optional().transform((v) => v === "on"),
 });
 export const voidExpenseSchema = z.object({ id: z.uuid(), reason: z.string().trim().min(5, "Say why it is being voided").max(300) });
 
@@ -663,4 +665,11 @@ export const schoolPrefsFormSchema = z.object({
   fromName: z.string().trim().max(60, "Keep the name under 60 characters").optional().transform((v) => v || undefined),
   replyTo: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), z.email("Enter a valid email").optional()).transform((v) => v?.toLowerCase()),
   methods: z.array(z.enum(["mtn_momo", "airtel_money", "bank", "cash"])).max(4),
+});
+
+/* Withholding tax settings (C-EDU-045). Rate 0 switches it off. */
+export const taxSettingsFormSchema = z.object({
+  whtRate: z.coerce.number("Enter a rate").min(0, "The rate can't be below 0").max(30, "The rate can't be over 30%"),
+  whtThreshold: z.coerce.number("Enter an amount").int("Whole shillings only").min(0, "The amount can't be below 0").max(1_000_000_000, "That amount is too large"),
+  tin: z.string().trim().regex(/^(\d{10})?$/, "A TIN is 10 digits").optional().transform((v) => v ?? ""),
 });

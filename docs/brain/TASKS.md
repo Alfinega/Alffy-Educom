@@ -103,3 +103,5 @@
 - [x] 2026-12-22 Wave 2 item 12 (part): refunds with two-person approval (C-EDU-042). Next: billing cycles other than per term.
 - [x] 2026-12-22 Wave 2 item 12 (part): monthly and yearly billing (C-EDU-043). Wave 2 item 12 is built.
 - [x] 2026-12-22 Wave 2 item 13 (part): income statement, debts by age, statement matching (C-EDU-044). Next: tax engine (VAT and withholding).
+- [x] 2026-12-22 Wave 2 item 13 (tax engine): withholding tax on expenses and VAT by month (C-EDU-045). Wave 2 item 13 is built.
+- Amendment 2026-12-22 to the line "Wave 1 is built" above: two parts of Wave 1 are not built. Two-person approval for deletes over 100 records waits for a bulk delete to exist (none today, D-EDU-072); choosing a currency is not built and EDUCOM stays in UGX.
