@@ -113,3 +113,4 @@
 - [x] 2026-12-22 Wave 3 item 16 (part): sign in with a code or link sent by email (C-EDU-050). Next: passkeys, QR sign-in.
 - [x] 2026-12-22 Wave 3 item 16 (part): passkeys (C-EDU-051). Next: student biodata and a login for every student (his asks of 22 Dec), then QR sign-in.
 - [x] 2026-12-22 Student biodata (editable), a login for every student, direct adding of existing students (C-EDU-052). Next: QR sign-in. Later: student sign-in by username in the mobile app.
+- [x] 2026-12-22 Wave 3 item 16: QR sign-in (C-EDU-053). Next: item 17 (login attack responses, device checks, sign-up verification).
