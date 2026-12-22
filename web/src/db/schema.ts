@@ -1823,3 +1823,22 @@ export const eventReminders = pgTable("event_reminders", {
   day: date({ mode: "string" }).notNull(),
   sentAt: created(),
 }, (t) => [primaryKey({ columns: [t.eventId, t.day] })]);
+
+/* ---------- Parent consent changes (C-EDU-029, Data Protection and Privacy Act 2019) ---------- */
+
+/** Every change to a student's consents, who made it and how: the record the school shows the regulator. */
+export const consentChanges = pgTable("consent_changes", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  studentId: uuid().notNull().references(() => students.id, { onDelete: "cascade" }),
+  /** enrolment | dataPrivacy | media | crossBorderStorage */
+  field: text().notNull(),
+  /** The value asked for. */
+  value: boolean().notNull(),
+  /** set: changed straight away; request: filed with the school as a data protection request. */
+  outcome: text().$type<"set" | "request">().notNull(),
+  requestId: uuid().references(() => dataRequests.id, { onDelete: "set null" }),
+  changedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  changedByName: text().notNull(),
+  createdAt: created(),
+}, (t) => [index().on(t.studentId, t.createdAt)]);

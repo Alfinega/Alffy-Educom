@@ -32,7 +32,7 @@ export default async function Portal() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3"><div><h1 className="h1">{isStudent ? "My school" : "My children"}</h1><p className="muted">{term ? `${term.name}, ${term.year}` : ""}</p></div>
-        <Link href="/safeguarding" className="btn-secondary btn-sm">Report a concern</Link></div>
+        <div className="flex gap-2">{!isStudent && <Link href="/portal/consents" className="btn-secondary btn-sm">Consents</Link>}<Link href="/safeguarding" className="btn-secondary btn-sm">Report a concern</Link></div></div>
       <UpcomingOnlineClasses ctx={ctx} />
       {news.length > 0 && (
         <div className="card space-y-2">

@@ -118,3 +118,5 @@
 
 ## 2026-12-21 · Data protection controls
 - D-EDU-072 The audit log is made write-once in the database itself (triggers), so no code path or admin can quietly change history; a school that is deleted keeps its audit rows. The download cap counts files with personal data (UNEB pack, payroll payment file) per person over a rolling 24 hours, default 20, set by the school between 1 and 500.
+## 2026-12-21 · Parent consent
+- D-EDU-071 Parents act on consent from the portal, but only media consent switches by itself: withdrawing consent to the school keeping records, or to storage outside Uganda, can clash with the school's legal duties and EDUCOM's hosting, so it becomes a data protection request that the school must answer by its set deadline. Every change is kept in consent_changes. EDUCOM does not yet hide or remove anything when consent is withdrawn (there are no photo or media uploads yet); staff see warnings on the student's record.

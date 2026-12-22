@@ -83,3 +83,4 @@
 ## 2026-12-21 · C-EDU-028 (amendment, append-only)
 - R-EDU-040 resolved by D-EDU-070: System Operators can no longer add Institution Admins.
 - R-EDU-041 resolved by D-EDU-070, with a follow-up: only the owner's account adds System Masters, but EDUCOM_OWNER_EMAILS is not yet set on Vercel, so until it is, no one can add a System Master in the app. Setting it needs the owner's EDUCOM sign-in email.
+- R-EDU-044 · 2026-12-21 · EDUCOM's database is hosted outside Uganda (Neon, us-east-1). A parent who withdraws cross-border storage consent can't be fully honoured until there is in-country or regional hosting; the school's data protection officer has to answer each such request. Open.
