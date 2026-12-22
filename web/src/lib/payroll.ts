@@ -25,14 +25,16 @@ export function paye(gross: number, bands: Band[] = PAYE_2026, surcharge = PAYE_
   return Math.round(tax);
 }
 
-export type PayInput = { basic: number; allowances: { name: string; amount: number }[]; deductions: { name: string; amount: number }[]; unpaidLeaveDays?: number; workingDays?: number };
+export type PayInput = { basic: number; allowances: { name: string; amount: number }[]; deductions: { name: string; amount: number }[]; unpaidLeaveDays?: number; workingDays?: number; statutory?: boolean };
 
 export function payslip(p: PayInput) {
   const unpaid = p.unpaidLeaveDays ? Math.round((p.basic / (p.workingDays ?? 22)) * p.unpaidLeaveDays) : 0;
   const gross = p.basic + p.allowances.reduce((a, x) => a + x.amount, 0) - unpaid;
-  const tax = paye(gross);
-  const nssfEmployee = Math.round(gross * NSSF.employee);
-  const nssfEmployer = Math.round(gross * NSSF.employer);
+  // Uganda's PAYE and NSSF apply only to Ugandan schools (C-EDU-080); elsewhere the school adds its own as deductions.
+  const statutory = p.statutory ?? true;
+  const tax = statutory ? paye(gross) : 0;
+  const nssfEmployee = statutory ? Math.round(gross * NSSF.employee) : 0;
+  const nssfEmployer = statutory ? Math.round(gross * NSSF.employer) : 0;
   const other = p.deductions.reduce((a, x) => a + x.amount, 0);
   return { gross, paye: tax, nssfEmployee, nssfEmployer, unpaid, other, net: gross - tax - nssfEmployee - other };
 }

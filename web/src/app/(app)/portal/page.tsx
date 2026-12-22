@@ -76,10 +76,10 @@ export default async function Portal() {
               {inv && (
                 <div className="rounded-lg bg-stone-50 p-3 text-sm">
                   <div className="flex justify-between"><span>School fees</span><span className="badge">{inv.status}</span></div>
-                  <div className="mt-1 text-xl font-semibold">{formatUGX(inv.amount - inv.discount - paid)} <span className="text-sm font-normal text-stone-500">to pay</span></div>
+                  <div className="mt-1 text-xl font-semibold">{formatUGX(inv.amount - inv.discount - paid, ctx.school.currency)} <span className="text-sm font-normal text-stone-500">to pay</span></div>
                   <PartsLine parts={parts} paid={paid} today={today} />
                   <div className="text-xs text-stone-500">Pay by MTN MoMo or Airtel Money with invoice {inv.number}.</div>
-                  {receipts.length > 0 && <div className="mt-2 flex flex-wrap gap-2 text-xs">Receipts: {receipts.map((r) => <Link key={r.id} href={`/fees/receipt/${r.id}`} className="font-mono underline">{r.no} ({formatUGX(r.amount)})</Link>)}</div>}
+                  {receipts.length > 0 && <div className="mt-2 flex flex-wrap gap-2 text-xs">Receipts: {receipts.map((r) => <Link key={r.id} href={`/fees/receipt/${r.id}`} className="font-mono underline">{r.no} ({formatUGX(r.amount, ctx.school.currency)})</Link>)}</div>}
                 </div>
               )}
               {await (async () => {

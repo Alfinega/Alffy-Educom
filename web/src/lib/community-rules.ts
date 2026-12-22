@@ -49,7 +49,7 @@ export function sellerRule(age: number | null, parentAllowed: boolean): { ok: bo
 export function spendCheck(w: { balance: number; frozen: boolean; dailyLimit: number | null; approveAbove: number | null; spentToday: number }, amount: number): "ok" | "approval" | string {
   if (w.frozen) return "This wallet is frozen.";
   if (amount > w.balance) return "Not enough money in the wallet. Ask a parent to top up.";
-  if (w.dailyLimit != null && w.spentToday + amount > w.dailyLimit) return `That's over today's spending limit of UGX ${w.dailyLimit.toLocaleString("en-UG")}.`;
+  if (w.dailyLimit != null && w.spentToday + amount > w.dailyLimit) return `That's over today's spending limit of ${w.dailyLimit.toLocaleString("en-UG")}.`;
   if (w.approveAbove != null && amount > w.approveAbove) return "approval";
   return "ok";
 }

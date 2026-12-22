@@ -31,6 +31,10 @@ import { insightsRoutes } from "./services-insights";
 import { networkRoutes } from "./services-network";
 import { courseRoutes } from "./services-courses";
 import { usageRoutes } from "./services-usage";
+import { runAction } from "./bridge";
+import { COUNTRIES } from "../currency";
+import { fxOf } from "../school-currency";
+import { saveSchoolCountry } from "@/app/(app)/settings/actions";
 
 /** The records-per-hour cap on personal records sent out through the API (C-EDU-033), counted per key. */
 async function capRecords(hc: HandlerContext, source: string, n: number) {
@@ -111,6 +115,19 @@ export function routes(r: ConnectRouter) {
     async listSubjects(_req, hc) {
       const rows = await db.select().from(s.subjects).where(eq(s.subjects.schoolId, callOf(hc).ctx.school.id)).orderBy(asc(s.subjects.name));
       return { subjects: rows.filter((x) => subjectOffered(x.stages)).map((x) => ({ id: x.id, name: x.name, code: opt(x.code), department: opt(x.department), category: opt(x.category), stages: x.stages })) };
+    },
+    async listCurrencies() {
+      const fx = await fxOf();
+      return {
+        countries: COUNTRIES.map((c) => ({ country: c.code, countryName: c.name, currency: c.currency, currencyName: c.currencyName, dialCode: c.dial, ugxRate: c.currency === "UGX" ? 1 : fx.rates[c.currency] })),
+        ratesSetOn: opt(fx.setOn),
+      };
+    },
+    async setSchoolCountry(req, hc) {
+      if (!req.country) throw invalid("country is required");
+      const message = await runAction(saveSchoolCountry, { country: req.country.toUpperCase() });
+      const sc = (await db.query.schools.findFirst({ where: eq(s.schools.id, callOf(hc).ctx.school.id) }))!;
+      return { message, school: { id: sc.id, name: sc.name, code: sc.code, country: sc.country, currency: sc.currency, motto: opt(sc.motto), address: opt(sc.address), phone: opt(sc.phone), email: opt(sc.email) } };
     },
   });
 

@@ -38,8 +38,8 @@ export default async function Refunds({ searchParams }: PageProps<"/fees/refunds
           {q && !found.length && <p className="muted text-sm">No cleared payment matches.</p>}
           {found.map(({ p, st, inv }) => { const left = refundable(p.amount, earlier.filter((e) => e.paymentId === p.id)); return (
             <div key={p.id} className="space-y-2 border-t border-stone-100 pt-3">
-              <p className="text-sm"><b>{p.receiptNo}</b> · {st.firstName} {st.lastName} · invoice {inv} · {formatUGX(p.amount)} by {METHOD[p.method]} · {formatUGX(left)} can still be refunded</p>
-              {left > 0 ? <AskRefund paymentId={p.id} left={left} /> : <p className="muted text-sm">Nothing left to refund on this payment.</p>}
+              <p className="text-sm"><b>{p.receiptNo}</b> · {st.firstName} {st.lastName} · invoice {inv} · {formatUGX(p.amount, ctx.school.currency)} by {METHOD[p.method]} · {formatUGX(left, ctx.school.currency)} can still be refunded</p>
+              {left > 0 ? <AskRefund cur={ctx.school.currency} paymentId={p.id} left={left} /> : <p className="muted text-sm">Nothing left to refund on this payment.</p>}
             </div>
           ); })}
         </section>
@@ -51,7 +51,7 @@ export default async function Refunds({ searchParams }: PageProps<"/fees/refunds
             <tr key={r.id}>
               <td className="whitespace-nowrap text-xs">{r.createdAt.toLocaleDateString("en-GB", { timeZone: "Africa/Kampala" })}<div className="text-stone-500">{who ?? ""}</div></td>
               <td className="text-sm">{st.firstName} {st.lastName}</td><td className="font-mono text-xs">{p.receiptNo}</td>
-              <td className="text-right tabular-nums">{formatUGX(r.amount)}</td><td className="text-sm">{METHOD[r.payoutMethod]}</td>
+              <td className="text-right tabular-nums">{formatUGX(r.amount, ctx.school.currency)}</td><td className="text-sm">{METHOD[r.payoutMethod]}</td>
               <td className="text-sm">{r.reason}{r.rejectReason ? <div className="text-xs text-red-700">Turned down: {r.rejectReason}</div> : null}{r.payoutRef ? <div className="text-xs text-stone-500">Ref {r.payoutRef}</div> : null}</td>
               <td className="text-sm">{STATUS[r.status]}{r.status === "paid" && <div className="text-xs text-stone-500">{r.fromEscrow ? "from escrow" : "by the school"}</div>}</td>
               <td>{manage && r.status === "requested" && r.requestedBy !== ctx.user.id && <DecideRefund id={r.id} />}{manage && r.status === "requested" && r.requestedBy === ctx.user.id && <span className="text-xs text-stone-500">Needs someone else to approve</span>}{manage && r.status === "approved" && <MarkPaid id={r.id} />}</td>

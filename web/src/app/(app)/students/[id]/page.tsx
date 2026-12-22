@@ -90,7 +90,7 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
       {tab === "academics" && <Academics studentId={st.id} schoolId={ctx.school.id} />}
       {tab === "medical" && (access.health ? <KV data={bio.health} empty="No medical information recorded." />
         : <div className="space-y-2"><KV data={{ allergies: openHealth(st.health).allergies ?? "" }} empty="No allergies recorded." /><p className="muted text-xs">Only allergies are shown to teachers, for classroom safety. The full medical record is for the school&apos;s administrators and the sick bay.</p></div>)}
-      {tab === "finance" && ctx.perms.has("fees.view") ? <Finance studentId={st.id} logistics={st.logistics} /> : tab === "finance" && <KV data={st.logistics as Record<string, string>} empty="" />}
+      {tab === "finance" && ctx.perms.has("fees.view") ? <Finance cur={ctx.school.currency} studentId={st.id} logistics={st.logistics} /> : tab === "finance" && <KV data={st.logistics as Record<string, string>} empty="" />}
       {tab === "compliance" && (
         <div className="card text-sm">
           {st.consents ? (
@@ -193,7 +193,7 @@ async function Academics({ studentId, schoolId }: { studentId: string; schoolId:
   );
 }
 
-async function Finance({ studentId, logistics }: { studentId: string; logistics: typeof s.students.$inferSelect["logistics"] }) {
+async function Finance({ studentId, logistics, cur }: { studentId: string; logistics: typeof s.students.$inferSelect["logistics"]; cur: string }) {
   const inv = await db.select({ i: s.invoices, term: s.terms.name }).from(s.invoices).innerJoin(s.terms, eq(s.terms.id, s.invoices.termId))
     .where(eq(s.invoices.studentId, studentId)).orderBy(desc(s.invoices.createdAt));
   const [paid, parts] = await Promise.all([paidByInvoice(inv.map((x) => x.i.id)), partsByInvoice(inv.map((x) => x.i.id))]);
@@ -205,7 +205,7 @@ async function Finance({ studentId, logistics }: { studentId: string; logistics:
         <table className="table"><thead><tr><th>Invoice</th><th>Term</th><th>Due</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead>
           <tbody>{inv.map(({ i, term }) => {
             const due = i.amount - i.discount; const p = paid.get(i.id) ?? 0;
-            return <tr key={i.id}><td className="font-mono text-xs">{i.number}</td><td>{term}</td><td>{formatUGX(due)}</td><td>{formatUGX(p)}</td><td className="font-medium">{formatUGX(due - p)}</td><td><span className="badge">{i.status}</span><PartsLine parts={parts.get(i.id)} paid={p} today={today} /></td></tr>;
+            return <tr key={i.id}><td className="font-mono text-xs">{i.number}</td><td>{term}</td><td>{formatUGX(due, cur)}</td><td>{formatUGX(p, cur)}</td><td className="font-medium">{formatUGX(due - p, cur)}</td><td><span className="badge">{i.status}</span><PartsLine parts={parts.get(i.id)} paid={p} today={today} /></td></tr>;
           })}</tbody>
         </table>
       </div>

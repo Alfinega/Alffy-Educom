@@ -246,7 +246,7 @@ export function batch4Routes(r: ConnectRouter) {
       if (req.otherSchools) {
         if (!ctx.school.settings.market?.crossSchool) throw invalid("This school hasn't joined selling across schools.");
         const w: SQL[] = [ne(s.listings.schoolId, ctx.school.id), eq(s.listings.crossSchool, true), eq(s.listings.status, "live"), eq(s.listings.kind, "digital"), eq(s.listings.sellerIsMinor, false), ne(s.listings.sellerId, ctx.user.id), ratings,
-          sql`exists (select 1 from schools sc where sc.id = ${s.listings.schoolId} and (sc.settings->'market'->>'crossSchool')::boolean is true)`];
+          sql`exists (select 1 from schools sc where sc.id = ${s.listings.schoolId} and (sc.settings->'market'->>'crossSchool')::boolean is true and sc.currency = ${ctx.school.currency})`];
         if (req.category) w.push(eq(s.listings.category, req.category));
         const [rows, [{ n }]] = await Promise.all([
           db.select().from(s.listings).where(and(...w)).orderBy(desc(s.listings.createdAt)).limit(p.limit).offset(p.offset),

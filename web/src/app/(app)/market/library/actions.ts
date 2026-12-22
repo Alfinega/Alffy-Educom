@@ -47,7 +47,7 @@ export async function saveCreatorPlan(_: FormState, fd: FormData): Promise<FormS
       .onConflictDoUpdate({ target: [s.creatorPlans.sellerId, s.creatorPlans.schoolId], set: { monthlyPrice: v.monthlyPrice, seatPrice: seat, active: true, updatedAt: new Date() } });
     await audit(ctx, "market.library_plan", "user", ctx.user.id, { monthlyPrice: v.monthlyPrice, seatPrice: seat });
     done(ctx.user.id);
-    return `Your library is open: ${formatUGX(v.monthlyPrice)} a month${seat ? `, or ${formatUGX(seat)} a person for a department or the whole school` : ""}.`;
+    return `Your library is open: ${formatUGX(v.monthlyPrice, ctx.school.currency)} a month${seat ? `, or ${formatUGX(seat, ctx.school.currency)} a person for a department or the whole school` : ""}.`;
   });
 }
 
@@ -69,7 +69,7 @@ export async function subscribeLibrary(_: FormState, fd: FormData): Promise<Form
     if (amount == null) throw new UserError("Nobody would be covered.");
     // The price the payer saw must still be the price: the form carries it.
     const seen = Number(fd.get("expect"));
-    if (Number.isFinite(seen) && seen > 0 && seen !== amount) throw new UserError(`The price is now ${formatUGX(amount)} (${seats} ${seats === 1 ? "person" : "people"}). Check it and press again.`);
+    if (Number.isFinite(seen) && seen > 0 && seen !== amount) throw new UserError(`The price is now ${formatUGX(amount, ctx.school.currency)} (${seats} ${seats === 1 ? "person" : "people"}). Check it and press again.`);
     const fee = feeOf(amount);
     const wallet = await ensureWallet(ctx.user.id, ctx.school.id);
     const seller = await ensureWallet(creatorId, ctx.school.id);
@@ -90,6 +90,6 @@ export async function subscribeLibrary(_: FormState, fd: FormData): Promise<Form
     });
     await audit(ctx, "market.library_subscribe", "user", creatorId, { scope, seats, amount, endsAt: sub.endsAt.toISOString() });
     done(creatorId);
-    return `Paid ${formatUGX(amount)} for ${LIB_DAYS} days${scope === "person" ? "" : ` for ${seats} ${seats === 1 ? "person" : "people"}`}, until ${sub.endsAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Kampala" })}. It doesn't renew by itself.`;
+    return `Paid ${formatUGX(amount, ctx.school.currency)} for ${LIB_DAYS} days${scope === "person" ? "" : ` for ${seats} ${seats === 1 ? "person" : "people"}`}, until ${sub.endsAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Kampala" })}. It doesn't renew by itself.`;
   });
 }

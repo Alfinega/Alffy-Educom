@@ -3,6 +3,8 @@ import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { audit } from "./audit";
 import { UserError } from "./errors";
+import { fxOf } from "./school-currency";
+import { toUgx } from "./currency";
 import { allAlerts, amlSettings, type AmlSettings, type MoneyIn, type Overpaid } from "./aml-rules";
 
 type Actor = { user: { id: string }; school: { id: string } | null; impersonation?: { id: string; by: { id: string } } | null };
@@ -16,28 +18,38 @@ export async function amlSettingsOf(): Promise<AmlSettings> {
 export async function runAmlChecks(now = new Date()) {
   const st = await amlSettingsOf();
   const since = new Date(now.getTime() - 35 * 86_400_000);
-  const fees = await db.select({ id: s.payments.id, schoolId: s.payments.schoolId, studentId: s.invoices.studentId, amount: s.payments.amount, method: s.payments.method, phone: s.payments.payerPhone, at: s.payments.clearedAt })
-    .from(s.payments).innerJoin(s.invoices, eq(s.invoices.id, s.payments.invoiceId))
+  const fx = await fxOf();
+  const fees = await db.select({ id: s.payments.id, schoolId: s.payments.schoolId, studentId: s.invoices.studentId, amount: s.payments.amount, method: s.payments.method, phone: s.payments.payerPhone, at: s.payments.clearedAt, cur: s.schools.currency })
+    .from(s.payments).innerJoin(s.invoices, eq(s.invoices.id, s.payments.invoiceId)).innerJoin(s.schools, eq(s.schools.id, s.payments.schoolId))
     .where(and(inArray(s.payments.status, ["cleared", "refunded"]), gte(s.payments.clearedAt, since)));
-  const tops = await db.select({ id: s.walletTopups.id, schoolId: s.walletTopups.schoolId, amount: s.walletTopups.amount, method: s.walletTopups.method, phone: s.walletTopups.phone, at: s.walletTopups.clearedAt })
-    .from(s.walletTopups).where(and(eq(s.walletTopups.status, "cleared"), gte(s.walletTopups.clearedAt, since)));
+  const tops = await db.select({ id: s.walletTopups.id, schoolId: s.walletTopups.schoolId, amount: s.walletTopups.amount, method: s.walletTopups.method, phone: s.walletTopups.phone, at: s.walletTopups.clearedAt, cur: s.schools.currency })
+    .from(s.walletTopups).innerJoin(s.schools, eq(s.schools.id, s.walletTopups.schoolId)).where(and(eq(s.walletTopups.status, "cleared"), gte(s.walletTopups.clearedAt, since)));
+  // Thresholds are in UGX: money in other currencies is compared at the System Master's reference rate (C-EDU-080),
+  // and left out when no rate is set for it.
+  let unrated = 0;
+  const inUgx = <T extends { amount: number; cur: string }>(r: T) => { const a = toUgx(Number(r.amount), r.cur, fx); if (a == null) unrated++; return a; };
   const rows: MoneyIn[] = [
-    ...fees.map((f) => ({ ...f, kind: "fee" as const, at: f.at! })),
-    ...tops.map((t) => ({ ...t, kind: "wallet" as const, studentId: null, at: t.at! })),
+    ...fees.flatMap(({ cur, ...f }) => { const a = inUgx({ amount: f.amount, cur }); return a == null ? [] : [{ ...f, amount: a, kind: "fee" as const, at: f.at! }]; }),
+    ...tops.flatMap(({ cur, ...x }) => { const a = inUgx({ amount: x.amount, cur }); return a == null ? [] : [{ ...x, amount: a, kind: "wallet" as const, studentId: null, at: x.at! }]; }),
   ];
   const overpaid: Overpaid[] = (await db.execute(sql`
-    select r.id as "refundId", r.school_id as "schoolId", r.payment_id as "paymentId", r.amount as "refundAmount",
+    select r.id as "refundId", r.school_id as "schoolId", r.payment_id as "paymentId", r.amount as "refundAmount", (select sc.currency from schools sc where sc.id = r.school_id) as "cur",
       (i.amount - i.discount) as "invoiceDue",
       (select coalesce(sum(p2.amount), 0) from payments p2 where p2.invoice_id = i.id and p2.status in ('cleared','refunded')) as "paidTotal"
     from refunds r join payments p on p.id = r.payment_id join invoices i on i.id = p.invoice_id
-    where r.status <> 'rejected' and r.created_at >= ${since}`)).rows.map((r) => ({ ...(r as Overpaid), invoiceDue: Number((r as Overpaid).invoiceDue), paidTotal: Number((r as Overpaid).paidTotal), refundAmount: Number((r as Overpaid).refundAmount) }));
+    where r.status <> 'rejected' and r.created_at >= ${since}`)).rows.flatMap((raw) => {
+      const r = raw as Overpaid & { cur: string };
+      const rate = r.cur === "UGX" ? 1 : fx.rates[r.cur];
+      if (!rate) { unrated++; return []; }
+      return [{ refundId: r.refundId, schoolId: r.schoolId, paymentId: r.paymentId, invoiceDue: Math.round(Number(r.invoiceDue) * rate), paidTotal: Math.round(Number(r.paidTotal) * rate), refundAmount: Math.round(Number(r.refundAmount) * rate) }];
+    });
   const alerts = allAlerts(rows, overpaid, st, now);
   let added = 0;
   for (const a of alerts) {
     const [row] = await db.insert(s.amlAlerts).values(a).onConflictDoNothing({ target: s.amlAlerts.key }).returning({ id: s.amlAlerts.id });
     if (row) added++;
   }
-  return { checked: rows.length, alerts: alerts.length, added };
+  return { checked: rows.length, alerts: alerts.length, added, unrated };
 }
 
 export async function amlAlertsList(status: "open" | "closed") {

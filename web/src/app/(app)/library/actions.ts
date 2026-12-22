@@ -1,5 +1,6 @@
 "use server";
 import { campusForRecord } from "@/lib/campuses";
+import { formatMoney } from "@/lib/money";
 import { campusLimit, inCampus } from "@/lib/campus-rules";
 import { revalidatePath } from "next/cache";
 import { and, count, eq, isNull } from "drizzle-orm";
@@ -71,7 +72,7 @@ export async function returnBook(_: FormState, fd: FormData): Promise<FormState>
     await db.update(s.loans).set({ returnedOn: today, fine }).where(eq(s.loans.id, id));
     await audit(ctx, "library.return", "book", loan.bookId, { fine });
     revalidatePath("/library");
-    return fine ? `Returned late. Fine: UGX ${fine.toLocaleString()}.` : "Returned on time.";
+    return fine ? `Returned late. Fine: ${formatMoney(fine, ctx.school.currency)}.` : "Returned on time.";
   });
 }
 

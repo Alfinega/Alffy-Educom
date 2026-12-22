@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { ugandanTax } from "@/lib/currency";
 import { and, eq, gte, lte } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
@@ -17,7 +18,7 @@ const monthBounds = (m: string) => {
   return [`${m}-01`, `${m}-${String(last).padStart(2, "0")}`] as const;
 };
 
-async function compute(schoolId: string, runId: string, month: string) {
+async function compute(schoolId: string, runId: string, month: string, country: string) {
   const [from, to] = monthBounds(month);
   const staff = (await staffOf(schoolId)).filter((x) => x.profile && x.profile.basicSalary > 0 && x.profile.startDate <= to && (!x.profile.endDate || x.profile.endDate >= from));
   const unpaid = await db.select().from(s.leaveRequests).where(and(eq(s.leaveRequests.schoolId, schoolId), eq(s.leaveRequests.type, "unpaid"), eq(s.leaveRequests.status, "approved"), lte(s.leaveRequests.startsOn, to), gte(s.leaveRequests.endsOn, from)));
@@ -26,7 +27,7 @@ async function compute(schoolId: string, runId: string, month: string) {
   for (const x of staff) {
     const p = x.profile!;
     const days = unpaid.filter((u) => u.membershipId === x.id).reduce((a, u) => a + workingDays(u.startsOn > from ? u.startsOn : from, u.endsOn < to ? u.endsOn : to), 0);
-    const r = payslip({ basic: p.basicSalary, allowances: p.allowances, deductions: p.deductions, unpaidLeaveDays: days, workingDays: wd });
+    const r = payslip({ basic: p.basicSalary, allowances: p.allowances, deductions: p.deductions, unpaidLeaveDays: days, workingDays: wd, statutory: ugandanTax(country) });
     await db.insert(s.payslips).values({
       runId, membershipId: x.id, name: x.name, basic: p.basicSalary, allowances: p.allowances, gross: r.gross, paye: r.paye, nssfEmployee: r.nssfEmployee, nssfEmployer: r.nssfEmployer,
       otherDeductions: p.deductions, unpaidLeaveDeduction: r.unpaid, net: r.net, payMethod: p.payMethod,
@@ -43,7 +44,7 @@ export async function createRun(_: FormState, fd: FormData): Promise<FormState> 
     const exists = await db.query.payrollRuns.findFirst({ where: and(eq(s.payrollRuns.schoolId, ctx.school.id), eq(s.payrollRuns.month, month)) });
     if (exists) throw new UserError(`There is already a payroll for ${month}.`);
     const [run] = await db.insert(s.payrollRuns).values({ schoolId: ctx.school.id, month, createdBy: ctx.user.id }).returning();
-    const n = await compute(ctx.school.id, run.id, month);
+    const n = await compute(ctx.school.id, run.id, month, ctx.school.country);
     await audit(ctx, "payroll.create", "payroll", run.id, { month, staff: n });
     revalidatePath("/payroll");
     return `Draft payroll for ${month} created with ${n} payslips.`;
@@ -58,7 +59,7 @@ export async function advanceRun(_: FormState, fd: FormData): Promise<FormState>
     if (!run) throw new UserError("Payroll not found");
     const need = { recalculate: "draft", delete: "draft", finance: "draft", admin: "finance_approved", paid: "approved" } as const;
     if (run.status !== need[step]) throw new UserError(`This payroll is ${run.status.replace("_", " ")}; that step isn't available.`);
-    if (step === "recalculate") { await compute(ctx.school.id, run.id, run.month); }
+    if (step === "recalculate") { await compute(ctx.school.id, run.id, run.month, ctx.school.country); }
     else if (step === "delete") { await db.delete(s.payrollRuns).where(eq(s.payrollRuns.id, id)); }
     else if (step === "finance") { await db.update(s.payrollRuns).set({ status: "finance_approved", financeBy: ctx.user.id }).where(eq(s.payrollRuns.id, id)); }
     else if (step === "admin") {

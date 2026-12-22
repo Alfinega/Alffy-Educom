@@ -1,5 +1,6 @@
 "use server";
 import { methodsAccepted } from "@/lib/school-prefs";
+import { normalisePhone, phoneHint } from "@/lib/currency";
 import { UserError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { and, eq, gte } from "drizzle-orm";
@@ -65,16 +66,18 @@ export async function takePayment(_: FormState, fd: FormData): Promise<FormState
     const ctx = await requirePerm("fees.record");
     const v = paymentSchema.parse(Object.fromEntries(fd));
     if (!(methodsAccepted(ctx.school.settings) as string[]).includes(v.method)) throw new UserError("The school doesn't take payments this way. Choose another way to pay.");
-    let providerRef = v.providerRef;
+    let providerRef = v.providerRef, payerPhone = v.payerPhone;
     if ((v.method === "mtn_momo" || v.method === "airtel_money") && !providerRef) {
-      const phone = v.payerPhone!.replace(/[\s-]/g, "").replace(/^0/, "+256").replace(/^256/, "+256");
-      providerRef = (await (await providerForSchool(v.method, ctx.school.country)).requestToPay({ amount: v.amount, currency: "UGX", phone, reference: v.invoiceId })).providerRef;
+      const phone = normalisePhone(v.payerPhone ?? "", ctx.school.country);
+      if (!phone) throw new UserError(phoneHint(ctx.school.country) + ".");
+      providerRef = (await (await providerForSchool(v.method, ctx.school.country)).requestToPay({ amount: v.amount, currency: ctx.school.currency, phone, reference: v.invoiceId, country: ctx.school.country })).providerRef;
+      payerPhone = phone;
     }
-    const p = await recordPayment(ctx, { ...v, providerRef });
+    const p = await recordPayment(ctx, { ...v, payerPhone, providerRef });
     revalidatePath("/fees");
     return p.method === "cash" || p.method === "bank"
-      ? `Recorded ${formatUGX(p.amount)}. Receipt issued.`
-      : `Payment prompt sent for ${formatUGX(p.amount)}. It clears when the provider confirms.`;
+      ? `Recorded ${formatUGX(p.amount, ctx.school.currency)}. Receipt issued.`
+      : `Payment prompt sent for ${formatUGX(p.amount, ctx.school.currency)}. It clears when the provider confirms.`;
   });
 }
 
@@ -93,6 +96,6 @@ export async function settleNow(): Promise<FormState> {
     const ctx = await requirePerm("fees.manage");
     const st = await runSettlement(ctx);
     revalidatePath("/fees");
-    return st ? `Settlement of ${formatUGX(st.amount)} created for ${st.scheduledFor}.` : "Nothing is due for settlement yet (fees settle the next working day after they clear).";
+    return st ? `Settlement of ${formatUGX(st.amount, ctx.school.currency)} created for ${st.scheduledFor}.` : "Nothing is due for settlement yet (fees settle the next working day after they clear).";
   });
 }

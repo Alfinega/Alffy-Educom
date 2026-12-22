@@ -27,20 +27,20 @@ export default async function Course({ params }: PageProps<"/market/courses/[id]
   return (
     <div className="space-y-6">
       <Link href="/market/courses" className="text-sm text-stone-500">← Courses</Link>
-      <div><h1 className="h1">{c.title}</h1><p className="muted">{v.creatorName} · {c.price ? formatUGX(c.price) : "Free"} · {MODE_LABEL[c.mode as Mode]}{c.mode !== "self_paced" ? ` (every ${c.dripDays} days)` : ""}{c.cohortStart ? ` · starts ${when(c.cohortStart)}` : ""} · <span className="badge" data-testid="course-status">{c.status}</span></p>
+      <div><h1 className="h1">{c.title}</h1><p className="muted">{v.creatorName} · {c.price ? formatUGX(c.price, ctx.school.currency) : "Free"} · {MODE_LABEL[c.mode as Mode]}{c.mode !== "self_paced" ? ` (every ${c.dripDays} days)` : ""}{c.cohortStart ? ` · starts ${when(c.cohortStart)}` : ""} · <span className="badge" data-testid="course-status">{c.status}</span></p>
         <p className="mt-2 whitespace-pre-wrap text-sm">{c.description}</p></div>
 
       {enrolment && <p className="card text-sm" data-testid="joined">You joined on {when(enrolment.enrolledAt)}.</p>}
       {!enrolment && !isCreator && c.status === "live" && ctx.perms.has("market.use") && (
         <div className="card space-y-2 text-sm">
-          <RowAction action={joinCourse} hidden={{ courseId: c.id }} label={c.price ? `Join for ${formatUGX(c.price)}` : "Join for free"} className="btn btn-sm" />
-          {kids.map((k) => <RowAction key={k.id} action={joinCourse} hidden={{ courseId: c.id, forUserId: k.userId! }} label={`Join ${k.firstName} for ${c.price ? formatUGX(c.price) : "free"}`} />)}
+          <RowAction action={joinCourse} hidden={{ courseId: c.id }} label={c.price ? `Join for ${formatUGX(c.price, ctx.school.currency)}` : "Join for free"} className="btn btn-sm" />
+          {kids.map((k) => <RowAction key={k.id} action={joinCourse} hidden={{ courseId: c.id, forUserId: k.userId! }} label={`Join ${k.firstName} for ${c.price ? formatUGX(c.price, ctx.school.currency) : "free"}`} />)}
           {c.price > 0 && <p className="muted text-xs">Paid from your wallet straight away. There are no refunds once you&apos;ve joined.</p>}
         </div>
       )}
       {manage && streams.length > 0 && (
         <ActionForm action={enrolClass} className="card flex flex-wrap items-end gap-2 text-sm"><input type="hidden" name="courseId" value={c.id} />
-          <div><label className="label" htmlFor="streamId">Join a whole class{c.price ? ` (${formatUGX(c.price)} each, from your wallet)` : ""}</label>
+          <div><label className="label" htmlFor="streamId">Join a whole class{c.price ? ` (${formatUGX(c.price, ctx.school.currency)} each, from your wallet)` : ""}</label>
             <select id="streamId" name="streamId" className="input">{streams.map((x) => <option key={x.id} value={x.id}>{x.level} {x.name}</option>)}</select></div>
           <Submit className="btn-secondary btn-sm">Join the class</Submit></ActionForm>
       )}

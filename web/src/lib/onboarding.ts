@@ -1,4 +1,5 @@
 import "server-only";
+import { countryOf, currencyOf } from "./currency";
 import { eq, like } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { audit } from "./audit";
@@ -11,7 +12,7 @@ import { defaultSettings } from "./grading";
 import { levelPlan, schoolCode, STARTER_DEPARTMENTS, subjectPlan, termPlan, type Stage } from "./onboarding-plan";
 
 export type NewSchool = {
-  name: string; code?: string | null; district?: string | null; address?: string | null; phone?: string | null; email?: string | null;
+  name: string; code?: string | null; country?: string; district?: string | null; address?: string | null; phone?: string | null; email?: string | null;
   stages: Stage[]; yearName: string; yearStarts: string; yearEnds: string;
   adminName: string; adminEmail: string; adminPhone?: string | null;
 };
@@ -19,7 +20,7 @@ export type NewSchool = {
 type Actor = { user: { id: string }; school: { id: string } | null; impersonation?: { id: string; by: { id: string } } | null };
 
 /**
- * Sets up a new Ugandan school in one transaction: the school, its main campus, the levels and one stream ("A") for
+ * Sets up a new school (Ugandan academic set-up; its own country's currency, C-EDU-080) in one transaction: the school, its main campus, the levels and one stream ("A") for
  * each stage it offers, an active year with three terms, starter departments and subjects, and its first Institution
  * Admin. A new admin account gets a temporary password they must change at first sign-in; an existing EDUCOM account
  * is linked instead and keeps its password.
@@ -38,7 +39,7 @@ export async function createSchool(actor: Actor, v: NewSchool) {
       code = schoolCode(v.name, taken);
     }
     const [school] = await tx.insert(s.schools).values({
-      name: v.name.trim(), code, country: "UG", currency: "UGX", address: v.address ?? null, phone: v.phone ?? null, email: v.email ?? null,
+      name: v.name.trim(), code, country: countryOf(v.country ?? "UG")?.code ?? "UG", currency: currencyOf(v.country ?? "UG"), address: v.address ?? null, phone: v.phone ?? null, email: v.email ?? null,
       settings: defaultSettings,
     }).returning();
     const [campus] = await tx.insert(s.campuses).values({ schoolId: school.id, name: "Main campus", code: "MAIN", district: v.district ?? null, address: v.address ?? null, phone: v.phone ?? null, isMain: true }).returning();

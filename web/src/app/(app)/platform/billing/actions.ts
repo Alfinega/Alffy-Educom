@@ -15,6 +15,9 @@ import { vatOf } from "@/lib/billing";
 import { apiPlansOf, grantSmsCredits, markPlatformFailed, markPlatformPaid, payToOf, smsPriceOf } from "@/lib/platform-pay";
 import { apiPlans, smsPrice } from "@/lib/platform-pay-rules";
 import { UserError } from "@/lib/errors";
+import { COUNTRIES } from "@/lib/currency";
+import { saveFx } from "@/lib/school-currency";
+import { todayUG } from "@/lib/queries";
 import type { FormState } from "@/components/action-form";
 
 const optInt = z.string().trim().optional().transform((v, c) => {
@@ -174,5 +177,23 @@ export async function saveApiPlans(_: FormState, fd: FormData): Promise<FormStat
     await audit({ ...ctx, school: null }, "billing.api_plans.update", "platform_settings", "api_plans", { before, after: value });
     done();
     return "API plans saved.";
+  });
+}
+
+/** Reference exchange rates (C-EDU-080): UGX for one unit of each other currency. Used to check money-laundering
+ *  thresholds and EDUCOM-wide figures across schools; school money itself is never converted. */
+export async function saveFxRates(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await staffCtx(true);
+    const rates: Record<string, number> = {};
+    for (const c of COUNTRIES) {
+      if (c.currency === "UGX") continue;
+      const raw = String(fd.get(`fx_${c.currency}`) ?? "").trim();
+      if (!raw) continue;
+      rates[c.currency] = z.coerce.number(`Enter a number for ${c.currency}`).positive(`${c.currency} must be more than 0`).max(1_000_000, `${c.currency} looks too large`).parse(raw);
+    }
+    await saveFx(ctx, rates, todayUG());
+    done();
+    return Object.keys(rates).length ? `Saved ${Object.keys(rates).length} exchange rates.` : "Saved. No exchange rates are set.";
   });
 }

@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { COUNTRY_CODES } from "@/lib/currency";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
@@ -33,13 +34,14 @@ export async function releasePayout(_: FormState, fd: FormData): Promise<FormSta
     const blocked = await payoutBlockerFor(due.schoolId);
     if (blocked) throw new UserError(blocked);
     const { current } = await payoutAccountsOf(due.schoolId);
+    const school = await db.query.schools.findFirst({ where: eq(s.schools.id, due.schoolId), columns: { currency: true } });
     const [st] = await db.update(s.settlements).set({ status: "paid", paidAt: new Date(), approvedBy: ctx.user.id })
       .where(and(eq(s.settlements.id, id), eq(s.settlements.status, "scheduled"))).returning();
     if (!st) throw new UserError("That payout has already been released.");
     await audit({ ...ctx, school: { id: st.schoolId } }, "fees.payout.released", "settlement", st.id, { amount: st.amount, sandbox: true, payoutAccount: current?.id ?? null, last4: current?.accountNumber.slice(-4) ?? null });
     revalidatePath("/platform");
     revalidatePath("/fees");
-    return `Released ${formatUGX(st.amount)} to the school (sandbox: no money moved).`;
+    return `Released ${formatUGX(st.amount, school?.currency)} to the school (sandbox: no money moved).`;
   });
 }
 
@@ -48,6 +50,7 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date");
 const newSchoolSchema = z.object({
   name: z.string().trim().min(3, "Give the school's name").max(120),
   code: opt(20),
+  country: z.enum(COUNTRY_CODES, "Pick a country from the list.").default("UG"),
   district: opt(60), address: opt(200), phone: opt(30), email: z.union([z.literal(""), z.email("Check the school email")]).optional().transform((v) => v || null),
   yearName: z.string().trim().min(2, "Name the year, e.g. 2027").max(20),
   yearStarts: day, yearEnds: day,

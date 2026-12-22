@@ -26,6 +26,8 @@ export const REST_ENDPOINTS: RestEndpoint[] = [
   { verb: "GET", path: "/terms", rpc: "SchoolService/ListTerms", status: 200 },
   { verb: "GET", path: "/classes", rpc: "SchoolService/ListClasses", status: 200 },
   { verb: "GET", path: "/subjects", rpc: "SchoolService/ListSubjects", status: 200 },
+  { verb: "GET", path: "/currencies", rpc: "SchoolService/ListCurrencies", status: 200 },
+  { verb: "POST", path: "/school/country", rpc: "SchoolService/SetSchoolCountry", status: 200 },
   { verb: "GET", path: "/students", rpc: "StudentService/ListStudents", status: 200, query: ["status", "classId", "query", "limit", "offset"] },
   { verb: "GET", path: "/students/{id}", rpc: "StudentService/GetStudent", status: 200, params: ["id"] },
   { verb: "GET", path: "/results", rpc: "ResultService/ListResults", status: 200, query: ["termId", "classId", "studentId", "limit", "offset"] },

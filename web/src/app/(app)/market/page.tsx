@@ -58,7 +58,7 @@ export default async function Market() {
   // Digital items adults in other joined schools offer (C-EDU-076).
   const away = crossOn ? await db.select({ l: s.listings, seller: s.users.name, school: s.schools.name }).from(s.listings)
     .innerJoin(s.schools, eq(s.schools.id, s.listings.schoolId)).innerJoin(s.users, eq(s.users.id, s.listings.sellerId))
-    .where(and(ne(s.listings.schoolId, ctx.school.id), eq(s.listings.crossSchool, true), eq(s.listings.status, "live"), eq(s.listings.kind, "digital"), eq(s.listings.sellerIsMinor, false), ne(s.listings.sellerId, me), inArray(s.listings.ageRating, ratings), sql`(${s.schools.settings}->'market'->>'crossSchool')::boolean is true`))
+    .where(and(ne(s.listings.schoolId, ctx.school.id), eq(s.listings.crossSchool, true), eq(s.listings.status, "live"), eq(s.listings.kind, "digital"), eq(s.listings.sellerIsMinor, false), ne(s.listings.sellerId, me), inArray(s.listings.ageRating, ratings), sql`(${s.schools.settings}->'market'->>'crossSchool')::boolean is true`, eq(s.schools.currency, ctx.school.currency)))
     .orderBy(desc(s.listings.createdAt)).limit(30) : [];
   const awayNames = new Map(away.map((a) => [a.l.sellerId, a.seller]));
   const plans = await db.select().from(s.creatorPlans).where(and(eq(s.creatorPlans.schoolId, ctx.school.id), eq(s.creatorPlans.active, true)));
@@ -69,7 +69,7 @@ export default async function Market() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div><h1 className="h1">Marketplace</h1><p className="muted">Buy and sell within your school. You pay from your wallet; the money is held in escrow until you confirm you&apos;ve got the item. Sellers pay a {FEE_PCT}% fee.</p></div>
-        <Link href="/wallet" className="btn-secondary">Wallet: {formatUGX(bal)}</Link>
+        <Link href="/wallet" className="btn-secondary">Wallet: {formatUGX(bal, ctx.school.currency)}</Link>
       </div>
 
       {manage && (review.length > 0 || disputes.length > 0) && (
@@ -77,7 +77,7 @@ export default async function Market() {
           <h2 className="font-semibold">For the school to check</h2>
           {review.map((l) => (
             <div key={l.id} className="rounded-lg bg-stone-50 p-3 text-sm">
-              <p><b>{l.title}</b> · {formatUGX(l.price)} · by {nm(l.sellerId)} ({l.sellerIsMinor ? "student under 18" : "seller under review"}){l.kind === "digital" && <span className="badge ml-1">Digital</span>}</p><p className="muted whitespace-pre-wrap">{l.description}</p>
+              <p><b>{l.title}</b> · {formatUGX(l.price, ctx.school.currency)} · by {nm(l.sellerId)} ({l.sellerIsMinor ? "student under 18" : "seller under review"}){l.kind === "digital" && <span className="badge ml-1">Digital</span>}</p><p className="muted whitespace-pre-wrap">{l.description}</p>
               {l.kind === "digital" && l.digitalContent && <details className="mt-1"><summary className="cursor-pointer text-xs text-stone-500">Read the digital item</summary><p className="whitespace-pre-wrap rounded bg-white p-2 text-xs">{l.digitalContent}</p></details>}
               <div className="mt-2 flex flex-wrap gap-2">
                 <RowAction action={reviewListing} hidden={{ listingId: l.id, approve: "1" }} label="Approve" className="btn btn-sm" />
@@ -92,7 +92,7 @@ export default async function Market() {
       {manage && (
         <ActionForm action={savePromoSettings} className="card flex flex-wrap items-end gap-3 text-sm">
           <div className="w-full"><h2 className="font-semibold">Promoted listings</h2><p className="muted text-xs">Adult sellers can pay from their wallet to show a listing first. Up to 6 at a time. Set the price to 0 to switch it off. Students under 18 can&apos;t promote.</p></div>
-          <div><label className="label" htmlFor="promoPrice">Price (UGX)</label><input id="promoPrice" name="promoPrice" type="number" min={0} max={PROMO_MAX_PRICE} step={100} defaultValue={offer?.promoPrice ?? 0} className="input" /><FormFieldError name="promoPrice" /></div>
+          <div><label className="label" htmlFor="promoPrice">Price ({ctx.school.currency})</label><input id="promoPrice" name="promoPrice" type="number" min={0} max={PROMO_MAX_PRICE} step={100} defaultValue={offer?.promoPrice ?? 0} className="input" /><FormFieldError name="promoPrice" /></div>
           <div><label className="label" htmlFor="promoDays">Days shown first</label><input id="promoDays" name="promoDays" type="number" min={1} max={PROMO_MAX_DAYS} defaultValue={offer?.promoDays ?? 7} className="input" /><FormFieldError name="promoDays" /></div>
           <Submit className="btn-secondary">Save</Submit>
         </ActionForm>
@@ -110,11 +110,11 @@ export default async function Market() {
           {shown.map((l) => (
             <div key={l.id} className={`card flex flex-col gap-2 text-sm${isPromoted(l) ? " border-brand-300" : ""}`}>
               {isPromoted(l) && <span className="badge self-start" data-testid="promoted">Promoted</span>}
-              <div className="flex justify-between gap-2"><b>{l.title}</b><span className="whitespace-nowrap font-semibold">{formatUGX(l.price)}</span></div>
+              <div className="flex justify-between gap-2"><b>{l.title}</b><span className="whitespace-nowrap font-semibold">{formatUGX(l.price, ctx.school.currency)}</span></div>
               <p className="muted flex-1 whitespace-pre-wrap">{l.description}</p>
               <p className="text-xs text-stone-500">{l.kind === "digital" && <span className="badge mr-1">Digital</span>}{l.category} · {nm(l.sellerId)} {(() => { const shown = shownTier(tiers.get(l.sellerId) ?? "new", me, l.sellerId, manage); return shown ? <span className="badge" data-testid="tier">{TIER_LABEL[shown]}</span> : null; })()} · {l.kind === "digital" ? "read straight after paying" : `${l.quantity} left`}{l.ageRating !== "all" ? ` · ${AGE_LABEL[l.ageRating as keyof typeof AGE_LABEL]}` : ""}</p>
-              {ctx.perms.has("market.use") && <RowAction action={buy} hidden={{ listingId: l.id }} label={`Buy for ${formatUGX(l.price)}`} className="btn btn-sm" />}
-              {l.kind === "digital" && planBy.has(l.sellerId) && <Link href={`/market/library/${l.sellerId}`} className="text-xs text-brand-700 underline" data-testid="library-link">Or everything they sell, {formatUGX(planBy.get(l.sellerId)!)} a month</Link>}
+              {ctx.perms.has("market.use") && <RowAction action={buy} hidden={{ listingId: l.id }} label={`Buy for ${formatUGX(l.price, ctx.school.currency)}`} className="btn btn-sm" />}
+              {l.kind === "digital" && planBy.has(l.sellerId) && <Link href={`/market/library/${l.sellerId}`} className="text-xs text-brand-700 underline" data-testid="library-link">Or everything they sell, {formatUGX(planBy.get(l.sellerId)!, ctx.school.currency)} a month</Link>}
               {manage ? <RowAction action={removeListing} hidden={{ listingId: l.id }} label="Take down" /> : (
                 <details className="text-xs"><summary className="cursor-pointer text-stone-500">Report</summary>
                   <ActionForm action={report} className="mt-1 flex gap-1"><input type="hidden" name="kind" value="listing" /><input type="hidden" name="targetId" value={l.id} />
@@ -132,10 +132,10 @@ export default async function Market() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {away.map(({ l, seller, school: from }) => (
               <div key={l.id} className="card flex flex-col gap-2 text-sm" data-testid="away-listing">
-                <div className="flex justify-between gap-2"><b>{l.title}</b><span className="whitespace-nowrap font-semibold">{formatUGX(l.price)}</span></div>
+                <div className="flex justify-between gap-2"><b>{l.title}</b><span className="whitespace-nowrap font-semibold">{formatUGX(l.price, ctx.school.currency)}</span></div>
                 <p className="muted flex-1 whitespace-pre-wrap">{l.description}</p>
                 <p className="text-xs text-stone-500"><span className="badge mr-1">Digital</span>{l.category} · {seller}, {from}</p>
-                {ctx.perms.has("market.use") && <RowAction action={buy} hidden={{ listingId: l.id }} label={`Buy for ${formatUGX(l.price)}`} className="btn btn-sm" />}
+                {ctx.perms.has("market.use") && <RowAction action={buy} hidden={{ listingId: l.id }} label={`Buy for ${formatUGX(l.price, ctx.school.currency)}`} className="btn btn-sm" />}
               </div>
             ))}
           </div>
@@ -147,7 +147,7 @@ export default async function Market() {
           <h2 className="text-lg font-semibold">My orders and sales</h2>
           <div className="card overflow-x-auto p-0"><table className="table text-sm"><thead><tr><th>Item</th><th>With</th><th className="text-right">Amount</th><th>Status</th></tr></thead>
             <tbody>{orders.map(({ p, title }) => <tr key={p.id}><td><Link className="text-brand-700 underline" href={`/market/orders/${p.id}`}>{title}</Link></td>
-              <td>{p.buyerId === me ? `Bought from ${nmOrder(p, "seller")}` : `Sold to ${nmOrder(p, "buyer")}`}</td><td className="text-right">{formatUGX(p.amount)}</td>
+              <td>{p.buyerId === me ? `Bought from ${nmOrder(p, "seller")}` : `Sold to ${nmOrder(p, "buyer")}`}</td><td className="text-right">{formatUGX(p.amount, ctx.school.currency)}</td>
               <td><span className="badge" data-testid={`state-${title}`}>{STATE_LABEL[p.state]}{p.state === "CAPTURED" && p.handedOverAt ? " · handed over" : ""}</span></td></tr>)}</tbody></table></div>
         </section>
       )}
@@ -160,7 +160,7 @@ export default async function Market() {
               <div className="sm:col-span-2"><label className="label" htmlFor="title">Title</label><input id="title" name="title" className="input" required /><FormFieldError name="title" /></div>
               <div><label className="label" htmlFor="kind">What kind</label><select id="kind" name="kind" className="input"><option value="physical">Something to hand over</option><option value="digital">Digital: notes or a guide the buyer reads here</option></select></div>
               <div><label className="label" htmlFor="category">Category</label><select id="category" name="category" className="input">{["books", "notes", "uniform", "stationery", "tutoring", "sports", "other"].map((c) => <option key={c}>{c}</option>)}</select></div>
-              <div><label className="label" htmlFor="price">Price (UGX)</label><input id="price" name="price" type="number" min={500} step={100} className="input" required /><FormFieldError name="price" /></div>
+              <div><label className="label" htmlFor="price">Price ({ctx.school.currency})</label><input id="price" name="price" type="number" min={500} step={100} className="input" required /><FormFieldError name="price" /></div>
               <div><label className="label" htmlFor="quantity">How many</label><input id="quantity" name="quantity" type="number" min={1} max={100} defaultValue={1} className="input" /></div>
               <div><label className="label" htmlFor="ageRating">Who can see it</label><select id="ageRating" name="ageRating" className="input">{AGE_RATINGS.filter((r) => ratings.includes(r)).map((r) => <option key={r} value={r}>{AGE_LABEL[r]}</option>)}</select></div>
               <div className="sm:col-span-2"><label className="label" htmlFor="description">Description</label><textarea id="description" name="description" className="input min-h-20" required /><FormFieldError name="description" /></div>
@@ -175,20 +175,20 @@ export default async function Market() {
             <h2 className="font-semibold">My listings</h2>
             <p className="text-xs text-stone-500"><span className="badge" data-testid="my-tier">{TIER_LABEL[myTier]}</span> You can have {LIVE_LIMIT[myTier]} listings up at once. Clean sales move you up; orders refunded to buyers move you down.</p>
             {mine.map((l) => <div key={l.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-1">
-              <span>{l.title} · {formatUGX(l.price)} · <span className="badge">{l.status.replace("_", " ")}</span>{l.reviewNote ? <span className="muted"> ({l.reviewNote})</span> : null}</span>
+              <span>{l.title} · {formatUGX(l.price, ctx.school.currency)} · <span className="badge">{l.status.replace("_", " ")}</span>{l.reviewNote ? <span className="muted"> ({l.reviewNote})</span> : null}</span>
               {isPromoted(l) && <span className="badge">Promoted until {l.promotedUntil!.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Kampala" })}</span>}
               {l.crossSchool && <span className="badge">Other schools too</span>}
               {crossOn && (myAge == null || myAge >= 18) && l.kind === "digital" && l.status === "live" && <RowAction action={offerToSchools} hidden={{ listingId: l.id, on: l.crossSchool ? "0" : "1" }} label={l.crossSchool ? "Only my school" : "Offer to other schools"} />}
-              {canPromote && l.status === "live" && !isPromoted(l) && <RowAction action={promoteListing} hidden={{ listingId: l.id }} label={`Promote for ${formatUGX(offer!.promoPrice)} (${offer!.promoDays} days)`} />}
+              {canPromote && l.status === "live" && !isPromoted(l) && <RowAction action={promoteListing} hidden={{ listingId: l.id }} label={`Promote for ${formatUGX(offer!.promoPrice, ctx.school.currency)} (${offer!.promoDays} days)`} />}
               {(l.status === "live" || l.status === "pending_review") && <RowAction action={removeListing} hidden={{ listingId: l.id }} label="Remove" />}
               {(l.status === "removed" || l.status === "rejected") && l.reviewedBy && l.reviewedBy !== me && <Appeal kind="listing" id={l.id} status={appeals.get(`listing:${l.id}`)} />}</div>)}
             {!mine.length && <p className="muted">You haven&apos;t listed anything.</p>}
             {(myAge == null || myAge >= 18) && (
               <ActionForm action={saveCreatorPlan} className="mt-2 space-y-2 rounded-lg bg-stone-50 p-3">
                 <h3 className="font-semibold">Your library</h3>
-                <p className="muted text-xs">{myPlan?.active ? <>Open at {formatUGX(Number(myPlan.monthlyPrice))} a month. <Link className="underline" href={`/market/library/${me}`}>See it</Link></> : "Let people pay monthly to read every digital item you sell. Months don't renew by themselves."}</p>
+                <p className="muted text-xs">{myPlan?.active ? <>Open at {formatUGX(Number(myPlan.monthlyPrice), ctx.school.currency)} a month. <Link className="underline" href={`/market/library/${me}`}>See it</Link></> : "Let people pay monthly to read every digital item you sell. Months don't renew by themselves."}</p>
                 <div className="flex flex-wrap gap-2">
-                  <div><label className="label" htmlFor="monthlyPrice">Monthly price (UGX)</label><input id="monthlyPrice" name="monthlyPrice" type="number" min={500} max={500000} step={100} defaultValue={myPlan ? Number(myPlan.monthlyPrice) : undefined} className="input" /></div>
+                  <div><label className="label" htmlFor="monthlyPrice">Monthly price ({ctx.school.currency})</label><input id="monthlyPrice" name="monthlyPrice" type="number" min={500} max={500000} step={100} defaultValue={myPlan ? Number(myPlan.monthlyPrice) : undefined} className="input" /></div>
                   <div><label className="label" htmlFor="seatPrice">Per person for groups (optional)</label><input id="seatPrice" name="seatPrice" type="number" min={100} step={50} defaultValue={myPlan?.seatPrice ? Number(myPlan.seatPrice) : undefined} className="input" /></div>
                 </div>
                 <div className="flex gap-2"><Submit className="btn-secondary btn-sm">{myPlan?.active ? "Update" : "Open my library"}</Submit>{myPlan?.active && <Submit className="btn-secondary btn-sm" name="off" value="1">Close it</Submit>}</div>

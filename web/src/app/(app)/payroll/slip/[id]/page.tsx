@@ -9,8 +9,8 @@ import { idParam } from "@/lib/ids";
 
 export const metadata: Metadata = { title: "Payslip" };
 
-function Line({ l, v, strong }: { l: string; v: number; strong?: boolean }) {
-  return <div className={`flex justify-between py-1 ${strong ? "border-t border-stone-300 font-semibold" : ""}`}><span>{l}</span><span>{formatUGX(v)}</span></div>;
+function Line({ l, v, strong, cur }: { l: string; v: number; strong?: boolean; cur: string }) {
+  return <div className={`flex justify-between py-1 ${strong ? "border-t border-stone-300 font-semibold" : ""}`}><span>{l}</span><span>{formatUGX(v, cur)}</span></div>;
 }
 
 export default async function Slip({ params }: PageProps<"/payroll/slip/[id]">) {
@@ -35,15 +35,15 @@ export default async function Slip({ params }: PageProps<"/payroll/slip/[id]">) 
           <div><div className="label">Job title</div>{row.prof?.jobTitle ?? "—"}</div><div><div className="label">NSSF / TIN</div>{row.prof?.nssfNo ?? "—"} / {row.prof?.tin ?? "—"}</div>
         </div>
         <div className="text-sm">
-          <Line l="Basic salary" v={p.basic} />
-          {p.allowances.map((a) => <Line key={a.name} l={a.name} v={a.amount} />)}
-          {p.unpaidLeaveDeduction > 0 && <Line l="Unpaid leave" v={-p.unpaidLeaveDeduction} />}
-          <Line l="Gross pay" v={p.gross} strong />
-          <Line l="PAYE" v={-p.paye} />
-          <Line l="NSSF (5%)" v={-p.nssfEmployee} />
-          {p.otherDeductions.map((d) => <Line key={d.name} l={d.name} v={-d.amount} />)}
-          <Line l="Net pay" v={p.net} strong />
-          <div className="mt-2 text-xs text-stone-500">School&apos;s NSSF contribution (10%): {formatUGX(p.nssfEmployer)} · Paid by {p.payMethod.replace("_", " ")} {p.payTo ?? ""}</div>
+          <Line cur={ctx.school.currency} l="Basic salary" v={p.basic} />
+          {p.allowances.map((a) => <Line cur={ctx.school.currency} key={a.name} l={a.name} v={a.amount} />)}
+          {p.unpaidLeaveDeduction > 0 && <Line cur={ctx.school.currency} l="Unpaid leave" v={-p.unpaidLeaveDeduction} />}
+          <Line cur={ctx.school.currency} l="Gross pay" v={p.gross} strong />
+          <Line cur={ctx.school.currency} l="PAYE" v={-p.paye} />
+          <Line cur={ctx.school.currency} l="NSSF (5%)" v={-p.nssfEmployee} />
+          {p.otherDeductions.map((d) => <Line cur={ctx.school.currency} key={d.name} l={d.name} v={-d.amount} />)}
+          <Line cur={ctx.school.currency} l="Net pay" v={p.net} strong />
+          <div className="mt-2 text-xs text-stone-500">School&apos;s NSSF contribution (10%): {formatUGX(p.nssfEmployer, ctx.school.currency)} · Paid by {p.payMethod.replace("_", " ")} {p.payTo ?? ""}</div>
         </div>
       </div>
     </div>

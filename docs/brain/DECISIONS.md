@@ -363,3 +363,12 @@
 - A System Master sets each plan's daily calls and the monthly price on the platform billing page. A paid plan with price 0 is not for sale, and both paid plans start at 0: prices are the owner's to set, like plan prices and SMS credits. VAT follows the plan VAT setting.
 - A school's administrator buys 30 days of a paid plan the same way as SMS credits: mobile money (once EDUCOM's account is connected) or bank transfer confirmed by EDUCOM staff. Buying the same plan again runs on from the current end; a different plan starts at once and replaces the rest of the old one (said on the screen). One order can wait at a time and a bank order can be cancelled.
 - Before go-live this caps every school at 5,000 API calls a day unless EDUCOM changes the Free limit; no live school uses the API at that volume yet.
+
+## D-EDU-121 · 2026-12-22 · Multiple currencies: one currency per school, set by its country (C-EDU-080)
+- A school keeps all its money in one currency, its country's: Uganda UGX, Kenya KES, Tanzania TZS, Rwanda RWF, Burundi BIF, South Sudan SSP. It is chosen when EDUCOM adds the school and can change only until the first fee item, invoice, payment, top-up, expense, payroll run or price is recorded, because changing it later would make every old amount wrong. School money is never converted.
+- Mobile money prompts go in the school's currency to numbers in its country. Real prompts still need the country cleared for payments (existing clearance), so outside Uganda they stay sandbox until EDUCOM clears that country.
+- Uganda's PAYE, NSSF and URA wording apply only to Ugandan schools. Elsewhere payslips leave PAYE and NSSF off and the school adds its own deductions. Curriculum, national exams and the student import's phone check stay Ugandan for now (said on the settings screen).
+- EDUCOM's own billing (plans, SMS credits, API plans) stays in UGX.
+- Reference rates (UGX for one unit) are set by a System Master and used only for EDUCOM-wide checks: money-laundering limits, which stay in UGX. Money in a currency with no rate is left out of those checks and the run says how many. EDUCOM-wide totals of school money are shown per currency, never added across currencies.
+- Selling across schools only between schools with the same currency, since wallets hold the school's currency.
+- API: any key with school:read can list countries, currencies and rates; settings:write can change the country while no money is recorded. Saving rates stays on the platform screen for System Masters, like plan and API plan prices.

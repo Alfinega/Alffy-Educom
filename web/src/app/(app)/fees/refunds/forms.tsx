@@ -2,11 +2,11 @@
 import { ActionForm, Submit } from "@/components/action-form";
 import { answerRefund, askRefund, refundPaid } from "./actions";
 
-export function AskRefund({ paymentId, left }: { paymentId: string; left: number }) {
+export function AskRefund({ paymentId, left, cur = "UGX" }: { paymentId: string; left: number; cur?: string }) {
   return (
     <ActionForm action={askRefund} className="grid gap-2 sm:grid-cols-4">
       <input type="hidden" name="paymentId" value={paymentId} />
-      <div><label className="label" htmlFor={`ra-${paymentId}`}>Amount (UGX)</label><input id={`ra-${paymentId}`} type="number" name="amount" min={1} max={left} defaultValue={left} className="input" /></div>
+      <div><label className="label" htmlFor={`ra-${paymentId}`}>Amount ({cur})</label><input id={`ra-${paymentId}`} type="number" name="amount" min={1} max={left} defaultValue={left} className="input" /></div>
       <div><label className="label" htmlFor={`rm-${paymentId}`}>Pay back by</label><select id={`rm-${paymentId}`} name="payoutMethod" className="input"><option value="cash">Cash</option><option value="bank">Bank</option><option value="mtn_momo">MTN MoMo</option><option value="airtel_money">Airtel Money</option></select></div>
       <div className="sm:col-span-2"><label className="label" htmlFor={`rr-${paymentId}`}>Reason</label><input id={`rr-${paymentId}`} name="reason" className="input" placeholder="Paid twice, learner left, overpaid…" /></div>
       <div className="sm:col-span-4"><Submit className="btn-secondary">Ask for refund</Submit></div>

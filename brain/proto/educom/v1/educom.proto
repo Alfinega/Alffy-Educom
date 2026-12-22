@@ -65,6 +65,43 @@ service SchoolService {
   rpc ListSubjects(ListSubjectsRequest) returns (ListSubjectsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // Countries a school can run in, each with its currency, and EDUCOM's reference exchange rates to UGX. (C-EDU-080)
+  rpc ListCurrencies(ListCurrenciesRequest) returns (ListCurrenciesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Moves the school to another country and its currency. Refused once any money has been recorded. Scope: settings:write.
+  rpc SetSchoolCountry(SetSchoolCountryRequest) returns (SetSchoolCountryResponse);
+}
+
+message ListCurrenciesRequest {}
+
+message CountryCurrency {
+  // ISO country code, for example "KE".
+  string country = 1;
+  string country_name = 2;
+  // ISO currency code, for example "KES".
+  string currency = 3;
+  string currency_name = 4;
+  // Dialling code without "+", for example "254". Mobile money numbers must be in this country.
+  string dial_code = 5;
+  // UGX for one unit of the currency, set by EDUCOM. 1 for UGX. Missing when EDUCOM has set no rate.
+  optional double ugx_rate = 6;
+}
+
+message ListCurrenciesResponse {
+  repeated CountryCurrency countries = 1;
+  // YYYY-MM-DD the rates were last set. Missing when none are set.
+  optional string rates_set_on = 2;
+}
+
+message SetSchoolCountryRequest {
+  // ISO country code from ListCurrencies.
+  string country = 1;
+}
+
+message SetSchoolCountryResponse {
+  School school = 1;
+  string message = 2;
 }
 
 message GetSchoolRequest {}

@@ -12,7 +12,7 @@ export async function askRefund(_: FormState, fd: FormData): Promise<FormState> 
     const ctx = await requirePerm("fees.manage");
     const r = await requestRefund(ctx, refundRequestSchema.parse(Object.fromEntries(fd)));
     revalidatePath("/fees/refunds");
-    return `Refund of ${formatUGX(r.amount)} asked for. Someone else with fees access must approve it before it is paid.`;
+    return `Refund of ${formatUGX(r.amount, ctx.school.currency)} asked for. Someone else with fees access must approve it before it is paid.`;
   });
 }
 

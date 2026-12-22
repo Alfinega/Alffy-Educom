@@ -17,6 +17,8 @@ export const METHOD_SCOPES: Record<string, ApiScope> = {
   "educom.v1.SchoolService/ListTerms": "school:read",
   "educom.v1.SchoolService/ListClasses": "school:read",
   "educom.v1.SchoolService/ListSubjects": "school:read",
+  "educom.v1.SchoolService/ListCurrencies": "school:read",
+  "educom.v1.SchoolService/SetSchoolCountry": "settings:write",
   "educom.v1.StudentService/ListStudents": "students:read",
   "educom.v1.StudentService/GetStudent": "students:read",
   "educom.v1.ResultService/ListResults": "results:read",

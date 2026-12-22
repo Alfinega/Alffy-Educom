@@ -1,5 +1,6 @@
 "use server";
 import { methodsAccepted } from "@/lib/school-prefs";
+import { normalisePhone, phoneHint } from "@/lib/currency";
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -35,7 +36,7 @@ export async function requestTopup(_: FormState, fd: FormData): Promise<FormStat
     const ctx = await requirePerm("wallet.use");
     await assertFeature(ctx.school.id, "wallets");
     const v = z.object({
-      walletId: z.string().optional(), amount: z.coerce.number().int("Whole shillings only").min(500, "At least UGX 500").max(2_000_000, "At most UGX 2,000,000 at a time"),
+      walletId: z.string().optional(), amount: z.coerce.number().int("Whole amounts only").min(500, "At least 500").max(2_000_000, "At most 2,000,000 at a time"),
       method: z.enum(["mtn_momo", "airtel_money", "cash"]), phone: z.string().optional(),
     }).parse(Object.fromEntries(fd));
     if (!(methodsAccepted(ctx.school.settings) as string[]).includes(v.method)) throw new UserError("The school doesn't take top-ups this way. Choose another way.");
@@ -43,15 +44,16 @@ export async function requestTopup(_: FormState, fd: FormData): Promise<FormStat
     if (w.frozen) throw new UserError("This wallet is frozen.");
     let providerRef: string | null = null, phone: string | null = null;
     if (v.method !== "cash") {
-      phone = z.string().transform((x) => x.replace(/[\s-]/g, "")).pipe(z.string().regex(/^(\+?256|0)7\d{8}$/, "Enter a Ugandan mobile number")).parse(v.phone ?? "");
-      ({ providerRef } = await (await providerForSchool(v.method, ctx.school.country)).requestToPay({ amount: v.amount, currency: "UGX", phone, reference: w.id }));
+      phone = normalisePhone(v.phone ?? "", ctx.school.country);
+      if (!phone) throw new UserError(phoneHint(ctx.school.country) + ".");
+      ({ providerRef } = await (await providerForSchool(v.method, ctx.school.country)).requestToPay({ amount: v.amount, currency: ctx.school.currency, phone, reference: w.id, country: ctx.school.country }));
     }
     const [t] = await db.insert(s.walletTopups).values({ walletId: w.id, schoolId: ctx.school.id, amount: v.amount, method: v.method, phone, providerRef, requestedBy: ctx.user.id }).returning();
     await audit(ctx, "wallet.topup_request", "wallet_topup", t.id, { amount: v.amount, method: v.method });
     done();
     return v.method === "cash"
-      ? `Pay ${formatUGX(v.amount)} at the bursar's office and quote ${t.id.slice(0, 8).toUpperCase()}. The money shows once they confirm it.`
-      : `Approve the ${formatUGX(v.amount)} prompt on ${phone}. The money shows once the network confirms it.`;
+      ? `Pay ${formatUGX(v.amount, ctx.school.currency)} at the bursar's office and quote ${t.id.slice(0, 8).toUpperCase()}. The money shows once they confirm it.`
+      : `Approve the ${formatUGX(v.amount, ctx.school.currency)} prompt on ${phone}. The money shows once the network confirms it.`;
   });
 }
 
@@ -69,7 +71,7 @@ export async function confirmTopup(_: FormState, fd: FormData): Promise<FormStat
     } else if (!(await clearTopup(t.id, { id: ctx.user.id, role: "bursar" }))) throw new UserError("Already handled.");
     await audit(ctx, fail ? "wallet.topup_failed" : "wallet.topup_confirmed", "wallet_topup", t.id, { amount: t.amount });
     done();
-    return fail ? "Marked as not received." : `${formatUGX(t.amount)} added to the wallet.`;
+    return fail ? "Marked as not received." : `${formatUGX(t.amount, ctx.school.currency)} added to the wallet.`;
   });
 }
 
