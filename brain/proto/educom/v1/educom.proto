@@ -4323,3 +4323,168 @@ message CloseSimActivityRequest {
 message CloseSimActivityResponse {
   SimActivity activity = 1;
 }
+
+// Office suite (C-EDU-084): documents, spreadsheets and slides kept as JSON, shared within the school.
+// Scopes: office:read, office:write. Content travels as JSON text in content_json:
+// doc {"markdown": "..."}, sheet {"cells": [["A1","B1"],["A2","B2"]]}, slides {"slides": [{"title":"...","points":["..."],"layout":"points"|"title"}]}.
+service OfficeService {
+  // The key owner's files and those shared with them (directly or with their class), newest first.
+  rpc ListFiles(ListFilesRequest) returns (ListFilesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetFile(GetFileRequest) returns (GetFileResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc CreateFile(CreateFileRequest) returns (CreateFileResponse);
+  // Saves new content. base_version must be the file's current version, or the save is refused (someone else saved first).
+  rpc SaveFile(SaveFileRequest) returns (SaveFileResponse);
+  // Owner only. Share with one person or (teachers) one class.
+  rpc ShareFile(ShareFileRequest) returns (ShareFileResponse);
+  rpc UnshareFile(UnshareFileRequest) returns (UnshareFileResponse);
+  // The last 20 earlier versions.
+  rpc ListFileVersions(ListFileVersionsRequest) returns (ListFileVersionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Puts an earlier version back as a new save.
+  rpc RestoreFileVersion(RestoreFileVersionRequest) returns (RestoreFileVersionResponse);
+  // Owner only: move to the bin (true) or back (false).
+  rpc TrashFile(TrashFileRequest) returns (TrashFileResponse);
+  // Works out a grid of spreadsheet inputs (formulas included) without saving anything.
+  rpc EvaluateSheet(EvaluateSheetRequest) returns (EvaluateSheetResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message OfficeFile {
+  string id = 1;
+  // doc, sheet or slides.
+  string kind = 2;
+  string title = 3;
+  string owner_id = 4;
+  string owner_name = 5;
+  // owner, edit or view.
+  string role = 6;
+  int32 version = 7;
+  bool trashed = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+  // Only in GetFile, CreateFile and SaveFile.
+  optional string content_json = 11;
+  // Only for the owner, in GetFile.
+  repeated OfficeShare shares = 12;
+}
+
+message OfficeShare {
+  string id = 1;
+  optional string user_id = 2;
+  optional string class_id = 3;
+  string name = 4;
+  string role = 5;
+}
+
+message OfficeVersion {
+  string id = 1;
+  int32 version = 2;
+  string title = 3;
+  string saved_by_name = 4;
+  google.protobuf.Timestamp saved_at = 5;
+}
+
+message ListFilesRequest {
+  // Leave out for every kind.
+  optional string kind = 1;
+}
+
+message ListFilesResponse {
+  repeated OfficeFile files = 1;
+}
+
+message GetFileRequest {
+  string id = 1;
+}
+
+message GetFileResponse {
+  OfficeFile file = 1;
+}
+
+message CreateFileRequest {
+  string kind = 1;
+  string title = 2;
+  // Leave out for an empty file.
+  optional string content_json = 3;
+}
+
+message CreateFileResponse {
+  OfficeFile file = 1;
+}
+
+message SaveFileRequest {
+  string id = 1;
+  optional string title = 2;
+  string content_json = 3;
+  int32 base_version = 4;
+}
+
+message SaveFileResponse {
+  OfficeFile file = 1;
+}
+
+message ShareFileRequest {
+  string id = 1;
+  optional string user_id = 2;
+  optional string class_id = 3;
+  // view or edit.
+  string role = 4;
+}
+
+message ShareFileResponse {
+  OfficeFile file = 1;
+}
+
+message UnshareFileRequest {
+  string id = 1;
+  string share_id = 2;
+}
+
+message UnshareFileResponse {
+  OfficeFile file = 1;
+}
+
+message ListFileVersionsRequest {
+  string id = 1;
+}
+
+message ListFileVersionsResponse {
+  repeated OfficeVersion versions = 1;
+}
+
+message RestoreFileVersionRequest {
+  string id = 1;
+  string version_id = 2;
+}
+
+message RestoreFileVersionResponse {
+  OfficeFile file = 1;
+}
+
+message TrashFileRequest {
+  string id = 1;
+  bool trashed = 2;
+}
+
+message TrashFileResponse {
+  OfficeFile file = 1;
+}
+
+message SheetRow {
+  repeated string cells = 1;
+}
+
+message EvaluateSheetRequest {
+  repeated SheetRow rows = 1;
+}
+
+message EvaluateSheetResponse {
+  // Each cell as shown, for example "83", "Yes", "#DIV/0!".
+  repeated SheetRow rows = 1;
+}

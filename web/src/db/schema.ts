@@ -2647,3 +2647,38 @@ export const simResponses = pgTable("sim_responses", {
   feedback: text(),
   submittedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.activityId, t.userId] })]);
+
+/* Office suite (C-EDU-084): documents, spreadsheets and slides (and later code and designs) stored as JSON.
+   version counts saves, so a save made from an older copy is refused instead of overwriting someone else's work. */
+export const workspaceFiles = pgTable("workspace_files", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  ownerId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  kind: text().notNull(),
+  title: text().notNull(),
+  content: jsonb().notNull(),
+  version: integer().notNull().default(1),
+  trashed: boolean().notNull().default(false),
+  createdAt: created(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  updatedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+}, (t) => [index().on(t.schoolId, t.ownerId)]);
+
+export const workspaceShares = pgTable("workspace_shares", {
+  id: uuid().primaryKey().defaultRandom(),
+  fileId: uuid().notNull().references(() => workspaceFiles.id, { onDelete: "cascade" }),
+  userId: uuid().references(() => users.id, { onDelete: "cascade" }),
+  streamId: uuid().references(() => streams.id, { onDelete: "cascade" }),
+  role: text().$type<"view" | "edit">().notNull(),
+  createdAt: created(),
+}, (t) => [index().on(t.fileId), uniqueIndex("workspace_shares_user").on(t.fileId, t.userId).where(sql`${t.userId} is not null`), uniqueIndex("workspace_shares_stream").on(t.fileId, t.streamId).where(sql`${t.streamId} is not null`)]);
+
+export const workspaceVersions = pgTable("workspace_versions", {
+  id: uuid().primaryKey().defaultRandom(),
+  fileId: uuid().notNull().references(() => workspaceFiles.id, { onDelete: "cascade" }),
+  version: integer().notNull(),
+  title: text().notNull(),
+  content: jsonb().notNull(),
+  savedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  savedAt: created(),
+}, (t) => [index().on(t.fileId, t.version)]);
