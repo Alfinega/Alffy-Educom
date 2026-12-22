@@ -295,6 +295,13 @@
       "when": 1797931384039,
       "tag": "0041_payout_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797931881582,
+      "tag": "0042_aml_alerts",
+      "breakpoints": true
     }
   ]
 }

@@ -115,3 +115,6 @@
 
 ## 2026-12-22 · C-EDU-048
 - R-EDU-053 · 2026-12-22 · Every school now needs a checked payout account before EDUCOM can release its next payout; none has one yet, so payouts wait until each school asks and EDUCOM checks. The identity check is manual and as good as the person doing it. Uganda is not marked cleared, so once MTN or Airtel keys are set, fee and wallet payments stay in sandbox mode until a System Master records the licence or partner route. The change-of-account email goes to the school's address on EDUCOM; if that is wrong or unread, only the in-app notice warns other admins (none in a school with one admin). Open.
+
+## 2026-12-22 · C-EDU-049
+- R-EDU-054 · 2026-12-22 · The rules are a starting set, not a full monitoring programme, and the limits are not legal thresholds; EDUCOM's compliance adviser should set them before real money flows. Card payments, marketplace sales and payouts aren't covered yet. The rules only see a payer's phone where one was recorded (cash payments usually have none). Open.

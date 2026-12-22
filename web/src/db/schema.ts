@@ -339,6 +339,24 @@ export const countryClearances = pgTable("country_clearances", {
   updatedAt: created(),
 });
 
+/* Money-laundering monitoring (C-EDU-049). Alerts from rules over money coming in, for EDUCOM staff to review. */
+export const amlStatus = pgEnum("aml_status", ["open", "cleared", "reported"]);
+export const amlAlerts = pgTable("aml_alerts", {
+  id: uuid().primaryKey().defaultRandom(),
+  key: text().notNull().unique(), // rule plus what it was about, so a rerun never repeats an alert
+  rule: text().notNull(),
+  schoolId: uuid().references(() => schools.id, { onDelete: "cascade" }),
+  phone: text(),
+  amount: bigint({ mode: "number" }).notNull(),
+  subjects: jsonb().$type<string[]>().notNull(),
+  details: text().notNull(),
+  status: amlStatus().notNull().default("open"),
+  decidedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  decidedAt: ts(),
+  note: text(),
+  createdAt: created(),
+}, (t) => [index().on(t.status)]);
+
 /* Paying EDUCOM (C-EDU-047): a school pays one of EDUCOM's invoices in the app, or buys SMS credits. A mobile money
    payment clears when the provider confirms it; a bank or cash payment, or any payment while no mobile money account is
    connected, waits for EDUCOM staff to confirm the money arrived. */

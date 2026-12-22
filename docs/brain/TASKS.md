@@ -109,3 +109,4 @@
 - [x] 2026-12-22 Wave 2 item 11: paying EDUCOM in the app and paid SMS credits (C-EDU-047). Owner to enter the SMS price and EDUCOM's bank details on Platform billing; mobile money in the app needs EDUCOM's MTN and Airtel keys.
 - [x] 2026-12-22 Wave 2 item 14 (part): payout accounts with identity checks and the 48-hour wait after a change; payment clearance by country (C-EDU-048). Still to do: money-laundering monitoring; sending payouts through a bank or mobile money API (needs those accounts).
 - [ ] Before the next payout: each school's admin adds a payout account and EDUCOM checks it. Owner: record Uganda's clearance route when it is settled.
+- [x] 2026-12-22 Wave 2 item 14 (part): money-laundering checks (C-EDU-049). Wave 2 is built except what needs outside accounts: real MTN and Airtel sandboxes (item 10), sending payouts through a bank or mobile money API, and an identity-check service.
