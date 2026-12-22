@@ -15,6 +15,7 @@ import { NOTICE_TOPICS, cleanMuted } from "@/lib/notice-topics";
 import { logout } from "../login/actions";
 import { SupportBanner } from "@/components/support-banner";
 import { listPasskeys } from "@/lib/passkeys";
+import { devicesOf } from "@/lib/login-defence";
 import { signInName } from "@/lib/student-login-rules";
 import { removePasskey } from "./passkey-actions";
 import { PasskeyAdd } from "./passkey-add";
@@ -32,12 +33,13 @@ export default async function Account() {
   const muted = cleanMuted((await db.query.users.findFirst({ where: eq(s.users.id, ctx.user.id), columns: { mutedTopics: true } }))?.mutedTopics);
   // Required for this role and not set up yet: start setup now so the QR code and key show straight away.
   if (!ctx.impersonation && !ctx.mustChangePassword && ctx.needsMfaSetup) await ensurePendingTwoFactor(ctx.user.id);
-  const [u, sessions, sanctions, tf, keys] = await Promise.all([
+  const [u, sessions, sanctions, tf, keys, devices] = await Promise.all([
     db.query.users.findFirst({ where: eq(s.users.id, ctx.user.id) }),
     db.select().from(s.sessions).where(and(eq(s.sessions.userId, ctx.user.id), isNull(s.sessions.impersonatedBy))).orderBy(desc(s.sessions.lastSeenAt)),
     activeSanctions(ctx.user.id),
     twoFactorState(ctx.user.id, ctx.user.email).catch(() => null),
     listPasskeys(ctx.user.id),
+    devicesOf(ctx.user.id),
   ]);
   const pending = tf && !u?.twoFactorEnabled ? tf.key : null;
   // Better Auth stamps updatedAt when two-step turns on; show the backup codes for the first 10 minutes only.
@@ -183,6 +185,7 @@ export default async function Account() {
         <section className="card space-y-3">
           <div className="flex items-center justify-between"><h2 className="font-semibold">Where you&apos;re signed in</h2>
             {sessions.length > 1 && <RowAction action={endSession} hidden={{ id: "others" }} label="Sign out everywhere else" />}</div>
+          {devices.length > 0 && <p className="muted text-xs">Devices you have signed in from: {devices.sort((a, b) => b.lastSeenAt.getTime() - a.lastSeenAt.getTime()).slice(0, 8).map((d) => `${d.name ?? "Device"}${d.city || d.country ? ` (${[d.city, d.country].filter(Boolean).join(", ")})` : ""}`).join(" · ")}. You&apos;re told when a new one signs in.</p>}
           <table className="table"><thead><tr><th>Device</th><th>IP address</th><th>Signed in</th><th>Last active</th><th></th></tr></thead>
             <tbody>{sessions.map((x) => (
               <tr key={x.id}><td>{device(x.userAgent)}{x.id === ctx.sessionId && <span className="badge ml-2">This device</span>}</td><td>{x.ip ?? "—"}</td><td>{when(x.createdAt)}</td><td>{when(x.lastSeenAt)}</td>

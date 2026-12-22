@@ -323,6 +323,13 @@
       "when": 1797936508812,
       "tag": "0045_qr_sign_in",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1797938205152,
+      "tag": "0046_login_defence",
+      "breakpoints": true
     }
   ]
 }
