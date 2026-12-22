@@ -28,7 +28,7 @@ function getTransport() {
   return transport;
 }
 
-export type Mail = { to: string; subject: string; text: string; html: string; replyTo?: string; attachments?: { filename: string; content: Buffer; contentType?: string }[] };
+export type Mail = { to: string; subject: string; text: string; html: string; replyTo?: string; fromName?: string; attachments?: { filename: string; content: Buffer; contentType?: string }[] };
 
 /** Sends one email. Never throws: returns whether it went, so a form still succeeds if mail is down. */
 export async function sendMail(m: Mail): Promise<{ ok: boolean; error?: string }> {
@@ -37,7 +37,9 @@ export async function sendMail(m: Mail): Promise<{ ok: boolean; error?: string }
     return { ok: false, error: "not configured" };
   }
   try {
-    await getTransport().sendMail({ from: `EDUCOM <${process.env.SMTP_FROM}>`, ...m });
+    const { fromName, ...rest } = m;
+    const name = (fromName || "EDUCOM").replace(/["<>\r\n]/g, "").trim() || "EDUCOM";
+    await getTransport().sendMail({ ...rest, from: `"${name}" <${process.env.SMTP_FROM}>` });
     return { ok: true };
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
@@ -52,12 +54,12 @@ export const escapeHtml = (v: string) =>
   v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /** Wraps paragraphs in a plain, branded email layout that renders in every mail app. */
-export function emailLayout(title: string, paragraphs: string[], footer = "EDUCOM by Alfinega · educom.alfinega.com") {
+export function emailLayout(title: string, paragraphs: string[], footer = "EDUCOM by Alfinega · educom.alfinega.com", brand: { colour?: string; name?: string } = {}) {
   const body = paragraphs.map((p) => `<p style="margin:0 0 14px;line-height:1.6">${p}</p>`).join("");
   return `<!doctype html><html><body style="margin:0;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1d2433">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden">
-<tr><td style="background:#0b1f3a;color:#ffffff;padding:20px 28px;font-size:20px;font-weight:700">EDUCOM</td></tr>
+<tr><td style="background:${/^#[0-9a-f]{6}$/i.test(brand.colour ?? "") ? brand.colour : "#0b1f3a"};color:#ffffff;padding:20px 28px;font-size:20px;font-weight:700">${escapeHtml(brand.name ?? "EDUCOM")}</td></tr>
 <tr><td style="padding:28px 28px 12px"><h1 style="margin:0 0 18px;font-size:20px">${title}</h1>${body}</td></tr>
 <tr><td style="padding:16px 28px 24px;color:#6b7280;font-size:12px;border-top:1px solid #eef0f3">${footer}</td></tr>
 </table></td></tr></table></body></html>`;

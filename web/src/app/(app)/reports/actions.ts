@@ -8,6 +8,7 @@ import type { FormState } from "@/components/action-form";
 import { formId, readField } from "@/lib/form";
 import { recordCapRefusal } from "@/lib/export-guard";
 import { emailLayout, escapeHtml, mailConfigured, sendMail } from "@/lib/mail";
+import { brandColour, emailPrefs } from "@/lib/school-prefs";
 import { roster, streamLabel, streamsOf, termsOf, visibleStreamIds } from "@/lib/queries";
 import { guardianEmails, reportCards } from "@/lib/report-pdf";
 import { renderReportCards } from "@/lib/report-pdf-render";
@@ -41,7 +42,7 @@ export async function emailReportCards(_: FormState, fd: FormData): Promise<Form
       const file = `report-${name}-${term.name}-${term.year}`.toLowerCase().replace(/[^a-z0-9-]+/g, "-") + ".pdf";
       for (const to of emails.get(c.learner.id) ?? []) {
         const r = await sendMail({
-          to, replyTo: ctx.school.email ?? undefined,
+          to, ...emailPrefs(ctx.school),
           subject: `${name}'s report card, ${term.name} ${term.year}`,
           text: `Dear parent or guardian,\n\n${name}'s report card for ${term.name} ${term.year} (${streamLabel(stream)}) is attached as a PDF.\n\n${ctx.school.name}`,
           html: emailLayout(`${escapeHtml(name)}'s report card`, [
@@ -49,7 +50,7 @@ export async function emailReportCards(_: FormState, fd: FormData): Promise<Form
             `${escapeHtml(name)}'s report card for ${escapeHtml(`${term.name} ${term.year}`)} (${escapeHtml(streamLabel(stream))}) is attached as a PDF.`,
             `You can also see it any time in the parent portal.`,
             escapeHtml(ctx.school.name),
-          ]),
+          ], `${escapeHtml(ctx.school.name)} · sent with EDUCOM`, { colour: brandColour(ctx.school.settings), name: ctx.school.name }),
           attachments: [{ filename: file, content: pdf, contentType: "application/pdf" }],
         });
         if (r.ok) sent++; else failed++;

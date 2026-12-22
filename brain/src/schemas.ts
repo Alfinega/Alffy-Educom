@@ -593,3 +593,11 @@ export const resitFormSchema = z.object({
   status: z.enum(["passed", "failed", "waived"]),
   note: z.string().trim().max(300, "Keep the note under 300 characters").optional().transform((v) => v || null),
 });
+
+/* School colour, email and payment preferences (C-EDU-039). */
+export const schoolPrefsFormSchema = z.object({
+  colour: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, "Pick a colour").transform((v) => v.toLowerCase()),
+  fromName: z.string().trim().max(60, "Keep the name under 60 characters").optional().transform((v) => v || undefined),
+  replyTo: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), z.email("Enter a valid email").optional()).transform((v) => v?.toLowerCase()),
+  methods: z.array(z.enum(["mtn_momo", "airtel_money", "bank", "cash"])).max(4),
+});

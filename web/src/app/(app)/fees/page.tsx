@@ -9,6 +9,7 @@ import { formatUGX } from "@/lib/money";
 import { ActionForm, Submit } from "@/components/action-form";
 import { addFeeItem, removeFeeItem, generateTermInvoices, confirmPayment, settleNow } from "./actions";
 import { PaymentForm } from "./payment-form";
+import { methodsAccepted } from "@/lib/school-prefs";
 
 export const metadata: Metadata = { title: "Fees" };
 
@@ -84,7 +85,7 @@ export default async function Fees({ searchParams }: PageProps<"/fees">) {
                     <td className="tabular-nums">{formatUGX(p)}</td>
                     <td className="font-medium tabular-nums">{formatUGX(due - p)}</td>
                     <td><span className="badge">{i.status}</span></td>
-                    {record && <td>{due - p > 0 && i.status !== "void" ? <PaymentForm invoiceId={i.id} balance={due - p} /> : null}</td>}
+                    {record && <td>{due - p > 0 && i.status !== "void" ? <PaymentForm invoiceId={i.id} balance={due - p} methods={methodsAccepted(ctx.school.settings)} /> : null}</td>}
                   </tr>
                 );
               })}

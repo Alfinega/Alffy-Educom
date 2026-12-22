@@ -6,7 +6,8 @@ import { ROLE_LABEL, type Role } from "@/lib/rbac";
 import { addableRoles } from "@/lib/add-user-rules";
 import { campusesOf, departmentsOf } from "@/lib/queries";
 import { ActionForm, Submit } from "@/components/action-form";
-import { saveSettings, saveReceiptSettings, addMember, removeMember, addYear, activateYear } from "./actions";
+import { saveSettings, saveReceiptSettings, saveSchoolPrefs, addMember, removeMember, addYear, activateYear } from "./actions";
+import { brandColour, emailPrefs, methodsAccepted, METHOD_LABEL, PAYMENT_METHODS } from "@/lib/school-prefs";
 import { receiptSettings } from "@/lib/receipt-rules";
 import { lscRule } from "@/lib/lsc-promotion";
 import { saveLscPromotion } from "../promotion/actions";
@@ -77,6 +78,16 @@ export default async function Settings() {
         <div><label className="label">Most subjects at Basic (below 1.5)</label><input type="number" name="lscMaxBasic" min={0} max={12} defaultValue={lscRule(st.promotion.lsc).maxBasicSubjects} className="input" /></div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="lscRequireProject" defaultChecked={lscRule(st.promotion.lsc).requireProject} /> A scored project that year is required</label>
         <div className="sm:col-span-3"><Submit>Save new-curriculum rules</Submit></div>
+      </ActionForm>
+
+      <ActionForm action={saveSchoolPrefs} className="card grid gap-4 sm:grid-cols-2">
+        <h2 className="h2 sm:col-span-2">Colour, emails and payments</h2>
+        <div><label className="label" htmlFor="p-colour">School colour</label><input id="p-colour" type="color" name="colour" defaultValue={brandColour(st)} className="h-10 w-20 rounded border border-stone-300" /><p className="mt-1 text-xs text-stone-500">Used at the top of the school&apos;s emails and on report card PDFs.</p></div>
+        <div><label className="label" htmlFor="p-from">Name on emails</label><input id="p-from" name="fromName" defaultValue={st.communication?.fromName ?? ""} placeholder={ctx.school.name} className="input" maxLength={60} /><p className="mt-1 text-xs text-stone-500">Parents see &ldquo;{emailPrefs(ctx.school).fromName}&rdquo;.</p></div>
+        <div><label className="label" htmlFor="p-reply">Replies go to</label><input id="p-reply" type="email" name="replyTo" defaultValue={st.communication?.replyTo ?? ""} placeholder={ctx.school.email ?? "office@yourschool.ac.ug"} className="input" /><p className="mt-1 text-xs text-stone-500">Blank uses the school email above.</p></div>
+        <fieldset><legend className="label">Ways the school takes fees and top-ups</legend>
+          <div className="flex flex-wrap gap-3">{PAYMENT_METHODS.map((m) => <label key={m} className="flex items-center gap-2 text-sm"><input type="checkbox" name="methods" value={m} defaultChecked={methodsAccepted(st).includes(m)} /> {METHOD_LABEL[m]}</label>)}</div></fieldset>
+        <div className="sm:col-span-2"><Submit>Save colour, emails and payments</Submit></div>
       </ActionForm>
 
       <ActionForm action={saveReceiptSettings} className="card grid gap-4 sm:grid-cols-2">

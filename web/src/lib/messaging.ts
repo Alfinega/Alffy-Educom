@@ -3,7 +3,9 @@ import { eq, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { UserError } from "./errors";
 import { assertFeature } from "./safety";
-import { mailConfigured, sendMail } from "./mail";
+import { emailLayout, mailConfigured, sendMail } from "./mail";
+import { brandColour, emailPrefs } from "./school-prefs";
+import type { SchoolSettings } from "@/db/schema";
 
 /**
  * SMS goes through Africa's Talking when AT_USERNAME and AT_API_KEY are set (AT_SENDER_ID optional, AT_BASE_URL defaults
@@ -30,12 +32,15 @@ async function sendSms(to: string, body: string): Promise<{ ok: true; ref: strin
   }
 }
 
-async function deliver(msg: { channel: string; to: string; subject?: string; body?: string }): Promise<{ ok: true; ref: string } | { ok: false; error: string }> {
+async function deliver(msg: { channel: string; to: string; subject?: string; body?: string }, school?: { name: string; email: string | null; settings: SchoolSettings }): Promise<{ ok: true; ref: string } | { ok: false; error: string }> {
   if (msg.channel === "sms" && !/^\+2567\d{8}$/.test(msg.to)) return { ok: false, error: "Not a Ugandan mobile number" };
   if (msg.channel === "email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(msg.to)) return { ok: false, error: "Not an email address" };
   if (msg.channel === "sms") return sendSms(msg.to, msg.body ?? "");
   if (mailConfigured()) {
-    const r = await sendMail({ to: msg.to, subject: msg.subject ?? "Message from your school", text: msg.body ?? "", html: escapeHtml(msg.body ?? "").replace(/\n/g, "<br>") });
+    const prefs = school ? emailPrefs(school) : { fromName: undefined, replyTo: undefined };
+    const html = school ? emailLayout(escapeHtml(msg.subject ?? `Message from ${school.name}`), [escapeHtml(msg.body ?? "").replace(/\n/g, "<br>")], `${escapeHtml(school.name)} · sent with EDUCOM`, { colour: brandColour(school.settings), name: school.name })
+      : escapeHtml(msg.body ?? "").replace(/\n/g, "<br>");
+    const r = await sendMail({ to: msg.to, subject: msg.subject ?? (school ? `Message from ${school.name}` : "Message from your school"), text: msg.body ?? "", html, fromName: prefs.fromName, replyTo: prefs.replyTo });
     return r.ok ? { ok: true, ref: `smtp-${crypto.randomUUID().slice(0, 8)}` } : { ok: false, error: r.error ?? "Email not sent" };
   }
   return { ok: true, ref: `sandbox-${crypto.randomUUID().slice(0, 8)}` };
@@ -59,8 +64,9 @@ export async function send(schoolId: string, msgs: OutMsg[]) {
     await db.update(s.schools).set({ settings: sql`jsonb_set(${s.schools.settings}, '{smsCredits}', to_jsonb(coalesce((${s.schools.settings}->>'smsCredits')::int, 0) - ${need}))` }).where(eq(s.schools.id, schoolId));
   }
   let sent = 0, failed = 0, refund = 0;
+  const sender = msgs.some((m) => m.channel === "email") ? await db.query.schools.findFirst({ where: eq(s.schools.id, schoolId) }) : undefined;
   for (const m of msgs) {
-    const r = await deliver(m);
+    const r = await deliver(m, sender ?? undefined);
     const credits = m.channel === "sms" ? smsCredits(m.body) : 0;
     if (r.ok) sent++; else { failed++; refund += credits; }
     await db.insert(s.outbox).values({
