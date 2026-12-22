@@ -3934,3 +3934,162 @@ message EnrolClassResponse {
   Course course = 1;
   string note = 2;
 }
+
+// Learning lab games (C-EDU-081): live class quizzes from the question bank, and solo practice.
+// Scopes: lab:read, lab:write. Teachers host; students join and play. Right answers are never sent before they are shown.
+service GameService {
+  // Games the key's owner hosted or played, newest first.
+  rpc ListGames(ListGamesRequest) returns (ListGamesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // A game as the key's owner may see it now: the host gets the join code, answer counts and the whole table.
+  rpc GetGame(GetGameRequest) returns (GetGameResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // A teacher opens a live quiz from the question bank for a class (or any class) and subject.
+  rpc CreateGame(CreateGameRequest) returns (CreateGameResponse);
+  // A student starts solo practice in a subject.
+  rpc StartPractice(StartPracticeRequest) returns (StartPracticeResponse);
+  // A student joins a live game with its six-digit code.
+  rpc JoinGame(JoinGameRequest) returns (JoinGameResponse);
+  // The host moves the game on: start, reveal, next or end.
+  rpc StepGame(StepGameRequest) returns (StepGameResponse);
+  // A player answers the open question.
+  rpc AnswerGame(AnswerGameRequest) returns (AnswerGameResponse);
+}
+
+message GameSummary {
+  string id = 1;
+  string title = 2;
+  // live or practice.
+  string mode = 3;
+  // lobby, question, reveal or finished.
+  string status = 4;
+  bool hosting = 5;
+  // Only for the host, while the game is open.
+  optional string code = 6;
+  int32 questions = 7;
+  int32 players = 8;
+  // The key owner's score, when they played.
+  optional int32 my_score = 9;
+  google.protobuf.Timestamp created_at = 10;
+}
+
+message GameQuestionView {
+  string prompt = 1;
+  repeated string options = 2;
+  // Index of the right option. Missing until the answer is shown.
+  optional int32 answer = 3;
+}
+
+message GamePlayerScore {
+  string name = 1;
+  int32 score = 2;
+  int32 rank = 3;
+}
+
+message GameMe {
+  int32 score = 1;
+  optional int32 rank = 2;
+  // The option the player picked for the open question.
+  optional int32 choice = 3;
+  optional bool correct = 4;
+  optional int32 points = 5;
+}
+
+message Game {
+  string id = 1;
+  string title = 2;
+  string mode = 3;
+  string status = 4;
+  bool host = 5;
+  optional string code = 6;
+  // The open question's position, from 0.
+  int32 index = 7;
+  int32 total = 8;
+  int32 seconds = 9;
+  // Live games: milliseconds left on the open question.
+  optional int32 time_left_ms = 10;
+  optional GameQuestionView question = 11;
+  int32 answered = 12;
+  int32 players = 13;
+  // Host only, once the answer is shown: how many picked each option.
+  repeated int32 counts = 14;
+  optional GameMe me = 15;
+  // Shown to players once an answer is shown or the game ends; always to the host.
+  repeated GamePlayerScore leaderboard = 16;
+  string subject_id = 17;
+  optional string class_id = 18;
+}
+
+message ListGamesRequest {}
+
+message ListGamesResponse {
+  repeated GameSummary games = 1;
+}
+
+message GetGameRequest {
+  string id = 1;
+}
+
+message GetGameResponse {
+  Game game = 1;
+}
+
+message CreateGameRequest {
+  string subject_id = 1;
+  // Leave out for any class; then the bank's questions for every level count.
+  optional string class_id = 2;
+  optional string topic = 3;
+  // 3 to 20.
+  int32 count = 4;
+  // 10 to 60.
+  int32 seconds = 5;
+  optional string title = 6;
+}
+
+message CreateGameResponse {
+  Game game = 1;
+}
+
+message StartPracticeRequest {
+  string subject_id = 1;
+}
+
+message StartPracticeResponse {
+  Game game = 1;
+}
+
+message JoinGameRequest {
+  string code = 1;
+}
+
+message JoinGameResponse {
+  Game game = 1;
+}
+
+message StepGameRequest {
+  string id = 1;
+  // start, reveal, next or end.
+  string step = 2;
+}
+
+message StepGameResponse {
+  Game game = 1;
+}
+
+message AnswerGameRequest {
+  string id = 1;
+  // The open question's index, from GetGame.
+  int32 index = 2;
+  int32 choice = 3;
+}
+
+message AnswerGameResponse {
+  bool correct = 1;
+  int32 points = 2;
+  int32 score = 3;
+  // Practice only: the right option, shown straight away.
+  optional int32 answer = 4;
+  bool finished = 5;
+}
