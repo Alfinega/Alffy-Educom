@@ -48,7 +48,7 @@ export default async function Exams() {
 
   return (
     <div className="space-y-6">
-      <div><h1 className="h1">Exams</h1><p className="muted">Online exams with a timer, autosave, shuffled questions and a grace period for dropped connections. Leaving the exam tab is counted for your review; it never ends a student&apos;s exam.</p></div>
+      <div><div className="flex flex-wrap items-center justify-between gap-2"><h1 className="h1">Exams</h1><Link className="btn-secondary btn-sm" href="/exams/bank">Question bank</Link></div><p className="muted">Online exams with a timer, autosave, shuffled questions and a grace period for dropped connections. Leaving the exam tab is counted for your review; it never ends a student&apos;s exam.</p></div>
       {pairs.length ? (
         <ActionForm action={createExam} resetOnSuccess className="card space-y-3">
           <h2 className="font-semibold">New exam</h2>

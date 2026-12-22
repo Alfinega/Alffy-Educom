@@ -1426,6 +1426,24 @@ export const exams = pgTable("exams", {
   createdAt: created(),
 });
 
+/** A school's shared bank of questions per subject (C-EDU-068). Teachers copy questions from it into their exams. */
+export const questionBankItems = pgTable("question_bank_items", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  subjectId: uuid().notNull().references(() => subjects.id, { onDelete: "cascade" }),
+  levelId: uuid().references(() => levels.id, { onDelete: "set null" }), // null = any class level
+  topic: text(),
+  kind: text().notNull(), // mcq | short
+  prompt: text().notNull(),
+  promptKey: text().notNull(), // for keeping one copy of the same question per subject
+  options: text().array().notNull().default([]),
+  answer: text(), // mcq: index of the right option; short: marking guide
+  marks: integer().notNull().default(1),
+  timesUsed: integer().notNull().default(0),
+  createdBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId, t.subjectId), uniqueIndex().on(t.schoolId, t.subjectId, t.promptKey)]);
+
 export const examQuestions = pgTable("exam_questions", {
   id: uuid().primaryKey().defaultRandom(),
   examId: uuid().notNull().references(() => exams.id, { onDelete: "cascade" }),

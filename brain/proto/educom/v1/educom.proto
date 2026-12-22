@@ -3097,3 +3097,93 @@ message CancelSmsOrderRequest {
 message CancelSmsOrderResponse {
   string note = 1;
 }
+
+// ---------------------------------------------------------------------------
+// Question bank
+// ---------------------------------------------------------------------------
+
+// The school's shared question bank per subject. Scopes: exams:read, exams:write.
+// The key's owner sees and uses the bank of subjects they teach or head (every subject for an admin).
+service QuestionBankService {
+  rpc ListBankQuestions(ListBankQuestionsRequest) returns (ListBankQuestionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Adds a question; the same question for the same subject is kept once.
+  rpc AddBankQuestion(AddBankQuestionRequest) returns (AddBankQuestionResponse);
+  // Removes a question, as its author, the head of department or an admin.
+  rpc RemoveBankQuestion(RemoveBankQuestionRequest) returns (RemoveBankQuestionResponse);
+  // Copies a question from one of the key owner's exams into the bank.
+  rpc SaveExamQuestionToBank(SaveExamQuestionToBankRequest) returns (SaveExamQuestionToBankResponse);
+  // Copies bank questions into a draft exam, after its questions.
+  rpc AddBankQuestionsToExam(AddBankQuestionsToExamRequest) returns (AddBankQuestionsToExamResponse);
+}
+
+message BankQuestion {
+  string id = 1;
+  string subject_id = 2;
+  optional string level_id = 3;
+  optional string topic = 4;
+  // mcq or short.
+  string kind = 5;
+  string prompt = 6;
+  repeated string options = 7;
+  // For mcq the right option's letter; for short the marking guide, if given.
+  optional string answer = 8;
+  int32 marks = 9;
+  int32 times_used = 10;
+  optional string created_by = 11;
+}
+
+message ListBankQuestionsRequest {
+  optional string subject_id = 1;
+  optional string level_id = 2;
+  optional string kind = 3;
+  optional string search = 4;
+}
+
+message ListBankQuestionsResponse {
+  repeated BankQuestion questions = 1;
+}
+
+message AddBankQuestionRequest {
+  string subject_id = 1;
+  optional string level_id = 2;
+  optional string topic = 3;
+  string kind = 4;
+  string prompt = 5;
+  repeated string options = 6;
+  optional string answer = 7;
+  int32 marks = 8;
+}
+
+message AddBankQuestionResponse {
+  BankQuestion question = 1;
+}
+
+message RemoveBankQuestionRequest {
+  string question_id = 1;
+}
+
+message RemoveBankQuestionResponse {
+  string note = 1;
+}
+
+message SaveExamQuestionToBankRequest {
+  string exam_question_id = 1;
+  optional string topic = 2;
+}
+
+message SaveExamQuestionToBankResponse {
+  BankQuestion question = 1;
+}
+
+message AddBankQuestionsToExamRequest {
+  string exam_id = 1;
+  repeated string question_ids = 2;
+}
+
+message AddBankQuestionsToExamResponse {
+  int32 added = 1;
+  // Already in the exam, so left out.
+  int32 skipped = 2;
+}
