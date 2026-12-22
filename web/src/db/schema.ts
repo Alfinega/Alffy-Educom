@@ -2622,3 +2622,28 @@ export const gameAnswers = pgTable("game_answers", {
   points: integer().notNull(),
   at: created(),
 }, (t) => [primaryKey({ columns: [t.playerId, t.index] }), index().on(t.sessionId, t.index)]);
+
+/* Science simulation activities (C-EDU-082): a teacher sets a simulation, its starting settings and a question for a
+   class; each student answers once in words (they can change it until the due date) and the teacher can reply. */
+export const simActivities = pgTable("sim_activities", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  streamId: uuid().notNull().references(() => streams.id, { onDelete: "cascade" }),
+  subjectId: uuid().notNull().references(() => subjects.id, { onDelete: "cascade" }),
+  simKey: text().notNull(),
+  params: jsonb().$type<Record<string, number>>().notNull(),
+  instructions: text().notNull(),
+  dueOn: date(),
+  closed: boolean().notNull().default(false),
+  createdBy: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId, t.streamId)]);
+
+export const simResponses = pgTable("sim_responses", {
+  activityId: uuid().notNull().references(() => simActivities.id, { onDelete: "cascade" }),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  params: jsonb().$type<Record<string, number>>().notNull(),
+  answer: text().notNull(),
+  feedback: text(),
+  submittedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.activityId, t.userId] })]);

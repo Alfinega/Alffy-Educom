@@ -4093,3 +4093,169 @@ message AnswerGameResponse {
   optional int32 answer = 4;
   bool finished = 5;
 }
+
+// Science simulations and class activities (C-EDU-082). Scopes: lab:read, lab:write.
+service SimService {
+  // Every simulation with its settings (range, step, default) and the model it uses.
+  rpc ListSimulations(ListSimulationsRequest) returns (ListSimulationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // The results of one simulation at the given settings. Settings out of range are brought into range.
+  rpc RunSimulation(RunSimulationRequest) returns (RunSimulationResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Activities for the key owner's classes (teachers) or their own class (students).
+  rpc ListSimActivities(ListSimActivitiesRequest) returns (ListSimActivitiesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // One activity. Teachers get every answer; a student gets only their own.
+  rpc GetSimActivity(GetSimActivityRequest) returns (GetSimActivityResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc CreateSimActivity(CreateSimActivityRequest) returns (CreateSimActivityResponse);
+  // A student answers (again, to change it) until the due date or until the teacher closes it.
+  rpc SubmitSimAnswer(SubmitSimAnswerRequest) returns (SubmitSimAnswerResponse);
+  rpc ReplySimAnswer(ReplySimAnswerRequest) returns (ReplySimAnswerResponse);
+  rpc CloseSimActivity(CloseSimActivityRequest) returns (CloseSimActivityResponse);
+}
+
+message SimParam {
+  string key = 1;
+  string label = 2;
+  string unit = 3;
+  double min = 4;
+  double max = 5;
+  double step = 6;
+  // The default.
+  double value = 7;
+  // When set, only these values are allowed (for example series 0, parallel 1).
+  repeated SimOption options = 8;
+}
+
+message SimOption {
+  double value = 1;
+  string label = 2;
+}
+
+message Simulation {
+  string key = 1;
+  string title = 2;
+  string subject = 3;
+  string summary = 4;
+  string model = 5;
+  repeated SimParam params = 6;
+}
+
+message SimOutput {
+  string key = 1;
+  string label = 2;
+  string unit = 3;
+  optional double value = 4;
+  // A worded result, for example the kind of image a lens makes.
+  optional string text = 5;
+}
+
+message ListSimulationsRequest {}
+
+message ListSimulationsResponse {
+  repeated Simulation simulations = 1;
+}
+
+message RunSimulationRequest {
+  string key = 1;
+  map<string, double> params = 2;
+}
+
+message RunSimulationResponse {
+  // The settings used, after defaults and ranges.
+  map<string, double> params = 1;
+  repeated SimOutput outputs = 2;
+}
+
+message SimActivity {
+  string id = 1;
+  string class_id = 2;
+  string subject_id = 3;
+  string sim_key = 4;
+  string title = 5;
+  map<string, double> params = 6;
+  string instructions = 7;
+  optional string due_on = 8;
+  bool closed = 9;
+  string created_by = 10;
+  google.protobuf.Timestamp created_at = 11;
+  int32 answers = 12;
+  // Students: whether they have answered.
+  bool answered = 13;
+}
+
+message SimAnswer {
+  string student_id = 1;
+  string student_name = 2;
+  map<string, double> params = 3;
+  string answer = 4;
+  optional string feedback = 5;
+  google.protobuf.Timestamp submitted_at = 6;
+}
+
+message ListSimActivitiesRequest {}
+
+message ListSimActivitiesResponse {
+  repeated SimActivity activities = 1;
+}
+
+message GetSimActivityRequest {
+  string id = 1;
+}
+
+message GetSimActivityResponse {
+  SimActivity activity = 1;
+  // teacher or student.
+  string role = 2;
+  repeated SimAnswer answers = 3;
+}
+
+message CreateSimActivityRequest {
+  string class_id = 1;
+  string subject_id = 2;
+  string sim_key = 3;
+  map<string, double> params = 4;
+  string instructions = 5;
+  // YYYY-MM-DD.
+  optional string due_on = 6;
+}
+
+message CreateSimActivityResponse {
+  SimActivity activity = 1;
+}
+
+message SubmitSimAnswerRequest {
+  string id = 1;
+  string answer = 2;
+  // The settings the student ended on.
+  map<string, double> params = 3;
+}
+
+message SubmitSimAnswerResponse {
+  SimAnswer answer = 1;
+}
+
+message ReplySimAnswerRequest {
+  string id = 1;
+  string student_id = 2;
+  string feedback = 3;
+}
+
+message ReplySimAnswerResponse {
+  SimAnswer answer = 1;
+}
+
+message CloseSimActivityRequest {
+  string id = 1;
+  // False reopens it.
+  bool closed = 2;
+}
+
+message CloseSimActivityResponse {
+  SimActivity activity = 1;
+}
