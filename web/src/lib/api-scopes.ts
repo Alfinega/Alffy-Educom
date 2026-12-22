@@ -60,6 +60,11 @@ export const API_SCOPES = {
   "polls:write": { label: "Set up, close and cancel polls and elections", perms: ["polls.manage"] as Perm[] },
   "alumni:read": { label: "Graduates' records and transcript requests", perms: ["alumni.manage"] as Perm[] },
   "alumni:write": { label: "Update graduates' records and log or decide transcript requests", perms: ["alumni.manage"] as Perm[] },
+  "settings:write": { label: "Add school years and change the current year", perms: ["settings.manage"] as Perm[] },
+  "privacy:read": { label: "The register of data requests and data breaches", perms: ["settings.manage"] as Perm[] },
+  "privacy:write": { label: "Record and update data requests and data breaches", perms: ["settings.manage"] as Perm[] },
+  "people:read": { label: "The school's accounts, their roles and restrictions, and custom roles (no changes)", perms: ["members.manage", "users.discipline", "roles.manage"] as Perm[] },
+  "chat:read": { label: "The key owner's conversations: names, members and unread state, never message text", perms: ["chat.use"] as Perm[] },
 } as const;
 
 export type ApiScope = keyof typeof API_SCOPES;
