@@ -72,6 +72,8 @@ export const API_SCOPES = {
   "payroll:write": { label: "Create, recalculate, approve and mark payroll paid (moves money)", perms: ["payroll.manage", "payroll.approve"] as Perm[] },
   "billing:read": { label: "The school's EDUCOM invoices and payments", perms: ["settings.manage"] as Perm[] },
   "billing:write": { label: "Pay EDUCOM invoices and buy SMS credits (moves money)", perms: ["settings.manage"] as Perm[] },
+  "network:read": { label: "The key owner's professional profile, connections and the staff network directory", perms: ["hr.self"] as Perm[] },
+  "network:write": { label: "Edit the key owner's professional profile and manage their connections", perms: ["hr.self"] as Perm[] },
   "insights:read": { label: "Predicted scores and teaching insights for classes the key's owner teaches", perms: ["grades.enter"] as Perm[] },
   "analytics:read": { label: "How the school uses EDUCOM: active people by role and changes by area", perms: ["analytics.view"] as Perm[] },
 } as const;

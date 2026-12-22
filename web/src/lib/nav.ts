@@ -66,6 +66,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { href: "/events/slips", label: "Permission slips", perms: ["announce.send"] },
     { href: "/chat", label: "Chat", perms: ["chat.use", "safeguarding.manage"] },
     { href: "/feed", label: "Community feed", perms: ["feed.use", "feed.manage"] },
+    { href: "/network", label: "Professional network", perms: ["hr.self"] },
     { href: "/moderation", label: "Moderation queue", perms: ["feed.manage", "market.manage"] },
     { href: "/voting", label: "Voting", perms: ["polls.vote", "polls.manage"] },
   ] },

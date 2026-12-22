@@ -3347,6 +3347,103 @@ message GetTeachingInsightsResponse {
 // Usage, setup checklist and help centre
 // ---------------------------------------------------------------------------
 
+// The staff professional network across EDUCOM schools: profiles, search, mentoring and connections.
+// Staff only. Profiles never carry phone numbers or email addresses. Scopes: network:read, network:write.
+service NetworkService {
+  rpc GetMyProfile(GetMyProfileRequest) returns (GetMyProfileResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc SaveMyProfile(SaveMyProfileRequest) returns (SaveMyProfileResponse);
+  // Listed profiles; every word of query must match the name, headline or a skill.
+  rpc SearchProfiles(SearchProfilesRequest) returns (SearchProfilesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Accepted connections and requests waiting either way.
+  rpc ListConnections(ListConnectionsRequest) returns (ListConnectionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc RequestConnection(RequestConnectionRequest) returns (RequestConnectionResponse);
+  rpc AnswerConnection(AnswerConnectionRequest) returns (AnswerConnectionResponse);
+  // Removes a connection or withdraws a request.
+  rpc RemoveConnection(RemoveConnectionRequest) returns (RemoveConnectionResponse);
+}
+
+message ProProfile {
+  string user_id = 1;
+  string name = 2;
+  // Schools where the person works as staff.
+  repeated string schools = 3;
+  string headline = 4;
+  string about = 5;
+  repeated string skills = 6;
+  optional int32 years_teaching = 7;
+  bool open_to_mentor = 8;
+  bool listed = 9;
+  // none, sent, received, connected, declined_by_them or declined_by_me, seen from the key's owner.
+  string link = 10;
+  optional string connection_id = 11;
+}
+
+message GetMyProfileRequest {}
+message GetMyProfileResponse { ProProfile profile = 1; }
+
+message SaveMyProfileRequest {
+  string headline = 1;
+  string about = 2;
+  repeated string skills = 3;
+  optional int32 years_teaching = 4;
+  bool open_to_mentor = 5;
+  bool listed = 6;
+}
+message SaveMyProfileResponse {
+  ProProfile profile = 1;
+  string note = 2;
+}
+
+message SearchProfilesRequest {
+  optional string query = 1;
+  bool mentors_only = 2;
+  PageRequest page = 3;
+}
+message SearchProfilesResponse {
+  repeated ProProfile people = 1;
+  PageInfo page = 2;
+}
+
+message ProConnection {
+  string connection_id = 1;
+  // pending or accepted.
+  string status = 2;
+  string note = 3;
+  ProProfile person = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp decided_at = 6;
+}
+message ListConnectionsRequest {}
+message ListConnectionsResponse {
+  repeated ProConnection connected = 1;
+  repeated ProConnection incoming = 2;
+  repeated ProConnection outgoing = 3;
+}
+
+message RequestConnectionRequest {
+  string user_id = 1;
+  optional string note = 2;
+}
+message RequestConnectionResponse {
+  string connection_id = 1;
+  string note = 2;
+}
+
+message AnswerConnectionRequest {
+  string connection_id = 1;
+  bool accept = 2;
+}
+message AnswerConnectionResponse { string note = 1; }
+
+message RemoveConnectionRequest { string connection_id = 1; }
+message RemoveConnectionResponse { string note = 1; }
+
 // How the school uses EDUCOM, its setup checklist, and the help centre's guides.
 // Scopes: analytics:read (usage), school:read (setup checklist, for settings managers; help guides).
 service UsageService {
