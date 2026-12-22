@@ -12,7 +12,8 @@ export type OnlineClass = typeof s.onlineClasses.$inferSelect;
  * - host: the teacher who set it up, a teacher of that subject in one of its streams, their HOD, or a school
  *   admin (for whole-school lessons with no subject: admins and HODs). Hosts run the room.
  * - student: a student in the lesson's audience, or a parent joining for their child.
- * - staff: other staff at a whole-school lesson (an assembly or staff meeting); they take part like students.
+ * - staff: other staff at a whole-school lesson (an assembly) or a staff meeting. At an assembly they take part like
+ *   students; at a staff meeting they may speak and use their camera freely (C-EDU-060).
  * - none: may not join.
  */
 export type Seat = { role: "host" } | { role: "student"; studentId: string; forChild: boolean } | { role: "staff" } | { role: "none" };
@@ -30,6 +31,7 @@ export async function streamsOfClass(classId: string) {
 export async function audienceStudents(c: OnlineClass) {
   const year = await activeYear(c.schoolId);
   if (!year) return [];
+  if (c.audience === "staff") return [];
   const streams = c.audience === "school" ? null : await streamsOfClass(c.id);
   if (streams && !streams.length) return [];
   return db.select({ studentId: s.enrolments.studentId, streamId: s.enrolments.streamId }).from(s.enrolments)
@@ -67,11 +69,12 @@ export const forStreams = (streamIds: string[]) => or(
 export async function seatFor(ctx: Ctx, c: OnlineClass): Promise<Seat> {
   if (c.schoolId !== ctx.school.id) return { role: "none" };
   if (c.hostId === ctx.user.id) return { role: "host" };
-  const streams = c.audience === "school" ? [] : await streamsOfClass(c.id);
+  const streams = c.audience === "streams" ? await streamsOfClass(c.id) : [];
   if (ctx.perms.has("learning.teach")) {
-    if (!c.subjectId || c.audience === "school") { if (isSchoolLeader(ctx)) return { role: "host" }; }
+    if (!c.subjectId || c.audience !== "streams") { if (isSchoolLeader(ctx)) return { role: "host" }; }
     else for (const st of streams) if (await canTeach(ctx, st, c.subjectId)) return { role: "host" };
   }
+  if (c.audience === "staff") return isStaff(ctx) ? { role: "staff" } : { role: "none" };
   const fam = await familyStreams(ctx);
   const inAudience = (streamId: string) => c.audience === "school" || streams.includes(streamId);
   const own = fam.rows.find((r) => r.own && inAudience(r.streamId));
@@ -92,6 +95,7 @@ export async function audienceLabels(schoolId: string, classIds: string[]) {
   ]);
   const audience = (c: Pick<OnlineClass, "id" | "audience">) => {
     if (c.audience === "school") return "Whole school";
+    if (c.audience === "staff") return "Staff meeting";
     const mine = streams.filter((st) => links.some((l) => l.classId === c.id && l.streamId === st.id)).sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
     // A whole level reads as "S4 (all streams)"; otherwise each stream is listed.
     const parts: string[] = [];
@@ -153,7 +157,7 @@ export async function upcomingFor(ctx: Ctx, limit = 6) {
   let where;
   if (ctx.perms.has("learning.teach")) {
     const scope = await teachScope(ctx);
-    if (scope && !scope.departments.length) where = or(eq(s.onlineClasses.hostId, ctx.user.id), forStreams([...new Set(scope.pairs.map((p) => p.streamId))]));
+    if (scope && !scope.departments.length) where = or(eq(s.onlineClasses.hostId, ctx.user.id), forStreams([...new Set(scope.pairs.map((p) => p.streamId))]), eq(s.onlineClasses.audience, "staff"));
   } else {
     const fam = await familyStreams(ctx);
     if (!fam.streamIds.length) return [];

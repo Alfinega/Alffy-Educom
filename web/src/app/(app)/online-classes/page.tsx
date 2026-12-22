@@ -102,7 +102,7 @@ export default async function OnlineClasses() {
     const myStreams = streams.map((x) => x.id);
 
     const rows = sortRows(await db.select().from(s.onlineClasses)
-      .where(and(eq(s.onlineClasses.schoolId, ctx.school.id), recentOrLater(), scope ? or(eq(s.onlineClasses.hostId, ctx.user.id), forStreams(myStreams)) : undefined))
+      .where(and(eq(s.onlineClasses.schoolId, ctx.school.id), recentOrLater(), scope ? or(eq(s.onlineClasses.hostId, ctx.user.id), forStreams(myStreams), eq(s.onlineClasses.audience, "staff")) : undefined))
       .orderBy(desc(s.onlineClasses.startsAt)).limit(200));
     const [labels, hosts] = await Promise.all([audienceLabels(ctx.school.id, rows.map((r) => r.id)), hostNames(rows)]);
     return (
@@ -110,7 +110,7 @@ export default async function OnlineClasses() {
         {intro}
         {subjects.length || leader ? (
           <ActionForm action={scheduleClass} resetOnSuccess className="card space-y-3">
-            <h2 className="font-semibold">Schedule an online class</h2>
+            <h2 className="font-semibold">{leader ? "Schedule an online class or staff meeting" : "Schedule an online class"}</h2>
             <div className="grid gap-3 sm:grid-cols-4">
               <div className="sm:col-span-2"><label className="label" htmlFor="subjectId">Subject</label>
                 <select id="subjectId" name="subjectId" className="input" required={!leader} defaultValue="">
@@ -122,6 +122,7 @@ export default async function OnlineClasses() {
               <div className="sm:col-span-4"><AudiencePicker levels={levels} canSchool={leader} /></div>
               <div className="sm:col-span-4"><label className="label" htmlFor="title">Title</label><input id="title" name="title" className="input" placeholder="e.g. Fractions: adding unlike denominators" required /><FormFieldError name="title" /></div>
               <div className="sm:col-span-4"><label className="label" htmlFor="agenda">What to prepare (optional)</label><textarea id="agenda" name="agenda" className="input min-h-20" placeholder="Pages to read, what to bring" /></div>
+              <label className="flex items-start gap-2 text-sm sm:col-span-4"><input type="checkbox" name="waitingRoom" className="mt-1" /> <span>Waiting room: people wait until you let them in. You can also switch this on or off inside the room.</span></label>
             </div>
             <div className="flex flex-wrap gap-2"><Submit>Schedule</Submit><Submit className="btn-secondary" name="now" value="1">Start now</Submit></div>
             <p className="text-xs text-stone-500">Students and parents are told straight away, and again when you open the lesson. You can open it from 15 minutes before the start time, or press Start now to teach straight away (the time above is then ignored).{!leader && " You can choose the streams where you teach the subject."}</p>

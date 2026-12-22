@@ -20,7 +20,7 @@ const kampala = (local: string) => new Date(`${local}:00+03:00`); // the form gi
 
 const scheduleSchema = z.object({
   subjectId: z.union([z.uuid(), z.literal("")]),
-  audience: z.enum(["streams", "school"], "Choose who the lesson is for"),
+  audience: z.enum(["streams", "school", "staff"], "Choose who the lesson is for"),
   title: z.string().trim().min(3, "Give the lesson a title").max(120),
   agenda: z.string().trim().max(2000).optional().default(""),
   startsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "Choose a date and time"),
@@ -38,8 +38,8 @@ export async function scheduleClass(_: FormState, fd: FormData): Promise<FormSta
 
     // Who it's for: ticked streams, plus every stream of each ticked class (level), or the whole school.
     let streamIds: string[] = [];
-    if (v.audience === "school") {
-      if (!leader) throw new Forbidden("Only school admins and heads of department can hold a lesson for the whole school.");
+    if (v.audience === "school" || v.audience === "staff") {
+      if (!leader) throw new Forbidden(v.audience === "staff" ? "Only school admins and heads of department can call a staff meeting." : "Only school admins and heads of department can hold a lesson for the whole school.");
     } else {
       const picked = z.array(z.uuid()).parse(fd.getAll("streams").map(String));
       const levels = z.array(z.uuid()).parse(fd.getAll("levels").map(String));
@@ -48,6 +48,8 @@ export async function scheduleClass(_: FormState, fd: FormData): Promise<FormSta
       if (!streamIds.length) throw new UserError("Tick at least one class or stream, or choose the whole school.");
     }
     if (!subjectId && !leader) throw new UserError("Choose the subject you're teaching.");
+    if (subjectId && v.audience === "staff") throw new UserError("A staff meeting has no subject. Choose \"No subject\".");
+    const waitingRoom = readField(fd, "waitingRoom", flag);
     if (subjectId && v.audience === "streams") {
       const notMine: string[] = [];
       for (const st of streamIds) if (!(await canTeach(ctx, st, subjectId))) notMine.push(st);
@@ -65,7 +67,7 @@ export async function scheduleClass(_: FormState, fd: FormData): Promise<FormSta
     const agenda = v.agenda ? await moderate(ctx, "online class", v.agenda) : "";
     const c = await db.transaction(async (tx) => {
       const [row] = await tx.insert(s.onlineClasses).values({
-        schoolId: ctx.school.id, audience: v.audience, subjectId, hostId: ctx.user.id, title, agenda, startsAt, minutes: v.minutes, createdBy: ctx.user.id,
+        schoolId: ctx.school.id, audience: v.audience, subjectId, hostId: ctx.user.id, title, agenda, startsAt, minutes: v.minutes, createdBy: ctx.user.id, waitingRoom,
         ...(now ? { status: "live" as const, startedAt: startsAt } : {}),
       }).returning();
       if (streamIds.length) await tx.insert(s.onlineClassStreams).values(streamIds.map((streamId) => ({ classId: row.id, streamId })));
@@ -77,7 +79,8 @@ export async function scheduleClass(_: FormState, fd: FormData): Promise<FormSta
     revalidatePath("/online-classes");
     revalidatePath("/portal");
     if (now) redirect(`/online-classes/${c.id}`);
-    return `“${title}” is on the schedule. ${students.length} students${c.audience === "school" ? ", their parents and all staff" : " and their parents"} have been told.`;
+    return c.audience === "staff" ? `Staff meeting “${title}” is on the schedule. All staff have been told.`
+      : `“${title}” is on the schedule. ${students.length} students${c.audience === "school" ? ", their parents and all staff" : " and their parents"} have been told.`;
   });
 }
 

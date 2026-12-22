@@ -8,7 +8,7 @@ type Level = { id: string; name: string; label: string; streams: { id: string; n
  * Plain checkboxes; a ticked class sends each of its streams, so a teacher who has only some streams of a class gets just those.
  */
 export function AudiencePicker({ levels, canSchool }: { levels: Level[]; canSchool: boolean }) {
-  const [audience, setAudience] = useState<"streams" | "school">("streams");
+  const [audience, setAudience] = useState<"streams" | "school" | "staff">("streams");
   const [levelsOn, setLevelsOn] = useState<Set<string>>(new Set());
   const [streamsOn, setStreamsOn] = useState<Set<string>>(new Set());
   const flip = (set: Set<string>, id: string) => { const n = new Set(set); if (n.has(id)) n.delete(id); else n.add(id); return n; };
@@ -21,6 +21,7 @@ export function AudiencePicker({ levels, canSchool }: { levels: Level[]; canScho
         <div className="flex flex-wrap gap-4 text-sm">
           <label className="flex items-center gap-2"><input type="radio" name="audience" value="streams" checked={audience === "streams"} onChange={() => setAudience("streams")} /> Choose classes and streams</label>
           <label className="flex items-center gap-2"><input type="radio" name="audience" value="school" checked={audience === "school"} onChange={() => setAudience("school")} /> The whole school (students, parents and staff)</label>
+          <label className="flex items-center gap-2"><input type="radio" name="audience" value="staff" checked={audience === "staff"} onChange={() => setAudience("staff")} /> A staff meeting (staff only)</label>
         </div>
       )}
       {!canSchool && <input type="hidden" name="audience" value="streams" />}
