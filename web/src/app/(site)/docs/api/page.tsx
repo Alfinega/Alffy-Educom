@@ -168,8 +168,9 @@ educom-error: missing_scope
               ["invalid_argument (400)", "invalid_request: a field is missing or malformed"],
               ["failed_precondition (400)", "rejected: a school rule said no, for example a weekend date"],
               ["resource_exhausted (429)", "rate_limited: more than 120 calls a minute with one key"],
+              ["resource_exhausted (429)", "daily_limit: the school's API plan allows so many calls a Kampala day (Free 5,000 unless EDUCOM changes it); see GET /api-plan"],
               ["internal (500)", "server_error: logged on our side"],
-            ].map(([c, d]) => <tr key={c} className="border-b border-[var(--s-line)]"><td className="code py-2 pr-4 align-top font-semibold">{c}</td><td className="s-muted py-2">{d}</td></tr>)}</tbody>
+            ].map(([c, d]) => <tr key={c + d} className="border-b border-[var(--s-line)]"><td className="code py-2 pr-4 align-top font-semibold">{c}</td><td className="s-muted py-2">{d}</td></tr>)}</tbody>
           </table>
         </section>
 

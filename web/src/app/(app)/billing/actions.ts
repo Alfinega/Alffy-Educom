@@ -7,7 +7,8 @@ import { db, schema as s } from "@/db";
 import { and, eq } from "drizzle-orm";
 import { formatUGX } from "@/lib/money";
 import { UserError } from "@/lib/errors";
-import { markPlatformFailed, orderSmsCredits, payInvoiceInApp } from "@/lib/platform-pay";
+import { markPlatformFailed, orderApiPlan, orderSmsCredits, payInvoiceInApp } from "@/lib/platform-pay";
+import { API_PLAN_DAYS, API_PLAN_LABEL } from "@/lib/platform-pay-rules";
 import type { FormState } from "@/components/action-form";
 
 const ugPhone = z.string().trim().regex(/^(\+?256|0)7\d{8}$/, "Enter a Ugandan mobile number, like 0772 123456").transform((v) => v.replace(/\s/g, ""));
@@ -49,10 +50,25 @@ export async function cancelSmsOrder(_: FormState, fd: FormData): Promise<FormSt
     const ctx = await requirePerm("settings.manage");
     const id = z.uuid().parse(fd.get("id"));
     const p = await db.query.platformPayments.findFirst({ where: and(eq(s.platformPayments.id, id), eq(s.platformPayments.schoolId, ctx.school.id)) });
-    if (!p || p.kind !== "sms_credits" || p.status !== "pending") throw new UserError("That order isn't waiting any more.");
+    if (!p || (p.kind !== "sms_credits" && p.kind !== "api_plan") || p.status !== "pending") throw new UserError("That order isn't waiting any more.");
     if (p.providerRef) throw new UserError("A mobile money prompt can't be cancelled; it ends when the network answers.");
     await markPlatformFailed(ctx, p.id, "cancelled", "Cancelled by the school.");
     done();
     return "Order cancelled.";
+  });
+}
+
+/** Buy a month of a paid API plan from EDUCOM (C-EDU-079). */
+export async function buyApiPlan(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requirePerm("settings.manage");
+    const v = z.object({ plan: z.enum(["developer", "business"], "Choose a plan"), method: z.enum(["mtn_momo", "airtel_money", "bank"], "Choose how to pay"), phone: z.string().optional() }).parse(Object.fromEntries(fd));
+    const phone = v.method === "bank" ? null : ugPhone.parse(v.phone ?? "");
+    const p = await orderApiPlan(ctx, { plan: v.plan, method: v.method, phone });
+    done();
+    const what = `${API_PLAN_LABEL[v.plan]} API plan for ${API_PLAN_DAYS} days`;
+    return v.method === "bank"
+      ? `Order ${p.reference} for the ${what}: pay ${formatUGX(p.amount)} to EDUCOM's bank account with ${p.reference} as the reference. The plan starts when EDUCOM confirms the money arrived.`
+      : `A payment prompt for ${formatUGX(p.amount)} was sent to ${phone}. The ${what} starts when the network confirms it.`;
   });
 }

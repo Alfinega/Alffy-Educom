@@ -273,6 +273,13 @@ export const subscriptionPlans = pgTable("subscription_plans", {
   updatedAt: created(),
 });
 
+/** API calls a school's keys made in a Kampala day (C-EDU-079), for the daily limit of its API plan. */
+export const apiUsage = pgTable("api_usage", {
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  day: date().notNull(),
+  calls: integer().notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.schoolId, t.day] })]);
+
 /** Personal records that left EDUCOM through a download or an API list (C-EDU-033), for the records-per-hour cap. */
 export const recordReads = pgTable("record_reads", {
   id: uuid().primaryKey().defaultRandom(),
@@ -388,7 +395,7 @@ export const amlAlerts = pgTable("aml_alerts", {
 /* Paying EDUCOM (C-EDU-047): a school pays one of EDUCOM's invoices in the app, or buys SMS credits. A mobile money
    payment clears when the provider confirms it; a bank or cash payment, or any payment while no mobile money account is
    connected, waits for EDUCOM staff to confirm the money arrived. */
-export const platformPaymentKind = pgEnum("platform_payment_kind", ["invoice", "sms_credits"]);
+export const platformPaymentKind = pgEnum("platform_payment_kind", ["invoice", "sms_credits", "api_plan"]);
 export const platformPaymentStatus = pgEnum("platform_payment_status", ["pending", "paid", "failed", "cancelled"]);
 export const platformPayments = pgTable("platform_payments", {
   id: uuid().primaryKey().defaultRandom(),
@@ -396,6 +403,7 @@ export const platformPayments = pgTable("platform_payments", {
   kind: platformPaymentKind().notNull(),
   invoiceId: uuid().references(() => platformInvoices.id, { onDelete: "set null" }),
   credits: integer(), // sms_credits only
+  apiPlan: text(), // api_plan only: developer | business (C-EDU-079)
   amount: bigint({ mode: "number" }).notNull(), // total, VAT included
   vatAmount: bigint({ mode: "number" }).notNull().default(0),
   reference: text().notNull().unique(), // what the school quotes when paying, e.g. SMS-7K2Q9M4X or the invoice number
@@ -944,6 +952,8 @@ export type SchoolSettings = {
   tax?: { whtRate: number; whtThreshold: number; tin: string };
   /** Promoted listings (C-EDU-074): the price a seller pays to show a listing first, and for how many days. Missing or price 0 = switched off. */
   market?: { promoPrice?: number; promoDays?: number; crossSchool?: boolean };
+  /** The school's paid API plan (C-EDU-079) and when it ends; missing or ended = the free plan. */
+  api?: { plan: string; until: string };
   /** The setup checklist on the dashboard (C-EDU-070): when an admin hid it. Missing = showing until every step is done. */
   onboarding?: { hiddenAt: string; hiddenBy: string };
 };

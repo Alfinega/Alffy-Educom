@@ -1,13 +1,15 @@
 import "server-only";
 import { Code, ConnectError, createContextKey, type HandlerContext, type Interceptor } from "@connectrpc/connect";
 import { ZodError } from "zod";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { auth } from "../better-auth";
 import { buildCtx, Forbidden, runAsApiKey, type Ctx } from "../auth";
 import { audit } from "../audit";
 import { UserError } from "../errors";
 import { API_SCOPES, toPermissions, type ApiScope } from "../api-scopes";
+import { apiPlansOf } from "../platform-pay";
+import { API_PLAN_LABEL, currentApiPlan, kampalaDay } from "../platform-pay-rules";
 
 /** The scope each method needs, keyed by "educom.v1.Service/Method". */
 export const METHOD_SCOPES: Record<string, ApiScope> = {
@@ -169,6 +171,8 @@ export const METHOD_SCOPES: Record<string, ApiScope> = {
   "educom.v1.BillingService/PayPlatformInvoice": "billing:write",
   "educom.v1.BillingService/BuySmsCredits": "billing:write",
   "educom.v1.BillingService/CancelSmsOrder": "billing:write",
+  "educom.v1.BillingService/GetApiPlan": "billing:read",
+  "educom.v1.BillingService/BuyApiPlan": "billing:write",
   "educom.v1.QuestionBankService/ListBankQuestions": "exams:read",
   "educom.v1.QuestionBankService/AddBankQuestion": "exams:write",
   "educom.v1.QuestionBankService/RemoveBankQuestion": "exams:write",
@@ -242,6 +246,12 @@ async function checkKey(h: Headers, scope: ApiScope): Promise<KeyCall> {
   const need = API_SCOPES[scope].perms;
   if (need.length && !need.some((p) => ctx.perms.has(p))) throw err(Code.PermissionDenied, "owner_lacks_permission", "The person who made this key isn't allowed to do this (their role, a restriction or a switched-off feature).");
   if (!scope.endsWith(":read") && ctx.readOnly) throw err(Code.PermissionDenied, "read_only", ctx.readOnly);
+  // The school's API plan sets how many calls its keys may make in a Kampala day (C-EDU-079). Every checked call counts.
+  const plan = currentApiPlan(ctx.school.settings.api);
+  const daily = (await apiPlansOf())[plan.code].daily;
+  const [u] = await db.insert(s.apiUsage).values({ schoolId, day: kampalaDay(), calls: 1 })
+    .onConflictDoUpdate({ target: [s.apiUsage.schoolId, s.apiUsage.day], set: { calls: sql`${s.apiUsage.calls} + 1` } }).returning({ calls: s.apiUsage.calls });
+  if (u.calls > daily) throw err(Code.ResourceExhausted, "daily_limit", `This school's ${API_PLAN_LABEL[plan.code]} API plan allows ${daily.toLocaleString("en-GB")} calls a day, and today's are used up. The count starts again at midnight Kampala time; a bigger plan can be bought under Billing.`);
   return { ctx, keyId: res.key.id, scope };
 }
 

@@ -12,8 +12,8 @@ import { isSystemStaff } from "@/lib/chain-rules";
 import { formatUGX } from "@/lib/money";
 import { ActionForm, Submit } from "@/components/action-form";
 import { QuickForm } from "@/components/quick-form";
-import { decidePlatformPayment, giveSmsCredits, recordSchoolPayment, runBillingNow, savePlan, saveSmsSettings, saveVat, setSchoolPlan } from "./actions";
-import { payToOf, pendingPlatformPayments, smsPriceOf } from "@/lib/platform-pay";
+import { decidePlatformPayment, giveSmsCredits, recordSchoolPayment, runBillingNow, saveApiPlans, savePlan, saveSmsSettings, saveVat, setSchoolPlan } from "./actions";
+import { apiPlansOf, payToOf, pendingPlatformPayments, smsPriceOf } from "@/lib/platform-pay";
 
 export const metadata: Metadata = { title: "School billing" };
 const limit = (n: number | null) => (n === null ? "Unlimited" : n.toLocaleString("en-GB"));
@@ -24,6 +24,7 @@ export default async function PlatformBilling() {
   if (!ctx.user.systemRole) redirect("/dashboard");
   const staff = isSystemStaff(ctx.user.systemRole);
   const master = ctx.user.systemRole === "system_master";
+  const apiPlans = await apiPlansOf();
   const [all, subs, invoices, vat, vatMonths, waiting, sms, payTo] = await Promise.all([
     plans(),
     db.select({ sub: s.schoolSubscriptions, plan: s.subscriptionPlans, school: s.schools }).from(s.schools)
@@ -118,7 +119,7 @@ export default async function PlatformBilling() {
         <p className="muted text-xs">Bank transfers, and mobile money while EDUCOM&apos;s account isn&apos;t connected, wait here until someone confirms the money arrived. Confirming adds SMS credits or marks the invoice paid. Mobile money through a connected account confirms itself.</p>
         {!waiting.length ? <p className="muted text-sm">Nothing waiting.</p> : <table className="table text-sm"><thead><tr><th>Reference</th><th>School</th><th>For</th><th>Amount</th><th>How</th><th>Asked</th><th /></tr></thead>
           <tbody>{waiting.map(({ p, school, invoice }) => (
-            <tr key={p.id}><td className="font-mono text-xs">{p.reference}</td><td>{school}</td><td>{p.kind === "sms_credits" ? `${(p.credits ?? 0).toLocaleString("en-GB")} SMS credits` : `Invoice ${invoice ?? ""}`}</td>
+            <tr key={p.id}><td className="font-mono text-xs">{p.reference}</td><td>{school}</td><td>{p.kind === "sms_credits" ? `${(p.credits ?? 0).toLocaleString("en-GB")} SMS credits` : p.kind === "api_plan" ? `${p.apiPlan === "business" ? "Business" : "Developer"} API plan, 30 days` : `Invoice ${invoice ?? ""}`}</td>
               <td className="tabular-nums">{formatUGX(p.amount)}</td><td>{p.method}{p.payerPhone ? <span className="muted block text-xs">{p.payerPhone}</span> : null}</td><td className="text-xs">{p.createdAt.toLocaleString("en-GB", { timeZone: "Africa/Kampala", dateStyle: "medium", timeStyle: "short" })}</td>
               <td className="text-right">{!p.providerRef || p.providerRef.startsWith("SBX-") ? (
                 <ActionForm action={decidePlatformPayment} className="flex flex-wrap justify-end gap-1">
@@ -132,6 +133,21 @@ export default async function PlatformBilling() {
           { name: "credits", label: "Credits", required: true },
           { name: "reason", label: "Why", required: true },
         ]} />}
+      </section>
+
+      <section className="card space-y-3" aria-labelledby="api-plans">
+        <h2 id="api-plans" className="h2">Developer API plans</h2>
+        <p className="text-sm">Calls a school&apos;s keys may make in a Kampala day. Free: {apiPlans.free.daily.toLocaleString("en-GB")}. Developer: {apiPlans.developer.daily.toLocaleString("en-GB")}{apiPlans.developer.price ? ` for ${formatUGX(apiPlans.developer.price)} a month` : " (no price set, not for sale)"}. Business: {apiPlans.business.daily.toLocaleString("en-GB")}{apiPlans.business.price ? ` for ${formatUGX(apiPlans.business.price)} a month` : " (no price set, not for sale)"}. VAT follows the setting above.</p>
+        {master && (
+          <ActionForm action={saveApiPlans} className="grid gap-3 sm:grid-cols-3">
+            <div><label className="label" htmlFor="api-free">Free: calls a day</label><input id="api-free" name="freeDaily" type="number" min={100} defaultValue={apiPlans.free.daily} className="input" /></div>
+            <div><label className="label" htmlFor="api-dev">Developer: calls a day</label><input id="api-dev" name="developerDaily" type="number" min={100} defaultValue={apiPlans.developer.daily} className="input" /></div>
+            <div><label className="label" htmlFor="api-devp">Developer: price a month (UGX), 0 = not for sale</label><input id="api-devp" name="developerPrice" type="number" min={0} defaultValue={apiPlans.developer.price} className="input" /></div>
+            <div><label className="label" htmlFor="api-bus">Business: calls a day</label><input id="api-bus" name="businessDaily" type="number" min={100} defaultValue={apiPlans.business.daily} className="input" /></div>
+            <div><label className="label" htmlFor="api-busp">Business: price a month (UGX), 0 = not for sale</label><input id="api-busp" name="businessPrice" type="number" min={0} defaultValue={apiPlans.business.price} className="input" /></div>
+            <div className="flex items-end"><Submit>Save API plans</Submit></div>
+          </ActionForm>
+        )}
       </section>
 
       <section className="card space-y-3">

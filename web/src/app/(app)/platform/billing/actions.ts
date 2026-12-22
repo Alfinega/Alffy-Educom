@@ -12,8 +12,8 @@ import { formatUGX } from "@/lib/money";
 import { FEATURES } from "@/lib/rbac";
 import { vatSettings } from "@/lib/billing-rules";
 import { vatOf } from "@/lib/billing";
-import { grantSmsCredits, markPlatformFailed, markPlatformPaid, payToOf, smsPriceOf } from "@/lib/platform-pay";
-import { smsPrice } from "@/lib/platform-pay-rules";
+import { apiPlansOf, grantSmsCredits, markPlatformFailed, markPlatformPaid, payToOf, smsPriceOf } from "@/lib/platform-pay";
+import { apiPlans, smsPrice } from "@/lib/platform-pay-rules";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
 
@@ -119,7 +119,7 @@ export async function decidePlatformPayment(_: FormState, fd: FormData): Promise
     if (v.outcome === "failed" && !v.note) throw new UserError("Say why the payment is turned down; the school sees it.");
     const p = v.outcome === "paid" ? await markPlatformPaid({ ...ctx, school: null }, v.id, v.note) : await markPlatformFailed({ ...ctx, school: null }, v.id, "failed", v.note);
     done();
-    return v.outcome === "paid" ? (p.kind === "sms_credits" ? `${p.reference} confirmed: ${(p.credits ?? 0).toLocaleString("en-GB")} credits added.` : `${p.reference} confirmed and the invoice marked paid.`) : `${p.reference} turned down.`;
+    return v.outcome === "paid" ? (p.kind === "sms_credits" ? `${p.reference} confirmed: ${(p.credits ?? 0).toLocaleString("en-GB")} credits added.` : p.kind === "api_plan" ? `${p.reference} confirmed: the school's API plan is extended.` : `${p.reference} confirmed and the invoice marked paid.`) : `${p.reference} turned down.`;
   });
 }
 
@@ -155,5 +155,24 @@ export async function giveSmsCredits(_: FormState, fd: FormData): Promise<FormSt
     await grantSmsCredits({ ...ctx, school: null }, v.schoolId, v.credits, v.reason);
     done();
     return `${v.credits.toLocaleString("en-GB")} credits given to ${school.name}.`;
+  });
+}
+
+/** API plan limits and prices (C-EDU-079). System Masters only. A price of 0 keeps a paid plan off sale. */
+export async function saveApiPlans(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await staffCtx(true);
+    const n = (k: string, min: number, max: number, label: string) => z.coerce.number(`Enter ${label}`).int("Whole numbers only").min(min, `At least ${min.toLocaleString("en-GB")}`).max(max, `At most ${max.toLocaleString("en-GB")}`).parse(fd.get(k));
+    const value = apiPlans({
+      free: { daily: n("freeDaily", 100, 10_000_000, "the free plan's daily calls") },
+      developer: { daily: n("developerDaily", 100, 10_000_000, "the Developer plan's daily calls"), price: n("developerPrice", 0, 10_000_000, "the Developer price") },
+      business: { daily: n("businessDaily", 100, 10_000_000, "the Business plan's daily calls"), price: n("businessPrice", 0, 10_000_000, "the Business price") },
+    });
+    const before = await apiPlansOf();
+    await db.insert(s.platformSettings).values({ key: "api_plans", value, updatedBy: ctx.user.id })
+      .onConflictDoUpdate({ target: s.platformSettings.key, set: { value, updatedBy: ctx.user.id, updatedAt: new Date() } });
+    await audit({ ...ctx, school: null }, "billing.api_plans.update", "platform_settings", "api_plans", { before, after: value });
+    done();
+    return "API plans saved.";
   });
 }
