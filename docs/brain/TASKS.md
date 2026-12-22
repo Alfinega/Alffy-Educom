@@ -116,3 +116,5 @@
 - [x] 2026-12-22 Wave 3 item 16: QR sign-in (C-EDU-053). Next: item 17 (login attack responses, device checks, sign-up verification).
 - [x] 2026-12-22 Wave 3 item 17: blocked networks, device recognition, impossible travel (C-EDU-054); refresh-token reuse and sign-up verification don't apply yet (D-EDU-096). Next: item 18 (break-glass, legal hold, recovery, penalty ladder, automated erasure).
 - [x] 2026-12-22 Wave 3 item 18: break-glass, legal holds, erasure with 30-day recovery and two-person approval, school penalty ladder (C-EDU-055). Next: item 19 (moderation appeals and bulk actions, age ratings, plagiarism checks).
+- [x] 2026-12-22 Wave 4 item 21: chat online status, typing, read receipts, push notifications (C-EDU-058). Live with VAPID keys set in Vercel.
+- [x] 2026-12-22 Wave 4 item 22: to-dos in the timetable and calendar, QR registers, location check (C-EDU-059). Next: item 23 (staff meetings, waiting rooms, breakout rooms; recording waits for storage).

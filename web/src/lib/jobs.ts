@@ -17,6 +17,7 @@ import { runAmlChecks } from "./aml";
 import { backfillStudentLogins } from "./student-logins";
 import { runErasures } from "./safety-net";
 import { runDue } from "./webhooks";
+import { pruneDoneTodos } from "./todos";
 
 /* The daily jobs (R-002): work that used to happen only when someone opened a page. Each job is independent, so one failing
    doesn't stop the others; the summary says which failed. Every job is safe to run twice. */
@@ -79,6 +80,7 @@ export async function runDailyJobs(now = new Date()): Promise<JobResult[]> {
     for (const sc of schools) n += await backfillStudentLogins(sc.id);
     return `${n} students given a login`;
   }));
+  results.push(await run("todos", async () => `${await pruneDoneTodos()} ticked-off to-dos older than 30 days cleared`));
   results.push(await run("event_reminders", async () => {
     // Runs at midnight Kampala time, so "tomorrow" gives people a day's notice. One reminder per event day (event_reminders).
     const day = addDays(kampalaDay(now), 1);

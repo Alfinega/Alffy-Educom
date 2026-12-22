@@ -145,3 +145,4 @@
 
 ## 2026-12-22 · C-EDU-058
 - R-EDU-063 · 2026-12-22 · Push notices appear on lock screens, so a notice title (for example "Payment received") can be read by someone holding the phone; people can turn push off per device. Online status updates through the bell's polling, so it can lag by its interval. iPhones get web push only when EDUCOM is added to the home screen. Open.
+- R-EDU-064 · 2026-12-22 · Phone locations can be faked with developer tools or apps, and indoors they can be off by tens of metres; the check raises the bar but doesn't prove presence, and teachers keep the final say. A student who is signed out when they scan has to sign in and scan again (sign-in doesn't return to the check-in page). The teacher's own position is stored with the register while it is kept. Open.

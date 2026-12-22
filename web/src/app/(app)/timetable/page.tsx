@@ -4,6 +4,7 @@ import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
 import { currentTerm, streamsOf, streamLabel, termsOf } from "@/lib/queries";
 import { DAYS, defaultTimetable, periodTime } from "@/lib/timetable";
+import { openTodosOnSlots } from "@/lib/todos";
 import { AutoFill, DeleteSlot, SlotForm } from "./forms";
 
 export const metadata: Metadata = { title: "Timetable" };
@@ -29,6 +30,7 @@ export default async function Timetable({ searchParams }: PageProps<"/timetable"
     eq(s.timetableSlots.termId, term.id),
     mine ? inArray(s.timetableSlots.teacherId, myIds.concat("00000000-0000-0000-0000-000000000000")) : eq(s.timetableSlots.streamId, streamId || "00000000-0000-0000-0000-000000000000"),
   )) : [];
+  const todos = await openTodosOnSlots(ctx, slots.map((x) => x.id));
   const subj = new Map(subjects.map((x) => [x.id, x]));
   const who = new Map(staff.map((x) => [x.id, x.name]));
   const where = new Map(streams.map((x) => [x.id, streamLabel(x)]));
@@ -73,6 +75,7 @@ export default async function Timetable({ searchParams }: PageProps<"/timetable"
                         <div key={x.id} className="mb-1 rounded-md bg-brand-50 px-2 py-1 text-xs">
                           <div className="font-medium">{subj.get(x.subjectId)?.code}</div>
                           <div className="text-stone-500">{mine ? where.get(x.streamId) : who.get(x.teacherId ?? "") ?? "No teacher"}{x.room ? ` · ${x.room}` : ""}</div>
+                          {todos.filter((t) => t.slotId === x.id).map((t) => <a key={t.id} href="/todos" className="mt-1 block truncate text-amber-800" title={`Your to-do: ${t.title}`}>☐ {t.title}</a>)}
                           {canManage && <DeleteSlot id={x.id} />}
                         </div>
                       ))}

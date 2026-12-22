@@ -7,6 +7,7 @@ import { activeYear, campusesOf, streamLabel, streamsOf } from "@/lib/queries";
 import { campusLimit, inCampus } from "@/lib/campus-rules";
 import { addDays, eventVisible, fromKampala, kampalaDay, kampalaTime, monthGrid, monthParam, occurrences, rsvpCounts, shiftMonth } from "@/lib/events";
 import { eventScope } from "@/lib/school-events";
+import { openTodosForCalendar } from "@/lib/todos";
 import { EventForm } from "./forms";
 import { cancelEvent, rsvpEvent } from "./actions";
 
@@ -37,10 +38,15 @@ export default async function Events({ searchParams }: { searchParams: Promise<{
   ]);
   const events = rows.filter((r) => eventVisible(r.e, scope));
   const ids = events.map((r) => r.e.id);
-  const [rsvps, terms] = await Promise.all([
+  const [rsvps, terms, todos] = await Promise.all([
     ids.length ? db.select().from(s.eventRsvps).where(inArray(s.eventRsvps.eventId, ids)) : Promise.resolve([]),
     year ? db.select().from(s.terms).where(eq(s.terms.yearId, year.id)) : Promise.resolve([]),
+    openTodosForCalendar(ctx),
   ]);
+  const todosOn = new Map<string, typeof todos>();
+  for (const t of todos) if (t.dueOn) todosOn.set(t.dueOn, [...(todosOn.get(t.dueOn) ?? []), t]);
+  const todosFor = new Map<string, typeof todos>();
+  for (const t of todos) if (t.eventId) todosFor.set(t.eventId, [...(todosFor.get(t.eventId) ?? []), t]);
   const mine = new Map(rsvps.filter((r) => r.userId === ctx.user.id).map((r) => [r.eventId, r.response]));
   const campusName = new Map(campuses.map((c) => [c.id, c.name]));
   const multi = campuses.length > 1;
@@ -62,7 +68,7 @@ export default async function Events({ searchParams }: { searchParams: Promise<{
 
   return (
     <div className="space-y-6">
-      <div><h1 className="h1">Events calendar</h1><p className="muted">School events, term dates and who is coming.</p></div>
+      <div><h1 className="h1">Events calendar</h1><p className="muted">School events, term dates and who is coming. Your own <Link className="underline" href="/todos">to-dos</Link> with a date show here too.</p></div>
       {manage && (
         <EventForm today={today}
           streams={streams.filter((x) => inCampus(x.campusId, limit)).map((x) => ({ value: x.id, label: streamLabel(x) }))}
@@ -89,6 +95,8 @@ export default async function Events({ searchParams }: { searchParams: Promise<{
                   </div>
                 ))}
                 {(byDay.get(d)?.length ?? 0) > 3 && <div className="text-stone-500">+{byDay.get(d)!.length - 3} more</div>}
+                {(todosOn.get(d) ?? []).slice(0, 2).map((t) => <Link key={t.id} href="/todos" className="block truncate text-amber-800" title={`Your to-do: ${t.title}`}>☐ {t.title}</Link>)}
+                {(todosOn.get(d)?.length ?? 0) > 2 && <Link href="/todos" className="block text-amber-800">+{todosOn.get(d)!.length - 2} to-dos</Link>}
               </td>
             ))}</tr>
           ))}</tbody>
@@ -118,6 +126,9 @@ export default async function Events({ searchParams }: { searchParams: Promise<{
                 </div>
               </div>
               {r.e.details && <p className="mt-2 whitespace-pre-wrap text-sm">{r.e.details}</p>}
+              {(todosFor.get(r.e.id) ?? []).length > 0 && (
+                <ul className="mt-2 text-sm text-amber-800">{todosFor.get(r.e.id)!.map((t) => <li key={t.id}><Link href="/todos">☐ {t.title}</Link></li>)}</ul>
+              )}
               <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
                 {r.e.askRsvp && (
                   <form action={rsvpEvent} className="flex flex-wrap items-center gap-2">

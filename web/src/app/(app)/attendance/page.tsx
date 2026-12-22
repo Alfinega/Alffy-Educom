@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
@@ -54,7 +55,10 @@ export default async function Attendance({ searchParams }: PageProps<"/attendanc
 
   return (
     <div className="space-y-6">
-      <div><h1 className="h1">Attendance</h1><p className="muted">Parents of absent children get an SMS straight away (Settings → Attendance).</p></div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div><h1 className="h1">Attendance</h1><p className="muted">Parents of absent children get an SMS straight away (Settings → Attendance).</p></div>
+        <Link href={`/attendance/qr${streamId ? `?stream=${streamId}` : ""}`} className="btn-secondary">QR register</Link>
+      </div>
       <div className="grid gap-3 sm:grid-cols-4">
         {(["present", "late", "absent", "excused"] as const).map((k) => (
           <div key={k} className="card"><div className="text-xs uppercase text-stone-500">{k} · {date}</div><div className="text-2xl font-semibold">{t[k]}</div></div>
