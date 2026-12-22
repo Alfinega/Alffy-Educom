@@ -261,3 +261,7 @@
 ## C-EDU-062 · 2026-12-22 · API batch 2: hostels, transport, inventory, staff attendance and leave
 - Files: `brain/proto/educom/v1/educom.proto` + generated code (HostelService, TransportService, InventoryService, StaffService), `web/src/lib/rpc/services-batch2.ts` (new handlers that run the screens' own actions through the bridge of D-EDU-106 and read back what was made), `web/src/lib/rpc/services.ts` (registered), `web/src/lib/rpc/auth.ts` (method scopes), `web/src/lib/api-scopes.ts` (hostel:read/write, transport:read/write, inventory:read/write, staff:read/write, leave:read/write), `web/src/lib/rest/endpoints.ts` (27 REST endpoints).
 - API coverage under D-EDU-104. Decisions: D-EDU-106 (same pattern). Verification: V-EDU-142. Risk: R-EDU-066 applies to the read-back of hostels, rooms, vehicles, routes, items and suppliers too.
+
+## C-EDU-063 · 2026-12-22 · API batch 3: online exams, mark sheets, report cards
+- Files: `brain/proto/educom/v1/educom.proto` + generated code (ExamService, GradingService, ReportCardService), `web/src/lib/rpc/services-batch3.ts` (new handlers through the action bridge), `web/src/lib/rpc/services.ts` (registered), `web/src/lib/rpc/auth.ts` (method scopes; any scope that isn't a read is audited and refused for read-only schools), `web/src/lib/api-scopes.ts` (exams:read/write, grades:read/write/publish, reports:read/send), `web/src/lib/rest/endpoints.ts` (14 REST endpoints).
+- API coverage under D-EDU-104. Decisions: D-EDU-107. Verification: V-EDU-143. Risk: R-EDU-067.

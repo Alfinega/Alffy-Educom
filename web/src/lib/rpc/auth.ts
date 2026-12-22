@@ -77,6 +77,20 @@ export const METHOD_SCOPES: Record<string, ApiScope> = {
   "educom.v1.StaffService/ListLeave": "leave:read",
   "educom.v1.StaffService/RequestLeave": "leave:write",
   "educom.v1.StaffService/DecideLeave": "leave:write",
+  "educom.v1.ExamService/ListExams": "exams:read",
+  "educom.v1.ExamService/GetExam": "exams:read",
+  "educom.v1.ExamService/CreateExam": "exams:write",
+  "educom.v1.ExamService/AddExamQuestion": "exams:write",
+  "educom.v1.ExamService/RemoveExamQuestion": "exams:write",
+  "educom.v1.ExamService/SetExamStatus": "exams:write",
+  "educom.v1.ExamService/GrantExtraTime": "exams:write",
+  "educom.v1.ExamService/MarkAttempt": "exams:write",
+  "educom.v1.GradingService/GetMarkSheet": "grades:read",
+  "educom.v1.GradingService/SaveMarks": "grades:write",
+  "educom.v1.GradingService/PublishMarks": "grades:publish",
+  "educom.v1.GradingService/CorrectMark": "grades:publish",
+  "educom.v1.ReportCardService/GetReportCard": "reports:read",
+  "educom.v1.ReportCardService/EmailReportCards": "reports:send",
   "educom.v1.FeeService/ListInvoices": "fees:read",
   "educom.v1.FeeService/ListPayments": "fees:read",
   "educom.v1.TimetableService/ListLessons": "timetable:read",
@@ -132,7 +146,7 @@ async function checkKey(h: Headers, scope: ApiScope): Promise<KeyCall> {
   if (!ctx || ctx.school.id !== schoolId) throw err(Code.PermissionDenied, "owner_no_access", "The person who made this key no longer has access to this school.");
   const need = API_SCOPES[scope].perms;
   if (need.length && !need.some((p) => ctx.perms.has(p))) throw err(Code.PermissionDenied, "owner_lacks_permission", "The person who made this key isn't allowed to do this (their role, a restriction or a switched-off feature).");
-  if (scope.endsWith(":write") && ctx.readOnly) throw err(Code.PermissionDenied, "read_only", ctx.readOnly);
+  if (!scope.endsWith(":read") && ctx.readOnly) throw err(Code.PermissionDenied, "read_only", ctx.readOnly);
   return { ctx, keyId: res.key.id, scope };
 }
 
@@ -148,7 +162,7 @@ export const keyInterceptor: Interceptor = (next) => async (req) => {
   req.contextValues.set(kCall, call);
   try {
     const res = await runAsApiKey(call.ctx, () => next(req));
-    if (scope.endsWith(":write")) await audit(call.ctx, `api.${scope}`, "api_key", call.keyId, { method: req.method.name });
+    if (!scope.endsWith(":read")) await audit(call.ctx, `api.${scope}`, "api_key", call.keyId, { method: req.method.name });
     return res;
   } catch (e) {
     if (e instanceof ConnectError) throw e;

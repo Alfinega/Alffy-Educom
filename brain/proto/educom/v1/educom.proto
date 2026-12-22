@@ -1665,3 +1665,308 @@ message DecideLeaveResponse {
   LeaveRequest request = 1;
   string note = 2;
 }
+
+// ---------------------------------------------------------------------------
+// Online exams
+// ---------------------------------------------------------------------------
+
+// Online exams set by teachers: drafts, questions, scheduling, marking and releasing results.
+// Scopes: exams:read, exams:write. The key's owner must teach the class and subject.
+service ExamService {
+  rpc ListExams(ListExamsRequest) returns (ListExamsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // An exam with its questions (and right answers) and every student's attempt.
+  rpc GetExam(GetExamRequest) returns (GetExamResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Creates a draft. Times are Kampala local time, YYYY-MM-DDTHH:MM.
+  rpc CreateExam(CreateExamRequest) returns (CreateExamResponse);
+  rpc AddExamQuestion(AddExamQuestionRequest) returns (AddExamQuestionResponse);
+  rpc RemoveExamQuestion(RemoveExamQuestionRequest) returns (RemoveExamQuestionResponse);
+  // Moves an exam to draft, scheduled or released.
+  rpc SetExamStatus(SetExamStatusRequest) returns (SetExamStatusResponse);
+  // Gives a student more minutes after a disruption, with a reason.
+  rpc GrantExtraTime(GrantExtraTimeRequest) returns (GrantExtraTimeResponse);
+  // Marks a submitted attempt's short answers.
+  rpc MarkAttempt(MarkAttemptRequest) returns (MarkAttemptResponse);
+}
+
+message Exam {
+  string id = 1;
+  string class_id = 2;
+  string subject_id = 3;
+  string title = 4;
+  optional string instructions = 5;
+  google.protobuf.Timestamp opens_at = 6;
+  google.protobuf.Timestamp closes_at = 7;
+  int32 duration_min = 8;
+  bool shuffle = 9;
+  // draft, scheduled or released.
+  string status = 10;
+  int32 question_count = 11;
+  int32 attempt_count = 12;
+}
+
+message ExamQuestion {
+  string id = 1;
+  int32 position = 2;
+  // mcq or short.
+  string kind = 3;
+  string prompt = 4;
+  repeated string options = 5;
+  // For mcq the right option's letter (A to F); for short the model answer, if given.
+  optional string answer = 6;
+  int32 marks = 7;
+}
+
+message ExamAttempt {
+  string id = 1;
+  string student_id = 2;
+  string student_name = 3;
+  google.protobuf.Timestamp started_at = 4;
+  optional google.protobuf.Timestamp submitted_at = 5;
+  bool auto_submitted = 6;
+  int32 extra_min = 7;
+  // Times the student left the exam tab.
+  int32 focus_lost = 8;
+  optional int32 auto_score = 9;
+  optional int32 score = 10;
+  // Answers by question id: for mcq the chosen option's index, for short the text.
+  map<string, string> answers = 11;
+  map<string, int32> manual_scores = 12;
+}
+
+message ListExamsRequest {
+  optional string class_id = 1;
+  optional string status = 2;
+  PageRequest page = 3;
+}
+
+message ListExamsResponse {
+  repeated Exam exams = 1;
+  PageInfo page = 2;
+}
+
+message GetExamRequest {
+  string exam_id = 1;
+}
+
+message GetExamResponse {
+  Exam exam = 1;
+  repeated ExamQuestion questions = 2;
+  repeated ExamAttempt attempts = 3;
+}
+
+message CreateExamRequest {
+  string class_id = 1;
+  string subject_id = 2;
+  string title = 3;
+  optional string instructions = 4;
+  string opens_at = 5;
+  string closes_at = 6;
+  // 5 to 300.
+  int32 duration_min = 7;
+  bool shuffle = 8;
+}
+
+message CreateExamResponse {
+  Exam exam = 1;
+  string note = 2;
+}
+
+message AddExamQuestionRequest {
+  string exam_id = 1;
+  string kind = 2;
+  string prompt = 3;
+  // For mcq, 2 to 6 options.
+  repeated string options = 4;
+  // For mcq the right option's letter; for short an optional model answer.
+  optional string answer = 5;
+  // 1 to 50.
+  int32 marks = 6;
+}
+
+message AddExamQuestionResponse {
+  ExamQuestion question = 1;
+}
+
+message RemoveExamQuestionRequest {
+  string exam_id = 1;
+  string question_id = 2;
+}
+
+message RemoveExamQuestionResponse {
+  string note = 1;
+}
+
+message SetExamStatusRequest {
+  string exam_id = 1;
+  string status = 2;
+}
+
+message SetExamStatusResponse {
+  Exam exam = 1;
+  string note = 2;
+}
+
+message GrantExtraTimeRequest {
+  string attempt_id = 1;
+  // 1 to 120.
+  int32 minutes = 2;
+  string reason = 3;
+}
+
+message GrantExtraTimeResponse {
+  string note = 1;
+}
+
+message MarkAttemptRequest {
+  string attempt_id = 1;
+  // Marks by short question id.
+  map<string, int32> marks = 2;
+}
+
+message MarkAttemptResponse {
+  ExamAttempt attempt = 1;
+  string note = 2;
+}
+
+// ---------------------------------------------------------------------------
+// Mark sheets
+// ---------------------------------------------------------------------------
+
+// Term mark sheets for classes on the marks curriculum: entering, submitting, publishing and correcting.
+// Scopes: grades:read, grades:write, grades:publish. Lower Secondary classes use competency sheets instead.
+service GradingService {
+  // One class, subject and term, with every enrolled student and their mark at any stage.
+  rpc GetMarkSheet(GetMarkSheetRequest) returns (GetMarkSheetResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Saves marks as a draft, or submits them (published at once if the school publishes automatically).
+  rpc SaveMarks(SaveMarksRequest) returns (SaveMarksResponse);
+  // Publishes a submitted sheet, as the head of department or an admin.
+  rpc PublishMarks(PublishMarksRequest) returns (PublishMarksResponse);
+  // Corrects a published mark, with a reason; the student and parents are told.
+  rpc CorrectMark(CorrectMarkRequest) returns (CorrectMarkResponse);
+}
+
+message MarkRow {
+  string student_id = 1;
+  string student_name = 2;
+  optional string assessment_id = 3;
+  optional double coursework = 4;
+  optional double exam = 5;
+  optional double total = 6;
+  optional string grade = 7;
+  // none, draft, submitted or published.
+  string status = 8;
+}
+
+message GetMarkSheetRequest {
+  string term_id = 1;
+  string class_id = 2;
+  string subject_id = 3;
+}
+
+message GetMarkSheetResponse {
+  repeated MarkRow rows = 1;
+  // Coursework's share of the total, in per cent.
+  int32 coursework_weight = 2;
+}
+
+message MarkEntry {
+  string student_id = 1;
+  // 0 to 100; leave out for no mark.
+  optional double coursework = 2;
+  optional double exam = 3;
+}
+
+message SaveMarksRequest {
+  string term_id = 1;
+  string class_id = 2;
+  string subject_id = 3;
+  repeated MarkEntry marks = 4;
+  // False saves a draft; true submits.
+  bool submit = 5;
+}
+
+message SaveMarksResponse {
+  string note = 1;
+  repeated MarkRow rows = 2;
+}
+
+message PublishMarksRequest {
+  string term_id = 1;
+  string class_id = 2;
+  string subject_id = 3;
+}
+
+message PublishMarksResponse {
+  string note = 1;
+}
+
+message CorrectMarkRequest {
+  string assessment_id = 1;
+  optional double coursework = 2;
+  optional double exam = 3;
+  // At least 10 characters.
+  string reason = 4;
+}
+
+message CorrectMarkResponse {
+  MarkRow row = 1;
+  string note = 2;
+}
+
+// ---------------------------------------------------------------------------
+// Report cards
+// ---------------------------------------------------------------------------
+
+// Report cards from published results only. Scopes: reports:read, reports:send.
+service ReportCardService {
+  rpc GetReportCard(GetReportCardRequest) returns (GetReportCardResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Emails each learner's report card as a PDF to their guardians. confirm must be true: the results are final.
+  rpc EmailReportCards(EmailReportCardsRequest) returns (EmailReportCardsResponse);
+}
+
+message ReportCardSubject {
+  string subject_name = 1;
+  optional double total = 2;
+  string grade = 3;
+}
+
+message GetReportCardRequest {
+  string student_id = 1;
+  string term_id = 2;
+}
+
+message GetReportCardResponse {
+  string student_id = 1;
+  string student_name = 2;
+  optional string student_no = 3;
+  string class_id = 4;
+  string class_name = 5;
+  string term_id = 6;
+  // marks or lsc.
+  string curriculum = 7;
+  repeated ReportCardSubject subjects = 8;
+  optional double average = 9;
+  optional double gpa = 10;
+  optional int32 position = 11;
+  int32 ranked = 12;
+  // Lower Secondary report card content (topics, descriptors, remarks, projects, attendance, year summary) as JSON.
+  optional string lsc_json = 13;
+}
+
+message EmailReportCardsRequest {
+  string term_id = 1;
+  string class_id = 2;
+  bool confirm = 3;
+}
+
+message EmailReportCardsResponse {
+  string note = 1;
+}
