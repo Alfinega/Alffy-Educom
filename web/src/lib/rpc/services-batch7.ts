@@ -7,6 +7,7 @@ import { db, schema as s } from "@/db";
 import { callOf, invalid, notFound, page, pageInfo, uuid } from "./auth";
 import { runAction } from "./bridge";
 import { balanceOf, ensureWallet } from "../wallet";
+import { mayReadDigital } from "../market-tiers";
 import { buy, orderAction, resolveDispute } from "@/app/(app)/market/actions";
 import { confirmTopup, freezeWallet, requestTopup } from "@/app/(app)/wallet/actions";
 import { advanceRun, createRun } from "@/app/(app)/payroll/actions";
@@ -28,11 +29,12 @@ const money = (v: bigint, what: string, min: number, max: number) => {
   return Number(v);
 };
 
-async function orderOut(schoolId: string, id: string) {
-  const [x] = await db.select({ p: s.purchases, title: s.listings.title }).from(s.purchases).innerJoin(s.listings, eq(s.listings.id, s.purchases.listingId)).where(and(eq(s.purchases.id, id), eq(s.purchases.schoolId, schoolId)));
+async function orderOut(schoolId: string, id: string, viewer: string, manager: boolean) {
+  const [x] = await db.select({ p: s.purchases, title: s.listings.title, kind: s.listings.kind, content: s.listings.digitalContent }).from(s.purchases).innerJoin(s.listings, eq(s.listings.id, s.purchases.listingId)).where(and(eq(s.purchases.id, id), eq(s.purchases.schoolId, schoolId)));
   if (!x) return undefined;
   const o = x.p;
-  return { id: o.id, listingId: o.listingId, listingTitle: x.title, buyerId: o.buyerId, sellerId: o.sellerId, amount: big(o.amount), fee: big(o.fee), state: o.state, handedOverAt: ts(o.handedOverAt), disputeReason: opt(o.disputeReason), resolution: opt(o.resolution), createdAt: ts(o.createdAt) };
+  return { id: o.id, listingId: o.listingId, listingTitle: x.title, buyerId: o.buyerId, sellerId: o.sellerId, amount: big(o.amount), fee: big(o.fee), state: o.state, handedOverAt: ts(o.handedOverAt), disputeReason: opt(o.disputeReason), resolution: opt(o.resolution), createdAt: ts(o.createdAt),
+    kind: x.kind, digitalContent: x.kind === "digital" && mayReadDigital(viewer, o.sellerId, manager, o.buyerId === viewer ? [o.state] : []) ? opt(x.content) : undefined };
 }
 async function walletOut(w: typeof s.wallets.$inferSelect) {
   const u = await db.query.users.findFirst({ where: eq(s.users.id, w.userId), columns: { name: true } });
@@ -56,22 +58,22 @@ export function batch7Routes(r: ConnectRouter) {
       const note = await runAction(buy, { listingId });
       const made = (await db.select({ id: s.purchases.id }).from(s.purchases).where(and(eq(s.purchases.buyerId, ctx.user.id), eq(s.purchases.listingId, listingId)))).find((x) => !before.has(x.id));
       if (!made) throw notFound("The order was made but couldn't be read back.");
-      return { order: await orderOut(ctx.school.id, made.id), note };
+      return { order: await orderOut(ctx.school.id, made.id, ctx.user.id, ctx.perms.has("market.manage")), note };
     },
     async orderStep(req, hc) {
       const ctx = need(hc, ["market.use"], "Orders");
       const id = uuid(req.orderId, "order_id", true)!;
       if (!["handed_over", "received", "cancel", "dispute", "respond"].includes(req.step)) throw invalid("step must be handed_over, received, cancel, dispute or respond.");
-      if (!(await orderOut(ctx.school.id, id))) throw notFound("No order with that id.");
+      if (!(await orderOut(ctx.school.id, id, ctx.user.id, ctx.perms.has("market.manage")))) throw notFound("No order with that id.");
       const note = await runAction(orderAction, { purchaseId: id, step: req.step, text: req.text ?? "" });
-      return { order: await orderOut(ctx.school.id, id), note };
+      return { order: await orderOut(ctx.school.id, id, ctx.user.id, ctx.perms.has("market.manage")), note };
     },
     async resolveDispute(req, hc) {
       const ctx = need(hc, ["market.manage"], "Deciding disputes");
       const id = uuid(req.orderId, "order_id", true)!;
       if (!["buyer", "seller"].includes(req.winner)) throw invalid("winner must be buyer or seller.");
       const note = await runAction(resolveDispute, { purchaseId: id, winner: req.winner, reason: req.reason });
-      return { order: await orderOut(ctx.school.id, id), note };
+      return { order: await orderOut(ctx.school.id, id, ctx.user.id, ctx.perms.has("market.manage")), note };
     },
   });
 

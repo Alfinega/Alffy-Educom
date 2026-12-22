@@ -1569,6 +1569,10 @@ export const listings = pgTable("listings", {
   status: listingStatus().notNull().default("pending_review"),
   sellerIsMinor: boolean().notNull().default(false),
   ageRating: text().notNull().default("all"), // C-EDU-056
+  /** physical | digital (C-EDU-073). A digital item is text the buyer can read once their payment goes through. */
+  kind: text().notNull().default("physical"),
+  /** The digital item itself. Shown only to the seller, marketplace managers and buyers who paid. */
+  digitalContent: text(),
   reviewedBy: uuid().references(() => users.id),
   reviewNote: text(),
   createdAt: created(),

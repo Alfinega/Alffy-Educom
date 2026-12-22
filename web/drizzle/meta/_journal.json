@@ -393,6 +393,13 @@
       "when": 1797954335676,
       "tag": "0055_pro_network",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1797955027165,
+      "tag": "0056_market_digital",
+      "breakpoints": true
     }
   ]
 }

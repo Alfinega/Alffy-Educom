@@ -11,14 +11,16 @@ import { formatUGX } from "@/lib/money";
 import { moderate } from "@/lib/moderation";
 import { assertFeature } from "@/lib/safety";
 import { feeOf, sellerRule, spendCheck } from "@/lib/community-rules";
-import { capture, lockPurchase, move, refund, returnStock, settle } from "@/lib/market";
+import { capture, deliverDigital, lockPurchase, move, refund, returnStock, settle } from "@/lib/market";
 import { ageOfStudent, balanceOf, ensureWallet, lockWallet, spentToday, studentOf } from "@/lib/wallet";
 import type { FormState } from "@/components/action-form";
 import { flag, readField, text } from "@/lib/form";
 import { AGE_RATINGS, ratingAllows } from "@/lib/moderation-rules";
 import { setHidden } from "@/lib/moderation-queue";
+import { DIGITAL_MAX, DIGITAL_STOCK, LIVE_LIMIT, TIER_LABEL, needsReview } from "@/lib/market-tiers";
+import { liveCount, tiersFor } from "@/lib/market-seller";
 
-const CATEGORIES = ["books", "uniform", "stationery", "tutoring", "sports", "other"] as const;
+const CATEGORIES = ["books", "notes", "uniform", "stationery", "tutoring", "sports", "other"] as const;
 const done = (id?: string) => { revalidatePath("/market"); revalidatePath("/wallet"); if (id) revalidatePath(`/market/orders/${id}`); };
 const role = (ctx: Ctx) => [...ctx.roles][0] ?? "user";
 
@@ -36,22 +38,32 @@ export async function createListing(_: FormState, fd: FormData): Promise<FormSta
       title: z.string().trim().min(3, "Give it a title").max(80), description: z.string().trim().min(5, "Describe it").max(2000),
       category: z.enum(CATEGORIES), price: z.coerce.number().int("Whole shillings only").min(500, "At least UGX 500").max(5_000_000),
       quantity: z.coerce.number().int().min(1).max(100), ageRating: z.enum(AGE_RATINGS).catch("all").default("all"),
+      kind: z.enum(["physical", "digital"]).catch("physical").default("physical"),
     }).parse(Object.fromEntries(fd));
+    const digital = v.kind === "digital";
+    const content = digital ? readField(fd, "digitalContent", text(DIGITAL_MAX)).trim() : "";
+    if (digital && content.length < 20) throw new UserError("Write the digital item itself (at least 20 characters). Buyers read it once they've paid.");
+    if (digital && !readField(fd, "ownWork", flag)) throw new UserError("Tick the box to confirm the digital item is your own work.");
+    if (digital && v.category === "tutoring") throw new UserError("Tutoring isn't a digital item. List it as a session instead.");
     const st = await studentOf(ctx.user.id, ctx.school.id);
     const age = ageOfStudent(st);
     const w = await ensureWallet(ctx.user.id, ctx.school.id);
     if (w.frozen) throw new UserError("Your wallet is frozen, so you can't sell right now.");
     const rule = sellerRule(age, w.sellingAllowed);
     if (!rule.ok) throw new UserError(rule.reason!);
+    const tier = (await tiersFor(ctx.school.id, [ctx.user.id])).get(ctx.user.id)!;
+    if (await liveCount(ctx.school.id, ctx.user.id) >= LIVE_LIMIT[tier]) throw new UserError(`${TIER_LABEL[tier]}s can have ${LIVE_LIMIT[tier]} listings up at once. Remove one or wait for it to sell.`);
+    const review = needsReview(rule.review, tier);
     if (!ratingAllows(v.ageRating, age)) throw new UserError("You can't list for an age group older than you.");
     if (age != null && age < 18 && v.category === "tutoring") throw new UserError("Students under 18 can't offer tutoring sessions.");
     const minor = age != null && age < 18;
     const title = await moderate(ctx, "listing", v.title, { minor, studentId: st?.id });
     const description = await moderate(ctx, "listing", v.description, { minor, studentId: st?.id });
-    const [l] = await db.insert(s.listings).values({ schoolId: ctx.school.id, sellerId: ctx.user.id, title, description, category: v.category, price: v.price, quantity: v.quantity, ageRating: v.ageRating, status: rule.review ? "pending_review" : "live", sellerIsMinor: minor }).returning();
-    await audit(ctx, "market.list", "listing", l.id, { price: v.price });
+    const digitalContent = digital ? await moderate(ctx, "digital item", content, { minor, studentId: st?.id }) : null;
+    const [l] = await db.insert(s.listings).values({ schoolId: ctx.school.id, sellerId: ctx.user.id, title, description, category: v.category, price: v.price, quantity: digital ? DIGITAL_STOCK : v.quantity, ageRating: v.ageRating, status: review ? "pending_review" : "live", sellerIsMinor: minor, kind: v.kind, digitalContent }).returning();
+    await audit(ctx, "market.list", "listing", l.id, { price: v.price, kind: v.kind, tier });
     done();
-    return rule.review ? "Sent for review. A teacher checks every listing by a student before it goes live." : "Your listing is live.";
+    return review ? (rule.review ? "Sent for review. A teacher checks every listing by a student before it goes live." : "Sent for review. Your listings are checked first for a while, after two orders were refunded to buyers.") : "Your listing is live.";
   });
 }
 
@@ -101,6 +113,10 @@ export async function buy(_: FormState, fd: FormData): Promise<FormState> {
       const [l] = await tx.select().from(s.listings).where(and(eq(s.listings.id, listingId), eq(s.listings.schoolId, ctx.school.id))).for("update");
       if (!l || l.status !== "live" || l.quantity < 1 || !ratingAllows(l.ageRating, age)) throw new UserError("This item is no longer available.");
       if (l.sellerId === ctx.user.id) throw new UserError("You can't buy your own item.");
+      if (l.kind === "digital") {
+        const had = await tx.select({ state: s.purchases.state }).from(s.purchases).where(and(eq(s.purchases.listingId, l.id), eq(s.purchases.buyerId, ctx.user.id)));
+        if (had.some((x) => !["VOIDED", "CANCELLED", "REFUNDED"].includes(x.state))) throw new UserError("You already have this digital item. Open it from My orders.");
+      }
       const w = await lockWallet(tx, wallet.id);
       const check = spendCheck({ balance: await balanceOf(w.id, tx), frozen: w.frozen, dailyLimit: w.dailyLimit, approveAbove: w.approveAbove, spentToday: await spentToday(w.id, tx) }, l.price);
       if (check !== "ok" && check !== "approval") throw new UserError(check);
@@ -108,11 +124,14 @@ export async function buy(_: FormState, fd: FormData): Promise<FormState> {
       const [p] = await tx.insert(s.purchases).values({ schoolId: ctx.school.id, listingId: l.id, buyerId: ctx.user.id, sellerId: l.sellerId, amount: l.price, fee: feeOf(l.price) }).returning();
       await tx.insert(s.purchaseEvents).values({ purchaseId: p.id, from: null, to: "PENDING", by: ctx.user.id });
       if (check === "approval") return { p, waiting: true };
-      return { p: await capture(tx, p, w.id, by), waiting: false };
+      const paid = await capture(tx, p, w.id, by);
+      return { p: paid, waiting: false, digital: await deliverDigital(tx, paid, ctx.user.id) };
     });
     await audit(ctx, "market.buy", "purchase", r.p.id, { amount: r.p.amount, waiting: r.waiting });
     done();
-    return r.waiting ? "Sent to your parent to approve. Nothing is paid until they do." : `Paid ${formatUGX(r.p.amount)}. The money is held safely until you confirm you've received the item.`;
+    return r.waiting ? "Sent to your parent to approve. Nothing is paid until they do." : "digital" in r && r.digital
+      ? `Paid ${formatUGX(r.p.amount)}. Open the order to read it. You have 48 hours to raise a problem before the seller is paid.`
+      : `Paid ${formatUGX(r.p.amount)}. The money is held safely until you confirm you've received the item.`;
   });
 }
 
