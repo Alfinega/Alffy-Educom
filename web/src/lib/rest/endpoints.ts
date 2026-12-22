@@ -31,11 +31,23 @@ export const REST_ENDPOINTS: RestEndpoint[] = [
   { verb: "GET", path: "/results", rpc: "ResultService/ListResults", status: 200, query: ["termId", "classId", "studentId", "limit", "offset"] },
   { verb: "GET", path: "/attendance", rpc: "AttendanceService/ListAttendance", status: 200, query: ["date", "classId"] },
   { verb: "POST", path: "/attendance", rpc: "AttendanceService/MarkAttendance", status: 200 },
+  { verb: "POST", path: "/qr-registers", rpc: "AttendanceService/OpenQrRegister", status: 201 },
+  { verb: "GET", path: "/qr-registers/{id}", rpc: "AttendanceService/GetQrRegister", status: 200, params: ["id"] },
+  { verb: "POST", path: "/qr-registers/{id}/close", rpc: "AttendanceService/CloseQrRegister", status: 200, params: ["id"] },
   { verb: "GET", path: "/invoices", rpc: "FeeService/ListInvoices", status: 200, query: ["termId", "studentId", "status", "limit", "offset"] },
   { verb: "GET", path: "/payments", rpc: "FeeService/ListPayments", status: 200, query: ["from", "to", "invoiceId", "status", "limit", "offset"] },
   { verb: "GET", path: "/timetable", rpc: "TimetableService/ListLessons", status: 200, query: ["termId", "classId"] },
   { verb: "GET", path: "/announcements", rpc: "AnnouncementService/ListAnnouncements", status: 200, query: ["audience", "limit", "offset"] },
   { verb: "POST", path: "/announcements", rpc: "AnnouncementService/PostAnnouncement", status: 201 },
+  { verb: "GET", path: "/online-classes", rpc: "OnlineClassService/ListOnlineClasses", status: 200, query: ["status", "limit", "offset"] },
+  { verb: "POST", path: "/online-classes", rpc: "OnlineClassService/ScheduleOnlineClass", status: 201 },
+  { verb: "POST", path: "/online-classes/{id}/cancel", rpc: "OnlineClassService/CancelOnlineClass", status: 200, params: ["id"] },
+  { verb: "GET", path: "/online-classes/{id}/attendance", rpc: "OnlineClassService/ListOnlineClassAttendance", status: 200, params: ["id"] },
+  { verb: "GET", path: "/todos", rpc: "TodoService/ListTodos", status: 200, query: ["includeDone"] },
+  { verb: "POST", path: "/todos", rpc: "TodoService/CreateTodo", status: 201 },
+  { verb: "POST", path: "/todos/{id}", rpc: "TodoService/UpdateTodo", status: 200, params: ["id"] },
+  { verb: "POST", path: "/todos/{id}/complete", rpc: "TodoService/CompleteTodo", status: 200, params: ["id"] },
+  { verb: "POST", path: "/todos/{id}/delete", rpc: "TodoService/DeleteTodo", status: 200, params: ["id"] },
 ];
 
 /** The REST endpoint for a ConnectRPC method name such as "ListStudents". */

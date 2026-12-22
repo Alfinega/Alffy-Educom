@@ -30,7 +30,7 @@ function fromQuery(url: URL, allowed: string[]) {
     if (name === "limit" || name === "offset") {
       if (!/^\d+$/.test(value)) throw new RestError(400, "invalid_request", `${name} must be a whole number.`);
       page[name] = Number(value);
-    } else if (value !== "") msg[name] = value;
+    } else if (value !== "") msg[name] = value === "true" ? true : value === "false" ? false : value;
   }
   if (Object.keys(page).length) msg.page = page;
   return msg;

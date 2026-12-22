@@ -21,6 +21,8 @@ export default async function OnlineClass({ params }: PageProps<"/online-classes
   const seat = await seatFor(ctx, c);
   if (seat.role === "none") notFound();
   const host = seat.role === "host";
+  const meeting = c.audience === "staff";
+  const noun = meeting ? "meeting" : "lesson";
   const [labels, teacher] = await Promise.all([
     audienceLabels(ctx.school.id, [c.id]),
     db.query.users.findFirst({ where: eq(s.users.id, c.hostId), columns: { name: true } }),
@@ -40,9 +42,9 @@ export default async function OnlineClass({ params }: PageProps<"/online-classes
       <div className="space-y-3">
         {header}
         {host && (
-          <ActionForm action={endClass} className="flex justify-end"><input type="hidden" name="id" value={c.id} /><Submit className="btn-secondary btn-sm">End the lesson for everyone</Submit></ActionForm>
+          <ActionForm action={endClass} className="flex justify-end"><input type="hidden" name="id" value={c.id} /><Submit className="btn-secondary btn-sm">End the {noun} for everyone</Submit></ActionForm>
         )}
-        <Room classId={c.id} host={host} videoReady={realtimeReady()} forChild={seat.role === "student" && seat.forChild} />
+        <Room classId={c.id} host={host} videoReady={realtimeReady()} forChild={seat.role === "student" && seat.forChild} meeting={meeting} />
       </div>
     );
   }
@@ -55,12 +57,12 @@ export default async function OnlineClass({ params }: PageProps<"/online-classes
           {host ? (
             canStartNow(c) ? (
               <ActionForm action={startClass} className="space-y-2"><input type="hidden" name="id" value={c.id} />
-                <p className="text-sm">When you start, the class and their parents get a notice and can join straight away.</p>
-                <Submit>Start the lesson</Submit></ActionForm>
+                <p className="text-sm">{meeting ? "When you start, all staff get a notice and can join straight away." : "When you start, the class and their parents get a notice and can join straight away."}</p>
+                <Submit>Start the {noun}</Submit></ActionForm>
             ) : <p className="text-sm">You can start this lesson from 15 minutes before {kampalaTime(c.startsAt)}.</p>
           ) : (
             <>
-              <p className="text-sm">The lesson hasn&apos;t started yet. This page opens the lesson by itself when your teacher starts it.</p>
+              <p className="text-sm">The {noun} hasn&apos;t started yet. This page opens it by itself when {meeting ? "the host" : "your teacher"} starts it.</p>
               <LiveRefresh every={15000} />
             </>
           )}
@@ -77,8 +79,21 @@ export default async function OnlineClass({ params }: PageProps<"/online-classes
     .from(s.onlineClassParticipants).where(eq(s.onlineClassParticipants.classId, c.id));
   const mins = (secs: number) => (secs ? `${Math.max(1, Math.round(secs / 60))} min` : "Didn't join");
   if (!host) {
-    const mineSecs = visits.filter((v) => seat.role === "student" && v.studentId === seat.studentId).reduce((t, v) => t + v.secondsIn, 0);
-    return <div className="space-y-4">{header}<p className="card">This lesson has ended. Time in the lesson: <b>{mins(mineSecs)}</b> of {Math.round(heldMinutes(c))} min.</p></div>;
+    const mineSecs = visits.filter((v) => (seat.role === "student" ? v.studentId === seat.studentId : v.userId === ctx.user.id)).reduce((t, v) => t + v.secondsIn, 0);
+    return <div className="space-y-4">{header}<p className="card">This {noun} has ended. Your time in it: <b>{mins(mineSecs)}</b> of {Math.round(heldMinutes(c))} min.</p></div>;
+  }
+  if (meeting) {
+    // A staff meeting: who joined and for how long. There is no student register to mark.
+    const ids = [...new Set(visits.map((v) => v.userId))];
+    const names = ids.length ? await db.select({ id: s.users.id, name: s.users.name }).from(s.users).where(inArray(s.users.id, ids)) : [];
+    const rows = names.map((n) => ({ name: n.name, secs: visits.filter((v) => v.userId === n.id).reduce((t, v) => t + v.secondsIn, 0) })).sort((a, b) => a.name.localeCompare(b.name));
+    return (
+      <div className="space-y-4">
+        {header}
+        <div className="card overflow-x-auto p-0"><table className="table"><thead><tr><th>Staff member</th><th>Time in the meeting</th></tr></thead>
+          <tbody>{rows.map((r) => <tr key={r.name}><td>{r.name}</td><td>{mins(r.secs)}</td></tr>)}{!rows.length && <tr><td colSpan={2} className="muted text-center">Nobody joined.</td></tr>}</tbody></table></div>
+      </div>
+    );
   }
   const kids = (await audienceStudents(c)).map((k) => k.studentId);
   const students = kids.length ? await db.select({ id: s.students.id, first: s.students.firstName, last: s.students.lastName }).from(s.students).where(inArray(s.students.id, kids)) : [];

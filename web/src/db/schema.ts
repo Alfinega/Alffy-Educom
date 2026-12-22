@@ -1989,8 +1989,8 @@ export const onlineClassStatus = pgEnum("online_class_status", ["scheduled", "li
 export const onlineClasses = pgTable("online_classes", {
   id: uuid().primaryKey().defaultRandom(),
   schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
-  /** streams: the streams in online_class_streams. school: every student and staff member of the school. */
-  audience: text().$type<"streams" | "school">().notNull().default("streams"),
+  /** streams: the streams in online_class_streams. school: every student and staff member of the school. staff: a staff meeting (staff only). */
+  audience: text().$type<"streams" | "school" | "staff">().notNull().default("streams"),
   /** No longer used (see online_class_streams); kept for lessons made before audiences. */
   streamId: uuid().references(() => streams.id, { onDelete: "cascade" }),
   /** Empty for an assembly or meeting with no subject. */
@@ -2008,6 +2008,10 @@ export const onlineClasses = pgTable("online_classes", {
   openMic: boolean().notNull().default(false),
   /** Chat on or off during the lesson. */
   chatOn: boolean().notNull().default(true),
+  /** People wait until a host lets them in (C-EDU-060). */
+  waitingRoom: boolean().notNull().default(false),
+  /** Breakout rooms while they are open: how many and their names. Null when closed. */
+  breakouts: jsonb().$type<{ names: string[]; openedAt: string } | null>(),
   createdBy: uuid().references(() => users.id),
   createdAt: created(),
 }, (t) => [index().on(t.schoolId, t.startsAt), index().on(t.streamId, t.startsAt)]);
@@ -2037,6 +2041,10 @@ export const onlineClassParticipants = pgTable("online_class_participants", {
   canSpeak: boolean().notNull().default(false),
   /** The teacher removed them from this lesson. */
   removedAt: ts(),
+  /** Waiting to be let in (waiting room on). */
+  waiting: boolean().notNull().default(false),
+  /** Breakout room number (1, 2, …) while breakout rooms are open; null is the main room. For a host, the room they are visiting. */
+  room: integer(),
   firstJoinedAt: ts().notNull().defaultNow(),
   lastSeenAt: ts().notNull().defaultNow(),
   leftAt: ts(),
@@ -2057,6 +2065,8 @@ export const onlineClassMessages = pgTable("online_class_messages", {
   userId: uuid().notNull().references(() => users.id),
   body: text().notNull(),
   hiddenAt: ts(),
+  /** Null: the main room. A number: that breakout room. 0: a host's message to every room. */
+  room: integer(),
   createdAt: created(),
 }, (t) => [index().on(t.classId, t.id)]);
 

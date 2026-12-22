@@ -18,6 +18,7 @@ import { listStudents } from "./students";
 import { recordCapRefusal } from "../export-guard";
 import { reportCrossSchool } from "../cross-school";
 import { emit } from "@/lib/webhooks";
+import { closeQrRegister, getQrRegister, lifeRoutes, openQrRegister } from "./services-life";
 
 /** The records-per-hour cap on personal records sent out through the API (C-EDU-033), counted per key. */
 async function capRecords(hc: HandlerContext, source: string, n: number) {
@@ -62,6 +63,7 @@ const postSchema = z.object({
 }).refine((v) => v.audience !== "stream" || !!v.classId, { path: ["classId"], message: "required when audience is 'stream'" });
 
 export function routes(r: ConnectRouter) {
+  lifeRoutes(r);
   r.service(SchoolService, {
     async getSchool(_req, hc) {
       const sc = callOf(hc).ctx.school;
@@ -135,6 +137,7 @@ export function routes(r: ConnectRouter) {
   });
 
   r.service(AttendanceService, {
+    openQrRegister: openQrRegister, getQrRegister: getQrRegister, closeQrRegister: closeQrRegister,
     async listAttendance(req, hc) {
       const { ctx } = callOf(hc);
       const where: SQL[] = [eq(s.attendance.schoolId, ctx.school.id), eq(s.attendance.date, day(req.date, "date", true)!)];

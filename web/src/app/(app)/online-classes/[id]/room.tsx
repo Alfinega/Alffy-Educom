@@ -6,12 +6,13 @@ import { LessonLink, type Kind, type LinkHealth, type Post } from "./rtc";
 import { Whiteboard, replay, type Stroke } from "./whiteboard";
 
 type Reported = { kbps: number; loss: number; rtt: number | null; sound: boolean; video: boolean; screen: boolean; mb: number; mode: string; mic?: number };
-type Person = { userId: string; name: string; role: string; handUp: string | null; canSpeak: boolean; sessionId: string | null; tracks: { name: string; kind: Kind }[]; health: Reported | null };
+type Person = { userId: string; name: string; role: string; handUp: string | null; canSpeak: boolean; sessionId: string | null; tracks: { name: string; kind: Kind }[]; room: number | null; health: Reported | null };
 type Message = { id: number; userId: string; name: string; body: string; at: string; hidden: boolean };
 type State = {
-  lesson: { status: string; chatOn: boolean; openMic: boolean; startedAt: string | null; minutes: number };
-  me: { userId: string; host: boolean; canSpeak: boolean; handUp: boolean; joined: boolean };
+  lesson: { status: string; chatOn: boolean; openMic: boolean; startedAt: string | null; minutes: number; waitingRoom: boolean; meeting: boolean; breakouts: string[] | null };
+  me: { userId: string; host: boolean; canSpeak: boolean; canVideo: boolean; handUp: boolean; joined: boolean; waiting: boolean; room: number | null };
   people: Person[];
+  waiting: { userId: string; name: string }[];
   messages: Message[];
   hidden: number[];
   strokes: { id: number; data: Stroke }[];
@@ -34,7 +35,7 @@ class ApiError extends Error {
 }
 
 /** The live lesson: teacher's video or screen, the whiteboard, chat, people and hands up. */
-export function Room({ classId, host, videoReady, forChild }: { classId: string; host: boolean; videoReady: boolean; forChild: boolean }) {
+export function Room({ classId, host, videoReady, forChild, meeting = false }: { classId: string; host: boolean; videoReady: boolean; forChild: boolean; meeting?: boolean }) {
   const router = useRouter();
   const { online } = useOffline();
   const url = `/api/online-classes/${classId}`;
@@ -76,7 +77,9 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
     return () => { document.body.style.overflow = prev; };
   }, [full]);
   const stagePicked = useRef(false);
-  const [tab, setTab] = useState<"chat" | "people">("chat");
+  const [tab, setTab] = useState<"chat" | "people" | "rooms">("chat");
+  const roomRef = useRef<number | null | undefined>(undefined);
+  const canVideoRef = useRef(false);
   const [micOn, setMicOn] = useState(false);
   const [camOn, setCamOn] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -111,6 +114,13 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
   const take = useCallback((s: State) => {
     if (s.removed) { setError("The teacher has removed you from this lesson."); setJoined(false); linkRef.current?.close(); setLink(null); return; }
     setState(s);
+    canVideoRef.current = !!s.me.canVideo;
+    // Moving between the main room and a breakout room: that room's chat replaces the one on screen.
+    if (roomRef.current !== undefined && roomRef.current !== s.me.room && !s.me.waiting) {
+      setMessages([]); since.current.msg = 0;
+      setNote(s.me.room ? `You're in ${s.lesson.breakouts?.[s.me.room - 1] ?? `Room ${s.me.room}`}.` : "You're back in the main room.");
+    }
+    roomRef.current = s.me.waiting ? undefined : s.me.room;
     if (s.messages.length || s.hidden.length) {
       setMessages((m) => [...m.filter((x) => !s.hidden.includes(x.id)), ...s.messages.filter((x) => !m.some((y) => y.id === x.id))].slice(-300));
       since.current.msg = Math.max(since.current.msg, ...s.messages.map((x) => x.id));
@@ -169,7 +179,7 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
       l.carried = healthRef.current?.usedMB ?? 0;
       setLink(l);
       const send: [Kind, MediaStreamTrack | undefined][] = [["audio", local.current.audio], ["video", local.current.video], ["screen", local.current.screen]];
-      for (const [kind, t] of send) if (t && t.readyState === "live" && (host || kind === "audio")) await l.publish(kind, t);
+      for (const [kind, t] of send) if (t && t.readyState === "live" && (host || kind === "audio" || (kind === "video" && canVideoRef.current))) await l.publish(kind, t);
       setNote(null);
     } catch {
       setNote("Still reconnecting the video…");
@@ -433,6 +443,21 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
   // In full screen the picture is as big as fits, at 16:9, leaving room for the board's toolbar.
   const fitWidth = full !== "off" ? { width: `min(100%, calc((100dvh - ${stage === "board" ? 11 : 3.5}rem) * 16 / 9))`, margin: "0 auto" } : undefined;
 
+  if (state?.me.waiting) {
+    return (
+      <div className="card space-y-3" data-testid="waiting-room">
+        <p className="font-medium">You&apos;re in the waiting room.</p>
+        <p className="text-sm text-stone-600">The host will let you in shortly. Keep this page open; it moves you in by itself.</p>
+        <button type="button" className="btn-secondary" onClick={() => { leave(); setJoined(false); }}>Leave</button>
+      </div>
+    );
+  }
+
+  const inRoom = state?.me.room ?? null;
+  const roomName = inRoom ? state?.lesson.breakouts?.[inRoom - 1] ?? `Room ${inRoom}` : null;
+  // Other people's cameras (a staff meeting), shown as small tiles under the main picture.
+  const tiles = remote.filter((r) => r.kind === "video" && r.track !== camTrack).map((r) => ({ r, who: state?.people.find((p) => p.tracks.some((t) => t.name === r.trackName))?.name ?? "" }));
+
   return (
     <div className="grid gap-3 lg:grid-cols-[1fr_320px]" data-testid="lesson-room">
       {audioTracks.map((t) => <AudioOut key={t.id} track={t} />)}
@@ -453,6 +478,7 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
           <span className="ml-auto text-xs text-stone-500">{others} in the lesson{link && link.state !== "connected" && link.state !== "new" ? ` · video ${link.state === "connecting" ? "connecting…" : "reconnecting…"}` : ""}</span>
         </div>
 
+        {roomName && <p className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-800" data-testid="breakout-banner">{host ? `You're visiting ${roomName}.` : `You're in ${roomName} with ${(state?.people ?? []).filter((p) => p.userId !== state?.me.userId).map((p) => p.name).join(", ") || "no one yet"}. Everyone here can speak.`}</p>}
         <div ref={stageBox} data-testid="lesson-stage" data-full={full}
           className={full === "off" ? "" : "flex flex-col gap-1 overflow-auto p-1"}
           style={full === "off" ? undefined : { background: "#0c0a09", ...(full === "fill" ? { position: "fixed", inset: 0, zIndex: 60 } : {}) }}>
@@ -477,17 +503,23 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
           <div className="relative overflow-hidden rounded-xl" style={{ aspectRatio: "16 / 9", background: "#1c1917" }}>
             {screenTrack ? <VideoOut track={screenTrack} contain />
               : camTrack && (host || mode !== "audio") ? <VideoOut track={camTrack} mirror={host} />
-              : <div className="flex h-full items-center justify-center p-6 text-center text-sm" style={{ color: "#d6d3d1" }}>{mode === "audio" && !host ? "Sound only, to save data. Switch to video above to see the teacher." : teacher ? `${teacher.name} has no camera on.` : "Waiting for the teacher…"}</div>}
+              : <div className="flex h-full items-center justify-center p-6 text-center text-sm" style={{ color: "#d6d3d1" }}>{roomName && !teacher ? `${roomName}: talk with your group. ${meeting ? "The host" : "The teacher"} may drop in.` : mode === "audio" && !host ? "Sound only, to save data. Switch to video above to see the teacher." : teacher ? `${teacher.name} has no camera on.` : meeting ? "Waiting for the host…" : "Waiting for the teacher…"}</div>}
           </div>
         )}
         </div>
         </div>
+        {(tiles.length > 0 || (!host && camOn && mine.video)) && (
+          <div className="flex flex-wrap gap-2" data-testid="video-tiles">
+            {!host && camOn && mine.video && <div className="w-40"><div className="overflow-hidden rounded-lg" style={{ aspectRatio: "16 / 9", background: "#1c1917" }}><VideoOut track={mine.video} mirror /></div><p className="truncate text-xs text-stone-500">You</p></div>}
+            {tiles.map(({ r, who }) => <div key={r.trackName} className="w-40"><div className="overflow-hidden rounded-lg" style={{ aspectRatio: "16 / 9", background: "#1c1917" }}><VideoOut track={r.track} /></div><p className="truncate text-xs text-stone-500">{who}</p></div>)}
+          </div>
+        )}
 
         <div className="flex flex-wrap gap-2">
           {(host || state?.me.canSpeak) && link && (
             <button type="button" className={micOn ? "btn" : "btn-secondary"} onClick={toggleMic} aria-pressed={micOn}>{micOn ? "🎙 Microphone on" : "🎙 Microphone off"}</button>
           )}
-          {host && link && <button type="button" className={camOn ? "btn" : "btn-secondary"} onClick={toggleCam} aria-pressed={camOn}>{camOn ? "📷 Camera on" : "📷 Camera off"}</button>}
+          {(host || state?.me.canVideo) && link && <button type="button" className={camOn ? "btn" : "btn-secondary"} onClick={toggleCam} aria-pressed={camOn}>{camOn ? "📷 Camera on" : "📷 Camera off"}</button>}
           {host && link && canShare && <button type="button" className={sharing ? "btn" : "btn-secondary"} onClick={toggleShare} aria-pressed={sharing}>{sharing ? "🖥 Stop sharing" : "🖥 Share screen"}</button>}
           {!host && (
             <button type="button" className={state?.me.handUp ? "btn" : "btn-secondary"} aria-pressed={!!state?.me.handUp}
@@ -506,11 +538,80 @@ export function Room({ classId, host, videoReady, forChild }: { classId: string;
           <button type="button" role="tab" aria-selected={tab === "chat"} onClick={() => setTab("chat")} className={`flex-1 rounded-md px-2 py-1 ${tab === "chat" ? "bg-stone-100 font-semibold" : ""}`}>Chat</button>
           <button type="button" role="tab" aria-selected={tab === "people"} onClick={() => setTab("people")} className={`flex-1 rounded-md px-2 py-1 ${tab === "people" ? "bg-stone-100 font-semibold" : ""}`}>
             People ({others}){hands.length ? ` · ✋${hands.length}` : ""}</button>
+          {host && <button type="button" role="tab" aria-selected={tab === "rooms"} onClick={() => setTab("rooms")} className={`flex-1 rounded-md px-2 py-1 ${tab === "rooms" ? "bg-stone-100 font-semibold" : ""}`} data-testid="rooms-tab">
+            Rooms{state?.waiting.length ? ` · ${state.waiting.length} waiting` : ""}</button>}
         </div>
         {tab === "chat"
           ? <Chat messages={messages} me={state?.me.userId ?? ""} host={host} chatOn={!!state?.lesson.chatOn} post={post} onError={setNote} onSent={refresh} />
+          : tab === "rooms" && host ? <Rooms state={state} post={post} onError={setNote} onDone={refresh} />
           : <People state={state} hands={hands} host={host} post={post} onError={setNote} />}
       </aside>
+    </div>
+  );
+}
+
+/** The host's controls for the waiting room and breakout rooms. */
+function Rooms({ state, post, onError, onDone }: { state: State | null; post: Post; onError(m: string): void; onDone(): Promise<unknown> }) {
+  const [count, setCount] = useState(2);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const run = async (body: Record<string, unknown>) => {
+    setBusy(true);
+    try { await post(body); await onDone(); } catch (e) { onError(e instanceof Error ? e.message : "That didn't work."); } finally { setBusy(false); }
+  };
+  if (!state) return null;
+  const names = state.lesson.breakouts;
+  const others = state.people.filter((p) => p.role !== "host");
+  return (
+    <div className="flex-1 space-y-4 overflow-y-auto text-sm" data-testid="rooms-panel">
+      <section className="space-y-2">
+        <label className="flex items-center gap-2"><input type="checkbox" checked={state.lesson.waitingRoom} disabled={busy} onChange={(e) => run({ op: "settings", waitingRoom: e.target.checked })} /> Waiting room</label>
+        {state.waiting.length > 0 && (
+          <div className="space-y-1 rounded-md bg-amber-50 p-2">
+            <div className="flex items-center justify-between"><span className="font-medium">Waiting ({state.waiting.length})</span><button type="button" className="underline" disabled={busy} onClick={() => run({ op: "admit" })}>Let everyone in</button></div>
+            {state.waiting.map((w) => (
+              <div key={w.userId} className="flex items-center gap-2"><span className="flex-1 truncate">{w.name}</span>
+                <button type="button" className="btn-sm btn" disabled={busy} onClick={() => run({ op: "admit", userId: w.userId })}>Let in</button>
+                <button type="button" className="btn-sm btn-secondary" disabled={busy} onClick={() => run({ op: "deny", userId: w.userId })}>Turn away</button></div>
+            ))}
+          </div>
+        )}
+        {state.lesson.waitingRoom && !state.waiting.length && <p className="text-xs text-stone-500">No one is waiting.</p>}
+      </section>
+      <section className="space-y-2">
+        <h3 className="font-semibold">Breakout rooms</h3>
+        {!names ? (
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="text-xs">Rooms<input type="number" min={2} max={20} value={count} onChange={(e) => setCount(Number(e.target.value))} className="input w-20" /></label>
+            <button type="button" className="btn" disabled={busy || others.length < 1} onClick={() => run({ op: "breakout-open", count })}>Share everyone out</button>
+            <p className="w-full text-xs text-stone-500">{others.length} {others.length === 1 ? "person" : "people"} will be shared out at random. Everyone in a room can speak to their room.</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {[null, ...names.map((_, i) => i + 1)].map((room) => (
+              <div key={room ?? 0} className="rounded-md border border-stone-200 p-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium">{room ? names[room - 1] : "Main room"}</span>
+                  {state.me.room === room ? <span className="text-xs text-brand-700">You&apos;re here</span>
+                    : <button type="button" className="underline" disabled={busy} onClick={() => run({ op: "breakout-visit", room })}>Go here</button>}
+                </div>
+                {others.filter((p) => (p.room ?? null) === room).map((p) => (
+                  <div key={p.userId} className="flex items-center gap-2"><span className="flex-1 truncate">{p.name}</span>
+                    <select aria-label={`Move ${p.name}`} className="input w-auto py-0 text-xs" value={p.room ?? 0} disabled={busy}
+                      onChange={(e) => run({ op: "breakout-move", userId: p.userId, room: Number(e.target.value) || null })}>
+                      <option value={0}>Main room</option>{names.map((n, i) => <option key={n} value={i + 1}>{n}</option>)}
+                    </select></div>
+                ))}
+              </div>
+            ))}
+            <form className="flex gap-1" onSubmit={(e) => { e.preventDefault(); if (text.trim()) void run({ op: "broadcast", text }).then(() => setText("")); }}>
+              <input className="input flex-1 py-1" placeholder="Message to every room" value={text} maxLength={500} onChange={(e) => setText(e.target.value)} />
+              <button className="btn-secondary btn-sm" disabled={busy}>Send</button>
+            </form>
+            <button type="button" className="btn w-full" disabled={busy} onClick={() => run({ op: "breakout-close" })}>Close all rooms and bring everyone back</button>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

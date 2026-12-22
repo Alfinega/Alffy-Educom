@@ -262,6 +262,19 @@ service AttendanceService {
   }
   // Marks a class register for one day, with the same rules as the Attendance screen,
   // parent absence alerts included. Marking the same student and day again replaces the mark.
+  // Opens a QR register for a class today. Students scan a code that changes every 20
+  // seconds; show check_in_url from GetQrRegister as a QR code (fetch it again at least
+  // every 20 seconds). Opening a new register for a class closes the old one.
+  // Scope: attendance:write.
+  rpc OpenQrRegister(OpenQrRegisterRequest) returns (OpenQrRegisterResponse);
+  // A QR register: whether it is open, the current check-in link and who has checked in.
+  // Scope: attendance:read.
+  rpc GetQrRegister(GetQrRegisterRequest) returns (GetQrRegisterResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Closes a QR register. With mark_rest_absent, everyone with no mark today is marked
+  // absent, and parent absence messages follow the school's settings. Scope: attendance:write.
+  rpc CloseQrRegister(CloseQrRegisterRequest) returns (CloseQrRegisterResponse);
   rpc MarkAttendance(MarkAttendanceRequest) returns (MarkAttendanceResponse) {
     option idempotency_level = IDEMPOTENT;
   }
@@ -488,3 +501,254 @@ message PostAnnouncementRequest {
 message PostAnnouncementResponse {
   Announcement announcement = 1;
 }
+
+message OpenQrRegisterRequest {
+  string class_id = 1;
+  // How long it stays open, 5 to 120 minutes. Defaults to 15.
+  optional int32 minutes = 2;
+  // Scans after this many minutes count as late, 0 up to minutes. Defaults to 10.
+  optional int32 late_after_minutes = 3;
+  // Location check: only scans within radius_m metres (30 to 2000) of latitude and
+  // longitude count. Leave all three out to switch the check off.
+  optional int32 radius_m = 4;
+  optional double latitude = 5;
+  optional double longitude = 6;
+}
+
+message OpenQrRegisterResponse {
+  QrRegister register = 1;
+}
+
+message GetQrRegisterRequest {
+  string id = 1;
+}
+
+message GetQrRegisterResponse {
+  QrRegister register = 1;
+}
+
+message CloseQrRegisterRequest {
+  string id = 1;
+  bool mark_rest_absent = 2;
+}
+
+message CloseQrRegisterResponse {
+  QrRegister register = 1;
+  // What happened, for example "Register closed. 3 marked absent."
+  string note = 2;
+}
+
+message QrRegister {
+  string id = 1;
+  string class_id = 2;
+  string class_name = 3;
+  bool open = 4;
+  google.protobuf.Timestamp closes_at = 5;
+  google.protobuf.Timestamp late_after = 6;
+  // Set while open: the link to show as a QR code. It works for 20 to 40 seconds.
+  optional string check_in_url = 7;
+  // Milliseconds until check_in_url changes.
+  int32 next_change_ms = 8;
+  bool location_check = 9;
+  optional int32 radius_m = 10;
+  // Students in the class.
+  int32 total = 11;
+  repeated QrCheckIn check_ins = 12;
+}
+
+message QrCheckIn {
+  string name = 1;
+  // present, late, or outside (too far away; not marked).
+  string status = 2;
+  optional int32 distance_m = 3;
+  google.protobuf.Timestamp at = 4;
+}
+
+// ---------------------------------------------------------------------------
+// Online classes and staff meetings
+// ---------------------------------------------------------------------------
+
+// Live online classes and staff meetings. Video and sound happen in EDUCOM's own pages;
+// the API schedules them, cancels them and reads who attended.
+// Scopes: classes:read to read, classes:write to schedule and cancel.
+service OnlineClassService {
+  // Online classes and staff meetings the key's owner can see, soonest first.
+  rpc ListOnlineClasses(ListOnlineClassesRequest) returns (ListOnlineClassesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Schedules an online class or staff meeting, or starts one now. Students, parents and
+  // staff it is for are told, as from the screen.
+  rpc ScheduleOnlineClass(ScheduleOnlineClassRequest) returns (ScheduleOnlineClassResponse);
+  // Cancels one that hasn't started. Everyone it was for is told. Hosts only.
+  rpc CancelOnlineClass(CancelOnlineClassRequest) returns (CancelOnlineClassResponse);
+  // Who joined and for how long. Hosts only.
+  rpc ListOnlineClassAttendance(ListOnlineClassAttendanceRequest) returns (ListOnlineClassAttendanceResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message OnlineClass {
+  string id = 1;
+  string title = 2;
+  string agenda = 3;
+  // streams, school or staff (a staff meeting).
+  string audience = 4;
+  // For audience streams.
+  repeated string class_ids = 5;
+  optional string subject_id = 6;
+  string host_name = 7;
+  google.protobuf.Timestamp starts_at = 8;
+  int32 minutes = 9;
+  // scheduled, live, ended or cancelled.
+  string status = 10;
+  bool waiting_room = 11;
+  // The page where people join.
+  string url = 12;
+}
+
+message ListOnlineClassesRequest {
+  PageRequest page = 1;
+  // scheduled, live, ended or cancelled.
+  optional string status = 2;
+}
+
+message ListOnlineClassesResponse {
+  repeated OnlineClass online_classes = 1;
+  PageInfo page = 2;
+}
+
+message ScheduleOnlineClassRequest {
+  // 3 to 120 characters.
+  string title = 1;
+  // What to prepare, up to 2000 characters.
+  optional string agenda = 2;
+  // streams (the classes in class_ids), school (school leaders only) or staff (a staff
+  // meeting; school leaders only).
+  string audience = 3;
+  repeated string class_ids = 4;
+  // Leave out for an assembly or meeting (school leaders only).
+  optional string subject_id = 5;
+  // When it starts. Leave out to start now.
+  optional google.protobuf.Timestamp starts_at = 6;
+  // 10 to 240. Defaults to 40.
+  optional int32 minutes = 7;
+  // People wait until the host lets them in.
+  bool waiting_room = 8;
+}
+
+message ScheduleOnlineClassResponse {
+  OnlineClass online_class = 1;
+  // Students told (their parents are told too).
+  int32 students_told = 2;
+}
+
+message CancelOnlineClassRequest {
+  string id = 1;
+}
+
+message CancelOnlineClassResponse {
+  OnlineClass online_class = 1;
+}
+
+message ListOnlineClassAttendanceRequest {
+  string id = 1;
+}
+
+message OnlineClassVisit {
+  string user_id = 1;
+  string name = 2;
+  // host, student, staff or observer.
+  string role = 3;
+  optional string student_id = 4;
+  int32 seconds_in = 5;
+  // Half the time it ran, or 20 minutes, whichever is shorter.
+  bool attended = 6;
+}
+
+message ListOnlineClassAttendanceResponse {
+  OnlineClass online_class = 1;
+  int32 held_minutes = 2;
+  repeated OnlineClassVisit visits = 3;
+}
+
+// ---------------------------------------------------------------------------
+// To-dos
+// ---------------------------------------------------------------------------
+
+// The key owner's own to-dos. Scopes: todos:read to read, todos:write to change.
+service TodoService {
+  // Open to-dos first (by due date), then the last 50 ticked off.
+  rpc ListTodos(ListTodosRequest) returns (ListTodosResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc CreateTodo(CreateTodoRequest) returns (CreateTodoResponse);
+  // Replaces the title, notes, due date, lesson and event.
+  rpc UpdateTodo(UpdateTodoRequest) returns (UpdateTodoResponse);
+  // Ticks a to-do off, or back on with done false.
+  rpc CompleteTodo(CompleteTodoRequest) returns (CompleteTodoResponse);
+  rpc DeleteTodo(DeleteTodoRequest) returns (DeleteTodoResponse);
+}
+
+message Todo {
+  string id = 1;
+  string title = 2;
+  string notes = 3;
+  // YYYY-MM-DD.
+  optional string due_on = 4;
+  // A lesson (timetable slot) from the owner's timetable this term.
+  optional string lesson_id = 5;
+  // An event the owner can see.
+  optional string event_id = 6;
+  bool done = 7;
+  optional google.protobuf.Timestamp done_at = 8;
+  google.protobuf.Timestamp created_at = 9;
+}
+
+message ListTodosRequest {
+  bool include_done = 1;
+}
+
+message ListTodosResponse {
+  repeated Todo todos = 1;
+}
+
+message CreateTodoRequest {
+  // Up to 200 characters.
+  string title = 1;
+  optional string notes = 2;
+  optional string due_on = 3;
+  optional string lesson_id = 4;
+  optional string event_id = 5;
+}
+
+message CreateTodoResponse {
+  Todo todo = 1;
+}
+
+message UpdateTodoRequest {
+  string id = 1;
+  string title = 2;
+  optional string notes = 3;
+  optional string due_on = 4;
+  optional string lesson_id = 5;
+  optional string event_id = 6;
+}
+
+message UpdateTodoResponse {
+  Todo todo = 1;
+}
+
+message CompleteTodoRequest {
+  string id = 1;
+  bool done = 2;
+}
+
+message CompleteTodoResponse {
+  Todo todo = 1;
+}
+
+message DeleteTodoRequest {
+  string id = 1;
+}
+
+message DeleteTodoResponse {}
