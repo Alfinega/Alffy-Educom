@@ -101,3 +101,4 @@
 - [x] 2026-12-22 Wave 2 item 12 (part): expenses, finance reports and export, 12-month trend (C-EDU-041). Next: refunds with two-person approval; billing cycles other than per term.
 - [x] 2026-12-22 Wave 2 item 12 (part): refunds with two-person approval (C-EDU-042). Next: billing cycles other than per term.
 - [x] 2026-12-22 Wave 2 item 12 (part): monthly and yearly billing (C-EDU-043). Wave 2 item 12 is built.
+- [x] 2026-12-22 Wave 2 item 13 (part): income statement, debts by age, statement matching (C-EDU-044). Next: tax engine (VAT and withholding).

@@ -172,3 +172,8 @@
 ## D-EDU-085 · 2026-12-22 · Billing cycles
 - The term invoice stays the unit of accounting. A family that pays monthly gets the same invoice split into monthly parts (one per month from the due date to the term's last month, at least 2 and at most 4); payments go to the earliest part first, and a part still owed after its date shows as late. A family that pays annually gets every later term of the year invoiced when the first is made, due the same day, for the terms whose fee items are already set; the others follow when the school creates them. Termly stays the default.
 - Assumption: even monthly parts suit Ugandan schools that allow monthly payment; schools that agree other splits can still take part payments at any time.
+
+## D-EDU-086 · 2026-12-22 · Statements and matching
+- The income statement is on a cash basis (when money came in or went out), because that is what a school's bank and MoMo statements show; the finance report (D-EDU-083) covers billed against collected per term. EDUCOM has no record of assets, so there is no balance sheet.
+- Debts are aged from each amount's due date into 5 bands (not yet due, 1 to 30, 31 to 60, 61 to 90, over 90 days late); a monthly part counts from its own date.
+- Statement matching reads the file in the browser and sends only the rows; nothing is stored (uploads still wait). A line matches a payment by its transaction or receipt number, otherwise only when exactly one unmatched payment has the same amount within 3 days, so a guess is never made between two candidates. Dates are read day first, as in Uganda.
