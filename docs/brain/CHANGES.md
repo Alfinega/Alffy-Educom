@@ -164,5 +164,5 @@
 
 ## C-EDU-040 · 2026-12-22 · A copy of the school's records as one Excel file
 - Files: `web/src/lib/school-export.ts` (new: sheets About, Students, Guardians, Classes, Staff, Invoices, Payments, Results (published), Attendance (current year); national ID numbers and medical records left out), `web/src/app/api/school/export/route.ts` (new: school admins only (settings.manage and Institution Admin, or EDUCOM staff); counted against the daily download cap and the records-per-hour limit by every learner, guardian and staff member; cells guarded against formulas; audited school.export with row counts), `web/src/app/(app)/privacy/page.tsx` (download section), `web/src/lib/export-cap.ts` (school.export counts as a personal-data download), `web/tests/school-export-cap.test.ts` (new).
-- Wave 1 item 9 (data export), the last item of Wave 1. Decisions: D-EDU-082. Verification: V-EDU-118.
+- Wave 1 item 9 (data export), the last item of Wave 1. Decisions: D-EDU-082. Verification: V-EDU-120.
 
