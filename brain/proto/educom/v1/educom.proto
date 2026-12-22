@@ -1970,3 +1970,435 @@ message EmailReportCardsRequest {
 message EmailReportCardsResponse {
   string note = 1;
 }
+
+// ---------------------------------------------------------------------------
+// School feed
+// ---------------------------------------------------------------------------
+
+// The school's feed, as the key's owner. Scopes: feed:read, feed:write, feed:moderate.
+// Posts are checked by the school's word filter, and contact details are hidden, as on the screen.
+service FeedService {
+  rpc ListPosts(ListPostsRequest) returns (ListPostsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc CreatePost(CreatePostRequest) returns (CreatePostResponse);
+  rpc AddComment(AddCommentRequest) returns (AddCommentResponse);
+  // Likes a post, or takes the like back if the key's owner already liked it.
+  rpc ToggleLike(ToggleLikeRequest) returns (ToggleLikeResponse);
+  // Reports a post, comment or listing to the school.
+  rpc ReportContent(ReportContentRequest) returns (ReportContentResponse);
+  // Hides or restores a post or comment, as a moderator; the author is told and can appeal.
+  rpc ModerateContent(ModerateContentRequest) returns (ModerateContentResponse);
+  // Removes a post the key's owner wrote.
+  rpc DeletePost(DeletePostRequest) returns (DeletePostResponse);
+}
+
+message FeedComment {
+  string id = 1;
+  string author_id = 2;
+  string author_name = 3;
+  string body = 4;
+  bool hidden = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message FeedPost {
+  string id = 1;
+  string author_id = 2;
+  string author_name = 3;
+  string body = 4;
+  // all, 13, 16 or 18.
+  string age_rating = 5;
+  int32 likes = 6;
+  bool liked_by_me = 7;
+  bool hidden = 8;
+  optional string hide_reason = 9;
+  int32 open_reports = 10;
+  repeated FeedComment comments = 11;
+  google.protobuf.Timestamp created_at = 12;
+}
+
+message ListPostsRequest {
+  // Moderators only: include hidden posts.
+  bool include_hidden = 1;
+  PageRequest page = 2;
+}
+
+message ListPostsResponse {
+  repeated FeedPost posts = 1;
+  PageInfo page = 2;
+}
+
+message CreatePostRequest {
+  string body = 1;
+  optional string age_rating = 2;
+}
+
+message CreatePostResponse {
+  FeedPost post = 1;
+  string note = 2;
+}
+
+message AddCommentRequest {
+  string post_id = 1;
+  string body = 2;
+}
+
+message AddCommentResponse {
+  FeedComment comment = 1;
+  string note = 2;
+}
+
+message ToggleLikeRequest {
+  string post_id = 1;
+}
+
+message ToggleLikeResponse {
+  bool liked = 1;
+  int32 likes = 2;
+}
+
+message ReportContentRequest {
+  // post, comment or listing.
+  string kind = 1;
+  string target_id = 2;
+  string reason = 3;
+}
+
+message ReportContentResponse {
+  string note = 1;
+}
+
+message ModerateContentRequest {
+  // post or comment.
+  string kind = 1;
+  string target_id = 2;
+  // True hides, false restores.
+  bool hide = 3;
+  optional string reason = 4;
+}
+
+message ModerateContentResponse {
+  string note = 1;
+}
+
+message DeletePostRequest {
+  string post_id = 1;
+}
+
+message DeletePostResponse {
+  string note = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Marketplace
+// ---------------------------------------------------------------------------
+
+// The school marketplace without moving money: listings, the review of students' listings, take-downs, and
+// orders to read. Buying, confirming and refunds stay on the screens. Scopes: market:read, market:write, market:manage.
+service MarketService {
+  rpc ListListings(ListListingsRequest) returns (ListListingsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Lists an item for sale by the key's owner (price in whole shillings, 500 to 5,000,000).
+  rpc CreateListing(CreateListingRequest) returns (CreateListingResponse);
+  // Approves or rejects a student's listing waiting for review; a rejection needs a note.
+  rpc ReviewListing(ReviewListingRequest) returns (ReviewListingResponse);
+  // The seller withdraws their listing, or the school takes it down with a reason.
+  rpc RemoveListing(RemoveListingRequest) returns (RemoveListingResponse);
+  // Orders the key's owner bought or sold, or every order for a market manager.
+  rpc ListOrders(ListOrdersRequest) returns (ListOrdersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message Listing {
+  string id = 1;
+  string seller_id = 2;
+  string seller_name = 3;
+  string title = 4;
+  string description = 5;
+  string category = 6;
+  int64 price = 7;
+  int32 quantity = 8;
+  // pending_review, live, rejected, removed or sold_out.
+  string status = 9;
+  string age_rating = 10;
+  bool seller_is_minor = 11;
+  optional string review_note = 12;
+  google.protobuf.Timestamp created_at = 13;
+}
+
+message ListListingsRequest {
+  optional string status = 1;
+  optional string category = 2;
+  // Only the key owner's own listings.
+  bool mine = 3;
+  PageRequest page = 4;
+}
+
+message ListListingsResponse {
+  repeated Listing listings = 1;
+  PageInfo page = 2;
+}
+
+message CreateListingRequest {
+  string title = 1;
+  string description = 2;
+  // books, uniform, stationery, tutoring, sports or other.
+  string category = 3;
+  int64 price = 4;
+  int32 quantity = 5;
+  optional string age_rating = 6;
+}
+
+message CreateListingResponse {
+  Listing listing = 1;
+  string note = 2;
+}
+
+message ReviewListingRequest {
+  string listing_id = 1;
+  bool approve = 2;
+  optional string note = 3;
+}
+
+message ReviewListingResponse {
+  Listing listing = 1;
+  string note = 2;
+}
+
+message RemoveListingRequest {
+  string listing_id = 1;
+  optional string reason = 2;
+}
+
+message RemoveListingResponse {
+  string note = 1;
+}
+
+message Order {
+  string id = 1;
+  string listing_id = 2;
+  string listing_title = 3;
+  string buyer_id = 4;
+  string seller_id = 5;
+  int64 amount = 6;
+  int64 fee = 7;
+  // PENDING, CAPTURED, DELIVERY_CONFIRMED, SETTLED, DISPUTED, REFUNDED, CANCELLED or VOIDED.
+  string state = 8;
+  optional google.protobuf.Timestamp handed_over_at = 9;
+  optional string dispute_reason = 10;
+  optional string resolution = 11;
+  google.protobuf.Timestamp created_at = 12;
+}
+
+message ListOrdersRequest {
+  optional string state = 1;
+  PageRequest page = 2;
+}
+
+message ListOrdersResponse {
+  repeated Order orders = 1;
+  PageInfo page = 2;
+}
+
+// ---------------------------------------------------------------------------
+// Polls and elections
+// ---------------------------------------------------------------------------
+
+// Polls and secret-ballot elections. Scopes: polls:read, polls:vote, polls:write.
+service PollService {
+  // Polls the key's owner may see, with totals only where results may be shown.
+  rpc ListPolls(ListPollsRequest) returns (ListPollsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Times are Kampala local time, YYYY-MM-DDTHH:MM. Elections are always secret.
+  rpc CreatePoll(CreatePollRequest) returns (CreatePollResponse);
+  // Casts the key owner's vote. Votes are final.
+  rpc CastVote(CastVoteRequest) returns (CastVoteResponse);
+  rpc ClosePoll(ClosePollRequest) returns (ClosePollResponse);
+  // Removes a poll nobody has voted in yet, or cancels one with votes (ballots kept, no result shown).
+  rpc CancelPoll(CancelPollRequest) returns (CancelPollResponse);
+}
+
+message PollOption {
+  string id = 1;
+  string label = 2;
+  string detail = 3;
+  // Only where results may be shown.
+  optional int32 votes = 4;
+  optional double percent = 5;
+  bool winner = 6;
+}
+
+message Poll {
+  string id = 1;
+  // poll or election.
+  string kind = 2;
+  string title = 3;
+  string description = 4;
+  // everyone, staff, students or parents.
+  string audience = 5;
+  google.protobuf.Timestamp opens_at = 6;
+  google.protobuf.Timestamp closes_at = 7;
+  bool anonymous = 8;
+  // live or after_close.
+  string show_results = 9;
+  // scheduled, open, closed or cancelled.
+  string state = 10;
+  int32 turnout = 11;
+  bool voted = 12;
+  bool results_shown = 13;
+  repeated PollOption options = 14;
+}
+
+message ListPollsRequest {
+  optional string state = 1;
+}
+
+message ListPollsResponse {
+  repeated Poll polls = 1;
+}
+
+message PollChoice {
+  string label = 1;
+  // A candidate's short statement.
+  optional string detail = 2;
+}
+
+message CreatePollRequest {
+  string kind = 1;
+  string title = 2;
+  optional string description = 3;
+  string audience = 4;
+  string opens_at = 5;
+  string closes_at = 6;
+  string show_results = 7;
+  // 2 to 30.
+  repeated PollChoice options = 8;
+  // Polls only; elections are always secret.
+  bool anonymous = 9;
+}
+
+message CreatePollResponse {
+  Poll poll = 1;
+  string note = 2;
+}
+
+message CastVoteRequest {
+  string poll_id = 1;
+  string option_id = 2;
+}
+
+message CastVoteResponse {
+  string note = 1;
+}
+
+message ClosePollRequest {
+  string poll_id = 1;
+}
+
+message ClosePollResponse {
+  Poll poll = 1;
+  string note = 2;
+}
+
+message CancelPollRequest {
+  string poll_id = 1;
+}
+
+message CancelPollResponse {
+  string note = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Alumni
+// ---------------------------------------------------------------------------
+
+// Graduates' contact records and transcript requests. Scopes: alumni:read, alumni:write.
+service AlumniService {
+  rpc ListAlumni(ListAlumniRequest) returns (ListAlumniResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Adds or updates a graduate's record.
+  rpc SaveAlumnus(SaveAlumnusRequest) returns (SaveAlumnusResponse);
+  rpc ListTranscriptRequests(ListTranscriptRequestsRequest) returns (ListTranscriptRequestsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc RequestTranscript(RequestTranscriptRequest) returns (RequestTranscriptResponse);
+  // Marks a request issued or rejected.
+  rpc DecideTranscript(DecideTranscriptRequest) returns (DecideTranscriptResponse);
+}
+
+message Alumnus {
+  string student_id = 1;
+  string name = 2;
+  string graduated_year = 3;
+  optional string email = 4;
+  optional string phone = 5;
+  optional string occupation = 6;
+  bool contact_ok = 7;
+}
+
+message ListAlumniRequest {
+  PageRequest page = 1;
+}
+
+message ListAlumniResponse {
+  repeated Alumnus alumni = 1;
+  PageInfo page = 2;
+}
+
+message SaveAlumnusRequest {
+  string student_id = 1;
+  optional string email = 2;
+  optional string phone = 3;
+  optional string occupation = 4;
+  bool contact_ok = 5;
+}
+
+message SaveAlumnusResponse {
+  Alumnus alumnus = 1;
+  string note = 2;
+}
+
+message TranscriptRequest {
+  string id = 1;
+  string student_id = 2;
+  string name = 3;
+  string purpose = 4;
+  // requested, issued or rejected.
+  string status = 5;
+  google.protobuf.Timestamp created_at = 6;
+  optional google.protobuf.Timestamp issued_at = 7;
+}
+
+message ListTranscriptRequestsRequest {
+  optional string status = 1;
+}
+
+message ListTranscriptRequestsResponse {
+  repeated TranscriptRequest requests = 1;
+}
+
+message RequestTranscriptRequest {
+  string student_id = 1;
+  string purpose = 2;
+}
+
+message RequestTranscriptResponse {
+  TranscriptRequest request = 1;
+  string note = 2;
+}
+
+message DecideTranscriptRequest {
+  string request_id = 1;
+  // issued or rejected.
+  string status = 2;
+}
+
+message DecideTranscriptResponse {
+  TranscriptRequest request = 1;
+  string note = 2;
+}

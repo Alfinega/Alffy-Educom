@@ -1,0 +1,298 @@
+import "server-only";
+import type { ConnectRouter } from "@connectrpc/connect";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { and, count, desc, eq, inArray, isNull, ne, or, type SQL } from "drizzle-orm";
+import { AlumniService, FeedService, MarketService, PollService } from "@educom/brain/api";
+import { db, schema as s } from "@/db";
+import { callOf, invalid, notFound, page, pageInfo, uuid } from "./auth";
+import { runAction } from "./bridge";
+import { ratingsFor } from "../moderation-rules";
+import { viewerAge } from "../moderation-queue";
+import { eligible, pollState, resultsVisible, tally } from "../voting";
+import { addComment, createPost, deleteOwnPost, moderateItem, report, toggleLike } from "@/app/(app)/feed/actions";
+import { createListing, removeListing, reviewListing } from "@/app/(app)/market/actions";
+import { cancelPoll, castVote, closePoll, createPoll } from "@/app/(app)/voting/actions";
+import { decideTranscript, requestTranscript, saveAlumnus } from "@/app/(app)/alumni/actions";
+
+const ts = (d: Date | null | undefined) => (d ? timestampFromDate(d) : undefined);
+const opt = <T>(v: T | null | undefined) => v ?? undefined;
+const NONE = "00000000-0000-0000-0000-000000000000";
+const LOCAL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+type HC = Parameters<typeof callOf>[0];
+type Perm = Parameters<ReturnType<typeof callOf>["ctx"]["perms"]["has"]>[0];
+const need = (hc: HC, perms: Perm[], what: string) => {
+  const { ctx } = callOf(hc);
+  if (!perms.some((p) => ctx.perms.has(p))) throw invalid(`${what} isn't open to this key's owner.`);
+  return ctx;
+};
+async function names(ids: string[]) {
+  const u = ids.length ? await db.select({ id: s.users.id, name: s.users.name }).from(s.users).where(inArray(s.users.id, [...new Set(ids)])) : [];
+  return new Map(u.map((x) => [x.id, x.name]));
+}
+
+/* ───────── Feed ───────── */
+
+async function postsOut(ctxUser: string, schoolId: string, rows: (typeof s.posts.$inferSelect)[], manage: boolean) {
+  const ids = rows.map((p) => p.id).concat(NONE);
+  const [cs, likes, mine, reports] = await Promise.all([
+    db.select().from(s.comments).where(and(inArray(s.comments.postId, ids), manage ? undefined : or(isNull(s.comments.hiddenAt), eq(s.comments.authorId, ctxUser)))).orderBy(s.comments.createdAt),
+    db.select({ id: s.reactions.postId, n: count() }).from(s.reactions).where(inArray(s.reactions.postId, ids)).groupBy(s.reactions.postId),
+    db.select({ id: s.reactions.postId }).from(s.reactions).where(and(inArray(s.reactions.postId, ids), eq(s.reactions.userId, ctxUser))),
+    manage ? db.select({ id: s.contentReports.targetId, n: count() }).from(s.contentReports).where(and(eq(s.contentReports.schoolId, schoolId), eq(s.contentReports.kind, "post"), inArray(s.contentReports.targetId, ids), isNull(s.contentReports.resolvedAt))).groupBy(s.contentReports.targetId) : [],
+  ]);
+  const who = await names([...rows.map((p) => p.authorId), ...cs.map((c) => c.authorId)]);
+  return rows.map((p) => ({
+    id: p.id, authorId: p.authorId, authorName: who.get(p.authorId) ?? "", body: p.body, ageRating: p.ageRating,
+    likes: likes.find((x) => x.id === p.id)?.n ?? 0, likedByMe: mine.some((x) => x.id === p.id), hidden: !!p.hiddenAt, hideReason: opt(p.hideReason),
+    openReports: reports.find((x) => x.id === p.id)?.n ?? 0, createdAt: ts(p.createdAt),
+    comments: cs.filter((c) => c.postId === p.id).map((c) => ({ id: c.id, authorId: c.authorId, authorName: who.get(c.authorId) ?? "", body: c.body, hidden: !!c.hiddenAt, createdAt: ts(c.createdAt) })),
+  }));
+}
+async function onePost(hc: HC, id: string) {
+  const { ctx } = callOf(hc);
+  const p = (await db.select().from(s.posts).where(and(eq(s.posts.id, id), eq(s.posts.schoolId, ctx.school.id))))[0];
+  return p ? (await postsOut(ctx.user.id, ctx.school.id, [p], ctx.perms.has("feed.manage")))[0] : undefined;
+}
+
+/* ───────── Market ───────── */
+
+async function listingsOut(rows: (typeof s.listings.$inferSelect)[]) {
+  const who = await names(rows.map((l) => l.sellerId));
+  return rows.map((l) => ({
+    id: l.id, sellerId: l.sellerId, sellerName: who.get(l.sellerId) ?? "", title: l.title, description: l.description, category: l.category,
+    price: BigInt(Math.round(Number(l.price))), quantity: l.quantity, status: l.status, ageRating: l.ageRating, sellerIsMinor: l.sellerIsMinor, reviewNote: opt(l.reviewNote), createdAt: ts(l.createdAt),
+  }));
+}
+
+/* ───────── Polls ───────── */
+
+async function pollsOut(userId: string, rows: (typeof s.polls.$inferSelect)[]) {
+  const ids = rows.map((p) => p.id).concat(NONE), now = new Date();
+  const shown = rows.filter((p) => resultsVisible(p, now)).map((p) => p.id);
+  const [options, voted, turnout, ballots] = await Promise.all([
+    db.select().from(s.pollOptions).where(inArray(s.pollOptions.pollId, ids)).orderBy(s.pollOptions.sortOrder),
+    db.select({ id: s.pollVoters.pollId }).from(s.pollVoters).where(and(inArray(s.pollVoters.pollId, ids), eq(s.pollVoters.userId, userId))),
+    db.select({ id: s.pollVoters.pollId, n: count() }).from(s.pollVoters).where(inArray(s.pollVoters.pollId, ids)).groupBy(s.pollVoters.pollId),
+    // Only ballots whose totals may be shown are read at all, as on the screen.
+    shown.length ? db.select({ pollId: s.pollVotes.pollId, optionId: s.pollVotes.optionId }).from(s.pollVotes).where(inArray(s.pollVotes.pollId, shown)) : [],
+  ]);
+  return rows.map((p) => {
+    const opts = options.filter((o) => o.pollId === p.id);
+    const show = shown.includes(p.id);
+    const t = show ? tally(opts, ballots.filter((b) => b.pollId === p.id)) : null;
+    return {
+      id: p.id, kind: p.kind, title: p.title, description: p.description, audience: p.audience, opensAt: ts(p.opensAt), closesAt: ts(p.closesAt), anonymous: p.anonymous,
+      showResults: p.showResults, state: pollState(p, now), turnout: turnout.find((x) => x.id === p.id)?.n ?? 0, voted: voted.some((v) => v.id === p.id), resultsShown: show,
+      options: opts.map((o) => { const r = t?.rows.find((x) => x.id === o.id); return { id: o.id, label: o.label, detail: o.detail, votes: r?.votes, percent: r?.pct, winner: !!r?.winner }; }),
+    };
+  });
+}
+async function myPoll(hc: HC, id: string | undefined) {
+  const { ctx } = callOf(hc);
+  const p = await db.query.polls.findFirst({ where: and(eq(s.polls.id, uuid(id, "poll_id", true)!), eq(s.polls.schoolId, ctx.school.id)) });
+  if (!p || (!ctx.perms.has("polls.manage") && !eligible(p.audience, ctx.roles))) throw notFound("No poll with that id.");
+  return { ctx, p };
+}
+
+/* ───────── Alumni ───────── */
+
+async function alumniOut(schoolId: string, only?: string) {
+  const rows = await db.select({ a: s.alumni, f: s.students.firstName, l: s.students.lastName }).from(s.alumni).innerJoin(s.students, eq(s.students.id, s.alumni.studentId))
+    .where(and(eq(s.alumni.schoolId, schoolId), only ? eq(s.alumni.studentId, only) : undefined)).orderBy(desc(s.alumni.graduatedYear), s.students.lastName);
+  return rows.map(({ a, f, l }) => ({ studentId: a.studentId, name: `${f} ${l}`, graduatedYear: a.graduatedYear, email: opt(a.email), phone: opt(a.phone), occupation: opt(a.occupation), contactOk: a.contactOk }));
+}
+async function transcriptsOut(where: SQL) {
+  const rows = await db.select({ r: s.transcriptRequests, f: s.students.firstName, l: s.students.lastName }).from(s.transcriptRequests).innerJoin(s.students, eq(s.students.id, s.transcriptRequests.studentId))
+    .where(where).orderBy(desc(s.transcriptRequests.createdAt));
+  return rows.map(({ r, f, l }) => ({ id: r.id, studentId: r.studentId, name: `${f} ${l}`, purpose: r.purpose, status: r.status, createdAt: ts(r.createdAt), issuedAt: ts(r.issuedAt) }));
+}
+
+/** Feed, marketplace (no money), polls and alumni on the developer API (D-EDU-104, D-EDU-108). */
+export function batch4Routes(r: ConnectRouter) {
+  r.service(FeedService, {
+    async listPosts(req, hc) {
+      const ctx = need(hc, ["feed.use", "feed.manage"], "The feed"), p = page(req.page);
+      const manage = ctx.perms.has("feed.manage");
+      if (req.includeHidden && !manage) throw invalid("Only moderators can include hidden posts.");
+      const ratings = ratingsFor(await viewerAge(ctx));
+      const visible = manage && req.includeHidden ? undefined : or(isNull(s.posts.hiddenAt), and(eq(s.posts.authorId, ctx.user.id), or(isNull(s.posts.hiddenBy), ne(s.posts.hiddenBy, ctx.user.id))));
+      const where = and(eq(s.posts.schoolId, ctx.school.id), inArray(s.posts.ageRating, ratings), visible);
+      const [rows, [{ n }]] = await Promise.all([
+        db.select().from(s.posts).where(where).orderBy(desc(s.posts.createdAt)).limit(p.limit).offset(p.offset),
+        db.select({ n: count() }).from(s.posts).where(where),
+      ]);
+      return { posts: await postsOut(ctx.user.id, ctx.school.id, rows, manage), page: pageInfo(p, rows.length, n) };
+    },
+    async createPost(req, hc) {
+      const ctx = need(hc, ["feed.use"], "Posting");
+      const before = new Set((await db.select({ id: s.posts.id }).from(s.posts).where(and(eq(s.posts.schoolId, ctx.school.id), eq(s.posts.authorId, ctx.user.id)))).map((x) => x.id));
+      const note = await runAction(createPost, { body: req.body, ageRating: req.ageRating ?? "all" });
+      const made = (await db.select({ id: s.posts.id }).from(s.posts).where(and(eq(s.posts.schoolId, ctx.school.id), eq(s.posts.authorId, ctx.user.id)))).find((x) => !before.has(x.id));
+      if (!made) throw notFound("The post was saved but couldn't be read back.");
+      return { post: await onePost(hc, made.id), note };
+    },
+    async addComment(req, hc) {
+      const ctx = need(hc, ["feed.use"], "Commenting");
+      const postId = uuid(req.postId, "post_id", true)!;
+      const before = new Set((await db.select({ id: s.comments.id }).from(s.comments).where(and(eq(s.comments.postId, postId), eq(s.comments.authorId, ctx.user.id)))).map((x) => x.id));
+      const note = await runAction(addComment, { postId, body: req.body });
+      const c = (await db.select().from(s.comments).where(and(eq(s.comments.postId, postId), eq(s.comments.authorId, ctx.user.id)))).find((x) => !before.has(x.id));
+      if (!c) throw notFound("The comment was saved but couldn't be read back.");
+      return { comment: { id: c.id, authorId: c.authorId, authorName: ctx.user.name, body: c.body, hidden: false, createdAt: ts(c.createdAt) }, note };
+    },
+    async toggleLike(req, hc) {
+      need(hc, ["feed.use"], "Liking");
+      const postId = uuid(req.postId, "post_id", true)!;
+      const note = await runAction(toggleLike, { postId });
+      const [{ n }] = await db.select({ n: count() }).from(s.reactions).where(eq(s.reactions.postId, postId));
+      return { liked: note === "Liked.", likes: n };
+    },
+    async reportContent(req, hc) {
+      need(hc, ["feed.use", "market.use", "chat.use"], "Reporting");
+      if (!["post", "comment", "listing"].includes(req.kind)) throw invalid("kind must be post, comment or listing.");
+      return { note: await runAction(report, { kind: req.kind, targetId: uuid(req.targetId, "target_id", true), reason: req.reason }) };
+    },
+    async moderateContent(req, hc) {
+      need(hc, ["feed.manage"], "Moderating");
+      if (!["post", "comment"].includes(req.kind)) throw invalid("kind must be post or comment.");
+      return { note: await runAction(moderateItem, { kind: req.kind, targetId: uuid(req.targetId, "target_id", true), hide: req.hide, reason: req.reason ?? "" }) };
+    },
+    async deletePost(req, hc) {
+      need(hc, ["feed.use"], "The feed");
+      return { note: await runAction(deleteOwnPost, { postId: uuid(req.postId, "post_id", true) }) };
+    },
+  });
+
+  r.service(MarketService, {
+    async listListings(req, hc) {
+      const ctx = need(hc, ["market.use", "market.manage"], "The marketplace"), p = page(req.page);
+      const manage = ctx.perms.has("market.manage");
+      const where: SQL[] = [eq(s.listings.schoolId, ctx.school.id), inArray(s.listings.ageRating, ratingsFor(await viewerAge(ctx)))];
+      if (req.status) {
+        if (!["pending_review", "live", "sold_out", "removed", "rejected"].includes(req.status)) throw invalid("status must be pending_review, live, sold_out, removed or rejected.");
+        where.push(eq(s.listings.status, req.status as "live"));
+      }
+      if (req.category) where.push(eq(s.listings.category, req.category));
+      if (req.mine) where.push(eq(s.listings.sellerId, ctx.user.id));
+      // Others' listings that aren't live are for the school's managers only.
+      else if (!manage) where.push(or(eq(s.listings.status, "live"), eq(s.listings.sellerId, ctx.user.id))!);
+      const [rows, [{ n }]] = await Promise.all([
+        db.select().from(s.listings).where(and(...where)).orderBy(desc(s.listings.createdAt)).limit(p.limit).offset(p.offset),
+        db.select({ n: count() }).from(s.listings).where(and(...where)),
+      ]);
+      return { listings: await listingsOut(rows), page: pageInfo(p, rows.length, n) };
+    },
+    async createListing(req, hc) {
+      const ctx = need(hc, ["market.use"], "Selling");
+      if (req.price > BigInt(Number.MAX_SAFE_INTEGER) || req.price < BigInt(0)) throw invalid("price is out of range.");
+      const before = new Set((await db.select({ id: s.listings.id }).from(s.listings).where(and(eq(s.listings.schoolId, ctx.school.id), eq(s.listings.sellerId, ctx.user.id)))).map((x) => x.id));
+      const note = await runAction(createListing, { title: req.title, description: req.description, category: req.category, price: Number(req.price), quantity: req.quantity, ageRating: req.ageRating ?? "all" });
+      const l = (await db.select().from(s.listings).where(and(eq(s.listings.schoolId, ctx.school.id), eq(s.listings.sellerId, ctx.user.id)))).find((x) => !before.has(x.id));
+      if (!l) throw notFound("The listing was saved but couldn't be read back.");
+      return { listing: (await listingsOut([l]))[0], note };
+    },
+    async reviewListing(req, hc) {
+      const ctx = need(hc, ["market.manage"], "Reviewing listings");
+      const id = uuid(req.listingId, "listing_id", true)!;
+      const note = await runAction(reviewListing, { listingId: id, approve: req.approve, note: req.note ?? "" });
+      const l = await db.query.listings.findFirst({ where: and(eq(s.listings.id, id), eq(s.listings.schoolId, ctx.school.id)) });
+      return { listing: (await listingsOut([l!]))[0], note };
+    },
+    async removeListing(req, hc) {
+      need(hc, ["market.use", "market.manage"], "The marketplace");
+      return { note: await runAction(removeListing, { listingId: uuid(req.listingId, "listing_id", true), reason: req.reason ?? "" }) };
+    },
+    async listOrders(req, hc) {
+      const ctx = need(hc, ["market.use", "market.manage"], "The marketplace"), p = page(req.page);
+      const where: SQL[] = [eq(s.purchases.schoolId, ctx.school.id)];
+      if (!ctx.perms.has("market.manage")) where.push(or(eq(s.purchases.buyerId, ctx.user.id), eq(s.purchases.sellerId, ctx.user.id))!);
+      if (req.state) where.push(eq(s.purchases.state, req.state as "PENDING"));
+      const [rows, [{ n }]] = await Promise.all([
+        db.select({ p: s.purchases, title: s.listings.title }).from(s.purchases).innerJoin(s.listings, eq(s.listings.id, s.purchases.listingId)).where(and(...where)).orderBy(desc(s.purchases.createdAt)).limit(p.limit).offset(p.offset),
+        db.select({ n: count() }).from(s.purchases).where(and(...where)),
+      ]);
+      return {
+        orders: rows.map(({ p: o, title }) => ({
+          id: o.id, listingId: o.listingId, listingTitle: title, buyerId: o.buyerId, sellerId: o.sellerId, amount: BigInt(Math.round(Number(o.amount))), fee: BigInt(Math.round(Number(o.fee))),
+          state: o.state, handedOverAt: ts(o.handedOverAt), disputeReason: opt(o.disputeReason), resolution: opt(o.resolution), createdAt: ts(o.createdAt),
+        })),
+        page: pageInfo(p, rows.length, n),
+      };
+    },
+  });
+
+  r.service(PollService, {
+    async listPolls(req, hc) {
+      const ctx = need(hc, ["polls.vote", "polls.manage"], "Polls");
+      if (req.state && !["scheduled", "open", "closed", "cancelled"].includes(req.state)) throw invalid("state must be scheduled, open, closed or cancelled.");
+      const all = await db.select().from(s.polls).where(eq(s.polls.schoolId, ctx.school.id)).orderBy(desc(s.polls.closesAt)).limit(200);
+      const mine = ctx.perms.has("polls.manage") ? all : all.filter((p) => eligible(p.audience, ctx.roles));
+      const rows = req.state ? mine.filter((p) => pollState(p) === req.state) : mine;
+      return { polls: await pollsOut(ctx.user.id, rows) };
+    },
+    async createPoll(req, hc) {
+      const ctx = need(hc, ["polls.manage"], "Setting up polls");
+      if (!LOCAL.test(req.opensAt) || !LOCAL.test(req.closesAt)) throw invalid("opens_at and closes_at are Kampala times as YYYY-MM-DDTHH:MM.");
+      if (req.options.some((o) => /[\n|]/.test(o.label) || /\n/.test(o.detail ?? ""))) throw invalid("A choice can't contain a line break or a | sign.");
+      const before = new Set((await db.select({ id: s.polls.id }).from(s.polls).where(eq(s.polls.schoolId, ctx.school.id))).map((x) => x.id));
+      const note = await runAction(createPoll, {
+        kind: req.kind, title: req.title, description: req.description ?? "", audience: req.audience, opensAt: req.opensAt, closesAt: req.closesAt, showResults: req.showResults,
+        options: req.options.map((o) => (o.detail ? `${o.label} | ${o.detail}` : o.label)).join("\n"), anonymous: req.anonymous,
+      });
+      const p = (await db.select().from(s.polls).where(eq(s.polls.schoolId, ctx.school.id))).find((x) => !before.has(x.id));
+      if (!p) throw notFound("The poll was saved but couldn't be read back.");
+      return { poll: (await pollsOut(ctx.user.id, [p]))[0], note };
+    },
+    async castVote(req, hc) {
+      const { p } = await myPoll(hc, req.pollId);
+      return { note: await runAction(castVote, { pollId: p.id, optionId: uuid(req.optionId, "option_id", true) }) };
+    },
+    async closePoll(req, hc) {
+      const { ctx, p } = await myPoll(hc, req.pollId);
+      const note = await runAction(closePoll, { pollId: p.id });
+      return { poll: (await pollsOut(ctx.user.id, [(await db.query.polls.findFirst({ where: eq(s.polls.id, p.id) }))!]))[0], note };
+    },
+    async cancelPoll(req, hc) {
+      const { p } = await myPoll(hc, req.pollId);
+      return { note: await runAction(cancelPoll, { pollId: p.id }) };
+    },
+  });
+
+  r.service(AlumniService, {
+    async listAlumni(req, hc) {
+      const ctx = need(hc, ["alumni.manage"], "Alumni"), p = page(req.page);
+      const all = await alumniOut(ctx.school.id);
+      return { alumni: all.slice(p.offset, p.offset + p.limit), page: pageInfo(p, Math.min(p.limit, Math.max(0, all.length - p.offset)), all.length) };
+    },
+    async saveAlumnus(req, hc) {
+      const ctx = need(hc, ["alumni.manage"], "Alumni");
+      const id = uuid(req.studentId, "student_id", true)!;
+      const note = await runAction(saveAlumnus, { studentId: id, email: req.email ?? "", phone: req.phone ?? "", occupation: req.occupation ?? "", contactOk: req.contactOk });
+      return { alumnus: (await alumniOut(ctx.school.id, id))[0], note };
+    },
+    async listTranscriptRequests(req, hc) {
+      const ctx = need(hc, ["alumni.manage"], "Alumni");
+      if (req.status && !["requested", "issued", "rejected"].includes(req.status)) throw invalid("status must be requested, issued or rejected.");
+      return { requests: await transcriptsOut(and(eq(s.transcriptRequests.schoolId, ctx.school.id), req.status ? eq(s.transcriptRequests.status, req.status) : undefined)!) };
+    },
+    async requestTranscript(req, hc) {
+      const ctx = need(hc, ["alumni.manage"], "Alumni");
+      const id = uuid(req.studentId, "student_id", true)!;
+      const before = new Set((await db.select({ id: s.transcriptRequests.id }).from(s.transcriptRequests).where(eq(s.transcriptRequests.studentId, id))).map((x) => x.id));
+      const note = await runAction(requestTranscript, { studentId: id, purpose: req.purpose });
+      const made = (await db.select({ id: s.transcriptRequests.id }).from(s.transcriptRequests).where(and(eq(s.transcriptRequests.studentId, id), eq(s.transcriptRequests.schoolId, ctx.school.id)))).find((x) => !before.has(x.id));
+      if (!made) throw notFound("The request was saved but couldn't be read back.");
+      return { request: (await transcriptsOut(eq(s.transcriptRequests.id, made.id)))[0], note };
+    },
+    async decideTranscript(req, hc) {
+      const ctx = need(hc, ["alumni.manage"], "Alumni");
+      const id = uuid(req.requestId, "request_id", true)!;
+      if (!["issued", "rejected"].includes(req.status)) throw invalid("status must be issued or rejected.");
+      const t = await db.query.transcriptRequests.findFirst({ where: and(eq(s.transcriptRequests.id, id), eq(s.transcriptRequests.schoolId, ctx.school.id)) });
+      if (!t) throw notFound("No transcript request with that id.");
+      if (t.status !== "requested") throw invalid(`That request is already ${t.status}.`);
+      const note = await runAction(decideTranscript, { id, status: req.status });
+      return { request: (await transcriptsOut(eq(s.transcriptRequests.id, id)))[0], note };
+    },
+  });
+}
