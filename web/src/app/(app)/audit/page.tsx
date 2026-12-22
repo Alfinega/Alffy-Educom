@@ -1,33 +1,66 @@
 import type { Metadata } from "next";
-import { desc, eq } from "drizzle-orm";
-import { db, schema as s } from "@/db";
+import Link from "next/link";
 import { requirePage } from "@/lib/auth";
+import { AUDIT_PAGE_SIZE, auditQuery, parseAuditFilter } from "@/lib/audit-filter";
+import { auditChoices, searchAudit } from "@/lib/audit-search";
 
 export const metadata: Metadata = { title: "Audit log" };
 
-export default async function Audit() {
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
+
+export default async function Audit({ searchParams }: PageProps<"/audit">) {
   const ctx = await requirePage("audit.view");
-  const rows = await db.select({ a: s.auditLogs, name: s.users.name }).from(s.auditLogs).leftJoin(s.users, eq(s.users.id, s.auditLogs.userId))
-    .where(eq(s.auditLogs.schoolId, ctx.school.id)).orderBy(desc(s.auditLogs.createdAt)).limit(200);
+  const sp = await searchParams;
+  const f = parseAuditFilter(sp);
+  const [{ rows, total }, choices] = await Promise.all([searchAudit(ctx.school.id, f), auditChoices(ctx.school.id)]);
+  const pages = Math.max(1, Math.ceil(total / AUDIT_PAGE_SIZE));
+  const filtered = Boolean(f.user || f.action || f.entity || f.entityId || f.q || f.from || f.to);
   return (
     <div className="space-y-6">
-      <div><h1 className="h1">Audit log</h1><p className="muted">Every change in this school, newest first. Kept for 7 years.</p></div>
+      <div><h1 className="h1">Audit log</h1><p className="muted">Every change in this school, newest first. Kept for 7 years and can&apos;t be edited or deleted.</p></div>
+      <form className="card grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div><label className="label" htmlFor="a-user">Who</label>
+          <select id="a-user" name="user" defaultValue={one(sp.user)} className="input"><option value="">Anyone</option><option value="system">System (no person)</option>{choices.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
+        <div><label className="label" htmlFor="a-action">Action</label>
+          <select id="a-action" name="action" defaultValue={one(sp.action)} className="input"><option value="">Any action</option>
+            <optgroup label="Whole area">{choices.areas.map((a) => <option key={a} value={a}>{a.slice(0, -1)} (all)</option>)}</optgroup>
+            <optgroup label="One action">{choices.actions.map((a) => <option key={a} value={a}>{a}</option>)}</optgroup></select></div>
+        <div><label className="label" htmlFor="a-entity">Record type</label>
+          <select id="a-entity" name="entity" defaultValue={one(sp.entity)} className="input"><option value="">Any</option>{choices.entities.map((e) => <option key={e} value={e}>{e}</option>)}</select></div>
+        <div><label className="label" htmlFor="a-id">Record id</label><input id="a-id" name="entityId" defaultValue={one(sp.entityId)} className="input font-mono text-xs" /></div>
+        <div><label className="label" htmlFor="a-q">Words in the details</label><input id="a-q" name="q" defaultValue={one(sp.q)} className="input" placeholder="A name, number or IP address" /></div>
+        <div><label className="label" htmlFor="a-from">From</label><input id="a-from" type="date" name="from" defaultValue={one(sp.from)} className="input" /></div>
+        <div><label className="label" htmlFor="a-to">To</label><input id="a-to" type="date" name="to" defaultValue={one(sp.to)} className="input" /></div>
+        <div className="flex items-end gap-2"><button className="btn">Search</button>{filtered && <Link className="btn-secondary" href="/audit">Clear</Link>}</div>
+      </form>
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+        <p className="text-stone-600">{total.toLocaleString("en-UG")} {total === 1 ? "entry" : "entries"}{filtered ? " match" : ""}. Page {f.page} of {pages}.</p>
+        <a className="btn-secondary btn-sm" href={`/api/audit/export?${auditQuery(sp)}`}>Download these as CSV</a>
+      </div>
       <div className="card overflow-x-auto p-0">
         <table className="table">
-          <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Entity</th><th>Details</th></tr></thead>
+          <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Record</th><th>Details</th><th>IP</th></tr></thead>
           <tbody>
             {rows.map(({ a, name }) => (
               <tr key={a.id}>
                 <td className="whitespace-nowrap text-xs">{a.createdAt.toLocaleString("en-UG", { timeZone: "Africa/Kampala" })}</td>
-                <td className="text-xs">{name ?? "System"}</td>
-                <td className="font-mono text-xs">{a.action}</td>
-                <td className="text-xs">{a.entity}</td>
+                <td className="text-xs">{a.userId ? <Link className="underline" href={`/audit?${auditQuery({}, { user: a.userId })}`}>{name ?? "Removed user"}</Link> : "System"}</td>
+                <td className="font-mono text-xs"><Link className="underline" href={`/audit?${auditQuery(sp, { action: a.action })}`}>{a.action}</Link></td>
+                <td className="text-xs">{a.entity}{a.entityId && <> · <Link className="font-mono underline" href={`/audit?${auditQuery({}, { entity: a.entity, entityId: a.entityId })}`}>{a.entityId.slice(0, 8)}</Link></>}</td>
                 <td className="max-w-md truncate font-mono text-xs text-stone-500" title={JSON.stringify(a.meta)}>{JSON.stringify(a.meta)}</td>
+                <td className="font-mono text-xs text-stone-500">{a.ip ?? ""}</td>
               </tr>
             ))}
+            {!rows.length && <tr><td colSpan={6} className="py-8 text-center text-stone-500">Nothing matches.</td></tr>}
           </tbody>
         </table>
       </div>
+      {pages > 1 && (
+        <nav className="flex justify-between text-sm">
+          {f.page > 1 ? <Link className="btn-secondary btn-sm" href={`/audit?${auditQuery(sp, { page: f.page - 1 })}`}>Newer</Link> : <span />}
+          {f.page < pages ? <Link className="btn-secondary btn-sm" href={`/audit?${auditQuery(sp, { page: f.page + 1 })}`}>Older</Link> : <span />}
+        </nav>
+      )}
     </div>
   );
 }
