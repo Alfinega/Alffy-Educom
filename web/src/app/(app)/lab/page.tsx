@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth";
 import { hostChoices, myGames, practiceSubjects } from "@/lib/games";
+import { listActivities } from "@/lib/sim-activities";
+import { SIMS } from "@/lib/sims";
 import { GAME_MAX_QUESTIONS, GAME_MAX_SECONDS, GAME_MIN_QUESTIONS, GAME_MIN_SECONDS } from "@/lib/game-rules";
 import { QuickForm } from "@/components/quick-form";
 import { hostGame, joinWithCode, practise } from "./actions";
@@ -13,10 +15,10 @@ const when = (d: Date) => new Intl.DateTimeFormat("en-GB", { dateStyle: "medium"
 export default async function Lab() {
   const ctx = await requirePage("learning.teach", "learning.study");
   const teach = ctx.perms.has("learning.teach"), study = ctx.perms.has("learning.study");
-  const [choices, subjects, games] = await Promise.all([teach ? hostChoices(ctx) : [], study ? practiceSubjects(ctx) : [], myGames(ctx)]);
+  const [choices, subjects, games, activities] = await Promise.all([teach ? hostChoices(ctx) : [], study ? practiceSubjects(ctx) : [], myGames(ctx), listActivities(ctx)]);
   return (
     <div className="space-y-6">
-      <div><h1 className="h1">Learning lab</h1><p className="muted">Quiz games from the school&apos;s question bank: a teacher runs one live for a class, and students practise on their own.</p></div>
+      <div><h1 className="h1">Learning lab</h1><p className="muted">Quiz games from the school&apos;s question bank, and science simulations with class activities.</p></div>
 
       {teach && (
         <section className="space-y-2">
@@ -41,6 +43,14 @@ export default async function Lab() {
             : <div className="card"><h2 className="h2">Practise on your own</h2><p className="muted text-sm">There are no practice questions for your class yet.</p></div>}
         </section>
       )}
+
+      <section className="space-y-2" id="sims">
+        <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="h2">Science simulations</h2><Link href="/lab/sims" className="text-sm underline">All {SIMS.length} simulations</Link></div>
+        <p className="muted text-sm">{teach ? "Open a simulation, set it up and press Set this for a class to give students a question about it." : "Your teachers set simulation activities here; you can also try any simulation yourself."}</p>
+        {!activities.length && <p className="muted text-sm">No simulation activities yet.</p>}
+        {activities.length > 0 && <div className="card overflow-x-auto p-0"><table className="table text-sm"><thead><tr><th>Activity</th><th>Due</th><th>{teach ? "Answers" : "Your answer"}</th></tr></thead>
+          <tbody>{activities.map((a) => <tr key={a.id}><td><Link href={`/lab/sims/activity/${a.id}`} className="underline">{a.title}</Link><span className="muted block text-xs">{a.instructions.slice(0, 90)}</span></td><td>{a.dueOn ?? "—"}{a.closed ? " · closed" : ""}</td><td>{teach ? a.responses : a.answered ? "Sent" : "Not yet"}</td></tr>)}</tbody></table></div>}
+      </section>
 
       <section className="space-y-2">
         <h2 className="h2">Your games</h2>

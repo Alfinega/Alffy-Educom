@@ -380,3 +380,9 @@
 - Players are shown by their name in the school; there is no free-text nickname, so nothing to moderate.
 - The live screen asks the server every 1.5 seconds (no sockets on the hosting), so a question can appear up to 1.5 seconds late on a phone; the 1.5-second grace covers it.
 - API: GameService with lab:read and lab:write, the same rules as the screens.
+
+## D-EDU-123 · 2026-12-22 · Science simulations and simulation activities (C-EDU-082)
+- Six built-in simulations: simple pendulum, projectile motion, two resistors (series or parallel), waves, ideal gas and thin lenses. Each uses the simple model taught in school, stated on its page (no air resistance, small swings, ideal gas, thin lens with real-is-positive signs). The same pure functions draw the screen and answer the API, so results match.
+- Settings are kept within each slider's range; out-of-range values are brought into range rather than refused.
+- A teacher of the class and subject sets a simulation for a class with the settings on their screen and a question; students of that class open it with those settings, may change them, and answer in words (up to 2,000 characters, screened like other student writing). They can change their answer until the due date or until the teacher closes it. The teacher sees every answer with the settings the student ended on and can reply; a student sees only their own answer and reply.
+- No new sims can be uploaded (no uploads for now); more are added in code.

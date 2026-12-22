@@ -449,6 +449,13 @@
       "when": 1797961536707,
       "tag": "0063_games",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1797962070562,
+      "tag": "0064_sim_activities",
+      "breakpoints": true
     }
   ]
 }

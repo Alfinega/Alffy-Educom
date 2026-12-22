@@ -76,8 +76,8 @@ export const API_SCOPES = {
   "network:write": { label: "Edit the key owner's professional profile and manage their connections", perms: ["hr.self"] as Perm[] },
   "insights:read": { label: "Predicted scores and teaching insights for classes the key's owner teaches", perms: ["grades.enter"] as Perm[] },
   "analytics:read": { label: "How the school uses EDUCOM: active people by role and changes by area", perms: ["analytics.view"] as Perm[] },
-  "lab:read": { label: "Learning lab games the key's owner hosted or played", perms: ["learning.teach", "learning.study"] as Perm[] },
-  "lab:write": { label: "Host, join and play learning lab games", perms: ["learning.teach", "learning.study"] as Perm[] },
+  "lab:read": { label: "Learning lab games the key's owner hosted or played, simulations and simulation activities", perms: ["learning.teach", "learning.study"] as Perm[] },
+  "lab:write": { label: "Host, join and play learning lab games; set and answer simulation activities", perms: ["learning.teach", "learning.study"] as Perm[] },
 } as const;
 
 export type ApiScope = keyof typeof API_SCOPES;

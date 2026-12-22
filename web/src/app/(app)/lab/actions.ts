@@ -7,6 +7,7 @@ import { requireCtx, requirePerm } from "@/lib/auth";
 import type { FormState } from "@/components/action-form";
 import { answerGame, createGame, joinGame, startPractice, stepGame } from "@/lib/games";
 import { GAME_MAX_QUESTIONS, GAME_MAX_SECONDS, GAME_MIN_QUESTIONS, GAME_MIN_SECONDS } from "@/lib/game-rules";
+import { closeActivity, createActivity, giveFeedback, submitResponse } from "@/lib/sim-activities";
 
 const uuid = z.uuid("Choose from the list");
 
@@ -63,4 +64,58 @@ export async function sendAnswer(id: string, index: number, choice: number): Pro
     return result.correct ? "Right!" : "Not this time.";
   });
   return { ...r, result };
+}
+
+/* Simulation activities (C-EDU-082). */
+const paramsField = z.string().max(2000).optional().transform((v, c) => {
+  if (!v) return {};
+  try { const o = JSON.parse(v); if (o && typeof o === "object" && !Array.isArray(o)) return o as Record<string, unknown>; } catch { /* fall through */ }
+  c.addIssue({ code: "custom", message: "The simulation settings didn't come through. Try again." }); return z.NEVER;
+});
+
+export async function setSimActivity(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requirePerm("learning.teach");
+    const v = z.object({
+      pick: z.string().regex(/^[0-9a-f-]{36}\|[0-9a-f-]{36}$/, "Choose a class and subject"),
+      simKey: z.string().min(1, "Pick a simulation"),
+      instructions: z.string().max(2000, "Keep it under 2,000 characters"),
+      dueOn: z.string().optional().transform((x) => x || null).pipe(z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date").nullable()),
+      params: paramsField,
+    }).parse(Object.fromEntries(fd));
+    const [streamId, subjectId] = v.pick.split("|");
+    const a = await createActivity(ctx, { streamId, subjectId, simKey: v.simKey, params: v.params, instructions: v.instructions, dueOn: v.dueOn });
+    revalidatePath("/lab");
+    redirect(`/lab/sims/activity/${a.id}`);
+  });
+}
+
+export async function answerSimActivity(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requirePerm("learning.study");
+    const v = z.object({ id: uuid, answer: z.string().max(5000), params: paramsField }).parse(Object.fromEntries(fd));
+    await submitResponse(ctx, v.id, { answer: v.answer, params: v.params });
+    revalidatePath(`/lab/sims/activity/${v.id}`);
+    return "Answer saved. You can change it until the due date.";
+  });
+}
+
+export async function replySimAnswer(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requirePerm("learning.teach");
+    const v = z.object({ id: uuid, studentId: uuid, feedback: z.string().max(1000) }).parse(Object.fromEntries(fd));
+    await giveFeedback(ctx, v.id, v.studentId, v.feedback);
+    revalidatePath(`/lab/sims/activity/${v.id}`);
+    return "Reply saved.";
+  });
+}
+
+export async function closeSimActivity(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requirePerm("learning.teach");
+    const v = z.object({ id: uuid, closed: z.enum(["1", "0"]) }).parse(Object.fromEntries(fd));
+    await closeActivity(ctx, v.id, v.closed === "1");
+    revalidatePath(`/lab/sims/activity/${v.id}`);
+    return v.closed === "1" ? "Closed. Students can't change their answers now." : "Reopened.";
+  });
 }
