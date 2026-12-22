@@ -1,7 +1,7 @@
 import "server-only";
 import type { ConnectRouter } from "@connectrpc/connect";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { and, arrayContains, count, desc, eq, inArray, isNull, ne, or, type SQL } from "drizzle-orm";
+import { and, arrayContains, count, desc, eq, gt, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { AlumniService, FeedService, MarketService, PollService } from "@educom/brain/api";
 import { db, schema as s } from "@/db";
 import { callOf, invalid, notFound, page, pageInfo, uuid } from "./auth";
@@ -12,7 +12,8 @@ import { eligible, pollState, resultsVisible, tally } from "../voting";
 import { addComment, createPost, deleteOwnPost, followUser, moderateItem, report, sharePost, toggleLike } from "@/app/(app)/feed/actions";
 import { following, followingIds, shareInfo, trendingFor } from "../social";
 import { normaliseTag } from "../social-rules";
-import { createListing, removeListing, reviewListing } from "@/app/(app)/market/actions";
+import { createListing, promoteListing, removeListing, reviewListing, savePromoSettings } from "@/app/(app)/market/actions";
+import { PROMO_MAX_PRICE, PROMO_SLOTS, promoOffer } from "../market-promo";
 import { tiersFor } from "../market-seller";
 import { mayReadDigital, shownTier } from "../market-tiers";
 import { cancelPoll, castVote, closePoll, createPoll } from "@/app/(app)/voting/actions";
@@ -68,10 +69,17 @@ async function listingsOut(rows: (typeof s.listings.$inferSelect)[], viewer: { i
   return rows.map((l) => ({
     id: l.id, sellerId: l.sellerId, sellerName: who.get(l.sellerId) ?? "", title: l.title, description: l.description, category: l.category,
     price: BigInt(Math.round(Number(l.price))), quantity: l.quantity, status: l.status, ageRating: l.ageRating, sellerIsMinor: l.sellerIsMinor, reviewNote: opt(l.reviewNote), createdAt: ts(l.createdAt),
+    promotedUntil: l.promotedUntil && l.promotedUntil > new Date() ? ts(l.promotedUntil) : undefined,
     kind: l.kind, sellerTier: shownTier(tiers.get(l.sellerId) ?? "new", viewer.id, l.sellerId, viewer.manage),
     // A digital item's content is for its seller and the school's managers; buyers read it on their order.
     digitalContent: l.kind === "digital" && (viewer.manage || viewer.id === l.sellerId) ? opt(l.digitalContent) : undefined,
   }));
+}
+async function marketSettingsOut(schoolId: string) {
+  const school = (await db.query.schools.findFirst({ where: eq(s.schools.id, schoolId), columns: { settings: true } }))!;
+  const offer = promoOffer(school.settings.market);
+  const [{ n }] = await db.select({ n: count() }).from(s.listings).where(and(eq(s.listings.schoolId, schoolId), eq(s.listings.status, "live"), gt(s.listings.promotedUntil, new Date())));
+  return { promoPrice: BigInt(offer?.promoPrice ?? 0), promoDays: offer?.promoDays ?? school.settings.market?.promoDays ?? 0, promotedNow: n, slots: PROMO_SLOTS };
 }
 const viewerOf = (ctx: { user: { id: string }; school: { id: string }; perms: { has(p: "market.manage"): boolean } }) => ({ id: ctx.user.id, schoolId: ctx.school.id, manage: ctx.perms.has("market.manage") });
 
@@ -218,7 +226,7 @@ export function batch4Routes(r: ConnectRouter) {
       // Others' listings that aren't live are for the school's managers only.
       else if (!manage) where.push(or(eq(s.listings.status, "live"), eq(s.listings.sellerId, ctx.user.id))!);
       const [rows, [{ n }]] = await Promise.all([
-        db.select().from(s.listings).where(and(...where)).orderBy(desc(s.listings.createdAt)).limit(p.limit).offset(p.offset),
+        db.select().from(s.listings).where(and(...where)).orderBy(sql`case when ${s.listings.promotedUntil} > now() then 0 else 1 end`, desc(s.listings.createdAt)).limit(p.limit).offset(p.offset),
         db.select({ n: count() }).from(s.listings).where(and(...where)),
       ]);
       return { listings: await listingsOut(rows, viewerOf(ctx)), page: pageInfo(p, rows.length, n) };
@@ -247,6 +255,23 @@ export function batch4Routes(r: ConnectRouter) {
     async removeListing(req, hc) {
       need(hc, ["market.use", "market.manage"], "The marketplace");
       return { note: await runAction(removeListing, { listingId: uuid(req.listingId, "listing_id", true), reason: req.reason ?? "" }) };
+    },
+    async getMarketSettings(_req, hc) {
+      const ctx = need(hc, ["market.use", "market.manage"], "The marketplace");
+      return { settings: await marketSettingsOut(ctx.school.id) };
+    },
+    async saveMarketSettings(req, hc) {
+      const ctx = need(hc, ["market.manage"], "Market settings");
+      if (req.promoPrice < BigInt(0) || req.promoPrice > BigInt(PROMO_MAX_PRICE)) throw invalid(`promo_price must be 0 to ${PROMO_MAX_PRICE}.`);
+      const note = await runAction(savePromoSettings, { promoPrice: Number(req.promoPrice), promoDays: req.promoDays });
+      return { settings: await marketSettingsOut(ctx.school.id), note };
+    },
+    async promoteListing(req, hc) {
+      const ctx = need(hc, ["market.use"], "Promoting listings");
+      const id = uuid(req.listingId, "listing_id", true)!;
+      const note = await runAction(promoteListing, { listingId: id });
+      const l = await db.query.listings.findFirst({ where: and(eq(s.listings.id, id), eq(s.listings.schoolId, ctx.school.id)) });
+      return { listing: (await listingsOut([l!], viewerOf(ctx)))[0], note };
     },
     async listOrders(req, hc) {
       const ctx = need(hc, ["market.use", "market.manage"], "The marketplace"), p = page(req.page);

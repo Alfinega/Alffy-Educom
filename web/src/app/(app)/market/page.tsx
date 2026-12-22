@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { and, desc, eq, inArray, ne, or } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePage, requireModule } from "@/lib/auth";
 import { formatUGX } from "@/lib/money";
@@ -10,15 +10,18 @@ import { sweepMarket } from "@/lib/market";
 import { balanceOf, ensureWallet } from "@/lib/wallet";
 import { ActionForm, FormFieldError, Submit } from "@/components/action-form";
 import { RowAction } from "@/components/quick-form";
-import { buy, createListing, removeListing, reviewListing } from "./actions";
+import { buy, createListing, promoteListing, removeListing, reviewListing, savePromoSettings } from "./actions";
 import { report } from "../feed/actions";
 import { Appeal } from "@/components/appeal";
 import { AGE_LABEL, AGE_RATINGS, ratingsFor } from "@/lib/moderation-rules";
 import { myAppeals, viewerAge } from "@/lib/moderation-queue";
 import { LIVE_LIMIT, TIER_LABEL, shownTier } from "@/lib/market-tiers";
 import { tiersFor } from "@/lib/market-seller";
+import { PROMO_MAX_DAYS, PROMO_MAX_PRICE, isPromoted, promoOffer, promotedFirst } from "@/lib/market-promo";
+import { ageOfStudent, studentOf } from "@/lib/wallet";
 
 export const metadata: Metadata = { title: "Marketplace" };
+const promotedOrder = sql`case when ${s.listings.promotedUntil} > now() then 0 else 1 end`;
 
 export default async function Market() {
   const ctx = await requirePage("market.use", "market.manage");
@@ -29,7 +32,7 @@ export default async function Market() {
   const ratings = ratingsFor(await viewerAge(ctx));
   const [bal, live, mine, orders] = await Promise.all([
     balanceOf(wallet.id),
-    db.select().from(s.listings).where(and(eq(s.listings.schoolId, ctx.school.id), eq(s.listings.status, "live"), ne(s.listings.sellerId, me), inArray(s.listings.ageRating, ratings))).orderBy(desc(s.listings.createdAt)).limit(60),
+    db.select().from(s.listings).where(and(eq(s.listings.schoolId, ctx.school.id), eq(s.listings.status, "live"), ne(s.listings.sellerId, me), inArray(s.listings.ageRating, ratings))).orderBy(promotedOrder, desc(s.listings.createdAt)).limit(60),
     db.select().from(s.listings).where(and(eq(s.listings.schoolId, ctx.school.id), eq(s.listings.sellerId, me))).orderBy(desc(s.listings.createdAt)),
     db.select({ p: s.purchases, title: s.listings.title }).from(s.purchases).innerJoin(s.listings, eq(s.listings.id, s.purchases.listingId))
       .where(and(eq(s.purchases.schoolId, ctx.school.id), or(eq(s.purchases.buyerId, me), eq(s.purchases.sellerId, me)))).orderBy(desc(s.purchases.createdAt)).limit(50),
@@ -43,6 +46,11 @@ export default async function Market() {
   const nm = (id: string) => names.get(id)?.name ?? "Someone";
   const tiers = await tiersFor(ctx.school.id, [...new Set([me, ...live.map((l) => l.sellerId), ...review.map((l) => l.sellerId)])]);
   const myTier = tiers.get(me)!;
+  const school = (await db.query.schools.findFirst({ where: eq(s.schools.id, ctx.school.id), columns: { settings: true } }))!;
+  const offer = promoOffer(school.settings.market);
+  const myAge = ageOfStudent(await studentOf(me, ctx.school.id));
+  const canPromote = !!offer && (myAge == null || myAge >= 18);
+  const shown = promotedFirst(live);
 
   return (
     <div className="space-y-8">
@@ -68,11 +76,21 @@ export default async function Market() {
         </section>
       )}
 
+      {manage && (
+        <ActionForm action={savePromoSettings} className="card flex flex-wrap items-end gap-3 text-sm">
+          <div className="w-full"><h2 className="font-semibold">Promoted listings</h2><p className="muted text-xs">Adult sellers can pay from their wallet to show a listing first. Up to 6 at a time. Set the price to 0 to switch it off. Students under 18 can&apos;t promote.</p></div>
+          <div><label className="label" htmlFor="promoPrice">Price (UGX)</label><input id="promoPrice" name="promoPrice" type="number" min={0} max={PROMO_MAX_PRICE} step={100} defaultValue={offer?.promoPrice ?? 0} className="input" /><FormFieldError name="promoPrice" /></div>
+          <div><label className="label" htmlFor="promoDays">Days shown first</label><input id="promoDays" name="promoDays" type="number" min={1} max={PROMO_MAX_DAYS} defaultValue={offer?.promoDays ?? 7} className="input" /><FormFieldError name="promoDays" /></div>
+          <Submit className="btn-secondary">Save</Submit>
+        </ActionForm>
+      )}
+
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">For sale</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {live.map((l) => (
-            <div key={l.id} className="card flex flex-col gap-2 text-sm">
+          {shown.map((l) => (
+            <div key={l.id} className={`card flex flex-col gap-2 text-sm${isPromoted(l) ? " border-brand-300" : ""}`}>
+              {isPromoted(l) && <span className="badge self-start" data-testid="promoted">Promoted</span>}
               <div className="flex justify-between gap-2"><b>{l.title}</b><span className="whitespace-nowrap font-semibold">{formatUGX(l.price)}</span></div>
               <p className="muted flex-1 whitespace-pre-wrap">{l.description}</p>
               <p className="text-xs text-stone-500">{l.kind === "digital" && <span className="badge mr-1">Digital</span>}{l.category} · {nm(l.sellerId)} {(() => { const shown = shownTier(tiers.get(l.sellerId) ?? "new", me, l.sellerId, manage); return shown ? <span className="badge" data-testid="tier">{TIER_LABEL[shown]}</span> : null; })()} · {l.kind === "digital" ? "read straight after paying" : `${l.quantity} left`}{l.ageRating !== "all" ? ` · ${AGE_LABEL[l.ageRating as keyof typeof AGE_LABEL]}` : ""}</p>
@@ -83,7 +101,7 @@ export default async function Market() {
                     <input name="reason" aria-label="What's wrong" placeholder="What's wrong?" className="input py-1 text-xs" required /><Submit className="btn-secondary btn-sm">Send</Submit></ActionForm></details>)}
             </div>
           ))}
-          {!live.length && <p className="muted">Nothing for sale yet.</p>}
+          {!shown.length && <p className="muted">Nothing for sale yet.</p>}
         </div>
       </section>
 
@@ -120,6 +138,8 @@ export default async function Market() {
             <p className="text-xs text-stone-500"><span className="badge" data-testid="my-tier">{TIER_LABEL[myTier]}</span> You can have {LIVE_LIMIT[myTier]} listings up at once. Clean sales move you up; orders refunded to buyers move you down.</p>
             {mine.map((l) => <div key={l.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-1">
               <span>{l.title} · {formatUGX(l.price)} · <span className="badge">{l.status.replace("_", " ")}</span>{l.reviewNote ? <span className="muted"> ({l.reviewNote})</span> : null}</span>
+              {isPromoted(l) && <span className="badge">Promoted until {l.promotedUntil!.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Kampala" })}</span>}
+              {canPromote && l.status === "live" && !isPromoted(l) && <RowAction action={promoteListing} hidden={{ listingId: l.id }} label={`Promote for ${formatUGX(offer!.promoPrice)} (${offer!.promoDays} days)`} />}
               {(l.status === "live" || l.status === "pending_review") && <RowAction action={removeListing} hidden={{ listingId: l.id }} label="Remove" />}
               {(l.status === "removed" || l.status === "rejected") && l.reviewedBy && l.reviewedBy !== me && <Appeal kind="listing" id={l.id} status={appeals.get(`listing:${l.id}`)} />}</div>)}
             {!mine.length && <p className="muted">You haven&apos;t listed anything.</p>}

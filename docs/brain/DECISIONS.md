@@ -325,3 +325,9 @@
 - Buyers see New, Trusted and Top seller badges. A seller under watch shows no badge to buyers (their listings are already checked first, and a public mark would shame a child); the seller and the school's market managers see "Under watch". The API follows the same rule: sellerTier is empty for others.
 - A digital item is text the seller writes into the listing (notes, past-paper answers), up to 20,000 characters, not a file, because the system takes no uploads. It needs a tick that it's the seller's own work and goes through the content filter. Tutoring can't be digital. Stock is not counted. A buyer can hold one active purchase of each digital item.
 - The content is shown only to the seller, the school's market managers, and a buyer whose payment went through (held, delivered, settled or in dispute). Paying (or a parent approving) marks it delivered at once, so the usual 48 hours to raise a problem starts then and the seller is paid after that, as for handed-over goods.
+
+## D-EDU-115 · 2026-12-22 · Promoted listings (C-EDU-074)
+- Off by default. A market manager sets the price (UGX 500 to 100,000, or 0 to switch off) and how many days a promotion lasts (1 to 30); it is stored in the school's settings.
+- Only the seller can promote, only a live listing, and only adults: students under 18 can't pay for promotion, so children aren't pushed to spend on adverts. At most 6 listings promoted at once per school so promotion stays useful and the page isn't all adverts; a per-school lock stops two promotions taking the last place at once.
+- The price is paid from the seller's wallet to the platform fees account in one balanced ledger entry (category fee). No refund if the listing sells or is removed early; the screen and API say what it costs before the press.
+- Promoted listings show first with a Promoted badge until the end time, on the screen and in the API's listing order; afterwards they drop back into the normal order on their own.
