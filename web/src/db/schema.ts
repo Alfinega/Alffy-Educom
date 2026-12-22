@@ -1792,6 +1792,37 @@ export const contentReports = pgTable("content_reports", {
   createdAt: created(),
 }, (t) => [uniqueIndex().on(t.kind, t.targetId, t.reporterId)]);
 
+/* ───────────── Professional network for staff (C-EDU-072) ───────────── */
+
+/** A staff member's professional profile, shared across EDUCOM schools. Not listed until they choose. No contact details. */
+export const proProfiles = pgTable("pro_profiles", {
+  userId: uuid().primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  headline: text().notNull().default(""),
+  about: text().notNull().default(""),
+  skills: text().array().notNull().default([]),
+  yearsTeaching: integer(),
+  openToMentor: boolean().notNull().default(false),
+  listed: boolean().notNull().default(false),
+  createdAt: created(),
+  updatedAt: ts().notNull().defaultNow(),
+});
+
+/** A connection between two staff members. One row per pair, whoever asked first. */
+export const proConnections = pgTable("pro_connections", {
+  id: uuid().primaryKey().defaultRandom(),
+  requesterId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  addresseeId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  note: text().notNull().default(""),
+  /** pending | accepted | declined */
+  status: text().notNull().default("pending"),
+  createdAt: created(),
+  decidedAt: ts(),
+}, (t) => [
+  uniqueIndex("pro_connections_pair").on(sql`least(${t.requesterId}, ${t.addresseeId})`, sql`greatest(${t.requesterId}, ${t.addresseeId})`),
+  index().on(t.addresseeId, t.status),
+  check("pro_connections_not_self", sql`${t.requesterId} <> ${t.addresseeId}`),
+]);
+
 /* ───────────── Voting (polls and elections) ───────────── */
 
 /** Who may vote: everyone in the school, or one group. */
