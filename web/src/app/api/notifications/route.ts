@@ -4,6 +4,7 @@ import { feed, markRead } from "@/lib/notifications";
 import { decidePrompt } from "@/lib/sign-in-prompt";
 import { errorMessage } from "@/lib/app-api";
 import { syncWaiting } from "@/lib/notify-events";
+import { touchSeen } from "@/lib/presence";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,8 @@ export async function GET() {
   const ctx = await getCtx();
   if (!ctx) return Response.json({ error: "Please sign in again." }, { status: 401 });
   await syncWaiting(ctx);
+  // The bell polls on every page, so it also marks the person as online for chat (C-EDU-058); never in a support sign-in.
+  if (!ctx.impersonation) await touchSeen(ctx.user.id);
   return Response.json(await feed(ctx.user.id), { headers: { "cache-control": "no-store" } });
 }
 

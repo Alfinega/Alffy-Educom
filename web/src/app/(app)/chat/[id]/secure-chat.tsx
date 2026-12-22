@@ -4,7 +4,7 @@ import * as c from "@/lib/e2e/crypto";
 import { missingCopies } from "@/lib/e2e/rules";
 import { screen } from "@/lib/content-filter";
 import { PasscodeGate } from "@/components/chat-keys";
-import { addKeyCopies, loadConversation, reportFlag, sendEncrypted, startKeyVersion } from "../e2e";
+import { addKeyCopies, chatTyping, loadConversation, reportFlag, sendEncrypted, startKeyVersion } from "../e2e";
 
 type Data = Extract<Awaited<ReturnType<typeof loadConversation>>, { ok: true }>["data"];
 type Shown = { id: string; senderId: string; createdAt: string; text: string; locked: boolean; legacy: boolean };
@@ -26,6 +26,14 @@ export function SecureChat({ conversationId, requestId, legacySend }: { conversa
   const [busy, setBusy] = useState(false);
   const [pass, setPass] = useState("");
   const keys = useRef(new Map<number, c.Bytes>());
+  const lastTyping = useRef(0);
+  // Tell the others "typing" at most every 3 seconds while keys are pressed.
+  function onType(v: string) {
+    setText(v);
+    if (!data || !v.trim() || Date.now() - lastTyping.current < 3000) return;
+    lastTyping.current = Date.now();
+    void chatTyping(data.conversation.id);
+  }
 
   const load = useCallback(async () => {
     const r = await loadConversation(conversationId, requestId);
@@ -34,10 +42,10 @@ export function SecureChat({ conversationId, requestId, legacySend }: { conversa
   }, [conversationId, requestId]);
   useEffect(() => { const t = setTimeout(() => void load(), 0); return () => clearTimeout(t); }, [load]);
 
-  // Members refresh every 5 seconds while visible. Outside readers don't poll: each load is logged.
+  // Members refresh every 3 seconds while visible, so typing and read receipts show soon. Outside readers don't poll: each load is logged.
   useEffect(() => {
     if (!data || data.mode !== "member") return;
-    const t = setInterval(() => { if (document.visibilityState === "visible") void load(); }, 5000);
+    const t = setInterval(() => { if (document.visibilityState === "visible") void load(); }, 3000);
     return () => clearInterval(t);
   }, [data, load]);
 
@@ -158,11 +166,23 @@ export function SecureChat({ conversationId, requestId, legacySend }: { conversa
           );
         })}
         {!shown.length && <p className="muted text-sm">No messages yet.</p>}
+        {!outside && (() => {
+          const lastMine = [...shown].reverse().find((m) => m.senderId === data.me.userId);
+          const others = data.members.filter((m) => m.userId !== data.me.userId).length;
+          const seen = data.live.seenBy.length;
+          return lastMine && seen > 0 && shown[shown.length - 1]?.id === lastMine.id
+            ? <p className="text-right text-[11px] text-stone-500" data-testid="seen">{others === 1 ? "Seen" : `Seen by ${seen === others ? "everyone" : data.live.seenBy.map(nm).join(", ")}`}</p> : null;
+        })()}
       </div>
+      {!outside && (data.live.typing.length > 0 || data.live.online.length > 0) && (
+        <p className="text-xs text-stone-500" data-testid="presence">
+          {data.live.typing.length > 0 ? `${data.live.typing.map(nm).join(", ")} ${data.live.typing.length === 1 ? "is" : "are"} typing…` : `Online now: ${data.live.online.map(nm).join(", ")}`}
+        </p>
+      )}
       {data.me.canPost && (encrypted || data.schoolKey) && identity && (
         <form onSubmit={send} className="flex items-end gap-2">
           <div className="flex-1"><label htmlFor="body" className="sr-only">Message</label>
-            <textarea id="body" className="input min-h-12" placeholder="Write a message" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} required /></div>
+            <textarea id="body" className="input min-h-12" placeholder="Write a message" value={text} onChange={(e) => onType(e.target.value)} maxLength={2000} required /></div>
           <button className="btn" disabled={busy}>{busy ? "Sending…" : "Send"}</button>
         </form>
       )}

@@ -256,3 +256,7 @@
 
 ## D-EDU-100 · 2026-12-22 · Web first: the Android app check doesn't hold back web releases
 - The owner, 22 Dec 2026, in his words: "put it live, i remeber to have told you to focus on the web only for now". Web changes go live once the website checks (build, tests, Vercel preview) and the Windows, Mac and Linux app checks pass, with a database restore point first. A failing Android app check is noted in the change's record but doesn't block a web release. Android work waits until he turns to the mobile app.
+
+## D-EDU-101 · 2026-12-22 · Chat presence and push notifications (C-EDU-058)
+- Online means EDUCOM was open in the last two minutes (any page, through the bell). Typing shows for six seconds after a key press. Read receipts use the time a member last opened the chat. As in the big messaging apps, each person can hide their online status and their read receipts on My account, and then sees neither for others. Safeguarding readers and support sign-ins never update or see any of it.
+- Push: the same notices as the bell, sent to devices that turned push on, with the title, a short body and the page only (chat notices never carry message text, which is encrypted anyway). Only the browsers' own push services (Google, Mozilla, Apple, Microsoft) are accepted, so EDUCOM can't be made to call other servers. Subscriptions the push service reports as gone are removed. It works once VAPID keys are set in Vercel; the mobile app's push is for when the owner turns to the app.

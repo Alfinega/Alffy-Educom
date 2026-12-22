@@ -142,3 +142,6 @@
 
 ## 2026-12-22 · C-EDU-057
 - R-EDU-062 · 2026-12-22 · Webhook retries run when the school's next event happens and in the daily job, so a retry can be late by up to a day on a quiet school. A provider key made before a scope is withdrawn from the provider keeps the scopes it was given until the school reconnects (suspension stops it entirely). The government channel relies on staff checking each legal basis; the app records but can't judge it. A successful delivery to a real outside address was not tested locally, because this test machine can't reach the internet directly. Open.
+
+## 2026-12-22 · C-EDU-058
+- R-EDU-063 · 2026-12-22 · Push notices appear on lock screens, so a notice title (for example "Payment received") can be read by someone holding the phone; people can turn push off per device. Online status updates through the bell's polling, so it can lag by its interval. iPhones get web push only when EDUCOM is added to the home screen. Open.

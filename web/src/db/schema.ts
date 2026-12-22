@@ -1606,6 +1606,8 @@ export const conversationMembers = pgTable("conversation_members", {
   userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
   canPost: boolean().notNull().default(true),
   lastReadAt: ts(),
+  /** Set for a few seconds while the member is typing (C-EDU-058). */
+  typingUntil: ts(),
 }, (t) => [primaryKey({ columns: [t.conversationId, t.userId] }), index().on(t.userId)]);
 
 /** Message bodies are encrypted at rest (AES-256-GCM). Not end-to-end: the server reads them to filter and for safeguarding. */
@@ -2339,3 +2341,25 @@ export const governmentRequests = pgTable("government_requests", {
   releasedBy: uuid().references(() => users.id),
   createdAt: created(),
 }, (t) => [index().on(t.schoolId), index().on(t.status)]);
+
+/* ───────────── Chat presence and push notifications (C-EDU-058) ───────────── */
+
+/** Who is online, and whether they share it and read receipts. One row per person, so the users table isn't rewritten every minute. */
+export const userPresence = pgTable("user_presence", {
+  userId: uuid().primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  lastSeenAt: ts().notNull().defaultNow(),
+  showOnline: boolean().notNull().default(true),
+  readReceipts: boolean().notNull().default(true),
+});
+
+/** Browsers that asked for push notifications. The endpoint belongs to the browser's push service. */
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  id: uuid().primaryKey().defaultRandom(),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  endpoint: text().notNull().unique(),
+  p256dh: text().notNull(),
+  auth: text().notNull(),
+  device: text(),
+  createdAt: created(),
+  lastUsedAt: ts(),
+}, (t) => [index().on(t.userId)]);

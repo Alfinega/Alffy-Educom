@@ -19,6 +19,10 @@ import { devicesOf } from "@/lib/login-defence";
 import { signInName } from "@/lib/student-login-rules";
 import { removePasskey } from "./passkey-actions";
 import { PasskeyAdd } from "./passkey-add";
+import { saveChatPrivacy, testPush } from "./presence-actions";
+import { PushToggle } from "./push-toggle";
+import { presenceOf } from "@/lib/presence";
+import { vapidPublicKey } from "@/lib/push";
 
 export const metadata: Metadata = { title: "My account" };
 
@@ -33,6 +37,10 @@ export default async function Account() {
   const muted = cleanMuted((await db.query.users.findFirst({ where: eq(s.users.id, ctx.user.id), columns: { mutedTopics: true } }))?.mutedTopics);
   // Required for this role and not set up yet: start setup now so the QR code and key show straight away.
   if (!ctx.impersonation && !ctx.mustChangePassword && ctx.needsMfaSetup) await ensurePendingTwoFactor(ctx.user.id);
+  const [pres, pushDevices] = await Promise.all([
+    presenceOf([ctx.user.id]).then((m) => m.get(ctx.user.id)),
+    db.select({ device: s.pushSubscriptions.device }).from(s.pushSubscriptions).where(eq(s.pushSubscriptions.userId, ctx.user.id)),
+  ]);
   const [u, sessions, sanctions, tf, keys, devices] = await Promise.all([
     db.query.users.findFirst({ where: eq(s.users.id, ctx.user.id) }),
     db.select().from(s.sessions).where(and(eq(s.sessions.userId, ctx.user.id), isNull(s.sessions.impersonatedBy))).orderBy(desc(s.sessions.lastSeenAt)),
@@ -93,6 +101,23 @@ export default async function Account() {
           </div>
           <Submit className="btn-secondary">Save notification settings</Submit>
         </ActionForm>
+      )}
+
+      {!forced && !ctx.impersonation && (
+        <section className="card space-y-4" data-testid="presence-settings">
+          <div className="space-y-2"><h2 className="font-semibold">Push notifications</h2>
+            <PushToggle publicKey={vapidPublicKey()} />
+            {pushDevices.length > 0 && <p className="text-xs text-stone-500">On {pushDevices.length} device{pushDevices.length === 1 ? "" : "s"}: {pushDevices.map((d) => d.device ?? "a browser").join(", ")}.</p>}
+            {pushDevices.length > 0 && <ActionForm action={testPush}><Submit className="btn-secondary btn-sm">Send a test</Submit></ActionForm>}
+          </div>
+          <ActionForm action={saveChatPrivacy} className="space-y-2">
+            <h2 className="font-semibold">Chat privacy</h2>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="showOnline" value="1" defaultChecked={pres?.showOnline ?? true} /> Show people in my chats when I&apos;m online</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="readReceipts" value="1" defaultChecked={pres?.readReceipts ?? true} /> Show people in my chats when I&apos;ve read their messages</label>
+            <p className="text-xs text-stone-500">If you turn one off, you won&apos;t see it for others either.</p>
+            <Submit className="btn-secondary btn-sm">Save chat privacy</Submit>
+          </ActionForm>
+        </section>
       )}
 
       {!ctx.mustChangePassword && (

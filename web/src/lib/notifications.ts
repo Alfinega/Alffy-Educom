@@ -1,6 +1,7 @@
 import "server-only";
 import { and, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
+import { queuePush } from "./push";
 
 /**
  * In-app notifications: the bell on the website and the Notifications screen in the apps.
@@ -22,6 +23,7 @@ const KEEP_DAYS = 90;
 
 export async function notify(userId: string, n: { kind: NotificationKind; title: string; body?: string; href?: string | null; promptId?: string | null }) {
   await db.insert(s.notifications).values({ userId, kind: n.kind, title: n.title, body: n.body ?? "", href: n.href ?? null, promptId: n.promptId ?? null });
+  queuePush([userId], n);
 }
 
 /** "Phone (Android)", "Windows computer", "EDUCOM app" … from a user agent, for people to recognise their devices. */
