@@ -1,5 +1,5 @@
 import "server-only";
-import type { ConnectRouter } from "@connectrpc/connect";
+import { Code, ConnectError, type ConnectRouter, type HandlerContext } from "@connectrpc/connect";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { and, asc, count, desc, eq, gte, inArray, lt, type SQL } from "drizzle-orm";
 import { subjectOffered } from "@/lib/onboarding-plan";
@@ -15,6 +15,15 @@ import { currentTerm, streamLabel, streamsOf, termsOf, visibleStreamIds } from "
 import { DAYS, defaultTimetable, periodTime } from "../timetable";
 import { callOf, invalid, notFound, page, pageInfo, uuid } from "./auth";
 import { listStudents } from "./students";
+import { recordCapRefusal } from "../export-guard";
+import { reportCrossSchool } from "../cross-school";
+
+/** The records-per-hour cap on personal records sent out through the API (C-EDU-033), counted per key. */
+async function capRecords(hc: HandlerContext, source: string, n: number) {
+  const call = callOf(hc);
+  const refused = await recordCapRefusal(call.ctx, source, n, call.keyId);
+  if (refused) throw new ConnectError(refused, Code.ResourceExhausted, { "educom-error": "record_limit" });
+}
 
 const ts = (d: Date | null | undefined) => (d ? timestampFromDate(d) : undefined);
 const opt = <T>(v: T | null | undefined) => v ?? undefined;
@@ -87,12 +96,14 @@ export function routes(r: ConnectRouter) {
     async listStudents(req, hc) {
       const p = page(req.page);
       const { rows, total } = await listStudents(callOf(hc).ctx, { status: req.status, classId: uuid(req.classId, "class_id"), q: req.query?.slice(0, 60) || undefined }, p);
+      await capRecords(hc, "api.students", rows.length);
       return { students: rows.map(studentOut), page: pageInfo(p, rows.length, total) };
     },
     async getStudent(req, hc) {
       const id = uuid(req.id, "id", true)!;
       const { rows } = await listStudents(callOf(hc).ctx, { ids: [id] }, { limit: 1, offset: 0 });
-      if (!rows[0]) throw notFound("No student with that id that this key can see.");
+      if (!rows[0]) { await reportCrossSchool(callOf(hc).ctx, "student", id, "the API"); throw notFound("No student with that id that this key can see."); }
+      await capRecords(hc, "api.student", 1);
       return { student: studentOut(rows[0]) };
     },
   });
@@ -111,6 +122,7 @@ export function routes(r: ConnectRouter) {
           .where(and(...where)).orderBy(asc(s.assessments.studentId), asc(s.subjects.name)).limit(p.limit).offset(p.offset),
         db.select({ n: count() }).from(s.assessments).where(and(...where)),
       ]);
+      await capRecords(hc, "api.results", rows.length);
       return {
         results: rows.map(({ a, subject, code }) => ({
           studentId: a.studentId, classId: a.streamId, termId: a.termId, subjectId: a.subjectId, subjectName: subject, subjectCode: opt(code),
@@ -130,6 +142,7 @@ export function routes(r: ConnectRouter) {
       const visible = await visibleStreamIds(ctx);
       if (visible) where.push(inArray(s.attendance.streamId, visible.length ? visible : [NONE]));
       const rows = await db.select().from(s.attendance).where(and(...where)).orderBy(asc(s.attendance.streamId));
+      await capRecords(hc, "api.attendance", rows.length);
       return { records: rows.map((x) => ({ studentId: x.studentId, classId: x.streamId, date: x.date, status: x.status, note: opt(x.note), updatedAt: ts(x.updatedAt) })) };
     },
     async markAttendance(req, hc) {
@@ -153,6 +166,7 @@ export function routes(r: ConnectRouter) {
         db.select({ n: count() }).from(s.invoices).where(and(...where)),
       ]);
       const paid = await paidByInvoice(rows.map((x) => x.id));
+      await capRecords(hc, "api.invoices", rows.length);
       return {
         invoices: rows.map((x) => {
           const due = x.amount - x.discount, got = paid.get(x.id) ?? 0;
@@ -179,6 +193,7 @@ export function routes(r: ConnectRouter) {
         db.select().from(s.payments).where(and(...where)).orderBy(desc(s.payments.createdAt)).limit(p.limit).offset(p.offset),
         db.select({ n: count() }).from(s.payments).where(and(...where)),
       ]);
+      await capRecords(hc, "api.payments", rows.length);
       return {
         payments: rows.map((x) => ({
           id: x.id, invoiceId: x.invoiceId, amount: BigInt(x.amount), currency: ctx.school.currency, method: x.method, status: x.status,

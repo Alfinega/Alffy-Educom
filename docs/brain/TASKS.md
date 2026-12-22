@@ -89,4 +89,5 @@
 - The 76 open items are ordered in five waves in the owner's private Claude Doc "EDUCOM build sequence for the remaining features" (kept out of this public repository, like the gap list).
 - [x] Wave 1 item 1: promotion on the new curriculum and resits (C-EDU-031).
 - [x] Wave 1 item 2: VAT on invoices and modules per plan (C-EDU-032). Final prices and VAT rate are the owner's to enter on Platform > School billing.
-- [ ] Wave 1 items 3 to 9, then Waves 2 to 5.
+- [x] Wave 1 item 3: records-per-hour limit and cross-school alerts (C-EDU-033). Two-person approval for bulk deletes waits for a bulk delete to exist.
+- [ ] Wave 1 items 4 to 9, then Waves 2 to 5.

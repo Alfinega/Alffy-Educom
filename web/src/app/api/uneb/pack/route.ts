@@ -3,7 +3,7 @@ import writeExcelFile from "write-excel-file/node";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { audit } from "@/lib/audit";
-import { exportCapRefusal } from "@/lib/export-guard";
+import { exportCapRefusal, recordCapRefusal } from "@/lib/export-guard";
 import { getCtx } from "@/lib/auth";
 import { streamsOf } from "@/lib/queries";
 import { gradableScope } from "@/lib/scope";
@@ -30,6 +30,8 @@ export async function GET(req: Request) {
   const capped = await exportCapRefusal(ctx, "uneb.export");
   if (capped) return capped;
   const pack = await unebPack(ctx.school.id, stream, year.id, ctx.school.settings.uneb);
+  const tooMany = await recordCapRefusal(ctx, "uneb.export", pack.rows.length);
+  if (tooMany) return new Response(tooMany, { status: 429 });
   const centre = (stream.campusId ? (await db.query.campuses.findFirst({ where: eq(s.campuses.id, stream.campusId) }))?.unebCentreNo : null) ?? ctx.school.unebCentreNo ?? null;
   const t = packSheets(pack.rows, pack.subjects, pack.terms, centre);
   const about: Cell[][] = [

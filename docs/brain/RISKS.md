@@ -97,3 +97,6 @@
 ## 2026-12-22 · C-EDU-032
 - R-EDU-009 and R-EDU-010 (amendment): the place to enter final prices and VAT now exists; the figures themselves are still the owner's to set.
 - R-EDU-047 · 2026-12-22 · Some module actions (for example announcements, grading) are refused through permissions, others (assignments, exams, online classes, SMS, email) through assertFeature; a page or action that checks neither stays reachable by direct link when its module is left out. Gating was checked on the library, chat and feed pages; other modules rely on the same code. Open.
+
+## 2026-12-22 · C-EDU-033
+- R-EDU-048 · 2026-12-22 · Cross-school alerts cover student records on the student page and the API only. A blocked id of another type (an invoice, a payslip) is still refused but not reported. Open.

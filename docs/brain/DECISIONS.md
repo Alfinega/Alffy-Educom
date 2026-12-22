@@ -130,3 +130,8 @@
 ## D-EDU-074 · 2026-12-22 · VAT and plan modules
 - VAT is one EDUCOM-wide setting (rate, whether plan prices include it, EDUCOM's TIN), saved by a System Master and applied to invoices issued afterwards. Default: no VAT, so nothing changes until the owner sets it. Each invoice stores the amount before VAT, the rate and the VAT, so later changes never rewrite old invoices. Whole UGX, rounded.
 - A plan's module list uses the kill-switch module keys (rbac FEATURES). An empty list means every module, so existing plans keep everything until the owner ticks modules off. A left-out module disappears from the school's menus, its pages send people to "no access" with the plan as the reason, its permissions are removed and its actions are refused. EDUCOM staff keep every module so they can support the school.
+
+## D-EDU-075 · 2026-12-22 · How the records limit and cross-school alerts work
+- The spec's "over 1,000 records in an hour" is a per-person limit for people and a per-key limit for API keys, counted across downloads and API lists, with a school setting from 100 to 100,000 (default 1,000). The daily download count (C-EDU-030) stays as well. EDUCOM System Masters and Admins are not limited. A request that would cross the limit is refused whole, not cut short.
+- Two-person approval for deletes of over 100 records: EDUCOM has no bulk delete today (D-EDU-072), so there is nothing to gate; any bulk delete added later must use two-person approval.
+- Cross-school alerts start with student records (the student page and the API), the data most worth protecting; scoping already blocks the access. Other record types can call the same helper.

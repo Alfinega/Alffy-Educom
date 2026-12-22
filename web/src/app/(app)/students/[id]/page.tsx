@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { and, desc, eq } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
+import { reportCrossSchool } from "@/lib/cross-school";
 import { streamsOf, streamLabel, visibleStreamIds, termsOf } from "@/lib/queries";
 import { paidByInvoice } from "@/lib/fees";
 import { formatUGX } from "@/lib/money";
@@ -24,7 +25,7 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
   const sp = await searchParams;
   const tab = TABS.find((t) => t === sp.tab) ?? "bio";
   const st = await db.query.students.findFirst({ where: and(eq(s.students.id, id), eq(s.students.schoolId, ctx.school.id)) });
-  if (!st) notFound();
+  if (!st) { await reportCrossSchool(ctx, "student", id, "the student page"); notFound(); }
 
   const [enrols, streams, visible] = await Promise.all([
     db.select({ e: s.enrolments, year: s.academicYears.name }).from(s.enrolments).innerJoin(s.academicYears, eq(s.academicYears.id, s.enrolments.yearId))
