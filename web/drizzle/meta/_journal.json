@@ -288,6 +288,13 @@
       "when": 1797930868125,
       "tag": "0040_platform_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797931384039,
+      "tag": "0041_payout_accounts",
+      "breakpoints": true
     }
   ]
 }

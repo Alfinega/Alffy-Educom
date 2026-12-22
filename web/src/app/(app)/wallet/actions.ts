@@ -9,7 +9,7 @@ import { audit } from "@/lib/audit";
 import { Forbidden, requirePerm, type Ctx } from "@/lib/auth";
 import { UserError } from "@/lib/errors";
 import { formatUGX } from "@/lib/money";
-import { providerFor } from "@/lib/providers";
+import { providerForSchool } from "@/lib/payouts";
 import { myStudents } from "@/lib/queries";
 import { assertFeature } from "@/lib/safety";
 import { capture, lockPurchase, move, returnStock } from "@/lib/market";
@@ -44,7 +44,7 @@ export async function requestTopup(_: FormState, fd: FormData): Promise<FormStat
     let providerRef: string | null = null, phone: string | null = null;
     if (v.method !== "cash") {
       phone = z.string().transform((x) => x.replace(/[\s-]/g, "")).pipe(z.string().regex(/^(\+?256|0)7\d{8}$/, "Enter a Ugandan mobile number")).parse(v.phone ?? "");
-      ({ providerRef } = await providerFor(v.method).requestToPay({ amount: v.amount, currency: "UGX", phone, reference: w.id }));
+      ({ providerRef } = await (await providerForSchool(v.method, ctx.school.country)).requestToPay({ amount: v.amount, currency: "UGX", phone, reference: w.id }));
     }
     const [t] = await db.insert(s.walletTopups).values({ walletId: w.id, schoolId: ctx.school.id, amount: v.amount, method: v.method, phone, providerRef, requestedBy: ctx.user.id }).returning();
     await audit(ctx, "wallet.topup_request", "wallet_topup", t.id, { amount: v.amount, method: v.method });

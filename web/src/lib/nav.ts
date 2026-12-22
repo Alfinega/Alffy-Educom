@@ -51,6 +51,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { href: "/fees/statements", label: "Financial statements", perms: ["fees.view"] },
     { href: "/fees/tax", label: "Withholding tax", perms: ["fees.view"] },
     { href: "/fees/reconcile", label: "Match a statement", perms: ["fees.manage"] },
+    { href: "/fees/payout-account", label: "Payout account", perms: ["settings.manage"] },
     { href: "/payroll", label: "Payroll", perms: ["payroll.manage", "payroll.approve"] },
     { href: "/wallet", label: "Wallet", perms: ["wallet.use", "wallet.manage"] },
     { href: "/market", label: "Marketplace", perms: ["market.use", "market.manage"] },
