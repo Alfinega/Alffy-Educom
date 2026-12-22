@@ -54,7 +54,7 @@ export default async function ReportCard({ params, searchParams }: PageProps<"/r
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <div className="flex justify-end gap-2 print:hidden"><Link className="btn-secondary" href={`/reports/${st.id}/transcript`}>Transcript</Link><PrintButton /></div>
+      <div className="flex justify-end gap-2 print:hidden"><Link className="btn-secondary" href={`/reports/${st.id}/transcript`}>Transcript</Link><a className="btn-secondary" href={`/api/reports/pdf?term=${term.id}&student=${st.id}`}>Download PDF</a><PrintButton /></div>
       <article className="card space-y-5 print:border-0 print:shadow-none">
         <header className="border-b border-stone-200 pb-4 text-center">
           <h1 className="text-xl font-bold uppercase tracking-wide">{ctx.school.name}</h1>
