@@ -24,3 +24,20 @@ test("staff warnings follow the consents", () => {
   assert.deepEqual(consentFlags({ enrolment: true, dataPrivacy: true, media: true, crossBorderStorage: true }), []);
   assert.deepEqual(consentFlags({ enrolment: true, dataPrivacy: true, media: false, crossBorderStorage: false }), ["No photos or videos", "Cross-border storage not agreed"]);
 });
+
+import { ageOn, under13Problem } from "../src/lib/consent-rules";
+
+test("age on a date counts the birthday", () => {
+  assert.equal(ageOn("2014-01-01", "2026-12-31"), 12);
+  assert.equal(ageOn("2014-01-01", "2027-01-01"), 13);
+  assert.equal(ageOn("2013-12-22", "2026-12-22"), 13);
+  assert.equal(ageOn("2013-12-23", "2026-12-22"), 12);
+});
+
+test("under-13 sign-in needs data protection consent", () => {
+  assert.match(under13Problem("2015-05-01", { dataPrivacy: false }, "2026-12-22") ?? "", /under 13/);
+  assert.match(under13Problem("2015-05-01", null, "2026-12-22") ?? "", /under 13/);
+  assert.equal(under13Problem("2015-05-01", { dataPrivacy: true }, "2026-12-22"), null);
+  assert.equal(under13Problem("2010-05-01", { dataPrivacy: false }, "2026-12-22"), null);
+  assert.equal(under13Problem(null, null, "2026-12-22"), null);
+});
