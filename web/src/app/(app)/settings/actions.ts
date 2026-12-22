@@ -15,7 +15,7 @@ import { tempPassword } from "@/lib/authority";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
 import { ownCampusId } from "@/lib/campuses";
-import { cleanPrefix } from "@/lib/receipt-rules";
+import { cleanPrefix, PAPERS } from "@/lib/receipt-rules";
 import { formId, optionalId, readField, tryReadForm } from "@/lib/form";
 
 export async function saveSettings(_: FormState, fd: FormData): Promise<FormState> {
@@ -110,7 +110,8 @@ export async function activateYear(fd: FormData) {
   revalidatePath("/", "layout");
 }
 
-const receiptForm = z.object({ receiptPrefix: z.string(), header: z.string().max(200).default(""), footer: z.string().max(300).default("") });
+const receiptForm = z.object({ receiptPrefix: z.string(), header: z.string().max(200, "Keep the line under 200 characters").default(""), footer: z.string().max(300, "Keep the footer under 300 characters").default(""),
+  paper: z.enum(PAPERS, "Choose the paper").default("a4") });
 
 /** Receipt layout and numbering prefix. A new prefix applies to receipts issued from now on; issued numbers never change. */
 export async function saveReceiptSettings(_: FormState, fd: FormData): Promise<FormState> {
@@ -120,7 +121,8 @@ export async function saveReceiptSettings(_: FormState, fd: FormData): Promise<F
     const prefix = cleanPrefix(v.receiptPrefix);
     if (!prefix) throw new UserError("Receipt prefix: 2 to 8 letters, digits or dashes, starting with a letter.");
     const settings = { ...ctx.school.settings, receiptPrefix: prefix,
-      receipt: { header: v.header.trim(), footer: v.footer.trim(), showBalance: fd.has("showBalance"), showLines: fd.has("showLines") } };
+      receipt: { header: v.header.trim(), footer: v.footer.trim(), showBalance: fd.has("showBalance"), showLines: fd.has("showLines"),
+        paper: v.paper, showColour: fd.has("showColour"), showSignature: fd.has("showSignature"), showRecordedBy: fd.has("showRecordedBy"), showCheckCode: fd.has("showCheckCode") } };
     await db.update(s.schools).set({ settings }).where(eq(s.schools.id, ctx.school.id));
     await audit(ctx, "settings.receipts", "school", ctx.school.id, { before: { receiptPrefix: ctx.school.settings.receiptPrefix, receipt: ctx.school.settings.receipt ?? null }, after: { receiptPrefix: prefix, receipt: settings.receipt } });
     revalidatePath("/settings");

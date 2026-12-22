@@ -106,3 +106,6 @@
 
 ## 2026-12-22 · C-EDU-045
 - R-EDU-050 · 2026-12-22 · Withholding is worked out from the school's own rate and threshold; EDUCOM doesn't know URA's current rules, which suppliers must be taxed, or when the tax is due. A wrong figure in Settings gives wrong amounts until it is corrected (past expenses keep the rate they were recorded with). EDUCOM doesn't file returns or issue withholding certificates. Open.
+
+## 2026-12-22 · C-EDU-046
+- R-EDU-051 · 2026-12-22 · Receipt check codes are made with BETTER_AUTH_SECRET. If that secret is ever changed, every code already printed stops matching on the Check a receipt page (the receipts themselves are unaffected). Change it only with that in mind, or give receipt codes their own secret first. The public page has no rate limit; guessing a code is not practical, but heavy automated use would only show up in Vercel's logs. Open.
