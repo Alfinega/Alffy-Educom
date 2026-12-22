@@ -2582,3 +2582,43 @@ export const attendanceCheckins = pgTable("attendance_checkins", {
   accuracyM: integer(),
   at: created(),
 }, (t) => [primaryKey({ columns: [t.sessionId, t.studentId] })]);
+
+/* Learning lab games (C-EDU-081): live class quizzes a teacher hosts from the question bank, and solo practice.
+   Questions are copied in when the game is made, so a later bank edit doesn't change a game. Answers stay on the server. */
+export type GameQuestion = { prompt: string; options: string[]; answer: number; bankItemId: string };
+export const gameSessions = pgTable("game_sessions", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  hostId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  mode: text().$type<"live" | "practice">().notNull(),
+  title: text().notNull(),
+  subjectId: uuid().notNull().references(() => subjects.id, { onDelete: "cascade" }),
+  streamId: uuid().references(() => streams.id, { onDelete: "set null" }), // live: only this class may join; null = any student
+  code: text(), // live games: six digits to join, cleared when the game ends
+  status: text().$type<"lobby" | "question" | "reveal" | "finished">().notNull(),
+  questions: jsonb().$type<GameQuestion[]>().notNull(),
+  current: integer().notNull().default(0),
+  seconds: integer().notNull().default(20),
+  questionAt: timestamp({ withTimezone: true }),
+  createdAt: created(),
+  finishedAt: timestamp({ withTimezone: true }),
+}, (t) => [index().on(t.schoolId, t.createdAt), uniqueIndex("game_sessions_open_code").on(t.code).where(sql`${t.code} is not null`)]);
+
+export const gamePlayers = pgTable("game_players", {
+  id: uuid().primaryKey().defaultRandom(),
+  sessionId: uuid().notNull().references(() => gameSessions.id, { onDelete: "cascade" }),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  score: integer().notNull().default(0),
+  joinedAt: created(),
+}, (t) => [uniqueIndex().on(t.sessionId, t.userId)]);
+
+export const gameAnswers = pgTable("game_answers", {
+  sessionId: uuid().notNull().references(() => gameSessions.id, { onDelete: "cascade" }),
+  playerId: uuid().notNull().references(() => gamePlayers.id, { onDelete: "cascade" }),
+  index: integer().notNull(),
+  choice: integer().notNull(),
+  correct: boolean().notNull(),
+  ms: integer().notNull(),
+  points: integer().notNull(),
+  at: created(),
+}, (t) => [primaryKey({ columns: [t.playerId, t.index] }), index().on(t.sessionId, t.index)]);

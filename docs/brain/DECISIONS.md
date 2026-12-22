@@ -372,3 +372,11 @@
 - Reference rates (UGX for one unit) are set by a System Master and used only for EDUCOM-wide checks: money-laundering limits, which stay in UGX. Money in a currency with no rate is left out of those checks and the run says how many. EDUCOM-wide totals of school money are shown per currency, never added across currencies.
 - Selling across schools only between schools with the same currency, since wallets hold the school's currency.
 - API: any key with school:read can list countries, currencies and rates; settings:write can change the country while no money is recorded. Saving rates stays on the platform screen for System Masters, like plan and API plan prices.
+
+## D-EDU-122 · 2026-12-22 · Learning lab games from the question bank (C-EDU-081)
+- Games use the school's question bank (C-EDU-068): only multiple-choice questions with a right answer among two or more options. A game copies its questions when it is made, so later bank edits don't change it. Right answers stay on the server until the teacher shows them (live) or the student has answered (practice).
+- Live games: a teacher who teaches the class and subject (or the subject, for "any class") opens a game of 3 to 20 questions at 10 to 60 seconds each. Students join with a six-digit code shown on the teacher's screen; a game for a class takes only that class's students. Teachers and admins don't play. The teacher starts, shows each answer, moves on and can end early; the code stops working when the game ends. A right answer scores 1,000 at once falling to 500 at the buzzer; a wrong one nothing; answers up to 1.5 seconds after the timer still count (slow phones).
+- Practice: a student plays up to ten questions from the bank for their class level, sees the answer after each, scores 100 a right answer, no timer.
+- Players are shown by their name in the school; there is no free-text nickname, so nothing to moderate.
+- The live screen asks the server every 1.5 seconds (no sockets on the hosting), so a question can appear up to 1.5 seconds late on a phone; the 1.5-second grace covers it.
+- API: GameService with lab:read and lab:write, the same rules as the screens.

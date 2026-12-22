@@ -1,0 +1,107 @@
+"use client";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { moveGame, sendAnswer } from "../../actions";
+
+type View = {
+  id: string; title: string; mode: "live" | "practice"; status: "lobby" | "question" | "reveal" | "finished"; code: string | null; host: boolean;
+  index: number; total: number; seconds: number; timeLeftMs: number | null;
+  question: { prompt: string; options: string[]; answer: number | null } | null;
+  answered: number; players: number; counts: number[] | null;
+  me: { score: number; rank: number | null; choice: number | null; correct: boolean | null; points: number | null } | null;
+  leaderboard: { name: string; score: number; rank: number }[];
+};
+
+const LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
+
+/** The live quiz screen for both the host and the players. It asks the server for the game every 1.5 seconds. */
+export function GameLive({ initial }: { initial: View }) {
+  const [v, setV] = useState<View>(initial);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const [left, setLeft] = useState<number | null>(initial.timeLeftMs);
+  const fetchedAt = useRef(0);
+  useEffect(() => { fetchedAt.current = Date.now(); }, []);
+
+  const refresh = useCallback(async () => {
+    const r = await fetch(`/api/games/${initial.id}`, { cache: "no-store" });
+    if (!r.ok) return;
+    const next = (await r.json()) as View;
+    fetchedAt.current = Date.now();
+    setV(next);
+    setLeft(next.timeLeftMs);
+  }, [initial.id]);
+
+  useEffect(() => {
+    if (v.status === "finished") return;
+    const t = setInterval(refresh, 1500);
+    return () => clearInterval(t);
+  }, [refresh, v.status]);
+
+  useEffect(() => {
+    if (v.timeLeftMs == null) return;
+    const t = setInterval(() => setLeft(Math.max(0, (v.timeLeftMs ?? 0) - (Date.now() - fetchedAt.current))), 250);
+    return () => clearInterval(t);
+  }, [v.timeLeftMs]);
+
+  const step = (s: "start" | "reveal" | "next" | "end") => start(async () => { const r = await moveGame(v.id, s); setMsg(r?.error ?? null); await refresh(); });
+  const answer = (choice: number) => start(async () => {
+    const r = await sendAnswer(v.id, v.index, choice);
+    if (!r) return;
+    setMsg(r.error ?? (r.result ? (r.result.correct ? `Right! +${r.result.points}` : "Not this time.") : null));
+    await refresh();
+  });
+
+  const q = v.question;
+  return (
+    <div className="space-y-4" data-testid="game-live" data-status={v.status}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="h1">{v.title}</h1>
+        {v.host && v.code && <p className="text-lg">Code: <span className="font-mono text-3xl font-bold tracking-widest" data-testid="game-code">{v.code}</span></p>}
+      </div>
+      <p className="muted text-sm">
+        {v.status === "lobby" ? `Waiting to start. ${v.players} player${v.players === 1 ? "" : "s"} joined.` : v.status === "finished" ? "Game over." : `Question ${v.index + 1} of ${v.total}`}
+        {v.me && v.status !== "lobby" ? ` · Your score ${v.me.score}${v.me.rank ? ` · place ${v.me.rank}` : ""}` : ""}
+        {left != null && v.status === "question" ? ` · ${Math.ceil(left / 1000)} s left` : ""}
+        {v.host && v.status === "question" ? ` · ${v.answered} of ${v.players} answered` : ""}
+      </p>
+
+      {q && (
+        <section className="card space-y-3">
+          <p className="text-lg font-medium">{q.prompt}</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {q.options.map((o, i) => {
+              const mine = v.me?.choice === i, right = q.answer === i;
+              const tone = q.answer != null ? (right ? "border-green-600 bg-green-50" : mine ? "border-red-600 bg-red-50" : "") : mine ? "border-stone-900" : "";
+              const canAnswer = !v.host && v.status === "question" && v.me?.choice == null && (left == null || left > 0);
+              return (
+                <button key={i} type="button" disabled={!canAnswer || pending} onClick={() => answer(i)} className={`rounded border p-3 text-left ${tone}`} data-testid={`option-${i}`}>
+                  <span className="font-semibold">{LETTERS[i]}.</span> {o}
+                  {v.counts && <span className="muted float-right text-sm">{v.counts[i]}</span>}
+                </button>
+              );
+            })}
+          </div>
+          {v.me?.choice != null && v.status === "question" && v.mode === "live" && <p className="muted text-sm">Answer sent. Wait for your teacher to show the answer.</p>}
+        </section>
+      )}
+
+      {msg && <p className="text-sm" role="status">{msg}</p>}
+
+      {v.host && v.status !== "finished" && (
+        <div className="flex flex-wrap gap-2">
+          {v.status === "lobby" && <button type="button" className="btn" disabled={pending} onClick={() => step("start")}>Start the game</button>}
+          {v.status === "question" && <button type="button" className="btn" disabled={pending} onClick={() => step("reveal")}>Show the answer</button>}
+          {v.status === "reveal" && <button type="button" className="btn" disabled={pending} onClick={() => step("next")}>{v.index + 1 >= v.total ? "Finish" : "Next question"}</button>}
+          <button type="button" className="btn-secondary" disabled={pending} onClick={() => step("end")}>End the game</button>
+        </div>
+      )}
+
+      {v.leaderboard.length > 0 && (
+        <section className="card p-0">
+          <table className="table text-sm"><thead><tr><th>Place</th><th>Player</th><th className="text-right">Score</th></tr></thead>
+            <tbody>{v.leaderboard.map((p, i) => <tr key={i}><td>{p.rank}</td><td>{p.name}</td><td className="text-right tabular-nums">{p.score}</td></tr>)}</tbody></table>
+        </section>
+      )}
+    </div>
+  );
+}

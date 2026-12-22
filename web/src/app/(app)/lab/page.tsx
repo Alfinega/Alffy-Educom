@@ -1,0 +1,53 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requirePage } from "@/lib/auth";
+import { hostChoices, myGames, practiceSubjects } from "@/lib/games";
+import { GAME_MAX_QUESTIONS, GAME_MAX_SECONDS, GAME_MIN_QUESTIONS, GAME_MIN_SECONDS } from "@/lib/game-rules";
+import { QuickForm } from "@/components/quick-form";
+import { hostGame, joinWithCode, practise } from "./actions";
+
+export const metadata: Metadata = { title: "Learning lab" };
+const when = (d: Date) => new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Kampala" }).format(d);
+
+/** Learning lab (C-EDU-081 onwards): class quiz games and practice from the question bank. */
+export default async function Lab() {
+  const ctx = await requirePage("learning.teach", "learning.study");
+  const teach = ctx.perms.has("learning.teach"), study = ctx.perms.has("learning.study");
+  const [choices, subjects, games] = await Promise.all([teach ? hostChoices(ctx) : [], study ? practiceSubjects(ctx) : [], myGames(ctx)]);
+  return (
+    <div className="space-y-6">
+      <div><h1 className="h1">Learning lab</h1><p className="muted">Quiz games from the school&apos;s question bank: a teacher runs one live for a class, and students practise on their own.</p></div>
+
+      {teach && (
+        <section className="space-y-2">
+          {choices.length ? (
+            <QuickForm action={hostGame} title="Host a live quiz" cols={3} submit="Open the game" fields={[
+              { name: "pick", label: "Class and subject", type: "select", required: true, options: choices },
+              { name: "topic", label: "Topic (optional)", placeholder: "Photosynthesis" },
+              { name: "title", label: "Title (optional)" },
+              { name: "count", label: `Questions (${GAME_MIN_QUESTIONS} to ${GAME_MAX_QUESTIONS})`, type: "number", required: true, defaultValue: 10 },
+              { name: "seconds", label: `Seconds a question (${GAME_MIN_SECONDS} to ${GAME_MAX_SECONDS})`, type: "number", required: true, defaultValue: 20 },
+            ]} />
+          ) : <p className="muted text-sm">You have no classes and subjects to host games for.</p>}
+          <p className="muted text-xs">Questions come from the question bank&apos;s multiple-choice questions for that subject and class level. Students join with the six-digit code on your screen; a quicker right answer scores more (1,000 down to 500).</p>
+        </section>
+      )}
+
+      {study && (
+        <section className="grid gap-4 sm:grid-cols-2">
+          <QuickForm action={joinWithCode} title="Join a game" submit="Join" fields={[{ name: "code", label: "Six-digit code", required: true, placeholder: "123456" }]} />
+          {subjects.length
+            ? <QuickForm action={practise} title="Practise on your own" submit="Start practice" fields={[{ name: "subjectId", label: "Subject", type: "select", required: true, options: subjects.map((x) => ({ value: x.id, label: `${x.name} (${x.n} questions)` })) }]} />
+            : <div className="card"><h2 className="h2">Practise on your own</h2><p className="muted text-sm">There are no practice questions for your class yet.</p></div>}
+        </section>
+      )}
+
+      <section className="space-y-2">
+        <h2 className="h2">Your games</h2>
+        {!games.length && <p className="muted text-sm">No games yet.</p>}
+        {games.length > 0 && <div className="card overflow-x-auto p-0"><table className="table text-sm"><thead><tr><th>Game</th><th>When</th><th>Players</th><th>Status</th><th className="text-right">Your score</th></tr></thead>
+          <tbody>{games.map((g) => <tr key={g.id}><td><Link href={`/lab/games/${g.id}`} className="underline">{g.title}</Link>{g.hosting && g.code ? <span className="muted"> · code {g.code}</span> : null}</td><td>{when(g.createdAt)}</td><td>{g.mode === "practice" ? "Practice" : g.players}</td><td className="capitalize">{g.status === "finished" ? "Finished" : g.status === "lobby" ? "Waiting" : "Playing"}</td><td className="text-right tabular-nums">{g.myScore ?? "—"}</td></tr>)}</tbody></table></div>}
+      </section>
+    </div>
+  );
+}
