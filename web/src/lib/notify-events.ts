@@ -6,6 +6,7 @@ import { waitingFor } from "./approvals";
 import type { NotificationKind } from "./notifications";
 import { wantsNotice, type NoticeTopic } from "./notice-topics";
 import { emit } from "@/lib/webhooks";
+import { queuePush } from "./push";
 
 /**
  * Who hears about what. Every module calls one of these after its change is saved; a failure here never
@@ -35,6 +36,7 @@ export async function notifyMany(userIds: (string | null | undefined)[], n: Note
     for (let i = 0; i < ids.length; i += 500) {
       await db.insert(s.notifications).values(ids.slice(i, i + 500).map((userId) => ({ userId, kind: n.kind ?? "system", title: n.title, body: n.body ?? "", href: n.href ?? null })));
     }
+    queuePush(ids, n);
   } catch (e) {
     console.error("notify failed", e);
   }

@@ -18,6 +18,8 @@ import { studentOf } from "@/lib/wallet";
 import { isLocked, isSealed, isSpki, isWrapped, type Locked, type Wrapped } from "@/lib/e2e/crypto";
 import { accessOpen, canApproveAccess } from "@/lib/e2e/rules";
 import { caseConversations } from "@/lib/e2e/server";
+import { presenceOf, touchSeen } from "@/lib/presence";
+import { TYPING_MS, isTyping, receiptsShared, seenBy, visibleOnline } from "@/lib/presence-rules";
 
 type R<T> = { ok: true; data: T } | { ok: false; error: string };
 async function run<T>(fn: () => Promise<T>): Promise<R<T>> {
@@ -191,7 +193,7 @@ export async function loadConversation(conversationId: string, requestId?: strin
   return run(async () => {
     const ctx = await requireCtx();
     const c = await conversationFor(ctx, z.uuid().parse(conversationId));
-    const mem = await db.select({ userId: s.conversationMembers.userId, canPost: s.conversationMembers.canPost, name: s.users.name }).from(s.conversationMembers)
+    const mem = await db.select({ userId: s.conversationMembers.userId, canPost: s.conversationMembers.canPost, name: s.users.name, lastReadAt: s.conversationMembers.lastReadAt, typingUntil: s.conversationMembers.typingUntil }).from(s.conversationMembers)
       .innerJoin(s.users, eq(s.users.id, s.conversationMembers.userId)).where(eq(s.conversationMembers.conversationId, c.id));
     const me = mem.find((m) => m.userId === ctx.user.id);
     let mode: Mode;
@@ -229,13 +231,25 @@ export async function loadConversation(conversationId: string, requestId?: strin
       await audit(ctx, mode === "support" ? "chat.support_view" : "chat.safeguarding_view", "conversation", c.id, { messages: msgs.length, request: request?.id ?? null });
     } else if (mode === "member") {
       await db.update(s.conversationMembers).set({ lastReadAt: new Date() }).where(and(eq(s.conversationMembers.conversationId, c.id), eq(s.conversationMembers.userId, ctx.user.id)));
+      await touchSeen(ctx.user.id);
     }
+    // Online, typing and read receipts (C-EDU-058): only for members, and only what both people share. Outside readers see none of it.
+    const now = new Date();
+    const pres = mode === "member" ? await presenceOf(ids) : new Map<string, Awaited<ReturnType<typeof presenceOf>> extends Map<string, infer V> ? V : never>();
+    const myPres = pres.get(ctx.user.id);
+    const lastMine = [...msgs].reverse().find((m) => m.senderId === ctx.user.id)?.createdAt ?? null;
+    const live = mode !== "member" ? { online: [] as string[], typing: [] as string[], seenBy: [] as string[] } : {
+      online: mem.filter((m) => m.userId !== ctx.user.id && visibleOnline(myPres, pres.get(m.userId), now)).map((m) => m.userId),
+      typing: mem.filter((m) => m.userId !== ctx.user.id && isTyping(m.typingUntil, now)).map((m) => m.userId),
+      seenBy: seenBy(lastMine, mem.filter((m) => m.userId !== ctx.user.id).map((m) => ({ userId: m.userId, lastReadAt: m.lastReadAt, shared: receiptsShared(myPres, pres.get(m.userId)) }))),
+    };
     const sec = ctx.school!.settings.security;
     return {
       mode,
       conversation: { id: c.id, title: c.title, keyVersion: c.keyVersion, involvesMinor: c.involvesMinor, kind: c.kind },
       me: { userId: ctx.user.id, canPost: mode === "member" && !!me?.canPost && !ctx.impersonation },
-      members: mem.map((m) => ({ ...m, ...(idents.find((i) => i.userId === m.userId) ?? { publicKey: null, fingerprint: null }) })),
+      members: mem.map((x) => { const i = idents.find((y) => y.userId === x.userId); return { userId: x.userId, canPost: x.canPost, name: x.name, publicKey: i?.publicKey ?? null, fingerprint: i?.fingerprint ?? null }; }),
+      live,
       schoolKey: schoolKey ? { publicKey: schoolKey.publicKey, fingerprint: schoolKey.fingerprint } : null,
       wrapIndex: wraps.map((w) => ({ version: w.version, userId: w.userId, fingerprint: w.fingerprint })),
       myWraps: mine.map((w) => ({ version: w.version, wrap: w.wrap })),
@@ -329,7 +343,7 @@ export async function sendEncrypted(conversationId: string, version: number, sea
     if (n >= 20) throw new UserError("You're sending messages too fast. Wait a minute.");
     const [row] = await db.insert(s.messages).values({ conversationId: c.id, senderId: ctx.user.id, body: JSON.stringify(sealed), keyVersion: version }).returning({ id: s.messages.id });
     await onChatMessage(ctx, c.id);
-    await db.update(s.conversationMembers).set({ lastReadAt: new Date() }).where(and(eq(s.conversationMembers.conversationId, c.id), eq(s.conversationMembers.userId, ctx.user.id)));
+    await db.update(s.conversationMembers).set({ lastReadAt: new Date(), typingUntil: null }).where(and(eq(s.conversationMembers.conversationId, c.id), eq(s.conversationMembers.userId, ctx.user.id)));
     return { id: row.id };
   });
 }
@@ -398,5 +412,17 @@ export async function endChatAccess(id: string) {
     await db.update(s.chatAccessRequests).set({ status: "ended", endsAt: new Date() }).where(eq(s.chatAccessRequests.id, r.id));
     await audit(ctx, "chat.access_ended", "chat_access_request", r.id);
     return { ended: true };
+  });
+}
+
+/** Shows "typing" to the other members for a few seconds (C-EDU-058). Never from a support sign-in. */
+export async function chatTyping(conversationId: string) {
+  return run(async () => {
+    const ctx = await requireCtx();
+    if (ctx.impersonation || !ctx.perms.has("chat.use")) return { ok: false };
+    const { c, m } = await memberOrThrow(ctx, z.uuid().parse(conversationId));
+    if (!m.canPost) return { ok: false };
+    await db.update(s.conversationMembers).set({ typingUntil: new Date(Date.now() + TYPING_MS) }).where(and(eq(s.conversationMembers.conversationId, c.id), eq(s.conversationMembers.userId, ctx.user.id)));
+    return { ok: true };
   });
 }

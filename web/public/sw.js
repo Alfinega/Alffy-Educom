@@ -341,6 +341,14 @@ function flush() {
 
 self.addEventListener("sync", (e) => { if (e.tag === "educom-outbox") e.waitUntil(flush()); });
 
+// Push notifications from the server (C-EDU-058): the bell's notices, shown when EDUCOM isn't open.
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { title: e.data ? e.data.text() : "EDUCOM" }; }
+  const url = typeof d.url === "string" && d.url.startsWith("/") ? d.url : "/notifications";
+  e.waitUntil(self.registration.showNotification(String(d.title || "EDUCOM").slice(0, 120), { body: String(d.body || "").slice(0, 240), icon: "/brand/png/icon-192.png", badge: "/brand/png/icon-192.png", data: { url }, tag: url }));
+});
+
 // System notifications (see src/lib/device-notices.ts): tapping one opens or focuses EDUCOM at its page.
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
