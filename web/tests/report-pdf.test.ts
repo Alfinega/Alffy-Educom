@@ -32,3 +32,16 @@ test("an empty class still gives a valid PDF", async () => {
   const pdf = await renderReportCards(school, "S1 East", term, []);
   assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
 });
+
+test("a new-curriculum card prints topics, projects and the year summary", async () => {
+  const d = { label: "Moderate" };
+  const lsc = {
+    attendance: { present: 50, absent: 2, late: 1, excused: 0, total: 53 },
+    blocks: [{ name: "Mathematics", code: "456", average: 2.1, descriptor: d, topics: [{ title: "Numbers", competency: "Uses numbers in daily life", score: 2.1, descriptor: d }], genericSkills: "Teamwork", remark: "Good effort", initials: "JK" }],
+    projects: [{ title: "Water tank model", subject: "Mathematics", score: 2.4, forUneb: true }],
+    isLastTerm: true,
+    year: [{ name: "Mathematics", coursework: 2.1, endOfYear: 2.0, level: 2.0, complete: true, descriptor: d }],
+  } as unknown as ReportCardData["lsc"];
+  const pdf = await renderReportCards(school, "S1 West", term, [{ learner: learner(5), marks: null, lsc }]);
+  assert.equal(pages(pdf), 1);
+});

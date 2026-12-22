@@ -143,3 +143,8 @@
 ## D-EDU-077 · 2026-12-22 · Excel in bulk import
 - Bulk import now takes .xlsx as well as CSV and offers Excel templates (following D-EDU-064 for new work), while CSV keeps working for schools that already use it. The Excel file is read in the person's browser and turned into the same rows the CSV path checks, so no file is uploaded or stored ("uploads wait" still holds). Only the first sheet is read.
 - The student template is every field of the enrolment form (38 columns). Assumption: the spec's "58-field template" counts the form's sub-fields differently; every field EDUCOM's enrolment form has is covered, and nothing the form lacks was invented.
+
+## D-EDU-078 · 2026-12-22 · Report cards as PDF files
+- PDFs are drawn on the server with pdfkit and its standard fonts, so they look the same in every app and need no browser or font files. The content matches the printable report card page (published results only). A class PDF has one learner per page for bulk printing.
+- Email goes one message per learner, only to that learner's guardians, with the PDF attached and the school's email as the reply address. Sending needs grades.publish and a ticked confirmation that results are final, because an email can't be taken back. When EDUCOM's email isn't set up, nothing is sent and the sender is told to print instead.
+- A class download counts as a personal-data download (daily cap) and its learners count toward the records-per-hour limit; a single learner's card doesn't, since parents download their own child's.
