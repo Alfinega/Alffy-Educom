@@ -3727,3 +3727,133 @@ message ListHelpArticlesRequest {
 message ListHelpArticlesResponse {
   repeated HelpArticle articles = 1;
 }
+
+// Courses (C-EDU-078): lessons opened all at once, one every few days after joining, or on a cohort timetable.
+service CourseService {
+  // Live courses in the key owner's school, plus their own drafts and courses they joined.
+  rpc ListCourses(ListCoursesRequest) returns (ListCoursesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // One course with its lessons; a lesson's body only once joined and open (always for the creator and market managers).
+  rpc GetCourse(GetCourseRequest) returns (GetCourseResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // An adult makes a draft course.
+  rpc CreateCourse(CreateCourseRequest) returns (CreateCourseResponse);
+  // The creator adds the next lesson.
+  rpc AddLesson(AddLessonRequest) returns (AddLessonResponse);
+  // live publishes a draft (creator); closed stops new learners (creator or market manager).
+  rpc SetCourseStatus(SetCourseStatusRequest) returns (SetCourseStatusResponse);
+  // Joins the key owner, or their child, paying at once from the key owner's wallet for a paid course. No refunds.
+  rpc JoinCourse(JoinCourseRequest) returns (JoinCourseResponse);
+  // A market manager joins a whole class, paying for every learner not already in it.
+  rpc EnrolClass(EnrolClassRequest) returns (EnrolClassResponse);
+}
+
+message Course {
+  string id = 1;
+  string creator_id = 2;
+  string creator_name = 3;
+  string title = 4;
+  string description = 5;
+  // Whole shillings; 0 = free.
+  int64 price = 6;
+  // self_paced, drip or cohort.
+  string mode = 7;
+  int32 drip_days = 8;
+  optional google.protobuf.Timestamp cohort_start = 9;
+  string age_rating = 10;
+  // draft, live or closed.
+  string status = 11;
+  int32 lessons = 12;
+  int32 learners = 13;
+  bool joined = 14;
+}
+
+message CourseLesson {
+  string id = 1;
+  int32 position = 2;
+  string title = 3;
+  optional google.protobuf.Timestamp opens_at = 4;
+  bool open = 5;
+  optional string body = 6;
+}
+
+message ListCoursesRequest {
+  PageRequest page = 1;
+}
+
+message ListCoursesResponse {
+  repeated Course courses = 1;
+  PageInfo page = 2;
+}
+
+message GetCourseRequest {
+  string course_id = 1;
+}
+
+message GetCourseResponse {
+  Course course = 1;
+  repeated CourseLesson lessons = 2;
+  optional google.protobuf.Timestamp joined_at = 3;
+}
+
+message CreateCourseRequest {
+  string title = 1;
+  string description = 2;
+  int64 price = 3;
+  string mode = 4;
+  optional int32 drip_days = 5;
+  // Kampala time as YYYY-MM-DDTHH:MM, for a cohort course.
+  optional string cohort_start = 6;
+  optional string age_rating = 7;
+}
+
+message CreateCourseResponse {
+  Course course = 1;
+  string note = 2;
+}
+
+message AddLessonRequest {
+  string course_id = 1;
+  string title = 2;
+  string body = 3;
+}
+
+message AddLessonResponse {
+  GetCourseResponse course = 1;
+  string note = 2;
+}
+
+message SetCourseStatusRequest {
+  string course_id = 1;
+  string status = 2;
+}
+
+message SetCourseStatusResponse {
+  Course course = 1;
+  string note = 2;
+}
+
+message JoinCourseRequest {
+  string course_id = 1;
+  // A child of the key owner; left out = the key owner.
+  optional string for_user_id = 2;
+}
+
+message JoinCourseResponse {
+  GetCourseResponse course = 1;
+  string note = 2;
+}
+
+message EnrolClassRequest {
+  string course_id = 1;
+  string stream_id = 2;
+  // The total the caller expects to pay; refused if it has changed.
+  optional int64 expect_total = 3;
+}
+
+message EnrolClassResponse {
+  Course course = 1;
+  string note = 2;
+}

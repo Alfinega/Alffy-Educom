@@ -1648,6 +1648,45 @@ export const librarySubs = pgTable("library_subs", {
   createdAt: created(),
 }, (t) => [index().on(t.schoolId, t.creatorId, t.endsAt)]);
 
+/** Courses (C-EDU-078): lessons a creator writes, opened all at once (self_paced), one every few days after joining (drip), or on a shared timetable from a start date (cohort). */
+export const courses = pgTable("courses", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  creatorId: uuid().notNull().references(() => users.id),
+  title: text().notNull(),
+  description: text().notNull(),
+  /** Whole shillings; 0 = free. */
+  price: money().notNull().default(0),
+  /** self_paced | drip | cohort */
+  mode: text().notNull().default("self_paced"),
+  dripDays: integer().notNull().default(7),
+  cohortStart: timestamp({ withTimezone: true }),
+  ageRating: text().notNull().default("all"),
+  /** draft | live | closed */
+  status: text().notNull().default("draft"),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId, t.status)]);
+
+export const courseLessons = pgTable("course_lessons", {
+  id: uuid().primaryKey().defaultRandom(),
+  courseId: uuid().notNull().references(() => courses.id, { onDelete: "cascade" }),
+  position: integer().notNull(),
+  title: text().notNull(),
+  body: text().notNull(),
+  createdAt: created(),
+}, (t) => [uniqueIndex().on(t.courseId, t.position)]);
+
+export const courseEnrolments = pgTable("course_enrolments", {
+  id: uuid().primaryKey().defaultRandom(),
+  courseId: uuid().notNull().references(() => courses.id, { onDelete: "cascade" }),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  /** Who paid: the learner, their parent, or the school's market manager for a class. */
+  paidBy: uuid().notNull().references(() => users.id),
+  amount: money().notNull().default(0),
+  fee: money().notNull().default(0),
+  enrolledAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex().on(t.courseId, t.userId)]);
+
 /** Every state change, in order. Nothing changes without a row here. */
 export const purchaseEvents = pgTable("purchase_events", {
   id: uuid().primaryKey().defaultRandom(),

@@ -428,6 +428,13 @@
       "when": 1797957777243,
       "tag": "0060_seller_libraries",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1797958417816,
+      "tag": "0061_courses",
+      "breakpoints": true
     }
   ]
 }

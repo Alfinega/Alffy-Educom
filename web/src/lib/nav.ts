@@ -6,7 +6,7 @@ export type NavItem = { href: string; label: string; perms: Perm[]; systemOnly?:
 /** Pages that belong to a module a school's plan can leave out (C-EDU-032), by the module key in rbac FEATURES. */
 export const MODULE_OF: Record<string, string> = {
   "/admissions": "admissions", "/online-classes": "online_classes", "/assignments": "assignments", "/exams": "exams", "/payroll": "payroll",
-  "/wallet": "wallets", "/market": "marketplace", "/announcements": "announcements", "/chat": "chat", "/feed": "feed", "/voting": "voting",
+  "/wallet": "wallets", "/market": "marketplace", "/market/courses": "marketplace", "/announcements": "announcements", "/chat": "chat", "/feed": "feed", "/voting": "voting",
   "/library": "library", "/portal": "portal", "/grading": "grading", "/gradebook": "grading", "/gradebook/uneb-pack": "grading", "/gradebook/uneb": "grading",
 };
 export type NavGroup = { label: string; items: NavItem[] };
@@ -59,6 +59,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { href: "/payroll", label: "Payroll", perms: ["payroll.manage", "payroll.approve"] },
     { href: "/wallet", label: "Wallet", perms: ["wallet.use", "wallet.manage"] },
     { href: "/market", label: "Marketplace", perms: ["market.use", "market.manage"] },
+    { href: "/market/courses", label: "Courses", perms: ["market.use", "market.manage"] },
   ] },
   { label: "Community", items: [
     { href: "/announcements", label: "Announcements", perms: ["announce.view", "announce.send"] },
