@@ -12,6 +12,9 @@ import { ActionForm, FormFieldError, Submit } from "@/components/action-form";
 import { RowAction } from "@/components/quick-form";
 import { addQuestion, grantExtraTime, markShort, removeQuestion, setExamStatus, startExam } from "../actions";
 import { ExamRunner } from "./runner";
+import { addFromBank, saveToBank } from "../bank/actions";
+import { listBank } from "@/lib/question-bank";
+import { promptKey } from "@/lib/question-bank-rules";
 import { idParam } from "@/lib/ids";
 
 export const metadata: Metadata = { title: "Exam" };
@@ -39,6 +42,11 @@ export default async function ExamPage({ params }: PageProps<"/exams/[id]">) {
     const atts = await db.select().from(s.examAttempts).where(eq(s.examAttempts.examId, e.id));
     const shorts = qs.filter((q) => q.kind === "short");
     const closed = new Date() >= e.closesAt;
+    const level = (await db.query.streams.findFirst({ where: eq(s.streams.id, e.streamId), columns: { levelId: true } }))?.levelId;
+    const bank = await listBank(ctx, { subjectId: e.subjectId, levelId: level });
+    const inExam = new Set(qs.map((q) => promptKey(q.prompt)));
+    const fromBank = bank.filter((b) => !inExam.has(b.promptKey)).slice(0, 200);
+    const banked = new Set(bank.map((b) => b.promptKey));
     return (
       <div className="space-y-6">{head}
         <div className="card flex flex-wrap items-center gap-3 text-sm">
@@ -55,10 +63,26 @@ export default async function ExamPage({ params }: PageProps<"/exams/[id]">) {
               <div className="flex justify-between gap-2"><b>{q.position}. {q.prompt}</b><span className="muted whitespace-nowrap text-xs">{q.marks} mark{q.marks === 1 ? "" : "s"}</span></div>
               {q.kind === "mcq" ? <ol className="ml-1">{q.options.map((o, i) => <li key={i} className={String(i) === q.answer ? "font-semibold text-green-700" : ""}>{letter(i)}. {o}{String(i) === q.answer ? " ✓" : ""}</li>)}</ol>
                 : <p className="muted">Short answer{q.answer ? ` · marking guide: ${q.answer}` : ""}</p>}
-              {e.status === "draft" && <RowAction action={removeQuestion} hidden={{ examId: e.id, questionId: q.id }} label="Remove" />}
+              <div className="flex flex-wrap gap-2">
+                {e.status === "draft" && <RowAction action={removeQuestion} hidden={{ examId: e.id, questionId: q.id }} label="Remove" />}
+                {!banked.has(promptKey(q.prompt)) && <RowAction action={saveToBank} hidden={{ questionId: q.id }} label="Save to question bank" />}
+              </div>
             </div>
           ))}
           {!qs.length && <p className="muted">No questions yet.</p>}
+          {e.status === "draft" && fromBank.length > 0 && (
+            <ActionForm action={addFromBank} className="card space-y-3">
+              <h3 className="font-semibold">Add from the question bank</h3>
+              <input type="hidden" name="examId" value={e.id} />
+              <div className="max-h-80 space-y-2 overflow-y-auto">
+                {fromBank.map((b) => (
+                  <label key={b.id} className="flex items-start gap-2 text-sm"><input type="checkbox" name="itemId" value={b.id} className="mt-1" />
+                    <span>{b.prompt} <span className="muted text-xs">({b.kind === "mcq" ? "multiple choice" : "short answer"}, {b.marks} mark{b.marks === 1 ? "" : "s"}{b.topic ? `, ${b.topic}` : ""})</span></span></label>
+                ))}
+              </div>
+              <Submit className="btn-secondary">Add ticked questions</Submit>
+            </ActionForm>
+          )}
           {e.status === "draft" && (
             <ActionForm action={addQuestion} resetOnSuccess className="card space-y-3">
               <h3 className="font-semibold">Add a question</h3>

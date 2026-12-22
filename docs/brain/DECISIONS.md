@@ -294,3 +294,8 @@
 - Off the API either way, because a leaked key must never be able to take over accounts or reach child-protection records: password resets, email changes, roles and role assignment, API keys, webhooks and provider connections, and safeguarding case notes.
 - Chat messages are end-to-end encrypted, so the API can only ever give conversation details, never message text.
 - D-EDU-108 amendment (22 Dec, about 5:56 PM Kampala): he answered the task's question with "Allow money on the API". Money steps (marketplace buying, confirming, cancelling and dispute decisions, wallet top-ups and purchase approvals, payroll approvals, paying EDUCOM invoices and SMS credit) are to be added to the API, each logged against the key. Account security (password resets, email changes, roles, API keys, webhooks and provider connections) and safeguarding case notes stay off the API.
+
+## D-EDU-109 · 2026-12-22 · A shared question bank per subject (C-EDU-068)
+- One bank per school and subject, shared by everyone who teaches or heads that subject (admins see all). A question may be tied to a class level or left for any level, and may carry a topic.
+- The same question is kept once per subject (compared without case, spacing or end punctuation). Adding to an exam copies the question, so editing or removing it in the bank never changes an exam already set; "times used" counts copies.
+- Only the teacher who added a question, the head of department or an admin removes it. Questions go through the school's word filter like exam questions.
