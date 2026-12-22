@@ -84,3 +84,6 @@
 - R-EDU-040 resolved by D-EDU-070: System Operators can no longer add Institution Admins.
 - R-EDU-041 resolved by D-EDU-070, with a follow-up: only the owner's account adds System Masters, but EDUCOM_OWNER_EMAILS is not yet set on Vercel, so until it is, no one can add a System Master in the app. Setting it needs the owner's EDUCOM sign-in email.
 - R-EDU-044 · 2026-12-21 · EDUCOM's database is hosted outside Uganda (Neon, us-east-1). A parent who withdraws cross-border storage consent can't be fully honoured until there is in-country or regional hosting; the school's data protection officer has to answer each such request. Open.
+
+## 2026-12-22 · C-EDU-029 and C-EDU-030 go-live
+- R-EDU-045 · 2026-12-22 · The Neon project allows one snapshot and it is in use (snap-still-dew-bblskvfs, before 0024, 21 Dec). No new snapshot or branch could be made before 0030 and 0031, and a pg_dump from this sandbox was refused, so the only fallback for these two migrations is Neon's 6-hour point-in-time restore to 2026-12-22 06:59:56 UTC (LSN 0/3777F40), which lapses about 12:59 UTC on 22 Dec. Both migrations are additive (a new table; triggers on audit_logs). Before the next live migration, the owner decides whether to replace the old snapshot. Open.
