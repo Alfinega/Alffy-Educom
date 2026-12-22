@@ -1,7 +1,7 @@
 import "server-only";
 import type { ConnectRouter } from "@connectrpc/connect";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { and, count, desc, eq, inArray, isNull, ne, or, type SQL } from "drizzle-orm";
+import { and, arrayContains, count, desc, eq, inArray, isNull, ne, or, type SQL } from "drizzle-orm";
 import { AlumniService, FeedService, MarketService, PollService } from "@educom/brain/api";
 import { db, schema as s } from "@/db";
 import { callOf, invalid, notFound, page, pageInfo, uuid } from "./auth";
@@ -9,7 +9,9 @@ import { runAction } from "./bridge";
 import { ratingsFor } from "../moderation-rules";
 import { viewerAge } from "../moderation-queue";
 import { eligible, pollState, resultsVisible, tally } from "../voting";
-import { addComment, createPost, deleteOwnPost, moderateItem, report, toggleLike } from "@/app/(app)/feed/actions";
+import { addComment, createPost, deleteOwnPost, followUser, moderateItem, report, sharePost, toggleLike } from "@/app/(app)/feed/actions";
+import { following, followingIds, shareInfo, trendingFor } from "../social";
+import { normaliseTag } from "../social-rules";
 import { createListing, removeListing, reviewListing } from "@/app/(app)/market/actions";
 import { cancelPoll, castVote, closePoll, createPoll } from "@/app/(app)/voting/actions";
 import { decideTranscript, requestTranscript, saveAlumnus } from "@/app/(app)/alumni/actions";
@@ -32,8 +34,9 @@ async function names(ids: string[]) {
 
 /* ───────── Feed ───────── */
 
-async function postsOut(ctxUser: string, schoolId: string, rows: (typeof s.posts.$inferSelect)[], manage: boolean) {
+async function postsOut(ctxUser: string, schoolId: string, rows: (typeof s.posts.$inferSelect)[], manage: boolean, age: number | null) {
   const ids = rows.map((p) => p.id).concat(NONE);
+  const [share, followed] = await Promise.all([shareInfo(rows, age), followingIds(ctxUser, schoolId)]);
   const [cs, likes, mine, reports] = await Promise.all([
     db.select().from(s.comments).where(and(inArray(s.comments.postId, ids), manage ? undefined : or(isNull(s.comments.hiddenAt), eq(s.comments.authorId, ctxUser)))).orderBy(s.comments.createdAt),
     db.select({ id: s.reactions.postId, n: count() }).from(s.reactions).where(inArray(s.reactions.postId, ids)).groupBy(s.reactions.postId),
@@ -41,17 +44,19 @@ async function postsOut(ctxUser: string, schoolId: string, rows: (typeof s.posts
     manage ? db.select({ id: s.contentReports.targetId, n: count() }).from(s.contentReports).where(and(eq(s.contentReports.schoolId, schoolId), eq(s.contentReports.kind, "post"), inArray(s.contentReports.targetId, ids), isNull(s.contentReports.resolvedAt))).groupBy(s.contentReports.targetId) : [],
   ]);
   const who = await names([...rows.map((p) => p.authorId), ...cs.map((c) => c.authorId)]);
-  return rows.map((p) => ({
+  return rows.map((p) => { const o = share.original(p.sharedPostId); return {
     id: p.id, authorId: p.authorId, authorName: who.get(p.authorId) ?? "", body: p.body, ageRating: p.ageRating,
     likes: likes.find((x) => x.id === p.id)?.n ?? 0, likedByMe: mine.some((x) => x.id === p.id), hidden: !!p.hiddenAt, hideReason: opt(p.hideReason),
     openReports: reports.find((x) => x.id === p.id)?.n ?? 0, createdAt: ts(p.createdAt),
     comments: cs.filter((c) => c.postId === p.id).map((c) => ({ id: c.id, authorId: c.authorId, authorName: who.get(c.authorId) ?? "", body: c.body, hidden: !!c.hiddenAt, createdAt: ts(c.createdAt) })),
-  }));
+    sharedPostId: opt(p.sharedPostId), sharedPost: o ? { id: o.id, authorId: o.authorId, authorName: o.name, body: o.body, createdAt: ts(o.createdAt) } : undefined,
+    tags: p.tags, shares: share.shares.get(p.id) ?? 0, authorFollowed: followed.includes(p.authorId),
+  }; });
 }
 async function onePost(hc: HC, id: string) {
   const { ctx } = callOf(hc);
   const p = (await db.select().from(s.posts).where(and(eq(s.posts.id, id), eq(s.posts.schoolId, ctx.school.id))))[0];
-  return p ? (await postsOut(ctx.user.id, ctx.school.id, [p], ctx.perms.has("feed.manage")))[0] : undefined;
+  return p ? (await postsOut(ctx.user.id, ctx.school.id, [p], ctx.perms.has("feed.manage"), await viewerAge(ctx)))[0] : undefined;
 }
 
 /* ───────── Market ───────── */
@@ -114,14 +119,17 @@ export function batch4Routes(r: ConnectRouter) {
       const ctx = need(hc, ["feed.use", "feed.manage"], "The feed"), p = page(req.page);
       const manage = ctx.perms.has("feed.manage");
       if (req.includeHidden && !manage) throw invalid("Only moderators can include hidden posts.");
-      const ratings = ratingsFor(await viewerAge(ctx));
+      const age = await viewerAge(ctx), ratings = ratingsFor(age);
+      let tag: string | null = null;
+      if (req.tag !== undefined && !(tag = normaliseTag(req.tag))) throw invalid("tag must be 2 to 30 letters, digits or underscores, starting with a letter.");
+      const filter = and(req.followingOnly ? inArray(s.posts.authorId, (await followingIds(ctx.user.id, ctx.school.id)).concat(NONE)) : undefined, tag ? arrayContains(s.posts.tags, [tag]) : undefined);
       const visible = manage && req.includeHidden ? undefined : or(isNull(s.posts.hiddenAt), and(eq(s.posts.authorId, ctx.user.id), or(isNull(s.posts.hiddenBy), ne(s.posts.hiddenBy, ctx.user.id))));
-      const where = and(eq(s.posts.schoolId, ctx.school.id), inArray(s.posts.ageRating, ratings), visible);
+      const where = and(eq(s.posts.schoolId, ctx.school.id), inArray(s.posts.ageRating, ratings), visible, filter);
       const [rows, [{ n }]] = await Promise.all([
         db.select().from(s.posts).where(where).orderBy(desc(s.posts.createdAt)).limit(p.limit).offset(p.offset),
         db.select({ n: count() }).from(s.posts).where(where),
       ]);
-      return { posts: await postsOut(ctx.user.id, ctx.school.id, rows, manage), page: pageInfo(p, rows.length, n) };
+      return { posts: await postsOut(ctx.user.id, ctx.school.id, rows, manage, age), page: pageInfo(p, rows.length, n) };
     },
     async createPost(req, hc) {
       const ctx = need(hc, ["feed.use"], "Posting");
@@ -160,6 +168,33 @@ export function batch4Routes(r: ConnectRouter) {
     async deletePost(req, hc) {
       need(hc, ["feed.use"], "The feed");
       return { note: await runAction(deleteOwnPost, { postId: uuid(req.postId, "post_id", true) }) };
+    },
+    async sharePost(req, hc) {
+      const ctx = need(hc, ["feed.use"], "Sharing");
+      const postId = uuid(req.postId, "post_id", true)!;
+      const before = new Set((await db.select({ id: s.posts.id }).from(s.posts).where(and(eq(s.posts.schoolId, ctx.school.id), eq(s.posts.authorId, ctx.user.id)))).map((x) => x.id));
+      const note = await runAction(sharePost, { postId, note: req.note ?? "", ageRating: req.ageRating ?? "all" });
+      const made = (await db.select({ id: s.posts.id }).from(s.posts).where(and(eq(s.posts.schoolId, ctx.school.id), eq(s.posts.authorId, ctx.user.id)))).find((x) => !before.has(x.id));
+      if (!made) throw notFound("The share was saved but couldn't be read back.");
+      return { post: await onePost(hc, made.id), note };
+    },
+    async followUser(req, hc) {
+      need(hc, ["feed.use"], "Following");
+      const userId = uuid(req.userId, "user_id", true)!;
+      const note = await runAction(followUser, { userId, follow: req.follow ? "1" : "0" });
+      return { following: req.follow, note };
+    },
+    async listFollowing(req, hc) {
+      const ctx = need(hc, ["feed.use", "feed.manage"], "The feed"), p = page(req.page);
+      const all = await following(ctx.user.id, ctx.school.id);
+      const rows = all.slice(p.offset, p.offset + p.limit);
+      return { people: rows.map((r) => ({ userId: r.userId, name: r.name, followedAt: ts(r.followedAt) })), page: pageInfo(p, rows.length, all.length) };
+    },
+    async listTrendingTopics(req, hc) {
+      const ctx = need(hc, ["feed.use", "feed.manage"], "The feed");
+      const n = req.top ?? 8;
+      if (n < 1 || n > 20) throw invalid("top must be 1 to 20.");
+      return { topics: await trendingFor(ctx.school.id, await viewerAge(ctx), n) };
     },
   });
 

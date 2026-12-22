@@ -1991,6 +1991,18 @@ service FeedService {
   rpc ModerateContent(ModerateContentRequest) returns (ModerateContentResponse);
   // Removes a post the key's owner wrote.
   rpc DeletePost(DeletePostRequest) returns (DeletePostResponse);
+  // Shares a post with the school, with an optional note. A share of a share points at the original.
+  rpc SharePost(SharePostRequest) returns (SharePostResponse);
+  // Follows or stops following someone in the school. Nobody is told, and only the follower sees the list.
+  rpc FollowUser(FollowUserRequest) returns (FollowUserResponse);
+  // The people the key's owner follows.
+  rpc ListFollowing(ListFollowingRequest) returns (ListFollowingResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Hashtags this week, ranked by how many different people used them, from posts the key's owner could see.
+  rpc ListTrendingTopics(ListTrendingTopicsRequest) returns (ListTrendingTopicsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 message FeedComment {
@@ -2016,12 +2028,86 @@ message FeedPost {
   int32 open_reports = 10;
   repeated FeedComment comments = 11;
   google.protobuf.Timestamp created_at = 12;
+  // Set when this post shares another one.
+  optional string shared_post_id = 13;
+  // The shared post; unset when it was removed or isn't for the key owner's age.
+  optional SharedPost shared_post = 14;
+  repeated string tags = 15;
+  // How many people shared this post.
+  int32 shares = 16;
+  // Whether the key's owner follows the author.
+  bool author_followed = 17;
+}
+
+message SharedPost {
+  string id = 1;
+  string author_id = 2;
+  string author_name = 3;
+  string body = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+
+message SharePostRequest {
+  string post_id = 1;
+  optional string note = 2;
+  // all, 13, 16 or 18; the share is never seen by anyone younger than the original allows.
+  optional string age_rating = 3;
+}
+
+message SharePostResponse {
+  FeedPost post = 1;
+  string note = 2;
+}
+
+message FollowUserRequest {
+  string user_id = 1;
+  // true to follow, false to stop.
+  bool follow = 2;
+}
+
+message FollowUserResponse {
+  bool following = 1;
+  string note = 2;
+}
+
+message ListFollowingRequest {
+  PageRequest page = 1;
+}
+
+message FollowedPerson {
+  string user_id = 1;
+  string name = 2;
+  google.protobuf.Timestamp followed_at = 3;
+}
+
+message ListFollowingResponse {
+  repeated FollowedPerson people = 1;
+  PageInfo page = 2;
+}
+
+message ListTrendingTopicsRequest {
+  // How many topics, 1 to 20; 8 when unset.
+  optional int32 top = 1;
+}
+
+message TrendingTopic {
+  string tag = 1;
+  int32 people = 2;
+  int32 posts = 3;
+}
+
+message ListTrendingTopicsResponse {
+  repeated TrendingTopic topics = 1;
 }
 
 message ListPostsRequest {
   // Moderators only: include hidden posts.
   bool include_hidden = 1;
   PageRequest page = 2;
+  // Only posts by people the key's owner follows.
+  bool following_only = 3;
+  // Only posts with this hashtag, with or without the #.
+  optional string tag = 4;
 }
 
 message ListPostsResponse {

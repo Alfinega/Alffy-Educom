@@ -15,6 +15,7 @@ import { flag, readField } from "@/lib/form";
 import { AGE_RATINGS, ratingAllows } from "@/lib/moderation-rules";
 import { assertRating, fileAppeal, setHidden, viewerAge, type ModKind } from "@/lib/moderation-queue";
 import { ageOfStudent } from "@/lib/wallet";
+import { extractTags, shareTarget, stricterRating } from "@/lib/social-rules";
 
 /** Reports from this many different people hide a post or comment until the school reviews it. */
 const HIDE_AFTER_REPORTS = 3;
@@ -37,10 +38,64 @@ export async function createPost(_: FormState, fd: FormData): Promise<FormState>
     if (!ratingAllows(ageRating, ageOfStudent(st))) throw new UserError("You can't post for an age group older than you.");
     // Everyone in the school can read the feed, children included, so contact details are always hidden.
     const clean = await moderate(ctx, "feed post", body, { minor: true, studentId: st?.id });
-    const [p] = await db.insert(s.posts).values({ schoolId: ctx.school.id, authorId: ctx.user.id, body: clean, ageRating }).returning();
+    const [p] = await db.insert(s.posts).values({ schoolId: ctx.school.id, authorId: ctx.user.id, body: clean, ageRating, tags: extractTags(clean) }).returning();
     await audit(ctx, "feed.post", "post", p.id);
     done();
     return clean !== body ? "Posted. Some words or contact details were hidden." : "Posted.";
+  });
+}
+
+/** Shares a post with the school, with an optional note (C-EDU-071). A share of a share points at the original. */
+export async function sharePost(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await feedCtx();
+    const postId = z.uuid().parse(fd.get("postId"));
+    const note = z.string().trim().max(1000).parse(fd.get("note") ?? "");
+    const chosen = z.enum(AGE_RATINGS).catch("all").parse(fd.get("ageRating") ?? "all");
+    const p = await db.query.posts.findFirst({ where: and(eq(s.posts.id, postId), eq(s.posts.schoolId, ctx.school.id), isNull(s.posts.hiddenAt)) });
+    if (!p) throw new UserError("Post not found");
+    await assertRating(ctx, p.ageRating);
+    const origId = shareTarget(p);
+    const orig = origId === p.id ? p : await db.query.posts.findFirst({ where: and(eq(s.posts.id, origId), eq(s.posts.schoolId, ctx.school.id), isNull(s.posts.hiddenAt)) });
+    if (!orig) throw new UserError("The original post was removed, so it can't be shared.");
+    await assertRating(ctx, orig.ageRating);
+    if (orig.authorId === ctx.user.id) throw new UserError("You can't share your own post.");
+    const again = await db.query.posts.findFirst({ where: and(eq(s.posts.sharedPostId, orig.id), eq(s.posts.authorId, ctx.user.id), isNull(s.posts.hiddenAt)) });
+    if (again) throw new UserError("You've already shared this post.");
+    const [{ n }] = await db.select({ n: count() }).from(s.posts).where(and(eq(s.posts.authorId, ctx.user.id), gt(s.posts.createdAt, new Date(Date.now() - 3600_000))));
+    if (n >= 10) throw new UserError("That's 10 posts this hour. Try again later.");
+    const st = await studentOf(ctx.user.id, ctx.school.id);
+    if (!ratingAllows(chosen, ageOfStudent(st))) throw new UserError("You can't post for an age group older than you.");
+    const clean = note ? await moderate(ctx, "feed share", note, { minor: true, studentId: st?.id }) : "";
+    const ageRating = stricterRating(stricterRating(chosen, orig.ageRating), p.ageRating);
+    const [sh] = await db.insert(s.posts).values({ schoolId: ctx.school.id, authorId: ctx.user.id, body: clean, ageRating, sharedPostId: orig.id, tags: extractTags(clean) }).returning();
+    await audit(ctx, "feed.share", "post", sh.id, { original: orig.id });
+    done();
+    return clean !== note ? "Shared. Some words or contact details were hidden." : "Shared.";
+  });
+}
+
+/** Follows or stops following someone in this school (C-EDU-071). Nobody is told, and only the follower sees the list. */
+export async function followUser(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await feedCtx();
+    const userId = z.uuid().parse(fd.get("userId"));
+    const follow = readField(fd, "follow", flag);
+    if (userId === ctx.user.id) throw new UserError("You can't follow yourself.");
+    if (!follow) {
+      await db.delete(s.follows).where(and(eq(s.follows.followerId, ctx.user.id), eq(s.follows.followeeId, userId), eq(s.follows.schoolId, ctx.school.id)));
+      await audit(ctx, "feed.unfollow", "user", userId);
+      done();
+      return "Unfollowed.";
+    }
+    const m = await db.query.memberships.findFirst({ where: and(eq(s.memberships.userId, userId), eq(s.memberships.schoolId, ctx.school.id)) });
+    if (!m) throw new UserError("That person isn't in this school.");
+    const [{ n }] = await db.select({ n: count() }).from(s.follows).where(and(eq(s.follows.followerId, ctx.user.id), gt(s.follows.createdAt, new Date(Date.now() - 86400_000))));
+    if (n >= 100) throw new UserError("That's 100 follows today. Try again tomorrow.");
+    await db.insert(s.follows).values({ followerId: ctx.user.id, followeeId: userId, schoolId: ctx.school.id }).onConflictDoNothing();
+    await audit(ctx, "feed.follow", "user", userId);
+    done();
+    return "Following.";
   });
 }
 

@@ -130,3 +130,4 @@
 - [x] Wave 4 item 24, part 1: question bank (C-EDU-068), with API. Still in item 24: predicted scores and teacher insights; usage analytics; help centre; guided onboarding.
 - [x] Wave 4 item 24, part 2: predicted scores and teaching insights (C-EDU-069), with API. Still in item 24: usage analytics, help centre, guided onboarding.
 - [x] Wave 4 item 24 complete: question bank (C-EDU-068), predicted scores and teaching insights (C-EDU-069), setup checklist, help centre and usage analytics (C-EDU-070), each with API methods. Next: item 25 (follows, shares, trending topics, professional network).
+- [x] Wave 4 item 25a: follows, shares and trending topics, with API (C-EDU-071). Next: 25b professional network for staff, with API.

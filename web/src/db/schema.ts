@@ -1,6 +1,6 @@
 import {
   pgTable, pgEnum, uuid, text, timestamp, boolean, integer, bigint, numeric, date, jsonb, doublePrecision,
-  uniqueIndex, index, primaryKey, check,
+  uniqueIndex, index, primaryKey, check, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -1735,8 +1735,20 @@ export const posts = pgTable("posts", {
   hideReason: text(),
   /** Who may see it (C-EDU-056): all | 13 | 16 | 18. Checked on the server against the student's age. */
   ageRating: text().notNull().default("all"),
+  /** A share of another post (C-EDU-071). Always points at the original, never at another share. */
+  sharedPostId: uuid().references((): AnyPgColumn => posts.id, { onDelete: "set null" }),
+  /** Hashtags in the body, lower case, for trending topics (C-EDU-071). */
+  tags: text().array().notNull().default([]),
   createdAt: created(),
-}, (t) => [index().on(t.schoolId, t.createdAt)]);
+}, (t) => [index().on(t.schoolId, t.createdAt), index().on(t.sharedPostId), index("posts_tags_gin").using("gin", t.tags)]);
+
+/** Who follows whom in one school (C-EDU-071). Only the follower sees it: there is no followers list and nobody is told. */
+export const follows = pgTable("follows", {
+  followerId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  followeeId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  createdAt: created(),
+}, (t) => [primaryKey({ columns: [t.followerId, t.followeeId, t.schoolId] })]);
 
 /** An author's appeal against their hidden post, comment or listing (C-EDU-056). One per item. */
 export const moderationAppeals = pgTable("moderation_appeals", {
