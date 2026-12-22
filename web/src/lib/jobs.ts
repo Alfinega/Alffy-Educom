@@ -16,6 +16,7 @@ import { dueReminders, unebSettings } from "./uneb-pack";
 import { runAmlChecks } from "./aml";
 import { backfillStudentLogins } from "./student-logins";
 import { runErasures } from "./safety-net";
+import { runDue } from "./webhooks";
 
 /* The daily jobs (R-002): work that used to happen only when someone opened a page. Each job is independent, so one failing
    doesn't stop the others; the summary says which failed. Every job is safe to run twice. */
@@ -61,6 +62,11 @@ export async function runDailyJobs(now = new Date()): Promise<JobResult[]> {
   results.push(await run("aml_checks", async () => {
     const r = await runAmlChecks(now);
     return `${r.checked} payments and top-ups checked, ${r.added} new money-laundering alerts`;
+  }));
+  results.push(await run("webhooks", async () => {
+    // Retries for webhook sends that failed earlier (C-EDU-057).
+    const r = await runDue({ limit: 500 });
+    return `${r.delivered} webhooks delivered, ${r.retry} to retry, ${r.failed} given up`;
   }));
   results.push(await run("erasures", async () => {
     // Students whose 30-day recovery window has passed lose their personal data, unless a legal hold stands (C-EDU-055).

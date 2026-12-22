@@ -15,6 +15,7 @@ import { under13Problem } from "./consent-rules";
 import { enrolInTx } from "./enrol";
 import { quickStudentToEnrolment, type QuickStudentInput } from "./validation";
 import { isPlaceholderEmail } from "./student-login-rules";
+import { emit } from "./webhooks";
 
 /**
  * Add user (C-EDU-027). Each function re-checks who may add what (add-user-rules.ts) and writes one audit row
@@ -154,7 +155,7 @@ export async function addStudent(ctx: AddCtx, v: QuickStudentInput) {
   const year = await activeYear(ctx.school.id);
   if (!year) throw new UserError("Set an active academic year in Settings first.");
   const enrolment = quickStudentToEnrolment(v);
-  return db.transaction(async (tx) => {
+  const res = await db.transaction(async (tx) => {
     const stu = await enrolInTx(tx, ctx, enrolment, year, { via: "add_user" });
     const name = `${stu.firstName} ${stu.lastName}`;
     // enrolInTx has already made their login (username and starting password); an email given here is added to it.
@@ -163,4 +164,6 @@ export async function addStudent(ctx: AddCtx, v: QuickStudentInput) {
     const login = stu.login ? ` Username: ${stu.login.username}${v.email ? ` (or ${v.email})` : ""}. Starting password: ${stu.login.password}  They must choose a new one when they first sign in. You can print it again from the student's page until then.` : "";
     return { studentId: stu.id, message: `Enrolled ${name} as ${stu.studentNo}.${login}` };
   });
+  await emit(ctx.school.id, "student.enrolled", { studentId: res.studentId, via: "add_user" });
+  return res;
 }

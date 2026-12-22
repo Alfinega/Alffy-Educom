@@ -2247,3 +2247,95 @@ export const invoiceInstalments = pgTable("invoice_instalments", {
   dueOn: date({ mode: "string" }).notNull(),
   amount: money().notNull(),
 }, (t) => [uniqueIndex().on(t.invoiceId, t.seq)]);
+
+/* ───────────── Integrations (C-EDU-057) ───────────── */
+
+/** Outside services EDUCOM has checked and approved. Schools can only connect approved ones; suspending one cuts every school off at once. */
+export const providers = pgTable("providers", {
+  id: uuid().primaryKey().defaultRandom(),
+  name: text().notNull(),
+  website: text().notNull(),
+  contactEmail: text().notNull(),
+  description: text().notNull(),
+  /** API scopes the provider may ask schools for. */
+  scopes: text().array().notNull(),
+  /** approved | suspended */
+  status: text().notNull().default("approved"),
+  statusReason: text(),
+  approvedBy: uuid().notNull().references(() => users.id),
+  createdAt: created(),
+  updatedAt: created(),
+});
+
+/** A school's opt-in to an approved provider, with the scopes the school chose and the key it handed over. */
+export const providerLinks = pgTable("provider_links", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  providerId: uuid().notNull().references(() => providers.id, { onDelete: "cascade" }),
+  scopes: text().array().notNull(),
+  apiKeyId: text().notNull(),
+  connectedBy: uuid().notNull().references(() => users.id),
+  createdAt: created(),
+  revokedAt: ts(),
+  revokedBy: uuid().references(() => users.id),
+}, (t) => [index().on(t.schoolId), index().on(t.providerId)]);
+
+/** HTTPS addresses a school asked EDUCOM to tell when something happens. */
+export const webhookEndpoints = pgTable("webhook_endpoints", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  /** Set when the endpoint belongs to a connected provider: it stops when the provider is suspended or disconnected. */
+  providerId: uuid().references(() => providers.id, { onDelete: "cascade" }),
+  url: text().notNull(),
+  events: text().array().notNull(),
+  /** Signing secret, sealed. */
+  secret: text().notNull(),
+  enabled: boolean().notNull().default(true),
+  failures: integer().notNull().default(0),
+  disabledReason: text(),
+  createdBy: uuid().notNull().references(() => users.id),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId)]);
+
+export const webhookDeliveries = pgTable("webhook_deliveries", {
+  id: uuid().primaryKey().defaultRandom(),
+  endpointId: uuid().notNull().references(() => webhookEndpoints.id, { onDelete: "cascade" }),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  event: text().notNull(),
+  payload: jsonb().$type<Record<string, unknown>>().notNull(),
+  /** pending | delivered | failed */
+  status: text().notNull().default("pending"),
+  attempts: integer().notNull().default(0),
+  nextAttemptAt: ts().notNull().defaultNow(),
+  lastStatus: integer(),
+  lastError: text(),
+  createdAt: created(),
+  deliveredAt: ts(),
+}, (t) => [index().on(t.status, t.nextAttemptAt), index().on(t.endpointId, t.createdAt)]);
+
+/** Requests from government bodies for data (C-EDU-057): recorded, checked by a second EDUCOM staff member, and shown to the school unless a court order forbids it. */
+export const governmentRequests = pgTable("government_requests", {
+  id: uuid().primaryKey().defaultRandom(),
+  agency: text().notNull(),
+  officer: text().notNull(),
+  officerEmail: text().notNull(),
+  reference: text().notNull(),
+  legalBasis: text().notNull(),
+  /** statistics (counts only, no names) | records (one school's student list) */
+  kind: text().notNull(),
+  schoolId: uuid().references(() => schools.id, { onDelete: "cascade" }),
+  /** For records: which fields, from GOV_FIELDS. */
+  fields: text().array().notNull().default(sql`'{}'::text[]`),
+  /** False only when a court order forbids telling the school; then gagReason says which order. */
+  tellSchool: boolean().notNull().default(true),
+  gagReason: text(),
+  /** received | approved | refused | released */
+  status: text().notNull().default("received"),
+  receivedBy: uuid().notNull().references(() => users.id),
+  decidedBy: uuid().references(() => users.id),
+  decidedAt: ts(),
+  decisionNote: text(),
+  releasedAt: ts(),
+  releasedBy: uuid().references(() => users.id),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId), index().on(t.status)]);

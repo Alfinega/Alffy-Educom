@@ -12,6 +12,7 @@ import { moderate } from "@/lib/moderation";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
 import { onAnnouncement } from "@/lib/notify-events";
+import { emit } from "@/lib/webhooks";
 
 /** Who receives an announcement by SMS/email. Parents are reached through the primary fee payer contact. */
 async function recipients(schoolId: string, audience: string, streamId?: string) {
@@ -52,6 +53,7 @@ export async function postAnnouncement(_: FormState, fd: FormData): Promise<Form
     const [a] = await db.insert(s.announcements).values({
       schoolId: ctx.school.id, title: v.title, body: v.body, audience: v.audience, streamId: v.streamId || null, channels, createdBy: ctx.user.id,
     }).returning();
+    await emit(ctx.school.id, "announcement.posted", { announcementId: a.id, audience: a.audience });
     let note = "";
     if (v.sms || v.email) {
       const r = await recipients(ctx.school.id, v.audience, v.streamId || undefined);

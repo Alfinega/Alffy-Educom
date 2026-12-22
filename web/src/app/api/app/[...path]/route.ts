@@ -16,6 +16,7 @@ import { UserError } from "@/lib/errors";
 import { feed, markRead, notify } from "@/lib/notifications";
 import { decidePrompt } from "@/lib/sign-in-prompt";
 import { onAnnouncement, syncWaiting } from "@/lib/notify-events";
+import { emit } from "@/lib/webhooks";
 
 export const dynamic = "force-dynamic";
 
@@ -231,6 +232,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ path: s
           const dup = await db.query.announcements.findFirst({ where: and(eq(s.announcements.schoolId, ctx.school.id), eq(s.announcements.title, title), eq(s.announcements.body, text), eq(s.announcements.createdBy, ctx.user.id)) });
           if (!dup) {
             const [a] = await db.insert(s.announcements).values({ schoolId: ctx.school.id, title, body: text, audience: op.audience, channels: ["app"], createdBy: ctx.user.id }).returning();
+            await emit(ctx.school.id, "announcement.posted", { announcementId: a.id, audience: a.audience });
             await audit(ctx, "announcement.post", "announcement", a.id, { via: "app", audience: op.audience });
             await onAnnouncement(ctx, { title, body: text, audience: op.audience });
           }

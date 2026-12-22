@@ -17,6 +17,7 @@ import { callOf, invalid, notFound, page, pageInfo, uuid } from "./auth";
 import { listStudents } from "./students";
 import { recordCapRefusal } from "../export-guard";
 import { reportCrossSchool } from "../cross-school";
+import { emit } from "@/lib/webhooks";
 
 /** The records-per-hour cap on personal records sent out through the API (C-EDU-033), counted per key. */
 async function capRecords(hc: HandlerContext, source: string, n: number) {
@@ -244,6 +245,7 @@ export function routes(r: ConnectRouter) {
       // Same content filter as the screen.
       const title = await moderate(ctx, "announcement", v.title), text = await moderate(ctx, "announcement", v.body);
       const [a] = await db.insert(s.announcements).values({ schoolId: ctx.school.id, title, body: text, audience: v.audience, streamId: v.classId ?? null, channels: ["app"], createdBy: ctx.user.id }).returning();
+      await emit(ctx.school.id, "announcement.posted", { announcementId: a.id, audience: a.audience });
       return { announcement: announcementOut(a) };
     },
   });

@@ -139,3 +139,6 @@
 
 ## 2026-12-22 · C-EDU-056
 - R-EDU-061 · 2026-12-22 · Age ratings rely on the date of birth the school entered and on authors choosing a rating; an adult who rates something "Everyone" that isn't is caught only by reports and moderators. Plagiarism checks compare at most 600 answers from the last year in the same subject, so very large schools may miss older matches, and shared quotations or set texts can score high: teachers must read before acting. An item can be appealed only once. Open.
+
+## 2026-12-22 · C-EDU-057
+- R-EDU-062 · 2026-12-22 · Webhook retries run when the school's next event happens and in the daily job, so a retry can be late by up to a day on a quiet school. A provider key made before a scope is withdrawn from the provider keeps the scopes it was given until the school reconnects (suspension stops it entirely). The government channel relies on staff checking each legal basis; the app records but can't judge it. A successful delivery to a real outside address was not tested locally, because this test machine can't reach the internet directly. Open.
