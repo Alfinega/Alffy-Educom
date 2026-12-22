@@ -5,7 +5,8 @@ import { OfficeService } from "@educom/brain/api";
 import { callOf, invalid, uuid } from "./auth";
 import { createFile, getFile, listFiles, mayUseWorkspace, restoreVersion, saveFile, shareFile, trashFile, unshareFile, versionsOf } from "../workspace";
 import { display, evaluate, MAX_COLS, MAX_ROWS } from "../sheet-eval";
-import type { FileKind } from "../workspace-rules";
+import { FILE_KINDS, type FileKind } from "../workspace-rules";
+import { exportFile } from "../workspace-export";
 
 /* The office suite over the API (C-EDU-084). Same rules as the screens: lib/workspace.ts. */
 
@@ -20,11 +21,11 @@ const json = (s: string | undefined, field: string) => {
   if (s == null || s === "") return undefined;
   try { return JSON.parse(s) as unknown; } catch { throw invalid(`${field} isn't valid JSON`); }
 };
-const kindOf = (k: string): FileKind => { if (!["doc", "sheet", "slides"].includes(k)) throw invalid("kind must be doc, sheet or slides"); return k as FileKind; };
+const kindOf = (k: string): FileKind => { if (!(FILE_KINDS as readonly string[]).includes(k)) throw invalid("kind must be doc, sheet, slides, code or design"); return k as FileKind; };
 async function full(ctx: ReturnType<typeof office>, id: string) {
   const f = await getFile(ctx, id);
   return {
-    id: f.id, kind: f.kind, title: f.title, ownerId: f.ownerId, ownerName: "", role: f.role, version: f.version, trashed: f.trashed,
+    id: f.id, kind: f.kind, title: f.title, ownerId: f.ownerId, ownerName: f.ownerName, role: f.role, version: f.version, trashed: f.trashed,
     createdAt: timestampFromDate(f.createdAt), updatedAt: timestampFromDate(f.updatedAt), contentJson: JSON.stringify(f.content),
     shares: f.shares.map((x) => ({ id: x.id, userId: opt(x.userId), classId: opt(x.streamId), name: x.name, role: x.role })),
   };
@@ -34,7 +35,7 @@ export function officeRoutes(r: ConnectRouter) {
   r.service(OfficeService, {
     async listFiles(req, hc) {
       const ctx = office(hc);
-      const files = await listFiles(ctx, req.kind ? [kindOf(req.kind)] : ["doc", "sheet", "slides"]);
+      const files = await listFiles(ctx, req.kind ? [kindOf(req.kind)] : [...FILE_KINDS]);
       return { files: files.map((f) => ({ id: f.id, kind: f.kind, title: f.title, ownerId: f.ownerId, ownerName: f.owner, role: f.role ?? "view", version: f.version, trashed: f.trashed, createdAt: timestampFromDate(f.createdAt), updatedAt: timestampFromDate(f.updatedAt), shares: [] })) };
     },
     async getFile(req, hc) {
@@ -83,6 +84,11 @@ export function officeRoutes(r: ConnectRouter) {
       const id = uuid(req.id, "id", true)!;
       await trashFile(ctx, id, req.trashed);
       return { file: await full(ctx, id) };
+    },
+    async exportFile(req, hc) {
+      const ctx = office(hc);
+      const f = await getFile(ctx, uuid(req.id, "id", true)!);
+      return exportFile(f.kind as FileKind, f.title, f.content);
     },
     async evaluateSheet(req, hc) {
       office(hc);

@@ -39,6 +39,7 @@ export const REST_ENDPOINTS: RestEndpoint[] = [
   { verb: "GET", path: "/files", rpc: "OfficeService/ListFiles", status: 200, query: ["kind"] },
   { verb: "POST", path: "/files", rpc: "OfficeService/CreateFile", status: 201 },
   { verb: "POST", path: "/files/evaluate-sheet", rpc: "OfficeService/EvaluateSheet", status: 200 },
+  { verb: "GET", path: "/files/{id}/export", rpc: "OfficeService/ExportFile", status: 200, params: ["id"] },
   { verb: "GET", path: "/files/{id}", rpc: "OfficeService/GetFile", status: 200, params: ["id"] },
   { verb: "POST", path: "/files/{id}/save", rpc: "OfficeService/SaveFile", status: 200, params: ["id"] },
   { verb: "POST", path: "/files/{id}/share", rpc: "OfficeService/ShareFile", status: 200, params: ["id"] },

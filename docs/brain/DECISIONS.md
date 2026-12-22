@@ -404,3 +404,9 @@
 - Everything saved is screened like other writing: rude words are masked and threats are blocked (and recorded for safeguarding where it is a student).
 - Spreadsheet export to CSV is done in the browser; text that starts like a formula gets a leading apostrophe so it can't run in Excel.
 - API: OfficeService (office:read, office:write): list, get, create, save, share, unshare, versions, restore, bin, and a formula check that works out a grid without saving it.
+
+## D-EDU-126 · 2026-12-22 · Code environment and design tool in Office (C-EDU-085)
+- Two more kinds of Office file, using the same sharing, version checks, 20 kept versions and screening as documents.
+- Code: a small web page (HTML, CSS and JavaScript) or plain JavaScript. It runs only in the reader's own browser when they press Run, inside an iframe with sandbox="allow-scripts" (no same origin, so no EDUCOM cookies, storage or session) and a Content Security Policy that blocks every network request and form. Console output comes back by postMessage, accepted only from that iframe and with a one-off token. Code is never run on EDUCOM's servers. A file shared by someone else shows who wrote it and that it only runs when pressed. Python and other languages are not offered for now (they would need a large interpreter loaded from outside EDUCOM).
+- Design: shapes (rectangle, circle or ellipse, line, text) on a canvas with presets (A4 portrait and landscape, 16:9 slide, square social post, certificate), colours as #rrggbb only, up to 300 shapes, drag to move, arrow keys to nudge, layers, copy, and download as SVG or PNG made in the browser. No pictures can be uploaded.
+- API: OfficeService takes kind code and design; a new ExportFile gives any Office file in a ready format (document as safe HTML, spreadsheet as CSV with formulas worked out, slides as a Markdown outline, design as SVG, code as the sandboxed page).

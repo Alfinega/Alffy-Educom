@@ -144,3 +144,4 @@
 - [x] Wave 5 item 30b: six science simulations with class activities, with API (C-EDU-082). Next: 30c 3D charts and AR readiness.
 - [x] Wave 5 item 30c: 3D results chart, 3D molecule models and AR, with API (C-EDU-083). Item 30 complete. To check by eye: the 3D drawing on a computer and AR on an Android phone. Next: item 29.
 - [x] Wave 5 item 29a: office suite (documents, spreadsheets with formulas, slides, sharing, versions), with API (C-EDU-084). Next: 29b code environment, 29c design tools, 29d pages builder.
+- [x] Wave 5 items 29b and 29c: code environment (web page or JavaScript, sandboxed) and design tool (posters, certificates, slides), with API and export for every Office file (C-EDU-085). To check by eye: Run and dragging in a browser. Next: 29d pages builder with custom domains.

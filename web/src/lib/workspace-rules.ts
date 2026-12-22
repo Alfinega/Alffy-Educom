@@ -1,7 +1,7 @@
 /* Office suite (C-EDU-084): documents, spreadsheets and slide decks kept as JSON. Pure rules; no database here. */
 
-export const FILE_KINDS = ["doc", "sheet", "slides"] as const;
-export type FileKind = (typeof FILE_KINDS)[number] | "code" | "design";
+export const FILE_KINDS = ["doc", "sheet", "slides", "code", "design"] as const;
+export type FileKind = (typeof FILE_KINDS)[number];
 export const KIND_LABEL: Record<string, string> = { doc: "Document", sheet: "Spreadsheet", slides: "Slides", code: "Code", design: "Design" };
 
 export const DOC_MAX = 200_000;
@@ -14,10 +14,35 @@ export type SheetContent = { cells: string[][] };
 export type Slide = { title: string; points: string[]; layout: "title" | "points" };
 export type SlidesContent = { slides: Slide[] };
 
+/* Code files (C-EDU-085): a small web page (HTML, CSS, JavaScript) or plain JavaScript. Runs only in the reader's browser, in a sandbox. */
+export const CODE_LANGS = ["web", "js"] as const;
+export type CodeLang = (typeof CODE_LANGS)[number];
+export const CODE_PART_MAX = 100_000;
+export type CodeContent = { lang: CodeLang; html: string; css: string; js: string };
+
+/* Design files (C-EDU-085): shapes and text on a canvas, kept as numbers and words (no pictures uploaded). */
+export const SHAPE_TYPES = ["rect", "ellipse", "line", "text"] as const;
+export type ShapeType = (typeof SHAPE_TYPES)[number];
+export type Shape = { id: string; type: ShapeType; x: number; y: number; w: number; h: number; fill: string; stroke: string; strokeWidth: number; rotation: number; text: string; fontSize: number; bold: boolean };
+export type DesignContent = { width: number; height: number; background: string; shapes: Shape[] };
+export const DESIGN_SHAPES = 300, DESIGN_TEXT_MAX = 500, DESIGN_SIZE_MIN = 100, DESIGN_SIZE_MAX = 4000;
+export const DESIGN_PRESETS: { key: string; label: string; width: number; height: number }[] = [
+  { key: "a4", label: "A4 poster (portrait)", width: 794, height: 1123 },
+  { key: "a4l", label: "A4 (landscape)", width: 1123, height: 794 },
+  { key: "slide", label: "Slide 16:9", width: 1280, height: 720 },
+  { key: "square", label: "Social post (square)", width: 1080, height: 1080 },
+  { key: "cert", label: "Certificate", width: 1123, height: 794 },
+];
+const COLOUR = /^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|none|transparent)$/;
+export const isColour = (c: unknown): c is string => typeof c === "string" && COLOUR.test(c);
+const num = (v: unknown, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
+
 export function emptyContent(kind: FileKind): unknown {
   if (kind === "doc") return { markdown: "" };
   if (kind === "sheet") return { cells: Array.from({ length: 20 }, () => Array.from({ length: 8 }, () => "")) };
   if (kind === "slides") return { slides: [{ title: "Title", points: [], layout: "title" }] };
+  if (kind === "code") return { lang: "web", html: "<h1>Hello</h1>\n<p id=\"out\"></p>", css: "body { font-family: sans-serif; }", js: "document.getElementById(\"out\").textContent = \"It works.\";\nconsole.log(2 + 2);" };
+  if (kind === "design") return { width: 794, height: 1123, background: "#ffffff", shapes: [] };
   return {};
 }
 
@@ -59,6 +84,40 @@ export function cleanContent(kind: FileKind, input: unknown): { ok: true; conten
     }
     return { ok: true, content: { slides } };
   }
+  if (kind === "code") {
+    const lang = o.lang ?? "web";
+    if (!CODE_LANGS.includes(lang as CodeLang)) return { ok: false, error: "Code can be a web page or JavaScript." };
+    const parts = { html: o.html ?? "", css: o.css ?? "", js: o.js ?? "" };
+    for (const [k, v] of Object.entries(parts)) {
+      if (typeof v !== "string") return { ok: false, error: `The ${k.toUpperCase()} didn't come through.` };
+      if (v.length > CODE_PART_MAX) return { ok: false, error: `Each part of the code can be up to ${CODE_PART_MAX.toLocaleString("en-GB")} characters.` };
+    }
+    return { ok: true, content: { lang, ...(parts as unknown as Record<string, string>) } };
+  }
+  if (kind === "design") {
+    const width = Math.round(Number(o.width)), height = Math.round(Number(o.height));
+    if (!Number.isFinite(width) || !Number.isFinite(height) || width < DESIGN_SIZE_MIN || height < DESIGN_SIZE_MIN || width > DESIGN_SIZE_MAX || height > DESIGN_SIZE_MAX) return { ok: false, error: `The canvas can be ${DESIGN_SIZE_MIN} to ${DESIGN_SIZE_MAX} pixels each way.` };
+    if (!isColour(o.background)) return { ok: false, error: "Pick a background colour like #ffffff." };
+    if (!Array.isArray(o.shapes)) return { ok: false, error: "The design didn't come through." };
+    if (o.shapes.length > DESIGN_SHAPES) return { ok: false, error: `A design can have up to ${DESIGN_SHAPES} shapes.` };
+    const shapes: Shape[] = [];
+    for (const [i, raw] of (o.shapes as Record<string, unknown>[]).entries()) {
+      const type = raw?.type as ShapeType;
+      if (!SHAPE_TYPES.includes(type)) return { ok: false, error: `Shape ${i + 1} isn't a rectangle, ellipse, line or text.` };
+      const text = String(raw?.text ?? "");
+      if (text.length > DESIGN_TEXT_MAX) return { ok: false, error: `Text can be up to ${DESIGN_TEXT_MAX} characters.` };
+      const fill = raw?.fill ?? "none", stroke = raw?.stroke ?? "none";
+      if (!isColour(fill) || !isColour(stroke)) return { ok: false, error: `Shape ${i + 1} has a colour EDUCOM can't use. Use #rrggbb.` };
+      const lim = 2 * DESIGN_SIZE_MAX;
+      shapes.push({
+        id: /^[A-Za-z0-9_-]{1,40}$/.test(String(raw?.id ?? "")) ? String(raw.id) : `s${i + 1}`, type,
+        x: num(raw?.x, -lim, lim, 0), y: num(raw?.y, -lim, lim, 0), w: num(raw?.w, -lim, lim, 100), h: num(raw?.h, -lim, lim, 100),
+        fill, stroke, strokeWidth: num(raw?.strokeWidth, 0, 100, 0), rotation: num(raw?.rotation, -360, 360, 0),
+        text: type === "text" ? text : "", fontSize: num(raw?.fontSize, 6, 400, 32), bold: raw?.bold === true,
+      });
+    }
+    return { ok: true, content: { width, height, background: o.background, shapes } };
+  }
   return { ok: false, error: "Unknown kind of file." };
 }
 
@@ -68,7 +127,8 @@ export function textOf(kind: FileKind, content: unknown): string {
   if (kind === "doc") return String(o?.markdown ?? "");
   if (kind === "sheet") return ((o?.cells as string[][]) ?? []).flat().filter((c) => c && !c.startsWith("=")).join(" ");
   if (kind === "slides") return ((o?.slides as Slide[]) ?? []).map((s) => [s.title, ...s.points].join(" ")).join(" ");
-  if (kind === "code") return String((o as { html?: string; css?: string; js?: string })?.html ?? "") + " " + String(o?.js ?? "");
+  if (kind === "code") return [o?.html, o?.css, o?.js].map((x) => String(x ?? "")).join(" ");
+  if (kind === "design") return ((o?.shapes as Shape[]) ?? []).map((x) => x.text).filter(Boolean).join(" ");
   return "";
 }
 

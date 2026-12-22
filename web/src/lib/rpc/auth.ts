@@ -38,6 +38,7 @@ export const METHOD_SCOPES: Record<string, ApiScope> = {
   "educom.v1.OfficeService/GetFile": "office:read",
   "educom.v1.OfficeService/ListFileVersions": "office:read",
   "educom.v1.OfficeService/EvaluateSheet": "office:read",
+  "educom.v1.OfficeService/ExportFile": "office:read",
   "educom.v1.OfficeService/CreateFile": "office:write",
   "educom.v1.OfficeService/SaveFile": "office:write",
   "educom.v1.OfficeService/ShareFile": "office:write",

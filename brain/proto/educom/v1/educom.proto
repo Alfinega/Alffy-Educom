@@ -4353,11 +4353,28 @@ service OfficeService {
   rpc EvaluateSheet(EvaluateSheetRequest) returns (EvaluateSheetResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // A file in a ready-to-use format: a document as safe HTML, a spreadsheet as CSV (formulas worked out),
+  // slides as a Markdown outline, a design as SVG, and code as the sandboxed page EDUCOM would run.
+  // Code is never run on EDUCOM's servers; if you run the page, run it in a sandbox without network access.
+  rpc ExportFile(ExportFileRequest) returns (ExportFileResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message ExportFileRequest {
+  string id = 1;
+}
+
+message ExportFileResponse {
+  // text/html, text/csv, text/markdown or image/svg+xml.
+  string content_type = 1;
+  string file_name = 2;
+  string body = 3;
 }
 
 message OfficeFile {
   string id = 1;
-  // doc, sheet or slides.
+  // doc, sheet, slides, code or design.
   string kind = 2;
   string title = 3;
   string owner_id = 4;
