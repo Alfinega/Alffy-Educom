@@ -21,6 +21,8 @@ import { openStarting } from "@/lib/pii";
 import { signInName } from "@/lib/student-login-rules";
 import { RowAction } from "@/components/quick-form";
 import { resetStudentPassword } from "./biodata/login-actions";
+import { holdFor } from "@/lib/safety-net";
+import { eraseStudent, holdStudent, releaseStudentHold } from "../erasures/actions";
 
 export const metadata: Metadata = { title: "Student record" };
 
@@ -258,6 +260,32 @@ async function Biodata({ st, bio, access, canEdit }: { st: typeof s.students.$in
         );
       })}
       {(!access.private || !access.health) && <p className="muted text-xs">Some private or medical sections are hidden because your role can&apos;t see them.</p>}
+      {access.private && <Privacy st={st} />}
     </div>
+  );
+}
+
+/** Legal hold and erasure (C-EDU-055), for school admins. */
+async function Privacy({ st }: { st: typeof s.students.$inferSelect }) {
+  const hold = await holdFor(st);
+  if (st.deletedAt) return <div className="card text-sm">This student is being erased. See <Link className="underline" href="/students/erasures">Erasures</Link>.</div>;
+  return (
+    <section className="card space-y-3 text-sm">
+      <h3 className="font-semibold">Legal hold and erasure</h3>
+      {hold ? (
+        <div className="space-y-2"><p>A legal hold stands{hold.caseRef ? ` (${hold.caseRef})` : ""}: {hold.reason}. The record can&apos;t be erased while it stands.</p>
+          {hold.scope === "student" && hold.schoolId === st.schoolId && <RowAction action={releaseStudentHold} hidden={{ id: hold.id }} label="Release the hold" />}</div>
+      ) : (
+        <details><summary className="cursor-pointer">Place a legal hold</summary>
+          <QuickForm action={holdStudent} hidden={{ studentId: st.id }} cols={2} submit="Place hold" fields={[{ name: "reason", label: "Why (a dispute, an investigation, a court order)" }, { name: "caseRef", label: "Case or file reference (optional)" }]} />
+        </details>
+      )}
+      {!hold && (
+        <details><summary className="cursor-pointer text-red-700">Erase this student&apos;s personal data</summary>
+          <p className="muted my-2 text-xs">The student is hidden and signed out at once; their personal details are wiped after 30 days. Fees, payments and marks stay under &quot;Erased student&quot;. Two admins can recover the record before then.</p>
+          <QuickForm action={eraseStudent} hidden={{ studentId: st.id }} cols={3} submit="Erase" fields={[{ name: "reason", label: "Why (e.g. deletion request from the parent)" }, { name: "requestId", label: "Data request ID (optional)" }, { name: "confirm", label: "Type ERASE to confirm" }]} />
+        </details>
+      )}
+    </section>
   );
 }

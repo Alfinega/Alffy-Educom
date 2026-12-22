@@ -8,6 +8,8 @@ import { auth } from "./better-auth";
 import { FEATURES, permsFor, rankOf, type Perm, type Role } from "./rbac";
 import { activeSanctions, activeSwitches } from "./safety";
 import { effectiveStatus, SUPPORT_SESSION_REFUSAL } from "./impersonation-rules";
+import { BREAK_GLASS_SESSION_MIN, breakGlassOpen, penaltyEffect } from "./safety-net-rules";
+import { schoolPenaltiesOf } from "./safety-net";
 import { endImpersonation } from "./impersonation";
 import { billingReadOnly, planModulesOff } from "./billing";
 
@@ -59,6 +61,12 @@ export const getCtx = cache(async (): Promise<Ctx | null> => {
   if (!found) return null;
   const session = await db.query.sessions.findFirst({ where: eq(s.sessions.id, found.session.id) });
   if (!session) return null;
+  // A break-glass session ends an hour after sign-in, or as soon as the window closes, whatever Better Auth's refresh says (C-EDU-055).
+  const glass = await db.query.users.findFirst({ where: eq(s.users.id, session.userId), columns: { breakGlass: true } });
+  if (glass?.breakGlass && (Date.now() - session.createdAt.getTime() > BREAK_GLASS_SESSION_MIN * 60_000 || !breakGlassOpen(process.env.BREAK_GLASS_UNTIL))) {
+    await db.delete(s.sessions).where(eq(s.sessions.id, session.id));
+    return null;
+  }
   let impersonation: Ctx["impersonation"] = null;
   if (session.impersonationId) {
     // A support session lives only as long as its approved request: time up or ended by an admin ends it here.
@@ -124,11 +132,15 @@ export async function buildCtx(userId: string, activeSchoolId: string | null, se
   // Modules the school's plan doesn't include (C-EDU-032). EDUCOM staff keep them, so they can help the school.
   const planOff = row.user.systemRole ? [] : await planModulesOff(school.id);
   for (const f of planOff) FEATURES[f]?.perms.forEach((p) => perms.delete(p));
+  // The school penalty ladder (C-EDU-055): level 2 restricts features, 3 and up is read-only, 4 and 5 keep out everyone but the school's admins.
+  const pen = row.user.systemRole ? null : penaltyEffect(await schoolPenaltiesOf(school.id));
+  if (pen) for (const f of pen.featuresOff) FEATURES[f]?.perms.forEach((p) => perms.delete(p));
+  if (pen?.adminsOnly && !memberships.some((m) => m.role === "institution_admin")) return null;
   // A frozen school, region (level 1) or platform (level 0) is read-only. EDUCOM staff stay able to act, so they can lift it.
   const frozen = switches.find((k) => k.feature === "*");
   const suspended = here.find((x) => x.level === 3);
   const unpaid = !row.user.systemRole ? await billingReadOnly(school.id) : null;
-  const readOnly = unpaid ? unpaid : suspended ? `Your account is suspended (read-only): ${suspended.reason}` : frozen && !row.user.systemRole ? `${frozen.schoolId ? "This school" : frozen.region ? `EDUCOM in ${frozen.region}` : "EDUCOM"} is frozen (read-only): ${frozen.reason}` : null;
+  const readOnly = pen?.readOnly ? pen.readOnly : unpaid ? unpaid : suspended ? `Your account is suspended (read-only): ${suspended.reason}` : frozen && !row.user.systemRole ? `${frozen.schoolId ? "This school" : frozen.region ? `EDUCOM in ${frozen.region}` : "EDUCOM"} is frozen (read-only): ${frozen.reason}` : null;
 
   const mfaRoles = school.settings.security?.mfaRoles ?? [];
   const needsMfaSetup = !row.user.twoFactorEnabled && (row.user.mfaRequired || row.user.systemRole === "system_master" || row.user.systemRole === "system_admin" || memberships.some((m) => (mfaRoles as string[]).includes(m.role)));

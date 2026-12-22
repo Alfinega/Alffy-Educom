@@ -87,3 +87,13 @@ export async function afterSignIn(userId: string, ctx: GenericEndpointContext | 
 }
 
 export const devicesOf = (userId: string) => db.select().from(s.userDevices).where(eq(s.userDevices.userId, userId));
+
+/** Every use of a break-glass account alerts all EDUCOM staff and the owners, in the app and by email (C-EDU-055). */
+export async function breakGlassUsed(u: { id: string; name: string; email: string }, ip: string | null) {
+  await db.insert(s.auditLogs).values({ userId: u.id, action: "auth.break_glass_used", entity: "user", entityId: u.id, meta: { ip } });
+  const staff = await db.select({ id: s.users.id, email: s.users.email }).from(s.users).where(and(inArray(s.users.systemRole, ["system_master", "system_admin"]), isNull(s.users.deletedAt)));
+  for (const x of staff) if (x.id !== u.id) await notify(x.id, { kind: "security", title: "Break-glass account used", body: `${u.name} signed in${ip ? ` from ${ip}` : ""}. The session ends within an hour. If nobody expected this, close the window (BREAK_GLASS_UNTIL) now.`, href: "/platform/safety" });
+  const to = [...new Set([...(process.env.EDUCOM_OWNER_EMAILS ?? "").split(","), ...staff.map((x) => x.email)].map((e) => e.trim()).filter((e) => e.includes("@") && e !== u.email))];
+  if (to.length) await sendMail({ to: to.join(", "), subject: "EDUCOM break-glass account used", text: `${u.name} (${u.email}) signed in with the break-glass account${ip ? ` from ${ip}` : ""} at ${new Date().toISOString()}. The session ends within an hour.`,
+    html: emailLayout("Break-glass account used", [`${escapeHtml(u.name)} (${escapeHtml(u.email)}) signed in with the break-glass account${ip ? ` from ${escapeHtml(ip)}` : ""}.`, "The session ends within an hour. If nobody expected this, close the break-glass window now."]) }).catch(() => null);
+}
