@@ -23,7 +23,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file educom/v1/educom.proto.
  */
 export const file_educom_v1_educom: GenFile = /*@__PURE__*/
-  fileDesc("ChZlZHVjb20vdjEvZWR1Y29tLnByb3RvEgllZHVjb20udjEiLAoLUGFnZVJlcXVlc3QSDQoFbGltaXQYASABKAUSDgoGb2Zmc2V0GAIgASgFIkoKCFBhZ2VJbmZvEg0KBWxpbWl0GAEgASgFEg4KBm9mZnNldBgCIAEoBRINCgV0b3RhbBgDIAEoBRIQCghoYXNfbW9yZRgEIAEoCCIkCghDbGFzc1JlZhIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJIhIKEEdldFNjaG9vbFJlcXVlc3QiNgoRR2V0U2Nob29sUmVzcG9uc2USIQoGc2Nob29sGAEgASgLMhEuZWR1Y29tLnYxLlNjaG9vbCKMAgoGU2Nob29sEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEY29kZRgDIAEoCRIPCgdjb3VudHJ5GAQgASgJEhAKCGN1cnJlbmN5GAUgASgJEhIKBW1vdHRvGAYgASgJSACIAQESFAoHYWRkcmVzcxgHIAEoCUgBiAEBEhIKBXBob25lGAggASgJSAKIAQESEgoFZW1haWwYCSABKAlIA4gBARIqCgxjdXJyZW50X3Rlcm0YCiABKAsyDy5lZHVjb20udjEuVGVybUgEiAEBQggKBl9tb3R0b0IKCghfYWRkcmVzc0IICgZfcGhvbmVCCAoGX2VtYWlsQg8KDV9jdXJyZW50X3Rlcm0iiAEKBFRlcm0SCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIOCgZudW1iZXIYAyABKAUSDwoHeWVhcl9pZBgEIAEoCRIMCgR5ZWFyGAUgASgJEhMKC2FjdGl2ZV95ZWFyGAYgASgIEhEKCXN0YXJ0c19vbhgHIAEoCRIPCgdlbmRzX29uGAggASgJIhIKEExpc3RUZXJtc1JlcXVlc3QiMwoRTGlzdFRlcm1zUmVzcG9uc2USHgoFdGVybXMYASADKAsyDy5lZHVjb20udjEuVGVybSKZAQoFQ2xhc3MSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVsZXZlbBgDIAEoCRIQCghsZXZlbF9pZBgEIAEoCRIOCgZzdHJlYW0YBSABKAkSDQoFc3RhZ2UYBiABKAkSFQoIY2FwYWNpdHkYByABKAVIAIgBARISCgpncmFkdWF0aW5nGAggASgIQgsKCV9jYXBhY2l0eSIUChJMaXN0Q2xhc3Nlc1JlcXVlc3QiOAoTTGlzdENsYXNzZXNSZXNwb25zZRIhCgdjbGFzc2VzGAEgAygLMhAuZWR1Y29tLnYxLkNsYXNzIpsBCgdTdWJqZWN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSEQoEY29kZRgDIAEoCUgAiAEBEhcKCmRlcGFydG1lbnQYBCABKAlIAYgBARIVCghjYXRlZ29yeRgFIAEoCUgCiAEBEg4KBnN0YWdlcxgGIAMoCUIHCgVfY29kZUINCgtfZGVwYXJ0bWVudEILCglfY2F0ZWdvcnkiFQoTTGlzdFN1YmplY3RzUmVxdWVzdCI8ChRMaXN0U3ViamVjdHNSZXNwb25zZRIkCghzdWJqZWN0cxgBIAMoCzISLmVkdWNvbS52MS5TdWJqZWN0ItsDCgdTdHVkZW50EgoKAmlkGAEgASgJEhIKCnN0dWRlbnRfbm8YAiABKAkSGQoMYWRtaXNzaW9uX25vGAMgASgJSACIAQESEgoKZmlyc3RfbmFtZRgEIAEoCRIRCglsYXN0X25hbWUYBSABKAkSGAoLb3RoZXJfbmFtZXMYBiABKAlIAYgBARITCgZnZW5kZXIYByABKAlIAogBARIaCg1kYXRlX29mX2JpcnRoGAggASgJSAOIAQESGAoLbmF0aW9uYWxpdHkYCSABKAlIBIgBARIOCgZzdGF0dXMYCiABKAkSGQoMc3R1ZGVudF90eXBlGAsgASgJSAWIAQESEgoFaG91c2UYDCABKAlIBogBARInCgVjbGFzcxgNIAEoCzITLmVkdWNvbS52MS5DbGFzc1JlZkgHiAEBEi4KCmNyZWF0ZWRfYXQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQg8KDV9hZG1pc3Npb25fbm9CDgoMX290aGVyX25hbWVzQgkKB19nZW5kZXJCEAoOX2RhdGVfb2ZfYmlydGhCDgoMX25hdGlvbmFsaXR5Qg8KDV9zdHVkZW50X3R5cGVCCAoGX2hvdXNlQggKBl9jbGFzcyKdAQoTTGlzdFN0dWRlbnRzUmVxdWVzdBIkCgRwYWdlGAEgASgLMhYuZWR1Y29tLnYxLlBhZ2VSZXF1ZXN0EhMKBnN0YXR1cxgCIAEoCUgAiAEBEhUKCGNsYXNzX2lkGAMgASgJSAGIAQESEgoFcXVlcnkYBCABKAlIAogBAUIJCgdfc3RhdHVzQgsKCV9jbGFzc19pZEIICgZfcXVlcnkiXwoUTGlzdFN0dWRlbnRzUmVzcG9uc2USJAoIc3R1ZGVudHMYASADKAsyEi5lZHVjb20udjEuU3R1ZGVudBIhCgRwYWdlGAIgASgLMhMuZWR1Y29tLnYxLlBhZ2VJbmZvIh8KEUdldFN0dWRlbnRSZXF1ZXN0EgoKAmlkGAEgASgJIjkKEkdldFN0dWRlbnRSZXNwb25zZRIjCgdzdHVkZW50GAEgASgLMhIuZWR1Y29tLnYxLlN0dWRlbnQilQIKBlJlc3VsdBISCgpzdHVkZW50X2lkGAEgASgJEhAKCGNsYXNzX2lkGAIgASgJEg8KB3Rlcm1faWQYAyABKAkSEgoKc3ViamVjdF9pZBgEIAEoCRIUCgxzdWJqZWN0X25hbWUYBSABKAkSGQoMc3ViamVjdF9jb2RlGAYgASgJSACIAQESFwoKY291cnNld29yaxgHIAEoAUgBiAEBEhEKBGV4YW0YCCABKAFIAogBARISCgV0b3RhbBgJIAEoAUgDiAEBEhIKBWdyYWRlGAogASgJSASIAQFCDwoNX3N1YmplY3RfY29kZUINCgtfY291cnNld29ya0IHCgVfZXhhbUIICgZfdG90YWxCCAoGX2dyYWRlIpcBChJMaXN0UmVzdWx0c1JlcXVlc3QSJAoEcGFnZRgBIAEoCzIWLmVkdWNvbS52MS5QYWdlUmVxdWVzdBIPCgd0ZXJtX2lkGAIgASgJEhUKCGNsYXNzX2lkGAMgASgJSACIAQESFwoKc3R1ZGVudF9pZBgEIAEoCUgBiAEBQgsKCV9jbGFzc19pZEINCgtfc3R1ZGVudF9pZCJcChNMaXN0UmVzdWx0c1Jlc3BvbnNlEiIKB3Jlc3VsdHMYASADKAsyES5lZHVjb20udjEuUmVzdWx0EiEKBHBhZ2UYAiABKAsyEy5lZHVjb20udjEuUGFnZUluZm8iogEKEEF0dGVuZGFuY2VSZWNvcmQSEgoKc3R1ZGVudF9pZBgBIAEoCRIQCghjbGFzc19pZBgCIAEoCRIMCgRkYXRlGAMgASgJEg4KBnN0YXR1cxgEIAEoCRIRCgRub3RlGAUgASgJSACIAQESLgoKdXBkYXRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBwoFX25vdGUiSQoVTGlzdEF0dGVuZGFuY2VSZXF1ZXN0EgwKBGRhdGUYASABKAkSFQoIY2xhc3NfaWQYAiABKAlIAIgBAUILCglfY2xhc3NfaWQiRgoWTGlzdEF0dGVuZGFuY2VSZXNwb25zZRIsCgdyZWNvcmRzGAEgAygLMhsuZWR1Y29tLnYxLkF0dGVuZGFuY2VSZWNvcmQiUAoOQXR0ZW5kYW5jZU1hcmsSEgoKc3R1ZGVudF9pZBgBIAEoCRIOCgZzdGF0dXMYAiABKAkSEQoEbm90ZRgDIAEoCUgAiAEBQgcKBV9ub3RlImEKFU1hcmtBdHRlbmRhbmNlUmVxdWVzdBIQCghjbGFzc19pZBgBIAEoCRIMCgRkYXRlGAIgASgJEigKBW1hcmtzGAMgAygLMhkuZWR1Y29tLnYxLkF0dGVuZGFuY2VNYXJrIlgKFk1hcmtBdHRlbmRhbmNlUmVzcG9uc2USEAoIY2xhc3NfaWQYASABKAkSDAoEZGF0ZRgCIAEoCRINCgVzYXZlZBgDIAEoBRIPCgdza2lwcGVkGAQgASgFIisKC0ludm9pY2VMaW5lEgwKBG5hbWUYASABKAkSDgoGYW1vdW50GAIgASgDIqQCCgdJbnZvaWNlEgoKAmlkGAEgASgJEg4KBm51bWJlchgCIAEoCRISCgpzdHVkZW50X2lkGAMgASgJEg8KB3Rlcm1faWQYBCABKAkSEAoIY3VycmVuY3kYBSABKAkSJQoFbGluZXMYBiADKAsyFi5lZHVjb20udjEuSW52b2ljZUxpbmUSDgoGYW1vdW50GAcgASgDEhAKCGRpc2NvdW50GAggASgDEgwKBHBhaWQYCSABKAMSDwoHYmFsYW5jZRgKIAEoAxITCgZkdWVfb24YCyABKAlIAIgBARIOCgZzdGF0dXMYDCABKAkSLgoKY3JlYXRlZF9hdBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCCQoHX2R1ZV9vbiKlAQoTTGlzdEludm9pY2VzUmVxdWVzdBIkCgRwYWdlGAEgASgLMhYuZWR1Y29tLnYxLlBhZ2VSZXF1ZXN0EhQKB3Rlcm1faWQYAiABKAlIAIgBARIXCgpzdHVkZW50X2lkGAMgASgJSAGIAQESEwoGc3RhdHVzGAQgASgJSAKIAQFCCgoIX3Rlcm1faWRCDQoLX3N0dWRlbnRfaWRCCQoHX3N0YXR1cyJfChRMaXN0SW52b2ljZXNSZXNwb25zZRIkCghpbnZvaWNlcxgBIAMoCzISLmVkdWNvbS52MS5JbnZvaWNlEiEKBHBhZ2UYAiABKAsyEy5lZHVjb20udjEuUGFnZUluZm8iswIKB1BheW1lbnQSCgoCaWQYASABKAkSEgoKaW52b2ljZV9pZBgCIAEoCRIOCgZhbW91bnQYAyABKAMSEAoIY3VycmVuY3kYBCABKAkSDgoGbWV0aG9kGAUgASgJEg4KBnN0YXR1cxgGIAEoCRIXCgpyZWNlaXB0X25vGAcgASgJSACIAQESGQoMcHJvdmlkZXJfcmVmGAggASgJSAGIAQESMwoKY2xlYXJlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBIAogBARIuCgpjcmVhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEINCgtfcmVjZWlwdF9ub0IPCg1fcHJvdmlkZXJfcmVmQg0KC19jbGVhcmVkX2F0IrcBChNMaXN0UGF5bWVudHNSZXF1ZXN0EiQKBHBhZ2UYASABKAsyFi5lZHVjb20udjEuUGFnZVJlcXVlc3QSEQoEZnJvbRgCIAEoCUgAiAEBEg8KAnRvGAMgASgJSAGIAQESFwoKaW52b2ljZV9pZBgEIAEoCUgCiAEBEhMKBnN0YXR1cxgFIAEoCUgDiAEBQgcKBV9mcm9tQgUKA190b0INCgtfaW52b2ljZV9pZEIJCgdfc3RhdHVzIl8KFExpc3RQYXltZW50c1Jlc3BvbnNlEiQKCHBheW1lbnRzGAEgAygLMhIuZWR1Y29tLnYxLlBheW1lbnQSIQoEcGFnZRgCIAEoCzITLmVkdWNvbS52MS5QYWdlSW5mbyLQAQoGTGVzc29uEgoKAmlkGAEgASgJEhAKCGNsYXNzX2lkGAIgASgJEgsKA2RheRgDIAEoBRIQCghkYXlfbmFtZRgEIAEoCRIOCgZwZXJpb2QYBSABKAUSEQoJc3RhcnRzX2F0GAYgASgJEhIKCnN1YmplY3RfaWQYByABKAkSFAoMc3ViamVjdF9uYW1lGAggASgJEhQKB3RlYWNoZXIYCSABKAlIAIgBARIRCgRyb29tGAogASgJSAGIAQFCCgoIX3RlYWNoZXJCBwoFX3Jvb20iSQoSTGlzdExlc3NvbnNSZXF1ZXN0Eg8KB3Rlcm1faWQYASABKAkSFQoIY2xhc3NfaWQYAiABKAlIAIgBAUILCglfY2xhc3NfaWQiOQoTTGlzdExlc3NvbnNSZXNwb25zZRIiCgdsZXNzb25zGAEgAygLMhEuZWR1Y29tLnYxLkxlc3NvbiKvAQoMQW5ub3VuY2VtZW50EgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEgwKBGJvZHkYAyABKAkSEAoIYXVkaWVuY2UYBCABKAkSFQoIY2xhc3NfaWQYBSABKAlIAIgBARIQCghjaGFubmVscxgGIAMoCRIuCgpjcmVhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEILCglfY2xhc3NfaWQiZAoYTGlzdEFubm91bmNlbWVudHNSZXF1ZXN0EiQKBHBhZ2UYASABKAsyFi5lZHVjb20udjEuUGFnZVJlcXVlc3QSFQoIYXVkaWVuY2UYAiABKAlIAIgBAUILCglfYXVkaWVuY2UibgoZTGlzdEFubm91bmNlbWVudHNSZXNwb25zZRIuCg1hbm5vdW5jZW1lbnRzGAEgAygLMhcuZWR1Y29tLnYxLkFubm91bmNlbWVudBIhCgRwYWdlGAIgASgLMhMuZWR1Y29tLnYxLlBhZ2VJbmZvImwKF1Bvc3RBbm5vdW5jZW1lbnRSZXF1ZXN0Eg0KBXRpdGxlGAEgASgJEgwKBGJvZHkYAiABKAkSEAoIYXVkaWVuY2UYAyABKAkSFQoIY2xhc3NfaWQYBCABKAlIAIgBAUILCglfY2xhc3NfaWQiSQoYUG9zdEFubm91bmNlbWVudFJlc3BvbnNlEi0KDGFubm91bmNlbWVudBgBIAEoCzIXLmVkdWNvbS52MS5Bbm5vdW5jZW1lbnQy0gIKDVNjaG9vbFNlcnZpY2USSwoJR2V0U2Nob29sEhsuZWR1Y29tLnYxLkdldFNjaG9vbFJlcXVlc3QaHC5lZHVjb20udjEuR2V0U2Nob29sUmVzcG9uc2UiA5ACARJLCglMaXN0VGVybXMSGy5lZHVjb20udjEuTGlzdFRlcm1zUmVxdWVzdBocLmVkdWNvbS52MS5MaXN0VGVybXNSZXNwb25zZSIDkAIBElEKC0xpc3RDbGFzc2VzEh0uZWR1Y29tLnYxLkxpc3RDbGFzc2VzUmVxdWVzdBoeLmVkdWNvbS52MS5MaXN0Q2xhc3Nlc1Jlc3BvbnNlIgOQAgESVAoMTGlzdFN1YmplY3RzEh4uZWR1Y29tLnYxLkxpc3RTdWJqZWN0c1JlcXVlc3QaHy5lZHVjb20udjEuTGlzdFN1YmplY3RzUmVzcG9uc2UiA5ACATK2AQoOU3R1ZGVudFNlcnZpY2USVAoMTGlzdFN0dWRlbnRzEh4uZWR1Y29tLnYxLkxpc3RTdHVkZW50c1JlcXVlc3QaHy5lZHVjb20udjEuTGlzdFN0dWRlbnRzUmVzcG9uc2UiA5ACARJOCgpHZXRTdHVkZW50EhwuZWR1Y29tLnYxLkdldFN0dWRlbnRSZXF1ZXN0Gh0uZWR1Y29tLnYxLkdldFN0dWRlbnRSZXNwb25zZSIDkAIBMmIKDVJlc3VsdFNlcnZpY2USUQoLTGlzdFJlc3VsdHMSHS5lZHVjb20udjEuTGlzdFJlc3VsdHNSZXF1ZXN0Gh4uZWR1Y29tLnYxLkxpc3RSZXN1bHRzUmVzcG9uc2UiA5ACATLLAQoRQXR0ZW5kYW5jZVNlcnZpY2USWgoOTGlzdEF0dGVuZGFuY2USIC5lZHVjb20udjEuTGlzdEF0dGVuZGFuY2VSZXF1ZXN0GiEuZWR1Y29tLnYxLkxpc3RBdHRlbmRhbmNlUmVzcG9uc2UiA5ACARJaCg5NYXJrQXR0ZW5kYW5jZRIgLmVkdWNvbS52MS5NYXJrQXR0ZW5kYW5jZVJlcXVlc3QaIS5lZHVjb20udjEuTWFya0F0dGVuZGFuY2VSZXNwb25zZSIDkAICMrgBCgpGZWVTZXJ2aWNlElQKDExpc3RJbnZvaWNlcxIeLmVkdWNvbS52MS5MaXN0SW52b2ljZXNSZXF1ZXN0Gh8uZWR1Y29tLnYxLkxpc3RJbnZvaWNlc1Jlc3BvbnNlIgOQAgESVAoMTGlzdFBheW1lbnRzEh4uZWR1Y29tLnYxLkxpc3RQYXltZW50c1JlcXVlc3QaHy5lZHVjb20udjEuTGlzdFBheW1lbnRzUmVzcG9uc2UiA5ACATJlChBUaW1ldGFibGVTZXJ2aWNlElEKC0xpc3RMZXNzb25zEh0uZWR1Y29tLnYxLkxpc3RMZXNzb25zUmVxdWVzdBoeLmVkdWNvbS52MS5MaXN0TGVzc29uc1Jlc3BvbnNlIgOQAgEy1wEKE0Fubm91bmNlbWVudFNlcnZpY2USYwoRTGlzdEFubm91bmNlbWVudHMSIy5lZHVjb20udjEuTGlzdEFubm91bmNlbWVudHNSZXF1ZXN0GiQuZWR1Y29tLnYxLkxpc3RBbm5vdW5jZW1lbnRzUmVzcG9uc2UiA5ACARJbChBQb3N0QW5ub3VuY2VtZW50EiIuZWR1Y29tLnYxLlBvc3RBbm5vdW5jZW1lbnRSZXF1ZXN0GiMuZWR1Y29tLnYxLlBvc3RBbm5vdW5jZW1lbnRSZXNwb25zZWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("ChZlZHVjb20vdjEvZWR1Y29tLnByb3RvEgllZHVjb20udjEiLAoLUGFnZVJlcXVlc3QSDQoFbGltaXQYASABKAUSDgoGb2Zmc2V0GAIgASgFIkoKCFBhZ2VJbmZvEg0KBWxpbWl0GAEgASgFEg4KBm9mZnNldBgCIAEoBRINCgV0b3RhbBgDIAEoBRIQCghoYXNfbW9yZRgEIAEoCCIkCghDbGFzc1JlZhIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJIhIKEEdldFNjaG9vbFJlcXVlc3QiNgoRR2V0U2Nob29sUmVzcG9uc2USIQoGc2Nob29sGAEgASgLMhEuZWR1Y29tLnYxLlNjaG9vbCKMAgoGU2Nob29sEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEY29kZRgDIAEoCRIPCgdjb3VudHJ5GAQgASgJEhAKCGN1cnJlbmN5GAUgASgJEhIKBW1vdHRvGAYgASgJSACIAQESFAoHYWRkcmVzcxgHIAEoCUgBiAEBEhIKBXBob25lGAggASgJSAKIAQESEgoFZW1haWwYCSABKAlIA4gBARIqCgxjdXJyZW50X3Rlcm0YCiABKAsyDy5lZHVjb20udjEuVGVybUgEiAEBQggKBl9tb3R0b0IKCghfYWRkcmVzc0IICgZfcGhvbmVCCAoGX2VtYWlsQg8KDV9jdXJyZW50X3Rlcm0iiAEKBFRlcm0SCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIOCgZudW1iZXIYAyABKAUSDwoHeWVhcl9pZBgEIAEoCRIMCgR5ZWFyGAUgASgJEhMKC2FjdGl2ZV95ZWFyGAYgASgIEhEKCXN0YXJ0c19vbhgHIAEoCRIPCgdlbmRzX29uGAggASgJIhIKEExpc3RUZXJtc1JlcXVlc3QiMwoRTGlzdFRlcm1zUmVzcG9uc2USHgoFdGVybXMYASADKAsyDy5lZHVjb20udjEuVGVybSKZAQoFQ2xhc3MSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVsZXZlbBgDIAEoCRIQCghsZXZlbF9pZBgEIAEoCRIOCgZzdHJlYW0YBSABKAkSDQoFc3RhZ2UYBiABKAkSFQoIY2FwYWNpdHkYByABKAVIAIgBARISCgpncmFkdWF0aW5nGAggASgIQgsKCV9jYXBhY2l0eSIUChJMaXN0Q2xhc3Nlc1JlcXVlc3QiOAoTTGlzdENsYXNzZXNSZXNwb25zZRIhCgdjbGFzc2VzGAEgAygLMhAuZWR1Y29tLnYxLkNsYXNzIpsBCgdTdWJqZWN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSEQoEY29kZRgDIAEoCUgAiAEBEhcKCmRlcGFydG1lbnQYBCABKAlIAYgBARIVCghjYXRlZ29yeRgFIAEoCUgCiAEBEg4KBnN0YWdlcxgGIAMoCUIHCgVfY29kZUINCgtfZGVwYXJ0bWVudEILCglfY2F0ZWdvcnkiFQoTTGlzdFN1YmplY3RzUmVxdWVzdCI8ChRMaXN0U3ViamVjdHNSZXNwb25zZRIkCghzdWJqZWN0cxgBIAMoCzISLmVkdWNvbS52MS5TdWJqZWN0ItsDCgdTdHVkZW50EgoKAmlkGAEgASgJEhIKCnN0dWRlbnRfbm8YAiABKAkSGQoMYWRtaXNzaW9uX25vGAMgASgJSACIAQESEgoKZmlyc3RfbmFtZRgEIAEoCRIRCglsYXN0X25hbWUYBSABKAkSGAoLb3RoZXJfbmFtZXMYBiABKAlIAYgBARITCgZnZW5kZXIYByABKAlIAogBARIaCg1kYXRlX29mX2JpcnRoGAggASgJSAOIAQESGAoLbmF0aW9uYWxpdHkYCSABKAlIBIgBARIOCgZzdGF0dXMYCiABKAkSGQoMc3R1ZGVudF90eXBlGAsgASgJSAWIAQESEgoFaG91c2UYDCABKAlIBogBARInCgVjbGFzcxgNIAEoCzITLmVkdWNvbS52MS5DbGFzc1JlZkgHiAEBEi4KCmNyZWF0ZWRfYXQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQg8KDV9hZG1pc3Npb25fbm9CDgoMX290aGVyX25hbWVzQgkKB19nZW5kZXJCEAoOX2RhdGVfb2ZfYmlydGhCDgoMX25hdGlvbmFsaXR5Qg8KDV9zdHVkZW50X3R5cGVCCAoGX2hvdXNlQggKBl9jbGFzcyKdAQoTTGlzdFN0dWRlbnRzUmVxdWVzdBIkCgRwYWdlGAEgASgLMhYuZWR1Y29tLnYxLlBhZ2VSZXF1ZXN0EhMKBnN0YXR1cxgCIAEoCUgAiAEBEhUKCGNsYXNzX2lkGAMgASgJSAGIAQESEgoFcXVlcnkYBCABKAlIAogBAUIJCgdfc3RhdHVzQgsKCV9jbGFzc19pZEIICgZfcXVlcnkiXwoUTGlzdFN0dWRlbnRzUmVzcG9uc2USJAoIc3R1ZGVudHMYASADKAsyEi5lZHVjb20udjEuU3R1ZGVudBIhCgRwYWdlGAIgASgLMhMuZWR1Y29tLnYxLlBhZ2VJbmZvIh8KEUdldFN0dWRlbnRSZXF1ZXN0EgoKAmlkGAEgASgJIjkKEkdldFN0dWRlbnRSZXNwb25zZRIjCgdzdHVkZW50GAEgASgLMhIuZWR1Y29tLnYxLlN0dWRlbnQilQIKBlJlc3VsdBISCgpzdHVkZW50X2lkGAEgASgJEhAKCGNsYXNzX2lkGAIgASgJEg8KB3Rlcm1faWQYAyABKAkSEgoKc3ViamVjdF9pZBgEIAEoCRIUCgxzdWJqZWN0X25hbWUYBSABKAkSGQoMc3ViamVjdF9jb2RlGAYgASgJSACIAQESFwoKY291cnNld29yaxgHIAEoAUgBiAEBEhEKBGV4YW0YCCABKAFIAogBARISCgV0b3RhbBgJIAEoAUgDiAEBEhIKBWdyYWRlGAogASgJSASIAQFCDwoNX3N1YmplY3RfY29kZUINCgtfY291cnNld29ya0IHCgVfZXhhbUIICgZfdG90YWxCCAoGX2dyYWRlIpcBChJMaXN0UmVzdWx0c1JlcXVlc3QSJAoEcGFnZRgBIAEoCzIWLmVkdWNvbS52MS5QYWdlUmVxdWVzdBIPCgd0ZXJtX2lkGAIgASgJEhUKCGNsYXNzX2lkGAMgASgJSACIAQESFwoKc3R1ZGVudF9pZBgEIAEoCUgBiAEBQgsKCV9jbGFzc19pZEINCgtfc3R1ZGVudF9pZCJcChNMaXN0UmVzdWx0c1Jlc3BvbnNlEiIKB3Jlc3VsdHMYASADKAsyES5lZHVjb20udjEuUmVzdWx0EiEKBHBhZ2UYAiABKAsyEy5lZHVjb20udjEuUGFnZUluZm8iogEKEEF0dGVuZGFuY2VSZWNvcmQSEgoKc3R1ZGVudF9pZBgBIAEoCRIQCghjbGFzc19pZBgCIAEoCRIMCgRkYXRlGAMgASgJEg4KBnN0YXR1cxgEIAEoCRIRCgRub3RlGAUgASgJSACIAQESLgoKdXBkYXRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBwoFX25vdGUiSQoVTGlzdEF0dGVuZGFuY2VSZXF1ZXN0EgwKBGRhdGUYASABKAkSFQoIY2xhc3NfaWQYAiABKAlIAIgBAUILCglfY2xhc3NfaWQiRgoWTGlzdEF0dGVuZGFuY2VSZXNwb25zZRIsCgdyZWNvcmRzGAEgAygLMhsuZWR1Y29tLnYxLkF0dGVuZGFuY2VSZWNvcmQiUAoOQXR0ZW5kYW5jZU1hcmsSEgoKc3R1ZGVudF9pZBgBIAEoCRIOCgZzdGF0dXMYAiABKAkSEQoEbm90ZRgDIAEoCUgAiAEBQgcKBV9ub3RlImEKFU1hcmtBdHRlbmRhbmNlUmVxdWVzdBIQCghjbGFzc19pZBgBIAEoCRIMCgRkYXRlGAIgASgJEigKBW1hcmtzGAMgAygLMhkuZWR1Y29tLnYxLkF0dGVuZGFuY2VNYXJrIlgKFk1hcmtBdHRlbmRhbmNlUmVzcG9uc2USEAoIY2xhc3NfaWQYASABKAkSDAoEZGF0ZRgCIAEoCRINCgVzYXZlZBgDIAEoBRIPCgdza2lwcGVkGAQgASgFIisKC0ludm9pY2VMaW5lEgwKBG5hbWUYASABKAkSDgoGYW1vdW50GAIgASgDIqQCCgdJbnZvaWNlEgoKAmlkGAEgASgJEg4KBm51bWJlchgCIAEoCRISCgpzdHVkZW50X2lkGAMgASgJEg8KB3Rlcm1faWQYBCABKAkSEAoIY3VycmVuY3kYBSABKAkSJQoFbGluZXMYBiADKAsyFi5lZHVjb20udjEuSW52b2ljZUxpbmUSDgoGYW1vdW50GAcgASgDEhAKCGRpc2NvdW50GAggASgDEgwKBHBhaWQYCSABKAMSDwoHYmFsYW5jZRgKIAEoAxITCgZkdWVfb24YCyABKAlIAIgBARIOCgZzdGF0dXMYDCABKAkSLgoKY3JlYXRlZF9hdBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCCQoHX2R1ZV9vbiKlAQoTTGlzdEludm9pY2VzUmVxdWVzdBIkCgRwYWdlGAEgASgLMhYuZWR1Y29tLnYxLlBhZ2VSZXF1ZXN0EhQKB3Rlcm1faWQYAiABKAlIAIgBARIXCgpzdHVkZW50X2lkGAMgASgJSAGIAQESEwoGc3RhdHVzGAQgASgJSAKIAQFCCgoIX3Rlcm1faWRCDQoLX3N0dWRlbnRfaWRCCQoHX3N0YXR1cyJfChRMaXN0SW52b2ljZXNSZXNwb25zZRIkCghpbnZvaWNlcxgBIAMoCzISLmVkdWNvbS52MS5JbnZvaWNlEiEKBHBhZ2UYAiABKAsyEy5lZHVjb20udjEuUGFnZUluZm8iswIKB1BheW1lbnQSCgoCaWQYASABKAkSEgoKaW52b2ljZV9pZBgCIAEoCRIOCgZhbW91bnQYAyABKAMSEAoIY3VycmVuY3kYBCABKAkSDgoGbWV0aG9kGAUgASgJEg4KBnN0YXR1cxgGIAEoCRIXCgpyZWNlaXB0X25vGAcgASgJSACIAQESGQoMcHJvdmlkZXJfcmVmGAggASgJSAGIAQESMwoKY2xlYXJlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBIAogBARIuCgpjcmVhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEINCgtfcmVjZWlwdF9ub0IPCg1fcHJvdmlkZXJfcmVmQg0KC19jbGVhcmVkX2F0IrcBChNMaXN0UGF5bWVudHNSZXF1ZXN0EiQKBHBhZ2UYASABKAsyFi5lZHVjb20udjEuUGFnZVJlcXVlc3QSEQoEZnJvbRgCIAEoCUgAiAEBEg8KAnRvGAMgASgJSAGIAQESFwoKaW52b2ljZV9pZBgEIAEoCUgCiAEBEhMKBnN0YXR1cxgFIAEoCUgDiAEBQgcKBV9mcm9tQgUKA190b0INCgtfaW52b2ljZV9pZEIJCgdfc3RhdHVzIl8KFExpc3RQYXltZW50c1Jlc3BvbnNlEiQKCHBheW1lbnRzGAEgAygLMhIuZWR1Y29tLnYxLlBheW1lbnQSIQoEcGFnZRgCIAEoCzITLmVkdWNvbS52MS5QYWdlSW5mbyLQAQoGTGVzc29uEgoKAmlkGAEgASgJEhAKCGNsYXNzX2lkGAIgASgJEgsKA2RheRgDIAEoBRIQCghkYXlfbmFtZRgEIAEoCRIOCgZwZXJpb2QYBSABKAUSEQoJc3RhcnRzX2F0GAYgASgJEhIKCnN1YmplY3RfaWQYByABKAkSFAoMc3ViamVjdF9uYW1lGAggASgJEhQKB3RlYWNoZXIYCSABKAlIAIgBARIRCgRyb29tGAogASgJSAGIAQFCCgoIX3RlYWNoZXJCBwoFX3Jvb20iSQoSTGlzdExlc3NvbnNSZXF1ZXN0Eg8KB3Rlcm1faWQYASABKAkSFQoIY2xhc3NfaWQYAiABKAlIAIgBAUILCglfY2xhc3NfaWQiOQoTTGlzdExlc3NvbnNSZXNwb25zZRIiCgdsZXNzb25zGAEgAygLMhEuZWR1Y29tLnYxLkxlc3NvbiKvAQoMQW5ub3VuY2VtZW50EgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEgwKBGJvZHkYAyABKAkSEAoIYXVkaWVuY2UYBCABKAkSFQoIY2xhc3NfaWQYBSABKAlIAIgBARIQCghjaGFubmVscxgGIAMoCRIuCgpjcmVhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEILCglfY2xhc3NfaWQiZAoYTGlzdEFubm91bmNlbWVudHNSZXF1ZXN0EiQKBHBhZ2UYASABKAsyFi5lZHVjb20udjEuUGFnZVJlcXVlc3QSFQoIYXVkaWVuY2UYAiABKAlIAIgBAUILCglfYXVkaWVuY2UibgoZTGlzdEFubm91bmNlbWVudHNSZXNwb25zZRIuCg1hbm5vdW5jZW1lbnRzGAEgAygLMhcuZWR1Y29tLnYxLkFubm91bmNlbWVudBIhCgRwYWdlGAIgASgLMhMuZWR1Y29tLnYxLlBhZ2VJbmZvImwKF1Bvc3RBbm5vdW5jZW1lbnRSZXF1ZXN0Eg0KBXRpdGxlGAEgASgJEgwKBGJvZHkYAiABKAkSEAoIYXVkaWVuY2UYAyABKAkSFQoIY2xhc3NfaWQYBCABKAlIAIgBAUILCglfY2xhc3NfaWQiSQoYUG9zdEFubm91bmNlbWVudFJlc3BvbnNlEi0KDGFubm91bmNlbWVudBgBIAEoCzIXLmVkdWNvbS52MS5Bbm5vdW5jZW1lbnQi8QEKFU9wZW5RclJlZ2lzdGVyUmVxdWVzdBIQCghjbGFzc19pZBgBIAEoCRIUCgdtaW51dGVzGAIgASgFSACIAQESHwoSbGF0ZV9hZnRlcl9taW51dGVzGAMgASgFSAGIAQESFQoIcmFkaXVzX20YBCABKAVIAogBARIVCghsYXRpdHVkZRgFIAEoAUgDiAEBEhYKCWxvbmdpdHVkZRgGIAEoAUgEiAEBQgoKCF9taW51dGVzQhUKE19sYXRlX2FmdGVyX21pbnV0ZXNCCwoJX3JhZGl1c19tQgsKCV9sYXRpdHVkZUIMCgpfbG9uZ2l0dWRlIkEKFk9wZW5RclJlZ2lzdGVyUmVzcG9uc2USJwoIcmVnaXN0ZXIYASABKAsyFS5lZHVjb20udjEuUXJSZWdpc3RlciIiChRHZXRRclJlZ2lzdGVyUmVxdWVzdBIKCgJpZBgBIAEoCSJAChVHZXRRclJlZ2lzdGVyUmVzcG9uc2USJwoIcmVnaXN0ZXIYASABKAsyFS5lZHVjb20udjEuUXJSZWdpc3RlciI+ChZDbG9zZVFyUmVnaXN0ZXJSZXF1ZXN0EgoKAmlkGAEgASgJEhgKEG1hcmtfcmVzdF9hYnNlbnQYAiABKAgiUAoXQ2xvc2VRclJlZ2lzdGVyUmVzcG9uc2USJwoIcmVnaXN0ZXIYASABKAsyFS5lZHVjb20udjEuUXJSZWdpc3RlchIMCgRub3RlGAIgASgJIuMCCgpRclJlZ2lzdGVyEgoKAmlkGAEgASgJEhAKCGNsYXNzX2lkGAIgASgJEhIKCmNsYXNzX25hbWUYAyABKAkSDAoEb3BlbhgEIAEoCBItCgljbG9zZXNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmxhdGVfYWZ0ZXIYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhkKDGNoZWNrX2luX3VybBgHIAEoCUgAiAEBEhYKDm5leHRfY2hhbmdlX21zGAggASgFEhYKDmxvY2F0aW9uX2NoZWNrGAkgASgIEhUKCHJhZGl1c19tGAogASgFSAGIAQESDQoFdG90YWwYCyABKAUSJwoJY2hlY2tfaW5zGAwgAygLMhQuZWR1Y29tLnYxLlFyQ2hlY2tJbkIPCg1fY2hlY2tfaW5fdXJsQgsKCV9yYWRpdXNfbSJ5CglRckNoZWNrSW4SDAoEbmFtZRgBIAEoCRIOCgZzdGF0dXMYAiABKAkSFwoKZGlzdGFuY2VfbRgDIAEoBUgAiAEBEiYKAmF0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEINCgtfZGlzdGFuY2VfbSKLAgoLT25saW5lQ2xhc3MSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSDgoGYWdlbmRhGAMgASgJEhAKCGF1ZGllbmNlGAQgASgJEhEKCWNsYXNzX2lkcxgFIAMoCRIXCgpzdWJqZWN0X2lkGAYgASgJSACIAQESEQoJaG9zdF9uYW1lGAcgASgJEi0KCXN0YXJ0c19hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHbWludXRlcxgJIAEoBRIOCgZzdGF0dXMYCiABKAkSFAoMd2FpdGluZ19yb29tGAsgASgIEgsKA3VybBgMIAEoCUINCgtfc3ViamVjdF9pZCJgChhMaXN0T25saW5lQ2xhc3Nlc1JlcXVlc3QSJAoEcGFnZRgBIAEoCzIWLmVkdWNvbS52MS5QYWdlUmVxdWVzdBITCgZzdGF0dXMYAiABKAlIAIgBAUIJCgdfc3RhdHVzIm4KGUxpc3RPbmxpbmVDbGFzc2VzUmVzcG9uc2USLgoOb25saW5lX2NsYXNzZXMYASADKAsyFi5lZHVjb20udjEuT25saW5lQ2xhc3MSIQoEcGFnZRgCIAEoCzITLmVkdWNvbS52MS5QYWdlSW5mbyKSAgoaU2NoZWR1bGVPbmxpbmVDbGFzc1JlcXVlc3QSDQoFdGl0bGUYASABKAkSEwoGYWdlbmRhGAIgASgJSACIAQESEAoIYXVkaWVuY2UYAyABKAkSEQoJY2xhc3NfaWRzGAQgAygJEhcKCnN1YmplY3RfaWQYBSABKAlIAYgBARIyCglzdGFydHNfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wSAKIAQESFAoHbWludXRlcxgHIAEoBUgDiAEBEhQKDHdhaXRpbmdfcm9vbRgIIAEoCEIJCgdfYWdlbmRhQg0KC19zdWJqZWN0X2lkQgwKCl9zdGFydHNfYXRCCgoIX21pbnV0ZXMiYgobU2NoZWR1bGVPbmxpbmVDbGFzc1Jlc3BvbnNlEiwKDG9ubGluZV9jbGFzcxgBIAEoCzIWLmVkdWNvbS52MS5PbmxpbmVDbGFzcxIVCg1zdHVkZW50c190b2xkGAIgASgFIiYKGENhbmNlbE9ubGluZUNsYXNzUmVxdWVzdBIKCgJpZBgBIAEoCSJJChlDYW5jZWxPbmxpbmVDbGFzc1Jlc3BvbnNlEiwKDG9ubGluZV9jbGFzcxgBIAEoCzIWLmVkdWNvbS52MS5PbmxpbmVDbGFzcyIuCiBMaXN0T25saW5lQ2xhc3NBdHRlbmRhbmNlUmVxdWVzdBIKCgJpZBgBIAEoCSKNAQoQT25saW5lQ2xhc3NWaXNpdBIPCgd1c2VyX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEcm9sZRgDIAEoCRIXCgpzdHVkZW50X2lkGAQgASgJSACIAQESEgoKc2Vjb25kc19pbhgFIAEoBRIQCghhdHRlbmRlZBgGIAEoCEINCgtfc3R1ZGVudF9pZCKUAQohTGlzdE9ubGluZUNsYXNzQXR0ZW5kYW5jZVJlc3BvbnNlEiwKDG9ubGluZV9jbGFzcxgBIAEoCzIWLmVkdWNvbS52MS5PbmxpbmVDbGFzcxIUCgxoZWxkX21pbnV0ZXMYAiABKAUSKwoGdmlzaXRzGAMgAygLMhsuZWR1Y29tLnYxLk9ubGluZUNsYXNzVmlzaXQilgIKBFRvZG8SCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSDQoFbm90ZXMYAyABKAkSEwoGZHVlX29uGAQgASgJSACIAQESFgoJbGVzc29uX2lkGAUgASgJSAGIAQESFQoIZXZlbnRfaWQYBiABKAlIAogBARIMCgRkb25lGAcgASgIEjAKB2RvbmVfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wSAOIAQESLgoKY3JlYXRlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCCQoHX2R1ZV9vbkIMCgpfbGVzc29uX2lkQgsKCV9ldmVudF9pZEIKCghfZG9uZV9hdCIoChBMaXN0VG9kb3NSZXF1ZXN0EhQKDGluY2x1ZGVfZG9uZRgBIAEoCCIzChFMaXN0VG9kb3NSZXNwb25zZRIeCgV0b2RvcxgBIAMoCzIPLmVkdWNvbS52MS5Ub2RvIqoBChFDcmVhdGVUb2RvUmVxdWVzdBINCgV0aXRsZRgBIAEoCRISCgVub3RlcxgCIAEoCUgAiAEBEhMKBmR1ZV9vbhgDIAEoCUgBiAEBEhYKCWxlc3Nvbl9pZBgEIAEoCUgCiAEBEhUKCGV2ZW50X2lkGAUgASgJSAOIAQFCCAoGX25vdGVzQgkKB19kdWVfb25CDAoKX2xlc3Nvbl9pZEILCglfZXZlbnRfaWQiMwoSQ3JlYXRlVG9kb1Jlc3BvbnNlEh0KBHRvZG8YASABKAsyDy5lZHVjb20udjEuVG9kbyK2AQoRVXBkYXRlVG9kb1JlcXVlc3QSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSEgoFbm90ZXMYAyABKAlIAIgBARITCgZkdWVfb24YBCABKAlIAYgBARIWCglsZXNzb25faWQYBSABKAlIAogBARIVCghldmVudF9pZBgGIAEoCUgDiAEBQggKBl9ub3Rlc0IJCgdfZHVlX29uQgwKCl9sZXNzb25faWRCCwoJX2V2ZW50X2lkIjMKElVwZGF0ZVRvZG9SZXNwb25zZRIdCgR0b2RvGAEgASgLMg8uZWR1Y29tLnYxLlRvZG8iLwoTQ29tcGxldGVUb2RvUmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRkb25lGAIgASgIIjUKFENvbXBsZXRlVG9kb1Jlc3BvbnNlEh0KBHRvZG8YASABKAsyDy5lZHVjb20udjEuVG9kbyIfChFEZWxldGVUb2RvUmVxdWVzdBIKCgJpZBgBIAEoCSIUChJEZWxldGVUb2RvUmVzcG9uc2Uy0gIKDVNjaG9vbFNlcnZpY2USSwoJR2V0U2Nob29sEhsuZWR1Y29tLnYxLkdldFNjaG9vbFJlcXVlc3QaHC5lZHVjb20udjEuR2V0U2Nob29sUmVzcG9uc2UiA5ACARJLCglMaXN0VGVybXMSGy5lZHVjb20udjEuTGlzdFRlcm1zUmVxdWVzdBocLmVkdWNvbS52MS5MaXN0VGVybXNSZXNwb25zZSIDkAIBElEKC0xpc3RDbGFzc2VzEh0uZWR1Y29tLnYxLkxpc3RDbGFzc2VzUmVxdWVzdBoeLmVkdWNvbS52MS5MaXN0Q2xhc3Nlc1Jlc3BvbnNlIgOQAgESVAoMTGlzdFN1YmplY3RzEh4uZWR1Y29tLnYxLkxpc3RTdWJqZWN0c1JlcXVlc3QaHy5lZHVjb20udjEuTGlzdFN1YmplY3RzUmVzcG9uc2UiA5ACATK2AQoOU3R1ZGVudFNlcnZpY2USVAoMTGlzdFN0dWRlbnRzEh4uZWR1Y29tLnYxLkxpc3RTdHVkZW50c1JlcXVlc3QaHy5lZHVjb20udjEuTGlzdFN0dWRlbnRzUmVzcG9uc2UiA5ACARJOCgpHZXRTdHVkZW50EhwuZWR1Y29tLnYxLkdldFN0dWRlbnRSZXF1ZXN0Gh0uZWR1Y29tLnYxLkdldFN0dWRlbnRSZXNwb25zZSIDkAIBMmIKDVJlc3VsdFNlcnZpY2USUQoLTGlzdFJlc3VsdHMSHS5lZHVjb20udjEuTGlzdFJlc3VsdHNSZXF1ZXN0Gh4uZWR1Y29tLnYxLkxpc3RSZXN1bHRzUmVzcG9uc2UiA5ACATLVAwoRQXR0ZW5kYW5jZVNlcnZpY2USWgoOTGlzdEF0dGVuZGFuY2USIC5lZHVjb20udjEuTGlzdEF0dGVuZGFuY2VSZXF1ZXN0GiEuZWR1Y29tLnYxLkxpc3RBdHRlbmRhbmNlUmVzcG9uc2UiA5ACARJVCg5PcGVuUXJSZWdpc3RlchIgLmVkdWNvbS52MS5PcGVuUXJSZWdpc3RlclJlcXVlc3QaIS5lZHVjb20udjEuT3BlblFyUmVnaXN0ZXJSZXNwb25zZRJXCg1HZXRRclJlZ2lzdGVyEh8uZWR1Y29tLnYxLkdldFFyUmVnaXN0ZXJSZXF1ZXN0GiAuZWR1Y29tLnYxLkdldFFyUmVnaXN0ZXJSZXNwb25zZSIDkAIBElgKD0Nsb3NlUXJSZWdpc3RlchIhLmVkdWNvbS52MS5DbG9zZVFyUmVnaXN0ZXJSZXF1ZXN0GiIuZWR1Y29tLnYxLkNsb3NlUXJSZWdpc3RlclJlc3BvbnNlEloKDk1hcmtBdHRlbmRhbmNlEiAuZWR1Y29tLnYxLk1hcmtBdHRlbmRhbmNlUmVxdWVzdBohLmVkdWNvbS52MS5NYXJrQXR0ZW5kYW5jZVJlc3BvbnNlIgOQAgIyuAEKCkZlZVNlcnZpY2USVAoMTGlzdEludm9pY2VzEh4uZWR1Y29tLnYxLkxpc3RJbnZvaWNlc1JlcXVlc3QaHy5lZHVjb20udjEuTGlzdEludm9pY2VzUmVzcG9uc2UiA5ACARJUCgxMaXN0UGF5bWVudHMSHi5lZHVjb20udjEuTGlzdFBheW1lbnRzUmVxdWVzdBofLmVkdWNvbS52MS5MaXN0UGF5bWVudHNSZXNwb25zZSIDkAIBMmUKEFRpbWV0YWJsZVNlcnZpY2USUQoLTGlzdExlc3NvbnMSHS5lZHVjb20udjEuTGlzdExlc3NvbnNSZXF1ZXN0Gh4uZWR1Y29tLnYxLkxpc3RMZXNzb25zUmVzcG9uc2UiA5ACATLXAQoTQW5ub3VuY2VtZW50U2VydmljZRJjChFMaXN0QW5ub3VuY2VtZW50cxIjLmVkdWNvbS52MS5MaXN0QW5ub3VuY2VtZW50c1JlcXVlc3QaJC5lZHVjb20udjEuTGlzdEFubm91bmNlbWVudHNSZXNwb25zZSIDkAIBElsKEFBvc3RBbm5vdW5jZW1lbnQSIi5lZHVjb20udjEuUG9zdEFubm91bmNlbWVudFJlcXVlc3QaIy5lZHVjb20udjEuUG9zdEFubm91bmNlbWVudFJlc3BvbnNlMrwDChJPbmxpbmVDbGFzc1NlcnZpY2USYwoRTGlzdE9ubGluZUNsYXNzZXMSIy5lZHVjb20udjEuTGlzdE9ubGluZUNsYXNzZXNSZXF1ZXN0GiQuZWR1Y29tLnYxLkxpc3RPbmxpbmVDbGFzc2VzUmVzcG9uc2UiA5ACARJkChNTY2hlZHVsZU9ubGluZUNsYXNzEiUuZWR1Y29tLnYxLlNjaGVkdWxlT25saW5lQ2xhc3NSZXF1ZXN0GiYuZWR1Y29tLnYxLlNjaGVkdWxlT25saW5lQ2xhc3NSZXNwb25zZRJeChFDYW5jZWxPbmxpbmVDbGFzcxIjLmVkdWNvbS52MS5DYW5jZWxPbmxpbmVDbGFzc1JlcXVlc3QaJC5lZHVjb20udjEuQ2FuY2VsT25saW5lQ2xhc3NSZXNwb25zZRJ7ChlMaXN0T25saW5lQ2xhc3NBdHRlbmRhbmNlEisuZWR1Y29tLnYxLkxpc3RPbmxpbmVDbGFzc0F0dGVuZGFuY2VSZXF1ZXN0GiwuZWR1Y29tLnYxLkxpc3RPbmxpbmVDbGFzc0F0dGVuZGFuY2VSZXNwb25zZSIDkAIBMowDCgtUb2RvU2VydmljZRJLCglMaXN0VG9kb3MSGy5lZHVjb20udjEuTGlzdFRvZG9zUmVxdWVzdBocLmVkdWNvbS52MS5MaXN0VG9kb3NSZXNwb25zZSIDkAIBEkkKCkNyZWF0ZVRvZG8SHC5lZHVjb20udjEuQ3JlYXRlVG9kb1JlcXVlc3QaHS5lZHVjb20udjEuQ3JlYXRlVG9kb1Jlc3BvbnNlEkkKClVwZGF0ZVRvZG8SHC5lZHVjb20udjEuVXBkYXRlVG9kb1JlcXVlc3QaHS5lZHVjb20udjEuVXBkYXRlVG9kb1Jlc3BvbnNlEk8KDENvbXBsZXRlVG9kbxIeLmVkdWNvbS52MS5Db21wbGV0ZVRvZG9SZXF1ZXN0Gh8uZWR1Y29tLnYxLkNvbXBsZXRlVG9kb1Jlc3BvbnNlEkkKCkRlbGV0ZVRvZG8SHC5lZHVjb20udjEuRGVsZXRlVG9kb1JlcXVlc3QaHS5lZHVjb20udjEuRGVsZXRlVG9kb1Jlc3BvbnNlYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * Paging for list methods.
@@ -1522,6 +1522,886 @@ export const PostAnnouncementResponseSchema: GenMessage<PostAnnouncementResponse
   messageDesc(file_educom_v1_educom, 43);
 
 /**
+ * @generated from message educom.v1.OpenQrRegisterRequest
+ */
+export type OpenQrRegisterRequest = Message<"educom.v1.OpenQrRegisterRequest"> & {
+  /**
+   * @generated from field: string class_id = 1;
+   */
+  classId: string;
+
+  /**
+   * How long it stays open, 5 to 120 minutes. Defaults to 15.
+   *
+   * @generated from field: optional int32 minutes = 2;
+   */
+  minutes?: number | undefined;
+
+  /**
+   * Scans after this many minutes count as late, 0 up to minutes. Defaults to 10.
+   *
+   * @generated from field: optional int32 late_after_minutes = 3;
+   */
+  lateAfterMinutes?: number | undefined;
+
+  /**
+   * Location check: only scans within radius_m metres (30 to 2000) of latitude and
+   * longitude count. Leave all three out to switch the check off.
+   *
+   * @generated from field: optional int32 radius_m = 4;
+   */
+  radiusM?: number | undefined;
+
+  /**
+   * @generated from field: optional double latitude = 5;
+   */
+  latitude?: number | undefined;
+
+  /**
+   * @generated from field: optional double longitude = 6;
+   */
+  longitude?: number | undefined;
+};
+
+/**
+ * Describes the message educom.v1.OpenQrRegisterRequest.
+ * Use `create(OpenQrRegisterRequestSchema)` to create a new message.
+ */
+export const OpenQrRegisterRequestSchema: GenMessage<OpenQrRegisterRequest> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 44);
+
+/**
+ * @generated from message educom.v1.OpenQrRegisterResponse
+ */
+export type OpenQrRegisterResponse = Message<"educom.v1.OpenQrRegisterResponse"> & {
+  /**
+   * @generated from field: educom.v1.QrRegister register = 1;
+   */
+  register?: QrRegister | undefined;
+};
+
+/**
+ * Describes the message educom.v1.OpenQrRegisterResponse.
+ * Use `create(OpenQrRegisterResponseSchema)` to create a new message.
+ */
+export const OpenQrRegisterResponseSchema: GenMessage<OpenQrRegisterResponse> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 45);
+
+/**
+ * @generated from message educom.v1.GetQrRegisterRequest
+ */
+export type GetQrRegisterRequest = Message<"educom.v1.GetQrRegisterRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message educom.v1.GetQrRegisterRequest.
+ * Use `create(GetQrRegisterRequestSchema)` to create a new message.
+ */
+export const GetQrRegisterRequestSchema: GenMessage<GetQrRegisterRequest> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 46);
+
+/**
+ * @generated from message educom.v1.GetQrRegisterResponse
+ */
+export type GetQrRegisterResponse = Message<"educom.v1.GetQrRegisterResponse"> & {
+  /**
+   * @generated from field: educom.v1.QrRegister register = 1;
+   */
+  register?: QrRegister | undefined;
+};
+
+/**
+ * Describes the message educom.v1.GetQrRegisterResponse.
+ * Use `create(GetQrRegisterResponseSchema)` to create a new message.
+ */
+export const GetQrRegisterResponseSchema: GenMessage<GetQrRegisterResponse> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 47);
+
+/**
+ * @generated from message educom.v1.CloseQrRegisterRequest
+ */
+export type CloseQrRegisterRequest = Message<"educom.v1.CloseQrRegisterRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: bool mark_rest_absent = 2;
+   */
+  markRestAbsent: boolean;
+};
+
+/**
+ * Describes the message educom.v1.CloseQrRegisterRequest.
+ * Use `create(CloseQrRegisterRequestSchema)` to create a new message.
+ */
+export const CloseQrRegisterRequestSchema: GenMessage<CloseQrRegisterRequest> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 48);
+
+/**
+ * @generated from message educom.v1.CloseQrRegisterResponse
+ */
+export type CloseQrRegisterResponse = Message<"educom.v1.CloseQrRegisterResponse"> & {
+  /**
+   * @generated from field: educom.v1.QrRegister register = 1;
+   */
+  register?: QrRegister | undefined;
+
+  /**
+   * What happened, for example "Register closed. 3 marked absent."
+   *
+   * @generated from field: string note = 2;
+   */
+  note: string;
+};
+
+/**
+ * Describes the message educom.v1.CloseQrRegisterResponse.
+ * Use `create(CloseQrRegisterResponseSchema)` to create a new message.
+ */
+export const CloseQrRegisterResponseSchema: GenMessage<CloseQrRegisterResponse> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 49);
+
+/**
+ * @generated from message educom.v1.QrRegister
+ */
+export type QrRegister = Message<"educom.v1.QrRegister"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string class_id = 2;
+   */
+  classId: string;
+
+  /**
+   * @generated from field: string class_name = 3;
+   */
+  className: string;
+
+  /**
+   * @generated from field: bool open = 4;
+   */
+  open: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp closes_at = 5;
+   */
+  closesAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp late_after = 6;
+   */
+  lateAfter?: Timestamp | undefined;
+
+  /**
+   * Set while open: the link to show as a QR code. It works for 20 to 40 seconds.
+   *
+   * @generated from field: optional string check_in_url = 7;
+   */
+  checkInUrl?: string | undefined;
+
+  /**
+   * Milliseconds until check_in_url changes.
+   *
+   * @generated from field: int32 next_change_ms = 8;
+   */
+  nextChangeMs: number;
+
+  /**
+   * @generated from field: bool location_check = 9;
+   */
+  locationCheck: boolean;
+
+  /**
+   * @generated from field: optional int32 radius_m = 10;
+   */
+  radiusM?: number | undefined;
+
+  /**
+   * Students in the class.
+   *
+   * @generated from field: int32 total = 11;
+   */
+  total: number;
+
+  /**
+   * @generated from field: repeated educom.v1.QrCheckIn check_ins = 12;
+   */
+  checkIns: QrCheckIn[];
+};
+
+/**
+ * Describes the message educom.v1.QrRegister.
+ * Use `create(QrRegisterSchema)` to create a new message.
+ */
+export const QrRegisterSchema: GenMessage<QrRegister> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 50);
+
+/**
+ * @generated from message educom.v1.QrCheckIn
+ */
+export type QrCheckIn = Message<"educom.v1.QrCheckIn"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * present, late, or outside (too far away; not marked).
+   *
+   * @generated from field: string status = 2;
+   */
+  status: string;
+
+  /**
+   * @generated from field: optional int32 distance_m = 3;
+   */
+  distanceM?: number | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp at = 4;
+   */
+  at?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message educom.v1.QrCheckIn.
+ * Use `create(QrCheckInSchema)` to create a new message.
+ */
+export const QrCheckInSchema: GenMessage<QrCheckIn> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 51);
+
+/**
+ * @generated from message educom.v1.OnlineClass
+ */
+export type OnlineClass = Message<"educom.v1.OnlineClass"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * @generated from field: string agenda = 3;
+   */
+  agenda: string;
+
+  /**
+   * streams, school or staff (a staff meeting).
+   *
+   * @generated from field: string audience = 4;
+   */
+  audience: string;
+
+  /**
+   * For audience streams.
+   *
+   * @generated from field: repeated string class_ids = 5;
+   */
+  classIds: string[];
+
+  /**
+   * @generated from field: optional string subject_id = 6;
+   */
+  subjectId?: string | undefined;
+
+  /**
+   * @generated from field: string host_name = 7;
+   */
+  hostName: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp starts_at = 8;
+   */
+  startsAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: int32 minutes = 9;
+   */
+  minutes: number;
+
+  /**
+   * scheduled, live, ended or cancelled.
+   *
+   * @generated from field: string status = 10;
+   */
+  status: string;
+
+  /**
+   * @generated from field: bool waiting_room = 11;
+   */
+  waitingRoom: boolean;
+
+  /**
+   * The page where people join.
+   *
+   * @generated from field: string url = 12;
+   */
+  url: string;
+};
+
+/**
+ * Describes the message educom.v1.OnlineClass.
+ * Use `create(OnlineClassSchema)` to create a new message.
+ */
+export const OnlineClassSchema: GenMessage<OnlineClass> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 52);
+
+/**
+ * @generated from message educom.v1.ListOnlineClassesRequest
+ */
+export type ListOnlineClassesRequest = Message<"educom.v1.ListOnlineClassesRequest"> & {
+  /**
+   * @generated from field: educom.v1.PageRequest page = 1;
+   */
+  page?: PageRequest | undefined;
+
+  /**
+   * scheduled, live, ended or cancelled.
+   *
+   * @generated from field: optional string status = 2;
+   */
+  status?: string | undefined;
+};
+
+/**
+ * Describes the message educom.v1.ListOnlineClassesRequest.
+ * Use `create(ListOnlineClassesRequestSchema)` to create a new message.
+ */
+export const ListOnlineClassesRequestSchema: GenMessage<ListOnlineClassesRequest> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 53);
+
+/**
+ * @generated from message educom.v1.ListOnlineClassesResponse
+ */
+export type ListOnlineClassesResponse = Message<"educom.v1.ListOnlineClassesResponse"> & {
+  /**
+   * @generated from field: repeated educom.v1.OnlineClass online_classes = 1;
+   */
+  onlineClasses: OnlineClass[];
+
+  /**
+   * @generated from field: educom.v1.PageInfo page = 2;
+   */
+  page?: PageInfo | undefined;
+};
+
+/**
+ * Describes the message educom.v1.ListOnlineClassesResponse.
+ * Use `create(ListOnlineClassesResponseSchema)` to create a new message.
+ */
+export const ListOnlineClassesResponseSchema: GenMessage<ListOnlineClassesResponse> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 54);
+
+/**
+ * @generated from message educom.v1.ScheduleOnlineClassRequest
+ */
+export type ScheduleOnlineClassRequest = Message<"educom.v1.ScheduleOnlineClassRequest"> & {
+  /**
+   * 3 to 120 characters.
+   *
+   * @generated from field: string title = 1;
+   */
+  title: string;
+
+  /**
+   * What to prepare, up to 2000 characters.
+   *
+   * @generated from field: optional string agenda = 2;
+   */
+  agenda?: string | undefined;
+
+  /**
+   * streams (the classes in class_ids), school (school leaders only) or staff (a staff
+   * meeting; school leaders only).
+   *
+   * @generated from field: string audience = 3;
+   */
+  audience: string;
+
+  /**
+   * @generated from field: repeated string class_ids = 4;
+   */
+  classIds: string[];
+
+  /**
+   * Leave out for an assembly or meeting (school leaders only).
+   *
+   * @generated from field: optional string subject_id = 5;
+   */
+  subjectId?: string | undefined;
+
+  /**
+   * When it starts. Leave out to start now.
+   *
+   * @generated from field: optional google.protobuf.Timestamp starts_at = 6;
+   */
+  startsAt?: Timestamp | undefined;
+
+  /**
+   * 10 to 240. Defaults to 40.
+   *
+   * @generated from field: optional int32 minutes = 7;
+   */
+  minutes?: number | undefined;
+
+  /**
+   * People wait until the host lets them in.
+   *
+   * @generated from field: bool waiting_room = 8;
+   */
+  waitingRoom: boolean;
+};
+
+/**
+ * Describes the message educom.v1.ScheduleOnlineClassRequest.
+ * Use `create(ScheduleOnlineClassRequestSchema)` to create a new message.
+ */
+export const ScheduleOnlineClassRequestSchema: GenMessage<ScheduleOnlineClassRequest> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 55);
+
+/**
+ * @generated from message educom.v1.ScheduleOnlineClassResponse
+ */
+export type ScheduleOnlineClassResponse = Message<"educom.v1.ScheduleOnlineClassResponse"> & {
+  /**
+   * @generated from field: educom.v1.OnlineClass online_class = 1;
+   */
+  onlineClass?: OnlineClass | undefined;
+
+  /**
+   * Students told (their parents are told too).
+   *
+   * @generated from field: int32 students_told = 2;
+   */
+  studentsTold: number;
+};
+
+/**
+ * Describes the message educom.v1.ScheduleOnlineClassResponse.
+ * Use `create(ScheduleOnlineClassResponseSchema)` to create a new message.
+ */
+export const ScheduleOnlineClassResponseSchema: GenMessage<ScheduleOnlineClassResponse> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 56);
+
+/**
+ * @generated from message educom.v1.CancelOnlineClassRequest
+ */
+export type CancelOnlineClassRequest = Message<"educom.v1.CancelOnlineClassRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message educom.v1.CancelOnlineClassRequest.
+ * Use `create(CancelOnlineClassRequestSchema)` to create a new message.
+ */
+export const CancelOnlineClassRequestSchema: GenMessage<CancelOnlineClassRequest> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 57);
+
+/**
+ * @generated from message educom.v1.CancelOnlineClassResponse
+ */
+export type CancelOnlineClassResponse = Message<"educom.v1.CancelOnlineClassResponse"> & {
+  /**
+   * @generated from field: educom.v1.OnlineClass online_class = 1;
+   */
+  onlineClass?: OnlineClass | undefined;
+};
+
+/**
+ * Describes the message educom.v1.CancelOnlineClassResponse.
+ * Use `create(CancelOnlineClassResponseSchema)` to create a new message.
+ */
+export const CancelOnlineClassResponseSchema: GenMessage<CancelOnlineClassResponse> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 58);
+
+/**
+ * @generated from message educom.v1.ListOnlineClassAttendanceRequest
+ */
+export type ListOnlineClassAttendanceRequest = Message<"educom.v1.ListOnlineClassAttendanceRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message educom.v1.ListOnlineClassAttendanceRequest.
+ * Use `create(ListOnlineClassAttendanceRequestSchema)` to create a new message.
+ */
+export const ListOnlineClassAttendanceRequestSchema: GenMessage<ListOnlineClassAttendanceRequest> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 59);
+
+/**
+ * @generated from message educom.v1.OnlineClassVisit
+ */
+export type OnlineClassVisit = Message<"educom.v1.OnlineClassVisit"> & {
+  /**
+   * @generated from field: string user_id = 1;
+   */
+  userId: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * host, student, staff or observer.
+   *
+   * @generated from field: string role = 3;
+   */
+  role: string;
+
+  /**
+   * @generated from field: optional string student_id = 4;
+   */
+  studentId?: string | undefined;
+
+  /**
+   * @generated from field: int32 seconds_in = 5;
+   */
+  secondsIn: number;
+
+  /**
+   * Half the time it ran, or 20 minutes, whichever is shorter.
+   *
+   * @generated from field: bool attended = 6;
+   */
+  attended: boolean;
+};
+
+/**
+ * Describes the message educom.v1.OnlineClassVisit.
+ * Use `create(OnlineClassVisitSchema)` to create a new message.
+ */
+export const OnlineClassVisitSchema: GenMessage<OnlineClassVisit> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 60);
+
+/**
+ * @generated from message educom.v1.ListOnlineClassAttendanceResponse
+ */
+export type ListOnlineClassAttendanceResponse = Message<"educom.v1.ListOnlineClassAttendanceResponse"> & {
+  /**
+   * @generated from field: educom.v1.OnlineClass online_class = 1;
+   */
+  onlineClass?: OnlineClass | undefined;
+
+  /**
+   * @generated from field: int32 held_minutes = 2;
+   */
+  heldMinutes: number;
+
+  /**
+   * @generated from field: repeated educom.v1.OnlineClassVisit visits = 3;
+   */
+  visits: OnlineClassVisit[];
+};
+
+/**
+ * Describes the message educom.v1.ListOnlineClassAttendanceResponse.
+ * Use `create(ListOnlineClassAttendanceResponseSchema)` to create a new message.
+ */
+export const ListOnlineClassAttendanceResponseSchema: GenMessage<ListOnlineClassAttendanceResponse> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 61);
+
+/**
+ * @generated from message educom.v1.Todo
+ */
+export type Todo = Message<"educom.v1.Todo"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * @generated from field: string notes = 3;
+   */
+  notes: string;
+
+  /**
+   * YYYY-MM-DD.
+   *
+   * @generated from field: optional string due_on = 4;
+   */
+  dueOn?: string | undefined;
+
+  /**
+   * A lesson (timetable slot) from the owner's timetable this term.
+   *
+   * @generated from field: optional string lesson_id = 5;
+   */
+  lessonId?: string | undefined;
+
+  /**
+   * An event the owner can see.
+   *
+   * @generated from field: optional string event_id = 6;
+   */
+  eventId?: string | undefined;
+
+  /**
+   * @generated from field: bool done = 7;
+   */
+  done: boolean;
+
+  /**
+   * @generated from field: optional google.protobuf.Timestamp done_at = 8;
+   */
+  doneAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 9;
+   */
+  createdAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message educom.v1.Todo.
+ * Use `create(TodoSchema)` to create a new message.
+ */
+export const TodoSchema: GenMessage<Todo> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 62);
+
+/**
+ * @generated from message educom.v1.ListTodosRequest
+ */
+export type ListTodosRequest = Message<"educom.v1.ListTodosRequest"> & {
+  /**
+   * @generated from field: bool include_done = 1;
+   */
+  includeDone: boolean;
+};
+
+/**
+ * Describes the message educom.v1.ListTodosRequest.
+ * Use `create(ListTodosRequestSchema)` to create a new message.
+ */
+export const ListTodosRequestSchema: GenMessage<ListTodosRequest> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 63);
+
+/**
+ * @generated from message educom.v1.ListTodosResponse
+ */
+export type ListTodosResponse = Message<"educom.v1.ListTodosResponse"> & {
+  /**
+   * @generated from field: repeated educom.v1.Todo todos = 1;
+   */
+  todos: Todo[];
+};
+
+/**
+ * Describes the message educom.v1.ListTodosResponse.
+ * Use `create(ListTodosResponseSchema)` to create a new message.
+ */
+export const ListTodosResponseSchema: GenMessage<ListTodosResponse> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 64);
+
+/**
+ * @generated from message educom.v1.CreateTodoRequest
+ */
+export type CreateTodoRequest = Message<"educom.v1.CreateTodoRequest"> & {
+  /**
+   * Up to 200 characters.
+   *
+   * @generated from field: string title = 1;
+   */
+  title: string;
+
+  /**
+   * @generated from field: optional string notes = 2;
+   */
+  notes?: string | undefined;
+
+  /**
+   * @generated from field: optional string due_on = 3;
+   */
+  dueOn?: string | undefined;
+
+  /**
+   * @generated from field: optional string lesson_id = 4;
+   */
+  lessonId?: string | undefined;
+
+  /**
+   * @generated from field: optional string event_id = 5;
+   */
+  eventId?: string | undefined;
+};
+
+/**
+ * Describes the message educom.v1.CreateTodoRequest.
+ * Use `create(CreateTodoRequestSchema)` to create a new message.
+ */
+export const CreateTodoRequestSchema: GenMessage<CreateTodoRequest> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 65);
+
+/**
+ * @generated from message educom.v1.CreateTodoResponse
+ */
+export type CreateTodoResponse = Message<"educom.v1.CreateTodoResponse"> & {
+  /**
+   * @generated from field: educom.v1.Todo todo = 1;
+   */
+  todo?: Todo | undefined;
+};
+
+/**
+ * Describes the message educom.v1.CreateTodoResponse.
+ * Use `create(CreateTodoResponseSchema)` to create a new message.
+ */
+export const CreateTodoResponseSchema: GenMessage<CreateTodoResponse> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 66);
+
+/**
+ * @generated from message educom.v1.UpdateTodoRequest
+ */
+export type UpdateTodoRequest = Message<"educom.v1.UpdateTodoRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * @generated from field: optional string notes = 3;
+   */
+  notes?: string | undefined;
+
+  /**
+   * @generated from field: optional string due_on = 4;
+   */
+  dueOn?: string | undefined;
+
+  /**
+   * @generated from field: optional string lesson_id = 5;
+   */
+  lessonId?: string | undefined;
+
+  /**
+   * @generated from field: optional string event_id = 6;
+   */
+  eventId?: string | undefined;
+};
+
+/**
+ * Describes the message educom.v1.UpdateTodoRequest.
+ * Use `create(UpdateTodoRequestSchema)` to create a new message.
+ */
+export const UpdateTodoRequestSchema: GenMessage<UpdateTodoRequest> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 67);
+
+/**
+ * @generated from message educom.v1.UpdateTodoResponse
+ */
+export type UpdateTodoResponse = Message<"educom.v1.UpdateTodoResponse"> & {
+  /**
+   * @generated from field: educom.v1.Todo todo = 1;
+   */
+  todo?: Todo | undefined;
+};
+
+/**
+ * Describes the message educom.v1.UpdateTodoResponse.
+ * Use `create(UpdateTodoResponseSchema)` to create a new message.
+ */
+export const UpdateTodoResponseSchema: GenMessage<UpdateTodoResponse> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 68);
+
+/**
+ * @generated from message educom.v1.CompleteTodoRequest
+ */
+export type CompleteTodoRequest = Message<"educom.v1.CompleteTodoRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: bool done = 2;
+   */
+  done: boolean;
+};
+
+/**
+ * Describes the message educom.v1.CompleteTodoRequest.
+ * Use `create(CompleteTodoRequestSchema)` to create a new message.
+ */
+export const CompleteTodoRequestSchema: GenMessage<CompleteTodoRequest> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 69);
+
+/**
+ * @generated from message educom.v1.CompleteTodoResponse
+ */
+export type CompleteTodoResponse = Message<"educom.v1.CompleteTodoResponse"> & {
+  /**
+   * @generated from field: educom.v1.Todo todo = 1;
+   */
+  todo?: Todo | undefined;
+};
+
+/**
+ * Describes the message educom.v1.CompleteTodoResponse.
+ * Use `create(CompleteTodoResponseSchema)` to create a new message.
+ */
+export const CompleteTodoResponseSchema: GenMessage<CompleteTodoResponse> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 70);
+
+/**
+ * @generated from message educom.v1.DeleteTodoRequest
+ */
+export type DeleteTodoRequest = Message<"educom.v1.DeleteTodoRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message educom.v1.DeleteTodoRequest.
+ * Use `create(DeleteTodoRequestSchema)` to create a new message.
+ */
+export const DeleteTodoRequestSchema: GenMessage<DeleteTodoRequest> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 71);
+
+/**
+ * @generated from message educom.v1.DeleteTodoResponse
+ */
+export type DeleteTodoResponse = Message<"educom.v1.DeleteTodoResponse"> & {
+};
+
+/**
+ * Describes the message educom.v1.DeleteTodoResponse.
+ * Use `create(DeleteTodoResponseSchema)` to create a new message.
+ */
+export const DeleteTodoResponseSchema: GenMessage<DeleteTodoResponse> = /*@__PURE__*/
+  messageDesc(file_educom_v1_educom, 72);
+
+/**
  * The school profile, terms, classes and subjects. Scope: school:read.
  *
  * @generated from service educom.v1.SchoolService
@@ -1638,7 +2518,41 @@ export const AttendanceService: GenService<{
   /**
    * Marks a class register for one day, with the same rules as the Attendance screen,
    * parent absence alerts included. Marking the same student and day again replaces the mark.
+   * Opens a QR register for a class today. Students scan a code that changes every 20
+   * seconds; show check_in_url from GetQrRegister as a QR code (fetch it again at least
+   * every 20 seconds). Opening a new register for a class closes the old one.
+   * Scope: attendance:write.
    *
+   * @generated from rpc educom.v1.AttendanceService.OpenQrRegister
+   */
+  openQrRegister: {
+    methodKind: "unary";
+    input: typeof OpenQrRegisterRequestSchema;
+    output: typeof OpenQrRegisterResponseSchema;
+  },
+  /**
+   * A QR register: whether it is open, the current check-in link and who has checked in.
+   * Scope: attendance:read.
+   *
+   * @generated from rpc educom.v1.AttendanceService.GetQrRegister
+   */
+  getQrRegister: {
+    methodKind: "unary";
+    input: typeof GetQrRegisterRequestSchema;
+    output: typeof GetQrRegisterResponseSchema;
+  },
+  /**
+   * Closes a QR register. With mark_rest_absent, everyone with no mark today is marked
+   * absent, and parent absence messages follow the school's settings. Scope: attendance:write.
+   *
+   * @generated from rpc educom.v1.AttendanceService.CloseQrRegister
+   */
+  closeQrRegister: {
+    methodKind: "unary";
+    input: typeof CloseQrRegisterRequestSchema;
+    output: typeof CloseQrRegisterResponseSchema;
+  },
+  /**
    * @generated from rpc educom.v1.AttendanceService.MarkAttendance
    */
   markAttendance: {
@@ -1726,4 +2640,111 @@ export const AnnouncementService: GenService<{
   },
 }> = /*@__PURE__*/
   serviceDesc(file_educom_v1_educom, 6);
+
+/**
+ * Live online classes and staff meetings. Video and sound happen in EDUCOM's own pages;
+ * the API schedules them, cancels them and reads who attended.
+ * Scopes: classes:read to read, classes:write to schedule and cancel.
+ *
+ * @generated from service educom.v1.OnlineClassService
+ */
+export const OnlineClassService: GenService<{
+  /**
+   * Online classes and staff meetings the key's owner can see, soonest first.
+   *
+   * @generated from rpc educom.v1.OnlineClassService.ListOnlineClasses
+   */
+  listOnlineClasses: {
+    methodKind: "unary";
+    input: typeof ListOnlineClassesRequestSchema;
+    output: typeof ListOnlineClassesResponseSchema;
+  },
+  /**
+   * Schedules an online class or staff meeting, or starts one now. Students, parents and
+   * staff it is for are told, as from the screen.
+   *
+   * @generated from rpc educom.v1.OnlineClassService.ScheduleOnlineClass
+   */
+  scheduleOnlineClass: {
+    methodKind: "unary";
+    input: typeof ScheduleOnlineClassRequestSchema;
+    output: typeof ScheduleOnlineClassResponseSchema;
+  },
+  /**
+   * Cancels one that hasn't started. Everyone it was for is told. Hosts only.
+   *
+   * @generated from rpc educom.v1.OnlineClassService.CancelOnlineClass
+   */
+  cancelOnlineClass: {
+    methodKind: "unary";
+    input: typeof CancelOnlineClassRequestSchema;
+    output: typeof CancelOnlineClassResponseSchema;
+  },
+  /**
+   * Who joined and for how long. Hosts only.
+   *
+   * @generated from rpc educom.v1.OnlineClassService.ListOnlineClassAttendance
+   */
+  listOnlineClassAttendance: {
+    methodKind: "unary";
+    input: typeof ListOnlineClassAttendanceRequestSchema;
+    output: typeof ListOnlineClassAttendanceResponseSchema;
+  },
+}> = /*@__PURE__*/
+  serviceDesc(file_educom_v1_educom, 7);
+
+/**
+ * The key owner's own to-dos. Scopes: todos:read to read, todos:write to change.
+ *
+ * @generated from service educom.v1.TodoService
+ */
+export const TodoService: GenService<{
+  /**
+   * Open to-dos first (by due date), then the last 50 ticked off.
+   *
+   * @generated from rpc educom.v1.TodoService.ListTodos
+   */
+  listTodos: {
+    methodKind: "unary";
+    input: typeof ListTodosRequestSchema;
+    output: typeof ListTodosResponseSchema;
+  },
+  /**
+   * @generated from rpc educom.v1.TodoService.CreateTodo
+   */
+  createTodo: {
+    methodKind: "unary";
+    input: typeof CreateTodoRequestSchema;
+    output: typeof CreateTodoResponseSchema;
+  },
+  /**
+   * Replaces the title, notes, due date, lesson and event.
+   *
+   * @generated from rpc educom.v1.TodoService.UpdateTodo
+   */
+  updateTodo: {
+    methodKind: "unary";
+    input: typeof UpdateTodoRequestSchema;
+    output: typeof UpdateTodoResponseSchema;
+  },
+  /**
+   * Ticks a to-do off, or back on with done false.
+   *
+   * @generated from rpc educom.v1.TodoService.CompleteTodo
+   */
+  completeTodo: {
+    methodKind: "unary";
+    input: typeof CompleteTodoRequestSchema;
+    output: typeof CompleteTodoResponseSchema;
+  },
+  /**
+   * @generated from rpc educom.v1.TodoService.DeleteTodo
+   */
+  deleteTodo: {
+    methodKind: "unary";
+    input: typeof DeleteTodoRequestSchema;
+    output: typeof DeleteTodoResponseSchema;
+  },
+}> = /*@__PURE__*/
+  serviceDesc(file_educom_v1_educom, 8);
 

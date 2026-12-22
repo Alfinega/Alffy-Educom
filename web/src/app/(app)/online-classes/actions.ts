@@ -8,13 +8,12 @@ import { attempt } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { Forbidden, requirePerm } from "@/lib/auth";
 import { UserError } from "@/lib/errors";
-import { canTeach } from "@/lib/learning";
-import { moderate } from "@/lib/moderation";
 import { assertFeature } from "@/lib/safety";
 import { onOnlineClass } from "@/lib/notify-events";
-import { attendedEnough, audienceStudents, canStartNow, findClass, isSchoolLeader, seatFor } from "@/lib/online-classes";
+import { attendedEnough, audienceStudents, canStartNow, findClass, seatFor } from "@/lib/online-classes";
 import type { FormState } from "@/components/action-form";
 import { flag, formId, readField } from "@/lib/form";
+import { cancelOnlineClass, scheduleOnlineClass } from "@/lib/online-class-admin";
 
 const kampala = (local: string) => new Date(`${local}:00+03:00`); // the form gives Kampala wall-clock time
 
@@ -30,57 +29,18 @@ const scheduleSchema = z.object({
 export async function scheduleClass(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requirePerm("learning.teach");
-    await assertFeature(ctx.school.id, "online_classes");
     const v = scheduleSchema.parse(Object.fromEntries(fd));
-    const subjectId = v.subjectId || null;
-    const leader = isSchoolLeader(ctx);
-    if (subjectId && !(await db.query.subjects.findFirst({ where: and(eq(s.subjects.id, subjectId), eq(s.subjects.schoolId, ctx.school.id)) }))) throw new UserError("Choose a subject");
-
-    // Who it's for: ticked streams, plus every stream of each ticked class (level), or the whole school.
-    let streamIds: string[] = [];
-    if (v.audience === "school" || v.audience === "staff") {
-      if (!leader) throw new Forbidden(v.audience === "staff" ? "Only school admins and heads of department can call a staff meeting." : "Only school admins and heads of department can hold a lesson for the whole school.");
-    } else {
-      const picked = z.array(z.uuid()).parse(fd.getAll("streams").map(String));
-      const levels = z.array(z.uuid()).parse(fd.getAll("levels").map(String));
-      const rows = await db.select({ id: s.streams.id, levelId: s.streams.levelId }).from(s.streams).where(eq(s.streams.schoolId, ctx.school.id));
-      streamIds = [...new Set(rows.filter((r) => picked.includes(r.id) || levels.includes(r.levelId)).map((r) => r.id))];
-      if (!streamIds.length) throw new UserError("Tick at least one class or stream, or choose the whole school.");
-    }
-    if (!subjectId && !leader) throw new UserError("Choose the subject you're teaching.");
-    if (subjectId && v.audience === "staff") throw new UserError("A staff meeting has no subject. Choose \"No subject\".");
-    const waitingRoom = readField(fd, "waitingRoom", flag);
-    if (subjectId && v.audience === "streams") {
-      const notMine: string[] = [];
-      for (const st of streamIds) if (!(await canTeach(ctx, st, subjectId))) notMine.push(st);
-      if (notMine.length) {
-        const names = await db.select({ n: s.streams.name, l: s.levels.name }).from(s.streams).innerJoin(s.levels, eq(s.levels.id, s.streams.levelId)).where(inArray(s.streams.id, notMine));
-        throw new Forbidden(`You don't teach this subject in ${names.map((x) => `${x.l} ${x.n}`).join(", ")}. Untick those, or ask their teacher or your head of department.`);
-      }
-    }
-
-    // "Start now" opens the lesson straight away instead of waiting for a set time.
     const now = readField(fd, "now", flag);
-    const startsAt = now ? new Date() : kampala(v.startsAt);
-    if (!now && startsAt.getTime() < Date.now() - 15 * 60_000) throw new UserError("That time has already passed.");
-    const title = await moderate(ctx, "online class", v.title);
-    const agenda = v.agenda ? await moderate(ctx, "online class", v.agenda) : "";
-    const c = await db.transaction(async (tx) => {
-      const [row] = await tx.insert(s.onlineClasses).values({
-        schoolId: ctx.school.id, audience: v.audience, subjectId, hostId: ctx.user.id, title, agenda, startsAt, minutes: v.minutes, createdBy: ctx.user.id, waitingRoom,
-        ...(now ? { status: "live" as const, startedAt: startsAt } : {}),
-      }).returning();
-      if (streamIds.length) await tx.insert(s.onlineClassStreams).values(streamIds.map((streamId) => ({ classId: row.id, streamId })));
-      return row;
+    const { c, told } = await scheduleOnlineClass(ctx, {
+      subjectId: v.subjectId || null, audience: v.audience, title: v.title, agenda: v.agenda, minutes: v.minutes,
+      streamIds: z.array(z.uuid()).parse(fd.getAll("streams").map(String)), levelIds: z.array(z.uuid()).parse(fd.getAll("levels").map(String)),
+      startsAt: now ? null : kampala(v.startsAt), waitingRoom: readField(fd, "waitingRoom", flag),
     });
-    const students = await audienceStudents(c);
-    await onOnlineClass(ctx, c, now ? "live" : "scheduled", students.map((x) => x.studentId));
-    await audit(ctx, "online_class.schedule", "online_class", c.id, { audience: c.audience, streams: streamIds, subjectId, startsAt: c.startsAt });
     revalidatePath("/online-classes");
     revalidatePath("/portal");
     if (now) redirect(`/online-classes/${c.id}`);
-    return c.audience === "staff" ? `Staff meeting “${title}” is on the schedule. All staff have been told.`
-      : `“${title}” is on the schedule. ${students.length} students${c.audience === "school" ? ", their parents and all staff" : " and their parents"} have been told.`;
+    return c.audience === "staff" ? `Staff meeting “${c.title}” is on the schedule. All staff have been told.`
+      : `“${c.title}” is on the schedule. ${told} students${c.audience === "school" ? ", their parents and all staff" : " and their parents"} have been told.`;
   });
 }
 
@@ -94,11 +54,8 @@ async function hostOf(id: unknown) {
 
 export async function cancelClass(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
-    const { ctx, c } = await hostOf(readField(fd, "id", formId));
-    if (c.status !== "scheduled") throw new UserError("Only a lesson that hasn't started can be cancelled.");
-    await db.update(s.onlineClasses).set({ status: "cancelled" }).where(eq(s.onlineClasses.id, c.id));
-    await onOnlineClass(ctx, c, "cancelled", (await audienceStudents(c)).map((x) => x.studentId));
-    await audit(ctx, "online_class.cancel", "online_class", c.id);
+    const ctx = await requirePerm("learning.teach");
+    await cancelOnlineClass(ctx, readField(fd, "id", formId));
     revalidatePath("/online-classes");
     revalidatePath("/portal");
     return "Cancelled. Everyone it was for has been told.";

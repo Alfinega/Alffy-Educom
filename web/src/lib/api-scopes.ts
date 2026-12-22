@@ -17,6 +17,10 @@ export const API_SCOPES = {
   "timetable:read": { label: "Timetable", perms: ["timetable.view", "timetable.manage"] as Perm[] },
   "announcements:read": { label: "Announcements", perms: ["announce.view", "announce.send"] as Perm[] },
   "announcements:write": { label: "Post announcements (in-app only)", perms: ["announce.send"] as Perm[] },
+  "classes:read": { label: "Online classes and staff meetings, and who attended", perms: ["learning.teach"] as Perm[] },
+  "classes:write": { label: "Schedule and cancel online classes and staff meetings", perms: ["learning.teach"] as Perm[] },
+  "todos:read": { label: "The key owner's to-dos", perms: ["announce.view"] as Perm[] },
+  "todos:write": { label: "Add, change and tick off the key owner's to-dos", perms: ["announce.view"] as Perm[] },
 } as const;
 
 export type ApiScope = keyof typeof API_SCOPES;
