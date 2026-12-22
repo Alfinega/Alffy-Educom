@@ -273,3 +273,7 @@
 ## C-EDU-065 · 2026-12-22 · API batch 5: Lower Secondary competency sheets and learners' projects
 - Files: `brain/proto/educom/v1/educom.proto` + generated code (CompetencyService), `web/src/lib/rpc/services-batch5.ts` (new: get, save or submit, publish and reopen a competency sheet; list, add or update, and remove projects; a save keeps every score and note it isn't given, because the screen's form always sends them all), `web/src/lib/rpc/services.ts`, `web/src/lib/rpc/auth.ts` (method scopes, the grades scopes of C-EDU-063), `web/src/lib/rest/endpoints.ts` (7 REST endpoints).
 - API coverage under D-EDU-104. Verification: V-EDU-145.
+
+## C-EDU-066 · 2026-12-22 · API batch 6: school years, data protection records, people and roles (read only), chat details
+- Files: `brain/proto/educom/v1/educom.proto` + generated code (YearService, PrivacyService, PeopleService, ChatService), `web/src/lib/rpc/services-batch6.ts` (new; a year must exist before it can be made current, and a duplicate year name is refused, because the screen's actions don't check either), `web/src/lib/rpc/services.ts`, `web/src/lib/rpc/auth.ts`, `web/src/lib/api-scopes.ts` (settings:write, privacy:read/write, people:read, chat:read), `web/src/lib/rest/endpoints.ts` (12 REST endpoints).
+- API coverage under D-EDU-104 and D-EDU-108. Verification: V-EDU-146.

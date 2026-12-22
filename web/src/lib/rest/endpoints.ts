@@ -136,6 +136,18 @@ export const REST_ENDPOINTS: RestEndpoint[] = [
   { verb: "GET", path: "/projects", rpc: "CompetencyService/ListProjects", status: 200, query: ["studentId", "classId", "termId"] },
   { verb: "POST", path: "/projects", rpc: "CompetencyService/SaveProject", status: 200 },
   { verb: "POST", path: "/projects/{id}/remove", rpc: "CompetencyService/RemoveProject", status: 200, params: ["id"] },
+  { verb: "GET", path: "/years", rpc: "YearService/ListYears", status: 200 },
+  { verb: "POST", path: "/years", rpc: "YearService/AddYear", status: 201 },
+  { verb: "POST", path: "/years/{yearId}/activate", rpc: "YearService/ActivateYear", status: 200, params: ["yearId"] },
+  { verb: "GET", path: "/data-requests", rpc: "PrivacyService/ListDataRequests", status: 200, query: ["status"] },
+  { verb: "POST", path: "/data-requests", rpc: "PrivacyService/AddDataRequest", status: 201 },
+  { verb: "POST", path: "/data-requests/{requestId}", rpc: "PrivacyService/UpdateDataRequest", status: 200, params: ["requestId"] },
+  { verb: "GET", path: "/data-breaches", rpc: "PrivacyService/ListBreaches", status: 200 },
+  { verb: "POST", path: "/data-breaches", rpc: "PrivacyService/AddBreach", status: 201 },
+  { verb: "POST", path: "/data-breaches/{breachId}/steps", rpc: "PrivacyService/MarkBreach", status: 200, params: ["breachId"] },
+  { verb: "GET", path: "/members", rpc: "PeopleService/ListMembers", status: 200, query: ["role", "limit", "offset"] },
+  { verb: "GET", path: "/roles", rpc: "PeopleService/ListRoles", status: 200 },
+  { verb: "GET", path: "/conversations", rpc: "ChatService/ListConversations", status: 200 },
 ];
 
 /** The REST endpoint for a ConnectRPC method name such as "ListStudents". */

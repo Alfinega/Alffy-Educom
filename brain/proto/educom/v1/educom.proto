@@ -2551,3 +2551,248 @@ message RemoveProjectRequest {
 message RemoveProjectResponse {
   string note = 1;
 }
+
+// ---------------------------------------------------------------------------
+// School years
+// ---------------------------------------------------------------------------
+
+// The school's academic years. Scopes: school:read (list), settings:write (add, make current).
+service YearService {
+  rpc ListYears(ListYearsRequest) returns (ListYearsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Adds a year with three terms split evenly; term dates can be changed on the screen.
+  rpc AddYear(AddYearRequest) returns (AddYearResponse);
+  // Makes a year the current one for the whole school.
+  rpc ActivateYear(ActivateYearRequest) returns (ActivateYearResponse);
+}
+
+message AcademicYear {
+  string id = 1;
+  string name = 2;
+  string starts_on = 3;
+  string ends_on = 4;
+  bool is_active = 5;
+}
+
+message ListYearsRequest {}
+
+message ListYearsResponse {
+  repeated AcademicYear years = 1;
+}
+
+message AddYearRequest {
+  string name = 1;
+  string starts_on = 2;
+  string ends_on = 3;
+}
+
+message AddYearResponse {
+  AcademicYear year = 1;
+  string note = 2;
+}
+
+message ActivateYearRequest {
+  string year_id = 1;
+}
+
+message ActivateYearResponse {
+  AcademicYear year = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Data protection records
+// ---------------------------------------------------------------------------
+
+// The school's register of data requests from the public and of data breaches. Scopes: privacy:read, privacy:write.
+service PrivacyService {
+  rpc ListDataRequests(ListDataRequestsRequest) returns (ListDataRequestsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Records a request; the answer is due within the school's set number of days.
+  rpc AddDataRequest(AddDataRequestRequest) returns (AddDataRequestResponse);
+  rpc UpdateDataRequest(UpdateDataRequestRequest) returns (UpdateDataRequestResponse);
+  rpc ListBreaches(ListBreachesRequest) returns (ListBreachesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc AddBreach(AddBreachRequest) returns (AddBreachResponse);
+  // Marks a breach reported to the regulator, the people affected told, or closed.
+  rpc MarkBreach(MarkBreachRequest) returns (MarkBreachResponse);
+}
+
+message DataRequest {
+  string id = 1;
+  string requester_name = 2;
+  string requester_contact = 3;
+  string relation = 4;
+  optional string about_name = 5;
+  string kind = 6;
+  string details = 7;
+  string received_on = 8;
+  string due_on = 9;
+  // open, in_progress, completed or refused.
+  string status = 10;
+  optional string outcome = 11;
+  optional google.protobuf.Timestamp closed_at = 12;
+}
+
+message ListDataRequestsRequest {
+  optional string status = 1;
+}
+
+message ListDataRequestsResponse {
+  repeated DataRequest requests = 1;
+}
+
+message AddDataRequestRequest {
+  string requester_name = 1;
+  string requester_contact = 2;
+  // self, parent, guardian, staff or other.
+  string relation = 3;
+  optional string about_name = 4;
+  // access, correction, deletion, objection or other.
+  string kind = 5;
+  string details = 6;
+  string received_on = 7;
+}
+
+message AddDataRequestResponse {
+  DataRequest request = 1;
+  string note = 2;
+}
+
+message UpdateDataRequestRequest {
+  string request_id = 1;
+  string status = 2;
+  // Needed to complete or refuse.
+  optional string outcome = 3;
+}
+
+message UpdateDataRequestResponse {
+  DataRequest request = 1;
+}
+
+message DataBreach {
+  string id = 1;
+  google.protobuf.Timestamp discovered_at = 2;
+  string summary = 3;
+  repeated string data_kinds = 4;
+  optional int32 people_affected = 5;
+  optional string containment = 6;
+  optional google.protobuf.Timestamp reported_to_regulator_at = 7;
+  optional google.protobuf.Timestamp people_notified_at = 8;
+  optional google.protobuf.Timestamp closed_at = 9;
+}
+
+message ListBreachesRequest {}
+
+message ListBreachesResponse {
+  repeated DataBreach breaches = 1;
+}
+
+message AddBreachRequest {
+  // Kampala local time, YYYY-MM-DDTHH:MM.
+  string discovered_at = 1;
+  string summary = 2;
+  repeated string data_kinds = 3;
+  optional int32 people_affected = 4;
+  optional string containment = 5;
+}
+
+message AddBreachResponse {
+  DataBreach breach = 1;
+  string note = 2;
+}
+
+message MarkBreachRequest {
+  string breach_id = 1;
+  // reported, notified or closed.
+  string step = 2;
+}
+
+message MarkBreachResponse {
+  DataBreach breach = 1;
+}
+
+// ---------------------------------------------------------------------------
+// People and roles (read only)
+// ---------------------------------------------------------------------------
+
+// The school's accounts and roles, to read. Changing accounts, passwords and roles stays on the screens.
+// Scope: people:read.
+service PeopleService {
+  rpc ListMembers(ListMembersRequest) returns (ListMembersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListRoles(ListRolesRequest) returns (ListRolesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message Member {
+  string membership_id = 1;
+  string user_id = 2;
+  string name = 3;
+  string email = 4;
+  // institution_admin, hod, staff, student, parent and so on.
+  string role = 5;
+  optional string department = 6;
+  optional string campus_id = 7;
+  repeated string custom_role_ids = 8;
+  // Highest restriction level in force, 0 for none.
+  int32 restriction_level = 9;
+}
+
+message ListMembersRequest {
+  optional string role = 1;
+  PageRequest page = 2;
+}
+
+message ListMembersResponse {
+  repeated Member members = 1;
+  PageInfo page = 2;
+}
+
+message CustomRole {
+  string id = 1;
+  string name = 2;
+  optional string description = 3;
+  repeated string permissions = 4;
+  int32 member_count = 5;
+}
+
+message ListRolesRequest {}
+
+message ListRolesResponse {
+  repeated CustomRole roles = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Chat (details only)
+// ---------------------------------------------------------------------------
+
+// The key owner's conversations. Messages are end-to-end encrypted, so their text is never available here.
+// Scope: chat:read.
+service ChatService {
+  rpc ListConversations(ListConversationsRequest) returns (ListConversationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message Conversation {
+  string id = 1;
+  // direct or class.
+  string kind = 2;
+  string name = 3;
+  optional string class_id = 4;
+  int32 member_count = 5;
+  bool unread = 6;
+  google.protobuf.Timestamp last_activity_at = 7;
+  bool can_post = 8;
+}
+
+message ListConversationsRequest {}
+
+message ListConversationsResponse {
+  repeated Conversation conversations = 1;
+}
