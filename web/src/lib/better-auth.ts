@@ -21,7 +21,8 @@ import { activeSanctions, loginBlock } from "./safety";
 import { supportSignIn } from "./impersonation-plugin";
 import { signInPrompts } from "./sign-in-prompt-plugin";
 import { qrSignIn } from "./qr-sign-in-plugin";
-import { deviceName, notify } from "./notifications";
+import { afterSignIn, ipBlockedReason, ipOf, noteFailedSignIn } from "./login-defence";
+import { notify } from "./notifications";
 import { blockedWhileImpersonating, SUPPORT_SESSION_REFUSAL } from "./impersonation-rules";
 
 /**
@@ -69,6 +70,10 @@ export async function defaultSchool(userId: string, systemRole: string | null) {
 
 const SIGN_IN = "/sign-in/email";
 const SIGN_IN_USERNAME = "/sign-in/username";
+/** Every route that signs someone in or starts doing so: refused from blocked networks (C-EDU-054). */
+const SIGN_IN_PATHS = ["/sign-in/", "/magic-link/verify", "/email-otp/send-verification-otp", "/passkey/generate-authenticate-options", "/passkey/verify-authentication", "/two-factor/verify-", "/educom/qr/start", "/educom/qr/finish", "/educom/prompt/"];
+/** Where a wrong password or code counts toward blocking the address. */
+const FAILURE_PATHS = ["/sign-in/email", "/sign-in/username", "/sign-in/email-otp", "/two-factor/verify-", "/passkey/verify-authentication"];
 /** How the magic-link plugin stores a token when storeToken is "hashed": SHA-256, base64url without padding (identifier "magic-link:<hash>"). */
 const hashToken = async (token: string) => createHash("sha256").update(token).digest("base64url");
 /** Signing in with an emailed code or link (C-EDU-050): the step that uses the code or link. */
@@ -148,7 +153,7 @@ export const auth = betterAuth({
           if (!schoolId) throw new APIError("FORBIDDEN", { message: "Your account isn't linked to a school yet." });
           return { data: { ...session, activeSchoolId: schoolId, lastSeenAt: new Date() } };
         },
-        after: async (session) => {
+        after: async (session, actx) => {
           // A support session is not the user signing in: it doesn't count toward their device limit or
           // reset their lockout, and is logged as impersonation.started by the plugin.
           if ((session as { impersonatedBy?: string | null }).impersonatedBy) return;
@@ -159,17 +164,22 @@ export const auth = betterAuth({
           const mine = await db.select({ id: s.sessions.id }).from(s.sessions).where(and(eq(s.sessions.userId, session.userId), isNull(s.sessions.impersonatedBy))).orderBy(desc(s.sessions.createdAt));
           const max = school?.settings.security?.maxSessions ?? 5;
           if (mine.length > max) await db.delete(s.sessions).where(inArray(s.sessions.id, mine.slice(max).map((x) => x.id)));
+          const ua = (session as { userAgent?: string | null }).userAgent ?? null;
+          const ip = (session as { ipAddress?: string | null; ip?: string | null }).ipAddress ?? (session as { ip?: string | null }).ip ?? null;
+          // C-EDU-054: device and distance checks run before lastLoginAt moves, and tell the person only about new devices, new countries or impossible travel.
+          const seen = await afterSignIn(session.userId, actx, ua, ip).catch((e) => { console.error("[sign-in checks]", e); return undefined; });
           await db.update(s.users).set({ failedLogins: 0, firstFailedAt: null, lockedUntil: null, lastLoginAt: new Date() }).where(eq(s.users.id, session.userId));
-          await logAudit(session.userId, sid, "auth.login", { mfa: !!u?.twoFactorEnabled });
-          const ua = (session as { userAgent?: string | null }).userAgent;
-          const ip = (session as { ipAddress?: string | null; ip?: string | null }).ipAddress ?? (session as { ip?: string | null }).ip;
-          await notify(session.userId, { kind: "new_sign_in", title: `New sign-in: ${deviceName(ua)}`, body: `${ip ? `${ip} · ` : ""}If this wasn't you, change your password and end that session.`, href: "/account" });
+          await logAudit(session.userId, sid, "auth.login", { mfa: !!u?.twoFactorEnabled, newDevice: seen?.isNewDevice ?? null, travel: seen?.travel ?? null });
         },
       },
     },
   },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      if (SIGN_IN_PATHS.some((p) => ctx.path.startsWith(p))) {
+        const blocked = await ipBlockedReason(ipOf(ctx));
+        if (blocked) throw new APIError("FORBIDDEN", { message: blocked });
+      }
       if (blockedWhileImpersonating(ctx.path)) {
         const found = await getSessionFromCtx(ctx).catch(() => null);
         if ((found?.session as { impersonatedBy?: string | null } | undefined)?.impersonatedBy) throw new APIError("FORBIDDEN", { message: SUPPORT_SESSION_REFUSAL });
@@ -219,8 +229,9 @@ export const auth = betterAuth({
         }
         return;
       }
-      const failed = ctx.context.returned instanceof APIError && ctx.context.returned.status === "UNAUTHORIZED";
+      const failed = ctx.context.returned instanceof APIError && (ctx.context.returned.status === "UNAUTHORIZED" || (ctx.path === "/sign-in/email-otp" && ctx.context.returned.status === "BAD_REQUEST"));
       if (!failed) return;
+      if (FAILURE_PATHS.some((p) => ctx.path.startsWith(p))) await noteFailedSignIn(ipOf(ctx));
       if (ctx.path === SIGN_IN || ctx.path === SIGN_IN_USERNAME) {
         const u = await signInUser(ctx);
         if (u) await recordFailure(u);

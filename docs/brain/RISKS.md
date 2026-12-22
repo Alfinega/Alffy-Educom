@@ -130,3 +130,6 @@
 
 ## 2026-12-22 · C-EDU-053
 - R-EDU-058 · 2026-12-22 · QR codes can be relayed: someone can show a person a QR code from their own computer and ask them to scan it. The approval page names the computer's device and address and warns against approving codes someone sent, and every approval is audited, but a person who ignores the warning lets that computer in. Open.
+
+## 2026-12-22 · C-EDU-054
+- R-EDU-059 · 2026-12-22 · A school's whole network often shares one public address, so 20 wrong passwords in 15 minutes from a school (say a class all mistyping) can block that school's address for an hour; staff can lift it on Sign-in security. Locations from network addresses are rough in Uganda, so impossible-travel alerts may be false; they only inform. Clearing cookies makes a device look new again. Open.

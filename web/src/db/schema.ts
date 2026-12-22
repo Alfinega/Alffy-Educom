@@ -1,5 +1,5 @@
 import {
-  pgTable, pgEnum, uuid, text, timestamp, boolean, integer, bigint, numeric, date, jsonb,
+  pgTable, pgEnum, uuid, text, timestamp, boolean, integer, bigint, numeric, date, jsonb, doublePrecision,
   uniqueIndex, index, primaryKey, check,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
@@ -61,6 +61,11 @@ export const users = pgTable("users", {
   firstFailedAt: ts(),
   lockedUntil: ts(),
   lastLoginAt: ts(),
+  /** Where the last sign-in came from, by Vercel's network location (C-EDU-054), to spot impossible travel. */
+  lastLoginLat: doublePrecision(),
+  lastLoginLon: doublePrecision(),
+  lastLoginCountry: text(),
+  lastLoginCity: text(),
   /** Notification settings (C-EDU-017): school notice topics this person switched off. Safety notices ignore it. */
   mutedTopics: text().array().notNull().default([]),
 });
@@ -1838,6 +1843,31 @@ export const notifications = pgTable("notifications", {
  * devices to confirm, instead of typing an authenticator code. Bound to that browser's two-step cookie
  * (challenge = sha256 of Better Auth's verification identifier), with number matching, for 2 minutes.
  */
+/** Network ranges refused at sign-in (C-EDU-054): added by EDUCOM staff, or automatically after many failures from one address. */
+export const ipBlocks = pgTable("ip_blocks", {
+  id: uuid().primaryKey().defaultRandom(),
+  cidr: text().notNull(),
+  reason: text().notNull(),
+  auto: boolean().notNull().default(false),
+  expiresAt: ts(),
+  createdBy: uuid().references(() => users.id),
+  createdAt: created(),
+  liftedAt: ts(),
+  liftedBy: uuid().references(() => users.id),
+}, (t) => [index().on(t.cidr)]);
+
+/** Browsers and phones a person has signed in from (C-EDU-054). Only a hash of the device's cookie is kept. */
+export const userDevices = pgTable("user_devices", {
+  id: uuid().primaryKey().defaultRandom(),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  deviceHash: text().notNull(),
+  name: text(),
+  country: text(),
+  city: text(),
+  firstSeenAt: created(),
+  lastSeenAt: ts().notNull().defaultNow(),
+}, (t) => [uniqueIndex().on(t.userId, t.deviceHash)]);
+
 /** QR sign-in (C-EDU-053): a computer shows a QR code; a phone already signed in to EDUCOM scans it and approves. */
 export const qrSignIns = pgTable("qr_sign_ins", {
   id: uuid().primaryKey().defaultRandom(),
