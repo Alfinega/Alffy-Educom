@@ -358,6 +358,13 @@
       "when": 1797941358987,
       "tag": "0050_presence_push",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1797946578590,
+      "tag": "0051_todos_qr_attendance",
+      "breakpoints": true
     }
   ]
 }

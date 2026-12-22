@@ -15,7 +15,7 @@ const NETWORK_WAIT_MS = 7000; // after this long, show the saved copy instead of
 const MAX_PAGES = 400;
 
 // Never saved: signing in, account security, API routes, and the redirect-only start page.
-const NEVER = [/^\/offline-forget\.html$/, /^\/maintenance$/, /^\/denied$/, /^\/login(\/|$)/, /^\/account(\/|$)/, /^\/api\//, /^\/start$/, /^\/updates\//, /^\/download\/files\//, /^\/sw\.js$/];
+const NEVER = [/^\/offline-forget\.html$/, /^\/maintenance$/, /^\/denied$/, /^\/login(\/|$)/, /^\/account(\/|$)/, /^\/api\//, /^\/start$/, /^\/updates\//, /^\/download\/files\//, /^\/sw\.js$/, /^\/attend\//, /^\/attendance\/qr/];
 // Opened on request only, never fetched in the background: every look at a safeguarding case is audited.
 const NO_PREFETCH = [/^\/safeguarding\/[^/]+$/, /^\/admissions\/new$/, /^\/students\/new$/];
 
@@ -242,7 +242,7 @@ self.addEventListener("message", (event) => {
 
 // Pages whose changes must happen live: API keys are shown once, support sign-in and safety switches are
 // time-critical, bulk import needs the file, and starting or ending a live lesson only makes sense now.
-const ONLINE_ONLY = [/^\/online-classes\/[^/]+$/, /^\/api-keys/, /^\/impersonation/, /^\/switches/, /^\/import/, /^\/login/, /^\/account/];
+const ONLINE_ONLY = [/^\/online-classes\/[^/]+$/, /^\/api-keys/, /^\/impersonation/, /^\/switches/, /^\/import/, /^\/login/, /^\/account/, /^\/attend\//, /^\/attendance\/qr/];
 // The exam runner keeps answers on the device itself and sends them when it can; let it see the failure.
 const SELF_MANAGED = [/^\/exams\/[^/]+$/];
 const KEEP_HEADERS = ["next-action", "next-router-state-tree", "next-url", "content-type", "accept", "x-deployment-id"];

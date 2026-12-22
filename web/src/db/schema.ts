@@ -2363,3 +2363,48 @@ export const pushSubscriptions = pgTable("push_subscriptions", {
   createdAt: created(),
   lastUsedAt: ts(),
 }, (t) => [index().on(t.userId)]);
+
+/* ───────────── To-dos, QR registers and the location check (C-EDU-059) ───────────── */
+
+/** A personal to-do. It can sit on a lesson (shows in the timetable), on an event, or on a day (shows in the calendar). */
+export const todos = pgTable("todos", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: text().notNull(),
+  notes: text().notNull().default(""),
+  dueOn: date({ mode: "string" }),
+  slotId: uuid().references(() => timetableSlots.id, { onDelete: "set null" }),
+  eventId: uuid().references(() => schoolEvents.id, { onDelete: "set null" }),
+  doneAt: ts(),
+  createdAt: created(),
+}, (t) => [index().on(t.userId, t.schoolId)]);
+
+/** A register taken by QR code: the teacher shows a code that changes every few seconds and students scan it. */
+export const attendanceSessions = pgTable("attendance_sessions", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  streamId: uuid().notNull().references(() => streams.id, { onDelete: "cascade" }),
+  date: date({ mode: "string" }).notNull(),
+  openedBy: uuid().notNull().references(() => users.id),
+  openedAt: created(),
+  closesAt: ts().notNull(),
+  lateAfter: ts().notNull(),
+  /** Signs the changing codes. Never shown. */
+  secret: text().notNull(),
+  /** Where the teacher stood when the location check is on. */
+  lat: doublePrecision(),
+  lng: doublePrecision(),
+  radiusM: integer(),
+  closedAt: ts(),
+}, (t) => [index().on(t.streamId, t.date)]);
+
+/** Each student's scan: present, late, or refused for being too far away (which marks nothing). */
+export const attendanceCheckins = pgTable("attendance_checkins", {
+  sessionId: uuid().notNull().references(() => attendanceSessions.id, { onDelete: "cascade" }),
+  studentId: uuid().notNull().references(() => students.id, { onDelete: "cascade" }),
+  status: text().$type<"present" | "late" | "outside">().notNull(),
+  distanceM: integer(),
+  accuracyM: integer(),
+  at: created(),
+}, (t) => [primaryKey({ columns: [t.sessionId, t.studentId] })]);
