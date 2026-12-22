@@ -110,8 +110,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           )}
           <ActionForm action={login} className="card mt-7 space-y-4 p-6 shadow-[0_18px_40px_-24px_rgba(19,32,26,.35)]">
             <div>
-              <label className="label" htmlFor="email">Email</label>
-              <input className="input py-2.5" id="email" name="email" type="email" autoComplete="username" required />
+              <label className="label" htmlFor="email">Email or username</label>
+              <input className="input py-2.5" id="email" name="email" type="text" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username" required />
+              <p className="s-muted mt-1 text-xs">Students without an email: use the username from your school, like <span className="font-mono">mss.adm_2026_0012</span>.</p>
             </div>
             <div>
               <label className="label" htmlFor="password">Password</label>

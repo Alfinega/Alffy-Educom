@@ -15,6 +15,7 @@ import { NOTICE_TOPICS, cleanMuted } from "@/lib/notice-topics";
 import { logout } from "../login/actions";
 import { SupportBanner } from "@/components/support-banner";
 import { listPasskeys } from "@/lib/passkeys";
+import { signInName } from "@/lib/student-login-rules";
 import { removePasskey } from "./passkey-actions";
 import { PasskeyAdd } from "./passkey-add";
 
@@ -51,7 +52,7 @@ export default async function Account() {
     <>{ctx.impersonation && <SupportBanner imp={ctx.impersonation} userName={ctx.user.name} />}
     <main className="mx-auto max-w-3xl space-y-6 p-6">
       <div className="flex items-center justify-between">
-        <div><h1 className="h1">My account</h1><p className="muted">{ctx.user.name} · {ctx.user.email}</p></div>
+        <div><h1 className="h1">My account</h1><p className="muted">{ctx.user.name} · {u ? signInName(u) : ctx.user.email}</p></div>
         {forced ? <form action={logout}><button className="btn-secondary btn-sm">Sign out</button></form> : <Link href="/start" className="btn-secondary btn-sm">Back to EDUCOM</Link>}
       </div>
 

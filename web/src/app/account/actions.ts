@@ -48,7 +48,7 @@ export async function changePassword(_: FormState, fd: FormData): Promise<FormSt
     const v = pwSchema.parse(Object.fromEntries(fd));
     // revokeOtherSessions: everyone else signed in as you is signed out; this device gets a fresh session.
     await ba(async () => auth.api.changePassword({ body: { currentPassword: v.current, newPassword: v.next, revokeOtherSessions: true }, headers: await headers() }), "Your current password isn't right.");
-    await db.update(s.users).set({ mustChangePassword: false }).where(eq(s.users.id, ctx.user.id));
+    await db.update(s.users).set({ mustChangePassword: false, startingPassword: null }).where(eq(s.users.id, ctx.user.id)); // the printed starting password stops working, so forget it
     await audit(ctx, "account.password_changed", "user", ctx.user.id);
     await notify(ctx.user.id, { kind: "security", title: "Your password was changed", body: "Other devices were signed out. If this wasn't you, contact your school now.", href: "/account" });
     revalidatePath("/", "layout");

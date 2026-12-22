@@ -11,6 +11,7 @@ import { explainSignInCode } from "@/lib/two-factor";
 import type { FormState } from "@/components/action-form";
 import { formId, text, tryReadForm } from "@/lib/form";
 import { underLimit } from "@/lib/email-sign-in";
+import { looksLikeEmail } from "@/lib/student-login-rules";
 
 /** Better Auth's messages for the cases people actually hit, in EDUCOM's words. */
 function message(e: unknown, fallback: string) {
@@ -26,8 +27,23 @@ function message(e: unknown, fallback: string) {
 }
 
 export async function login(_: FormState, fd: FormData): Promise<FormState> {
+  // Students without an email sign in with the username their school gave them (C-EDU-052).
+  const who = String(fd.get("email") ?? "").trim();
+  if (who && !looksLikeEmail(who)) {
+    const password = String(fd.get("password") ?? "");
+    if (!password) return { error: "Enter your username and password." };
+    let twoStep = false;
+    try {
+      const res = await auth.api.signInUsername({ body: { username: who.toLowerCase(), password }, headers: await headers() });
+      twoStep = !!res && "twoFactorRedirect" in res && !!res.twoFactorRedirect;
+    } catch (e) {
+      if (e instanceof APIError && e.status === "UNAUTHORIZED") return { error: "That username and password don't match." };
+      return { error: message(e, "We couldn't sign you in. Try again.") };
+    }
+    redirect(twoStep ? "/login/mfa" : "/start");
+  }
   const parsed = loginSchema.safeParse(Object.fromEntries(fd));
-  if (!parsed.success) return { error: "Enter your email and password." };
+  if (!parsed.success) return { error: "Enter your email or username, and your password." };
   let twoFactor = false;
   try {
     const res = await auth.api.signInEmail({ body: { email: parsed.data.email, password: parsed.data.password }, headers: await headers() });

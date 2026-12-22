@@ -37,6 +37,11 @@ const created = () => ts().notNull().defaultNow();
 export const users = pgTable("users", {
   id: uuid().primaryKey().defaultRandom(),
   email: text().notNull().unique(),
+  /** Better Auth username plugin (C-EDU-052): students without an email sign in with a username made from the school code and admission number. */
+  username: text().unique(),
+  displayUsername: text(),
+  /** A student's first password, sealed, so the school can print it until the student chooses their own (C-EDU-052). */
+  startingPassword: text(),
   name: text().notNull(),
   phone: text(),
   systemRole: systemRole(),
@@ -679,6 +684,13 @@ export const students = pgTable("students", {
   academicHistory: jsonb().$type<Record<string, string>>().notNull().default({}),
   logistics: jsonb().$type<{ transport?: string; boarding?: string; feePlan?: string; scholarshipPct?: number; paymentFrequency?: string }>().notNull().default({}),
   consents: jsonb().$type<Consents>(),
+  /* Biodata (C-EDU-052), fields listed in lib/biodata-fields.ts. profile is plain; private is one sealed value { _sealed }. */
+  profile: jsonb().$type<Record<string, string>>().notNull().default({}),
+  private: jsonb().$type<Record<string, string>>().notNull().default({}),
+  /** When the student first joined this school, for students who were here before EDUCOM. */
+  joinedOn: date(),
+  /** The class they joined in, e.g. S1. */
+  entryClass: text(),
   createdAt: created(),
   deletedAt: ts(),
 }, (t) => [

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { csvObjects } from "./csv";
+import { BIO_FIELDS, cleanValue, type Store } from "./biodata-fields";
 
 export type RowError = { line: number; message: string };
 export const MAX_ROWS = 1000;
@@ -59,12 +60,22 @@ const STUDENT_EXTRA = {
   consent_media: yesNo("consent_media"), consent_cross_border: yesNo("consent_cross_border"), consent_given_by: optText(120),
   guardian_occupation: optText(80),
   guardian2_name: optText(120), guardian2_relationship: optText(40), guardian2_phone: optPhone("guardian2_phone"), guardian2_email: optEmail("guardian2_email"), guardian2_occupation: optText(80),
+  // Students who were at the school before EDUCOM (C-EDU-052): their own admission number, when and in which class they joined.
+  admission_no: optText(40), entry_class: optText(40),
+  joined_on: z.string().optional().transform((v, c) => (!v?.trim() ? undefined : parseDate(v.trim()) ?? (c.addIssue({ code: "custom", message: "joined_on must be like 2024-02-05 or 05/02/2024" }), z.NEVER))),
 };
+
+/* The rest of the biodata (C-EDU-052), one column per field in lib/biodata-fields.ts, named in snake_case.
+   Fields the template already had keep their old column (blood_group, allergies, medical_conditions, doctor_contact, last_class, last_average). */
+const OLD_COLUMN: Record<string, string> = { bloodGroup: "blood_group", allergies: "allergies", conditions: "medical_conditions", doctorContact: "doctor_contact", lastClass: "last_class", lastAverage: "last_average" };
+const snake = (k: string) => k.replace(/([A-Z])/g, "_$1").replace(/(\d+)/g, "_$1").toLowerCase().replace(/^_/, "");
+export const BIO_COLUMNS = BIO_FIELDS.map((f) => ({ f, col: OLD_COLUMN[f.key] ?? snake(f.key) }));
+const NEW_BIO_COLUMNS = BIO_COLUMNS.filter((x) => !OLD_COLUMN[x.f.key]).map((x) => x.col);
 
 /** The template's columns, in order: the required ones first, then every other enrolment field. */
 export const STUDENT_COLUMNS = [
   "first_name", "last_name", "other_names", "gender", "date_of_birth", "class", "student_type", "house", "nationality",
-  "guardian_name", "guardian_relationship", "guardian_phone", "guardian_email", ...Object.keys(STUDENT_EXTRA),
+  "guardian_name", "guardian_relationship", "guardian_phone", "guardian_email", ...Object.keys(STUDENT_EXTRA), ...NEW_BIO_COLUMNS,
 ];
 
 const studentRow = z.object({
@@ -84,7 +95,21 @@ const studentRow = z.object({
   // Every other field of the enrolment form (C-EDU-035). All optional; blank means not given.
   ...STUDENT_EXTRA,
 });
-export type StudentRow = z.output<typeof studentRow> & { streamId: string; line: number };
+export type StudentRow = z.output<typeof studentRow> & { streamId: string; line: number; bio: Record<Store, Record<string, string>> };
+
+/** A row's biodata, checked field by field like the edit form. */
+function rowBio(r: Record<string, string>): { bio: Record<Store, Record<string, string>> } | { error: string } {
+  const bio: Record<Store, Record<string, string>> = { profile: {}, private: {}, health: {}, history: {} };
+  for (const { f, col } of BIO_COLUMNS) {
+    const raw = r[col];
+    if (raw == null || !String(raw).trim()) continue;
+    // Old free-text columns keep taking any text, as before.
+    const v = OLD_COLUMN[f.key] ? String(raw).trim().slice(0, 200) : cleanValue(f, raw);
+    if (typeof v !== "string") return { error: `${col}: ${v.error.split(": ").slice(1).join(": ") || v.error}` };
+    if (v) bio[f.store][f.key] = v;
+  }
+  return { bio };
+}
 
 const staffRow = z.object({
   name: z.string().min(2, "name is missing"),
@@ -117,8 +142,15 @@ export function checkStudents(text: string, streams: Map<string, string>): { row
     if (p.data.date_of_birth < DATE_MIN || p.data.date_of_birth > new Date().toISOString().slice(0, 10)) return void errors.push({ line, message: "date_of_birth is out of range" });
     const key = `${p.data.first_name}|${p.data.last_name}|${p.data.date_of_birth}`.toLowerCase();
     if (seen.has(key)) return void errors.push({ line, message: "same student appears twice in the file" });
+    if (p.data.admission_no) {
+      const adm = `adm:${p.data.admission_no.toLowerCase()}`;
+      if (seen.has(adm)) return void errors.push({ line, message: `admission_no ${p.data.admission_no} appears twice in the file` });
+      seen.add(adm);
+    }
+    const b = rowBio(r);
+    if ("error" in b) return void errors.push({ line, message: b.error });
     seen.add(key);
-    out.push({ ...p.data, streamId, line });
+    out.push({ ...p.data, streamId, line, bio: b.bio });
   });
   return { rows: out, errors, headers };
 }

@@ -8,7 +8,9 @@ import { Forbidden, requirePerm } from "@/lib/auth";
 import { tempPassword } from "@/lib/authority";
 import { UserError } from "@/lib/errors";
 import { checkApplications, checkStaff, checkStudents, type RowError } from "@/lib/importer";
-import { sealHealth, sealId } from "@/lib/pii";
+import { sealBio, sealHealth, sealId } from "@/lib/pii";
+import { freeNumbers } from "@/lib/enrol";
+import { ensureStudentLogin } from "@/lib/student-logins";
 import { createUserWithPassword } from "@/lib/credentials";
 import { activeYear, streamsOf } from "@/lib/queries";
 import { flag } from "@/lib/form";
@@ -71,20 +73,32 @@ export async function importCsv(_: ImportState, fd: FormData): Promise<ImportSta
         const known = await tx.select({ id: s.guardians.id, phone: s.guardians.phone }).from(s.guardians).where(and(eq(s.guardians.schoolId, ctx.school.id), inArray(s.guardians.phone, [...new Set(rows.map((r) => r.guardian_phone))])));
         known.forEach((g) => guardians.set(g.phone, g.id));
         const givenAt = new Date().toISOString();
-        for (const [i, r] of rows.entries()) {
-          const seq = String(existing + i + 1).padStart(4, "0");
+        // Students who were here before EDUCOM keep their admission numbers (C-EDU-052); none may already be in use.
+        const own = rows.map((r) => r.admission_no).filter((x): x is string => !!x);
+        if (own.length) {
+          const used = await tx.select({ a: s.students.admissionNo }).from(s.students).where(and(eq(s.students.schoolId, ctx.school.id), inArray(s.students.admissionNo, own)));
+          if (used.length) throw new UserError(`Admission number${used.length > 1 ? "s" : ""} already used in this school: ${used.slice(0, 5).map((u) => u.a).join(", ")}${used.length > 5 ? "…" : ""}`);
+        }
+        const school = await tx.query.schools.findFirst({ where: eq(s.schools.id, ctx.school.id), columns: { code: true } });
+        const canPrivate = ctx.perms.has("students.private");
+        let logins = 0, privateSkipped = 0, next = existing + 1;
+        for (const r of rows) {
           const clean = (o: Record<string, string | undefined>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v)) as Record<string, string>;
+          const nums = await freeNumbers(tx, ctx.school.id, year.name, next, r.admission_no);
+          next = Number(nums.studentNo.split("-").pop()) + 1;
+          if (!canPrivate && Object.keys(r.bio.private).length) privateSkipped++;
           const [stu] = await tx.insert(s.students).values({
-            schoolId: ctx.school.id, studentNo: `STU-${year.name}-${seq}`, admissionNo: `ADM/${year.name}/${seq}`,
+            schoolId: ctx.school.id, studentNo: nums.studentNo, admissionNo: nums.admissionNo, joinedOn: r.joined_on ?? null, entryClass: r.entry_class ?? null,
+            profile: r.bio.profile, private: canPrivate ? sealBio(r.bio.private) : {},
             firstName: r.first_name, lastName: r.last_name, otherNames: r.other_names || null, gender: r.gender, dateOfBirth: r.date_of_birth,
             nationality: r.nationality, studentType: r.student_type, house: r.house || null, status: "active",
             // Every other enrolment field from the full template (C-EDU-035); medical and ID numbers sealed as on the form.
             nationalId: sealId(r.national_id), phone: r.phone ?? null, lin: r.lin ?? null, previousSchool: r.previous_school ?? null, transferReason: r.transfer_reason ?? null,
-            health: sealHealth(clean({ bloodGroup: r.blood_group, allergies: r.allergies, conditions: r.medical_conditions, doctorContact: r.doctor_contact })),
-            academicHistory: clean({ lastClass: r.last_class, lastAverage: r.last_average }),
+            health: sealHealth({ ...r.bio.health, ...clean({ bloodGroup: r.blood_group, allergies: r.allergies, conditions: r.medical_conditions, doctorContact: r.doctor_contact }) }),
+            academicHistory: { ...r.bio.history, ...clean({ lastClass: r.last_class, lastAverage: r.last_average }) },
             logistics: { boarding: r.student_type === "boarding" ? "yes" : "no", transport: r.transport, feePlan: r.fee_plan, scholarshipPct: r.scholarship_pct, paymentFrequency: r.payment_frequency },
             consents: { enrolment: true, dataPrivacy: true, media: r.consent_media, crossBorderStorage: r.consent_cross_border, givenBy: r.consent_given_by ?? `School, bulk import by ${ctx.user.name}`, givenAt },
-          }).returning({ id: s.students.id });
+          }).returning();
           let gid = guardians.get(r.guardian_phone);
           if (!gid) {
             [{ id: gid }] = await tx.insert(s.guardians).values({ schoolId: ctx.school.id, name: r.guardian_name, relationship: r.guardian_relationship, occupation: r.guardian_occupation ?? null, phone: r.guardian_phone, email: r.guardian_email || null }).returning({ id: s.guardians.id });
@@ -100,13 +114,14 @@ export async function importCsv(_: ImportState, fd: FormData): Promise<ImportSta
             await tx.insert(s.studentGuardians).values({ studentId: stu.id, guardianId: g2, isPrimaryFeePayer: false }).onConflictDoNothing();
           }
           await tx.insert(s.enrolments).values({ schoolId: ctx.school.id, studentId: stu.id, yearId: year.id, streamId: r.streamId, admittedOn: r.admitted_on ?? givenAt.slice(0, 10) });
+          if (await ensureStudentLogin(tx, stu, school?.code ?? "school")) logins++;
         }
         await tx.insert(s.importRuns).values({ schoolId: ctx.school.id, kind, rows: rows.length, by: ctx.user.id });
-        await audit(ctx, "import.students", "school", ctx.school.id, { rows: rows.length }, tx);
-        return rows.length;
+        await audit(ctx, "import.students", "school", ctx.school.id, { rows: rows.length, logins, ownAdmissionNos: own.length }, tx);
+        return { n: rows.length, logins, privateSkipped };
       });
       revalidatePath("/students");
-      return { ok: `Imported ${n} students. Media and cross-border consents follow the file's consent columns (off when blank).` };
+      return { ok: `Imported ${n.n} students, each with a login (print their usernames and starting passwords from Students, then Student logins). Media and cross-border consents follow the file's consent columns (off when blank).${n.privateSkipped ? ` Private biodata in ${n.privateSkipped} rows wasn't saved, because your role can't see private biodata.` : ""}` };
     }
 
     if (kind === "applications") {

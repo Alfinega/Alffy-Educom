@@ -124,3 +124,6 @@
 
 ## 2026-12-22 · C-EDU-051
 - R-EDU-056 · 2026-12-22 · If EDUCOM ever moves to another domain, passkeys made for educom.alfinega.com stop working there and people fall back to their password. Passkey sign-in has no failed-attempt lockout of its own (there is nothing to guess; each try needs the device), only the 30-per-network limit in 15 minutes. Upgrading Better Auth from 1.7.30 to 1.7.31 came with the plugin; the full test suite and the sign-in flows were re-run. Open.
+
+## 2026-12-22 · C-EDU-052
+- R-EDU-057 · 2026-12-22 · Usernames are predictable (school code and admission number), so the password is the only secret: starting passwords are random 12 characters, sign-in has the usual lockout and limits, and they must be changed at first sign-in. Printed class lists hold working passwords until each student signs in, so schools must hand them out privately; the page says so. Staff who used to see the whole medical record or the NIN now see only allergies; a school that wants its nurse to see medical records puts them in a "Health" department. The mobile app's sign-in still asks for an email; students without one sign in on the web for now. Open.
