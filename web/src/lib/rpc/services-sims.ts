@@ -4,6 +4,7 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { SimService } from "@educom/brain/api";
 import { callOf, invalid, notFound, uuid } from "./auth";
 import { SIMS, runSim } from "../sims";
+import { MODELS } from "../molecules";
 import { activityView, closeActivity, createActivity, giveFeedback, listActivities, submitResponse } from "../sim-activities";
 
 /* Science simulations over the API (C-EDU-082). Same rules as the screens: lib/sims.ts and lib/sim-activities.ts. */
@@ -26,6 +27,10 @@ const date = (v: string | undefined) => { if (!v) return null; if (!/^\d{4}-\d{2
 
 export function simRoutes(r: ConnectRouter) {
   r.service(SimService, {
+    async listModels(_req, hc) {
+      lab(hc);
+      return { models: MODELS.map((m) => ({ key: m.key, name: m.name, formula: m.formula, subject: m.subject, shape: m.shape, atoms: m.atoms.map((a) => ({ element: a.el, x: a.x, y: a.y, z: a.z })), bonds: m.bonds })) };
+    },
     async listSimulations(_req, hc) {
       lab(hc);
       return { simulations: SIMS.map((s) => ({ ...s, params: s.params.map((p) => ({ ...p, options: p.options ?? [] })) })) };
