@@ -129,6 +129,13 @@ export const REST_ENDPOINTS: RestEndpoint[] = [
   { verb: "GET", path: "/transcript-requests", rpc: "AlumniService/ListTranscriptRequests", status: 200, query: ["status"] },
   { verb: "POST", path: "/transcript-requests", rpc: "AlumniService/RequestTranscript", status: 201 },
   { verb: "POST", path: "/transcript-requests/{requestId}/decide", rpc: "AlumniService/DecideTranscript", status: 200, params: ["requestId"] },
+  { verb: "GET", path: "/competency-sheets", rpc: "CompetencyService/GetCompetencySheet", status: 200, query: ["termId", "classId", "subjectId"] },
+  { verb: "POST", path: "/competency-sheets", rpc: "CompetencyService/SaveCompetencySheet", status: 200 },
+  { verb: "POST", path: "/competency-sheets/{sheetId}/publish", rpc: "CompetencyService/PublishCompetencySheet", status: 200, params: ["sheetId"] },
+  { verb: "POST", path: "/competency-sheets/{sheetId}/reopen", rpc: "CompetencyService/ReopenCompetencySheet", status: 200, params: ["sheetId"] },
+  { verb: "GET", path: "/projects", rpc: "CompetencyService/ListProjects", status: 200, query: ["studentId", "classId", "termId"] },
+  { verb: "POST", path: "/projects", rpc: "CompetencyService/SaveProject", status: 200 },
+  { verb: "POST", path: "/projects/{id}/remove", rpc: "CompetencyService/RemoveProject", status: 200, params: ["id"] },
 ];
 
 /** The REST endpoint for a ConnectRPC method name such as "ListStudents". */

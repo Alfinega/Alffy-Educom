@@ -2402,3 +2402,152 @@ message DecideTranscriptResponse {
   TranscriptRequest request = 1;
   string note = 2;
 }
+
+// ---------------------------------------------------------------------------
+// Competency scores (Lower Secondary Curriculum)
+// ---------------------------------------------------------------------------
+
+// Topic scores on NCDC's 0 to 3 scale for Lower Secondary classes, and learners' projects.
+// Scopes: grades:read, grades:write, grades:publish (the same as mark sheets).
+service CompetencyService {
+  // One class, subject and term: the term's topics, the learners taking the subject, and every score and note.
+  rpc GetCompetencySheet(GetCompetencySheetRequest) returns (GetCompetencySheetResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Saves scores and notes as a draft, or submits them. Scores are "2.4" or a mark such as "7/10" (scaled to 3); "" clears one.
+  rpc SaveCompetencySheet(SaveCompetencySheetRequest) returns (SaveCompetencySheetResponse);
+  rpc PublishCompetencySheet(PublishCompetencySheetRequest) returns (PublishCompetencySheetResponse);
+  // Sends a submitted or published sheet back to draft for correction, with a reason.
+  rpc ReopenCompetencySheet(ReopenCompetencySheetRequest) returns (ReopenCompetencySheetResponse);
+  rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Adds a project (no id) or updates one (with id). Each part is scored 0 to 3.
+  rpc SaveProject(SaveProjectRequest) returns (SaveProjectResponse);
+  rpc RemoveProject(RemoveProjectRequest) returns (RemoveProjectResponse);
+}
+
+message CompetencyTopic {
+  string id = 1;
+  string title = 2;
+  string competency = 3;
+  optional string theme = 4;
+}
+
+message CompetencyLearner {
+  string student_id = 1;
+  string name = 2;
+  // Scores by topic id.
+  map<string, double> scores = 3;
+  optional string generic_skills = 4;
+  optional string remark = 5;
+  optional double end_of_year = 6;
+}
+
+message GetCompetencySheetRequest {
+  string term_id = 1;
+  string class_id = 2;
+  string subject_id = 3;
+}
+
+message GetCompetencySheetResponse {
+  optional string sheet_id = 1;
+  // none, draft, submitted or published.
+  string status = 2;
+  repeated CompetencyTopic topics = 3;
+  repeated CompetencyLearner learners = 4;
+}
+
+message CompetencyScoreEntry {
+  string student_id = 1;
+  string topic_id = 2;
+  string score = 3;
+}
+
+message CompetencyNoteEntry {
+  string student_id = 1;
+  // Leave a field out to keep what is there.
+  optional string generic_skills = 2;
+  optional string remark = 3;
+  optional string end_of_year = 4;
+}
+
+message SaveCompetencySheetRequest {
+  string term_id = 1;
+  string class_id = 2;
+  string subject_id = 3;
+  repeated CompetencyScoreEntry scores = 4;
+  repeated CompetencyNoteEntry notes = 5;
+  bool submit = 6;
+}
+
+message SaveCompetencySheetResponse {
+  string note = 1;
+  GetCompetencySheetResponse sheet = 2;
+}
+
+message PublishCompetencySheetRequest {
+  string sheet_id = 1;
+}
+
+message PublishCompetencySheetResponse {
+  string note = 1;
+}
+
+message ReopenCompetencySheetRequest {
+  string sheet_id = 1;
+  string reason = 2;
+}
+
+message ReopenCompetencySheetResponse {
+  string note = 1;
+}
+
+message LearnerProject {
+  string id = 1;
+  string student_id = 2;
+  string term_id = 3;
+  optional string subject_id = 4;
+  string title = 5;
+  optional double implementation = 6;
+  optional double reporting = 7;
+  optional double dissemination = 8;
+  optional double score = 9;
+  bool for_uneb = 10;
+}
+
+message ListProjectsRequest {
+  optional string student_id = 1;
+  optional string class_id = 2;
+  optional string term_id = 3;
+}
+
+message ListProjectsResponse {
+  repeated LearnerProject projects = 1;
+}
+
+message SaveProjectRequest {
+  optional string id = 1;
+  string student_id = 2;
+  string term_id = 3;
+  optional string subject_id = 4;
+  string title = 5;
+  optional double implementation = 6;
+  optional double reporting = 7;
+  optional double dissemination = 8;
+  // S3 or S4 only; one project per learner is sent to UNEB.
+  bool for_uneb = 9;
+}
+
+message SaveProjectResponse {
+  LearnerProject project = 1;
+  string note = 2;
+}
+
+message RemoveProjectRequest {
+  string id = 1;
+}
+
+message RemoveProjectResponse {
+  string note = 1;
+}
