@@ -1,4 +1,6 @@
 "use server";
+import { methodsAccepted } from "@/lib/school-prefs";
+import { UserError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { and, eq, gte } from "drizzle-orm";
 import { db, schema as s } from "@/db";
@@ -62,6 +64,7 @@ export async function takePayment(_: FormState, fd: FormData): Promise<FormState
   return attempt(async () => {
     const ctx = await requirePerm("fees.record");
     const v = paymentSchema.parse(Object.fromEntries(fd));
+    if (!(methodsAccepted(ctx.school.settings) as string[]).includes(v.method)) throw new UserError("The school doesn't take payments this way. Choose another way to pay.");
     let providerRef = v.providerRef;
     if ((v.method === "mtn_momo" || v.method === "airtel_money") && !providerRef) {
       const phone = v.payerPhone!.replace(/[\s-]/g, "").replace(/^0/, "+256").replace(/^256/, "+256");

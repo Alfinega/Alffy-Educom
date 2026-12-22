@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { methodsAccepted } from "@/lib/school-prefs";
 import { and, desc, eq, inArray, sum } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePage, requireModule } from "@/lib/auth";
@@ -19,13 +20,15 @@ async function history(walletId: string) {
   return db.select().from(s.walletEntries).where(and(eq(s.walletEntries.account, "wallet"), eq(s.walletEntries.walletId, walletId))).orderBy(desc(s.walletEntries.createdAt)).limit(25);
 }
 
-function TopUp({ walletId, label }: { walletId?: string; label: string }) {
+const TOPUP_LABEL: Record<string, string> = { mtn_momo: "MTN Mobile Money", airtel_money: "Airtel Money", cash: "Cash at the bursar" };
+
+function TopUp({ walletId, label, methods }: { walletId?: string; label: string; methods: string[] }) {
   return (
     <ActionForm action={requestTopup} resetOnSuccess className="space-y-2">
       {walletId && <input type="hidden" name="walletId" value={walletId} />}
       <div className="grid gap-2 sm:grid-cols-4">
         <div><label className="label" htmlFor={`amt-${walletId ?? "me"}`}>Amount (UGX)</label><input id={`amt-${walletId ?? "me"}`} name="amount" type="number" min={500} step={500} defaultValue={10000} className="input" required /><FormFieldError name="amount" /></div>
-        <div><label className="label" htmlFor={`m-${walletId ?? "me"}`}>How</label><select id={`m-${walletId ?? "me"}`} name="method" className="input"><option value="mtn_momo">MTN Mobile Money</option><option value="airtel_money">Airtel Money</option><option value="cash">Cash at the bursar</option></select></div>
+        <div><label className="label" htmlFor={`m-${walletId ?? "me"}`}>How</label><select id={`m-${walletId ?? "me"}`} name="method" className="input">{methods.filter((m) => TOPUP_LABEL[m]).map((m) => <option key={m} value={m}>{TOPUP_LABEL[m]}</option>)}</select></div>
         <div><label className="label" htmlFor={`p-${walletId ?? "me"}`}>Phone (mobile money)</label><input id={`p-${walletId ?? "me"}`} name="phone" className="input" placeholder="0772 123456" /><FormFieldError name="phone" /></div>
         <div className="flex items-end"><Submit className="btn w-full">{label}</Submit></div>
       </div>
@@ -89,7 +92,7 @@ export default async function Wallet() {
         <section className="card space-y-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-lg font-semibold">My wallet</h2><span className="text-2xl font-semibold" data-testid="my-balance">{formatUGX(bal)}</span></div>
           {me.frozen && <p className="rounded-lg bg-red-50 p-2 text-sm text-red-800">Frozen: {me.frozenReason}</p>}
-          {under13 ? <p className="muted text-sm">Your parent looks after your wallet.</p> : meStudent ? <p className="muted text-sm">Ask a parent to top up your wallet.{me.dailyLimit != null ? ` Daily spending limit: ${formatUGX(me.dailyLimit)}.` : ""}</p> : <TopUp label="Top up" />}
+          {under13 ? <p className="muted text-sm">Your parent looks after your wallet.</p> : meStudent ? <p className="muted text-sm">Ask a parent to top up your wallet.{me.dailyLimit != null ? ` Daily spending limit: ${formatUGX(me.dailyLimit)}.` : ""}</p> : <TopUp label="Top up" methods={methodsAccepted(ctx.school.settings)} />}
           <History rows={rows} />
         </section>
       )}
@@ -104,7 +107,7 @@ export default async function Wallet() {
               <RowAction action={decidePurchase} hidden={{ purchaseId: p.id, approve: "0" }} label="Decline" />
             </div>
           ))}
-          <TopUp walletId={w.id} label={`Top up ${k.firstName}`} />
+          <TopUp walletId={w.id} label={`Top up ${k.firstName}`} methods={methodsAccepted(ctx.school.settings)} />
           <ActionForm action={setControls} className="grid gap-2 rounded-lg bg-stone-50 p-3 sm:grid-cols-4">
             <input type="hidden" name="walletId" value={w.id} />
             <div><label className="label" htmlFor={`dl-${w.id}`}>Daily limit (UGX, blank = none)</label><input id={`dl-${w.id}`} name="dailyLimit" type="number" min={0} defaultValue={w.dailyLimit ?? ""} className="input" /></div>

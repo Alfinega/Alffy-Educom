@@ -62,8 +62,8 @@ export async function createSchool(actor: Actor, v: NewSchool) {
       admin = await createUserWithPassword({ email, name: v.adminName.trim(), phone: v.adminPhone ?? null }, temp, tx);
     }
     await tx.insert(s.memberships).values({ userId: admin.id, schoolId: school.id, role: "institution_admin", department: "Administration" });
-    await startTrial(actor, school.id, tx);
+    const trial = await startTrial(actor, school.id, tx);
     await audit({ ...actor, school: { id: school.id } }, "school.onboard", "school", school.id, { name: school.name, code, stages: v.stages, admin: email, newAccount: !!temp }, tx);
-    return { school, admin, temp, levels: levelRows.length, subjects: subjects.length };
+    return { school, admin, temp, levels: levelRows.length, subjects: subjects.length, trialEndsOn: trial.trialEndsOn ?? null };
   });
 }

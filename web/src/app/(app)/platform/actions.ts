@@ -12,6 +12,7 @@ import { formatUGX } from "@/lib/money";
 import type { FormState } from "@/components/action-form";
 import { isSystemStaff } from "@/lib/chain-rules";
 import { createSchool } from "@/lib/onboarding";
+import { sendWelcome } from "@/lib/welcome-mail";
 import { STAGES } from "@/lib/onboarding-plan";
 import { recordOutage } from "@/lib/outages";
 
@@ -59,9 +60,12 @@ export async function onboardSchool(_: FormState, fd: FormData): Promise<FormSta
     const stages = STAGES.map((x) => x.value).filter((x) => fd.has(`stage_${x}`));
     const r = await createSchool(ctx, { ...v, stages });
     revalidatePath("/platform");
+    const mailed = await sendWelcome({ schoolName: r.school.name, code: r.school.code, adminName: v.adminName, adminEmail: r.admin.email, trialEndsOn: r.trialEndsOn, newAccount: !!r.temp });
+    await audit({ ...ctx, school: { id: r.school.id } }, "school.welcome_email", "school", r.school.id, { to: r.admin.email, sent: mailed.ok, error: mailed.ok ? null : mailed.error ?? null });
+    const note = mailed.ok ? ` A welcome email went to ${r.admin.email}.` : ` The welcome email didn't go (${mailed.error ?? "unknown error"}); tell them yourself.`;
     return r.temp
-      ? `Added ${r.school.name} (${r.school.code}) with ${r.levels} classes and ${r.subjects} subjects. ${v.adminName}'s temporary password: ${r.temp}  They choose a new one when they first sign in. Pass it on privately.`
-      : `Added ${r.school.name} (${r.school.code}) with ${r.levels} classes and ${r.subjects} subjects. ${v.adminName} already has an EDUCOM account and signs in with it.`;
+      ? `Added ${r.school.name} (${r.school.code}) with ${r.levels} classes and ${r.subjects} subjects.${note} ${v.adminName}'s temporary password: ${r.temp}  They choose a new one when they first sign in. Pass it on privately; the email doesn't include it.`
+      : `Added ${r.school.name} (${r.school.code}) with ${r.levels} classes and ${r.subjects} subjects.${note} ${v.adminName} already has an EDUCOM account and signs in with it.`;
   });
 }
 

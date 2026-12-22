@@ -2,6 +2,7 @@ import PDFDocument from "pdfkit";
 import { gradeFor } from "./grading";
 import { descriptorFor } from "./lsc-scores";
 import { attendanceLine } from "./lsc-report";
+import { brandColour } from "./school-prefs";
 import type { SchoolSettings } from "@/db/schema";
 import type { ReportCardData } from "./report-pdf-types";
 
@@ -39,7 +40,7 @@ export function renderReportCards(school: School, classLabel: string, term: Term
 
     cards.forEach((c, i) => {
       if (i > 0) doc.addPage();
-      doc.font("Helvetica-Bold").fontSize(15).fillColor("#111111").text(school.name.toUpperCase(), { align: "center" });
+      doc.font("Helvetica-Bold").fontSize(15).fillColor(brandColour(school.settings)).text(school.name.toUpperCase(), { align: "center" });
       if (school.motto) doc.font("Helvetica-Oblique").fontSize(9).fillColor("#555555").text(`"${school.motto}"`, { align: "center" });
       doc.font("Helvetica").fontSize(8).fillColor("#555555").text([school.address, school.phone].filter(Boolean).join(" · "), { align: "center" });
       doc.moveDown(0.4).font("Helvetica-Bold").fontSize(10).fillColor("#111111").text(`REPORT CARD · ${term.name}, ${term.year}`, { align: "center" });

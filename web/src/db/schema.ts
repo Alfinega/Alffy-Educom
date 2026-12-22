@@ -818,6 +818,12 @@ export type SchoolSettings = {
   privacy?: { dpoName: string; dpoContact: string; requestDays: number; exportsPerDay?: number; recordsPerHour?: number };
   /** Security & Privacy. Schools can only make these stricter than the platform defaults. */
   security?: { mfaRoles: ("institution_admin" | "hod" | "staff")[]; maxSessions: number; filterExtraWords: string[]; filterStrict: boolean };
+  /** School colour for emails and PDFs (C-EDU-039). Missing = EDUCOM navy. */
+  branding?: { colour: string };
+  /** How the school's emails read (C-EDU-039): the name parents see and where their replies go. Missing = school name and email. */
+  communication?: { fromName: string; replyTo: string };
+  /** Which ways the school takes fees and wallet top-ups (C-EDU-039). Missing = all of them. */
+  payments?: { methods: ("mtn_momo" | "airtel_money" | "bank" | "cash")[] };
 };
 
 export type Consents = {

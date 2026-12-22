@@ -8,7 +8,8 @@ import { Forbidden, requirePerm } from "@/lib/auth";
 import { addableRoles } from "@/lib/add-user-rules";
 import { attempt } from "@/lib/action";
 import { audit } from "@/lib/audit";
-import { settingsSchema, memberSchema } from "@/lib/validation";
+import { settingsSchema, memberSchema, schoolPrefsFormSchema } from "@/lib/validation";
+import { readableOnWhite } from "@/lib/school-prefs";
 import { createUserWithPassword } from "@/lib/credentials";
 import { tempPassword } from "@/lib/authority";
 import { UserError } from "@/lib/errors";
@@ -124,5 +125,20 @@ export async function saveReceiptSettings(_: FormState, fd: FormData): Promise<F
     await audit(ctx, "settings.receipts", "school", ctx.school.id, { before: { receiptPrefix: ctx.school.settings.receiptPrefix, receipt: ctx.school.settings.receipt ?? null }, after: { receiptPrefix: prefix, receipt: settings.receipt } });
     revalidatePath("/settings");
     return prefix === ctx.school.settings.receiptPrefix ? "Receipt layout saved." : `Receipt layout saved. New receipts will start with ${prefix}; the running number carries on.`;
+  });
+}
+
+/** The school's colour, how its emails read, and which ways it takes money (C-EDU-039). */
+export async function saveSchoolPrefs(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requirePerm("settings.manage");
+    const v = schoolPrefsFormSchema.parse({ ...Object.fromEntries(fd), methods: fd.getAll("methods") });
+    if (!v.methods.length) throw new UserError("Keep at least one way to pay.");
+    const before = { branding: ctx.school.settings.branding ?? null, communication: ctx.school.settings.communication ?? null, payments: ctx.school.settings.payments ?? null };
+    const settings = { ...ctx.school.settings, branding: { colour: v.colour }, communication: { fromName: v.fromName ?? "", replyTo: v.replyTo ?? "" }, payments: { methods: v.methods } };
+    await db.update(s.schools).set({ settings }).where(eq(s.schools.id, ctx.school.id));
+    await audit(ctx, "settings.school_prefs", "school", ctx.school.id, { before, after: { branding: settings.branding, communication: settings.communication, payments: settings.payments } });
+    revalidatePath("/settings");
+    return readableOnWhite(v.colour) ? "Saved." : "Saved. That colour is light, so white text on it may be hard to read; a darker shade works better.";
   });
 }

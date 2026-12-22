@@ -1,4 +1,5 @@
 "use server";
+import { methodsAccepted } from "@/lib/school-prefs";
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -37,6 +38,7 @@ export async function requestTopup(_: FormState, fd: FormData): Promise<FormStat
       walletId: z.string().optional(), amount: z.coerce.number().int("Whole shillings only").min(500, "At least UGX 500").max(2_000_000, "At most UGX 2,000,000 at a time"),
       method: z.enum(["mtn_momo", "airtel_money", "cash"]), phone: z.string().optional(),
     }).parse(Object.fromEntries(fd));
+    if (!(methodsAccepted(ctx.school.settings) as string[]).includes(v.method)) throw new UserError("The school doesn't take top-ups this way. Choose another way.");
     const { w } = await operable(ctx, v.walletId || null);
     if (w.frozen) throw new UserError("This wallet is frozen.");
     let providerRef: string | null = null, phone: string | null = null;
