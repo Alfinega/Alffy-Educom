@@ -1188,3 +1188,480 @@ message MarkFinePaidRequest {
 message MarkFinePaidResponse {
   Loan loan = 1;
 }
+
+// ---------------------------------------------------------------------------
+// Hostel
+// ---------------------------------------------------------------------------
+
+// Boarding: hostels, rooms, beds and incidents. Scopes: hostel:read, hostel:write.
+service HostelService {
+  // Hostels with their rooms and who sleeps where now.
+  rpc ListHostels(ListHostelsRequest) returns (ListHostelsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc AddHostel(AddHostelRequest) returns (AddHostelResponse);
+  rpc AddRoom(AddRoomRequest) returns (AddRoomResponse);
+  // Gives a boarding student the first free bed in a room.
+  rpc AllocateBed(AllocateBedRequest) returns (AllocateBedResponse);
+  // Records a student arriving (in) or leaving for good (out, which frees the bed).
+  rpc CheckInOut(CheckInOutRequest) returns (CheckInOutResponse);
+  rpc ListIncidents(ListIncidentsRequest) returns (ListIncidentsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc AddIncident(AddIncidentRequest) returns (AddIncidentResponse);
+}
+
+message Hostel {
+  string id = 1;
+  string name = 2;
+  // female, male or mixed.
+  string gender = 3;
+  optional string warden_name = 4;
+  optional string campus_id = 5;
+  repeated HostelRoom rooms = 6;
+}
+
+message HostelRoom {
+  string id = 1;
+  string name = 2;
+  int32 beds = 3;
+  repeated BedAllocation allocations = 4;
+}
+
+message BedAllocation {
+  string id = 1;
+  int32 bed = 2;
+  string student_id = 3;
+  string student_name = 4;
+  optional google.protobuf.Timestamp checked_in_at = 5;
+}
+
+message ListHostelsRequest {}
+
+message ListHostelsResponse {
+  repeated Hostel hostels = 1;
+}
+
+message AddHostelRequest {
+  string name = 1;
+  string gender = 2;
+  optional string warden_name = 3;
+  optional string campus_id = 4;
+}
+
+message AddHostelResponse {
+  Hostel hostel = 1;
+}
+
+message AddRoomRequest {
+  string hostel_id = 1;
+  string name = 2;
+  // 1 to 40.
+  int32 beds = 3;
+}
+
+message AddRoomResponse {
+  HostelRoom room = 1;
+}
+
+message AllocateBedRequest {
+  string room_id = 1;
+  string student_id = 2;
+}
+
+message AllocateBedResponse {
+  BedAllocation allocation = 1;
+  string note = 2;
+}
+
+message CheckInOutRequest {
+  string allocation_id = 1;
+  // in or out.
+  string action = 2;
+}
+
+message CheckInOutResponse {
+  string note = 1;
+}
+
+message HostelIncident {
+  string id = 1;
+  string hostel_id = 2;
+  optional string student_id = 3;
+  string note = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+
+message ListIncidentsRequest {
+  PageRequest page = 1;
+  optional string hostel_id = 2;
+}
+
+message ListIncidentsResponse {
+  repeated HostelIncident incidents = 1;
+  PageInfo page = 2;
+}
+
+message AddIncidentRequest {
+  string hostel_id = 1;
+  optional string student_id = 2;
+  // At least 5 characters.
+  string note = 3;
+}
+
+message AddIncidentResponse {
+  HostelIncident incident = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Transport
+// ---------------------------------------------------------------------------
+
+// School buses: vehicles, routes, who rides, and boarding records.
+// Scopes: transport:read, transport:write.
+service TransportService {
+  rpc ListVehicles(ListVehiclesRequest) returns (ListVehiclesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc AddVehicle(AddVehicleRequest) returns (AddVehicleResponse);
+  // Routes with their riders.
+  rpc ListRoutes(ListRoutesRequest) returns (ListRoutesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc AddRoute(AddRouteRequest) returns (AddRouteResponse);
+  // Puts a student on a route at a stop (moving them if they were on another).
+  rpc AssignRider(AssignRiderRequest) returns (AssignRiderResponse);
+  // Records riders boarding or getting off: boarded_am, dropped_am, boarded_pm or dropped_pm.
+  rpc LogRide(LogRideRequest) returns (LogRideResponse);
+  rpc ListRideLogs(ListRideLogsRequest) returns (ListRideLogsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message Vehicle {
+  string id = 1;
+  string reg_no = 2;
+  int32 capacity = 3;
+  string driver_name = 4;
+  string driver_phone = 5;
+}
+
+message ListVehiclesRequest {}
+
+message ListVehiclesResponse {
+  repeated Vehicle vehicles = 1;
+}
+
+message AddVehicleRequest {
+  string reg_no = 1;
+  // 1 to 100.
+  int32 capacity = 2;
+  string driver_name = 3;
+  string driver_phone = 4;
+}
+
+message AddVehicleResponse {
+  Vehicle vehicle = 1;
+}
+
+message TransportRoute {
+  string id = 1;
+  string name = 2;
+  optional string vehicle_id = 3;
+  optional string campus_id = 4;
+  repeated string stops = 5;
+  // UGX per term.
+  int64 term_fee = 6;
+  repeated Rider riders = 7;
+}
+
+message Rider {
+  string student_id = 1;
+  string student_name = 2;
+  string stop = 3;
+}
+
+message ListRoutesRequest {}
+
+message ListRoutesResponse {
+  repeated TransportRoute routes = 1;
+}
+
+message AddRouteRequest {
+  string name = 1;
+  optional string vehicle_id = 2;
+  repeated string stops = 3;
+  // UGX per term.
+  int64 term_fee = 4;
+  optional string campus_id = 5;
+}
+
+message AddRouteResponse {
+  TransportRoute route = 1;
+}
+
+message AssignRiderRequest {
+  string student_id = 1;
+  string route_id = 2;
+  string stop = 3;
+}
+
+message AssignRiderResponse {
+  string note = 1;
+}
+
+message LogRideRequest {
+  string route_id = 1;
+  string event = 2;
+  repeated string student_ids = 3;
+}
+
+message LogRideResponse {
+  string note = 1;
+}
+
+message RideLog {
+  string id = 1;
+  string route_id = 2;
+  string student_id = 3;
+  string event = 4;
+  google.protobuf.Timestamp at = 5;
+}
+
+message ListRideLogsRequest {
+  // YYYY-MM-DD, Kampala time. Defaults to today.
+  optional string date = 1;
+  optional string route_id = 2;
+}
+
+message ListRideLogsResponse {
+  repeated RideLog logs = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Inventory
+// ---------------------------------------------------------------------------
+
+// Stores: items, suppliers and stock movements. Stock is the sum of movements.
+// Scopes: inventory:read, inventory:write.
+service InventoryService {
+  rpc ListItems(ListItemsRequest) returns (ListItemsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc AddItem(AddItemRequest) returns (AddItemResponse);
+  rpc ListSuppliers(ListSuppliersRequest) returns (ListSuppliersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc AddSupplier(AddSupplierRequest) returns (AddSupplierResponse);
+  // received (positive), issued (taken out) or adjustment (plus or minus).
+  rpc MoveStock(MoveStockRequest) returns (MoveStockResponse);
+  rpc ListMovements(ListMovementsRequest) returns (ListMovementsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message InventoryItem {
+  string id = 1;
+  string name = 2;
+  string unit = 3;
+  int32 reorder_level = 4;
+  optional string supplier_id = 5;
+  optional string campus_id = 6;
+  int32 in_stock = 7;
+  // True when stock is at or below the reorder level.
+  bool low = 8;
+}
+
+message ListItemsRequest {}
+
+message ListItemsResponse {
+  repeated InventoryItem items = 1;
+}
+
+message AddItemRequest {
+  string name = 1;
+  string unit = 2;
+  int32 reorder_level = 3;
+  optional string supplier_id = 4;
+  int32 opening_stock = 5;
+  optional string campus_id = 6;
+}
+
+message AddItemResponse {
+  InventoryItem item = 1;
+}
+
+message Supplier {
+  string id = 1;
+  string name = 2;
+  optional string phone = 3;
+  optional string email = 4;
+}
+
+message ListSuppliersRequest {}
+
+message ListSuppliersResponse {
+  repeated Supplier suppliers = 1;
+}
+
+message AddSupplierRequest {
+  string name = 1;
+  optional string phone = 2;
+  optional string email = 3;
+}
+
+message AddSupplierResponse {
+  Supplier supplier = 1;
+}
+
+message MoveStockRequest {
+  string item_id = 1;
+  string kind = 2;
+  // Not zero.
+  int32 qty = 3;
+  optional string department = 4;
+  optional string note = 5;
+}
+
+message MoveStockResponse {
+  InventoryItem item = 1;
+  string note = 2;
+}
+
+message StockMovement {
+  string id = 1;
+  string item_id = 2;
+  // Positive in, negative out.
+  int32 qty = 3;
+  string kind = 4;
+  optional string department = 5;
+  optional string note = 6;
+  google.protobuf.Timestamp created_at = 7;
+}
+
+message ListMovementsRequest {
+  PageRequest page = 1;
+  optional string item_id = 2;
+}
+
+message ListMovementsResponse {
+  repeated StockMovement movements = 1;
+  PageInfo page = 2;
+}
+
+// ---------------------------------------------------------------------------
+// Staff (HR)
+// ---------------------------------------------------------------------------
+
+// Staff, staff attendance and leave. Scopes: staff:read, staff:write (HR),
+// leave:write (the key owner's own leave requests and decisions they may make).
+service StaffService {
+  rpc ListStaff(ListStaffRequest) returns (ListStaffResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListStaffAttendance(ListStaffAttendanceRequest) returns (ListStaffAttendanceResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc MarkStaffAttendance(MarkStaffAttendanceRequest) returns (MarkStaffAttendanceResponse);
+  // Leave requests the key's owner may see: their own, and those they may decide.
+  rpc ListLeave(ListLeaveRequest) returns (ListLeaveResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Asks for leave for the key's owner.
+  rpc RequestLeave(RequestLeaveRequest) returns (RequestLeaveResponse);
+  // Approves or rejects a request, as the head of department or the admin.
+  rpc DecideLeave(DecideLeaveRequest) returns (DecideLeaveResponse);
+}
+
+message StaffMember {
+  // Membership id.
+  string id = 1;
+  string user_id = 2;
+  string name = 3;
+  string email = 4;
+  // staff, hod or institution_admin.
+  string role = 5;
+  optional string department = 6;
+  optional string staff_no = 7;
+  optional string job_title = 8;
+  optional string contract_type = 9;
+  optional string campus_id = 10;
+}
+
+message ListStaffRequest {}
+
+message ListStaffResponse {
+  repeated StaffMember staff = 1;
+}
+
+message StaffAttendanceRecord {
+  string staff_id = 1;
+  string date = 2;
+  // present, late, absent or excused.
+  string status = 3;
+}
+
+message ListStaffAttendanceRequest {
+  // YYYY-MM-DD.
+  string date = 1;
+}
+
+message ListStaffAttendanceResponse {
+  repeated StaffAttendanceRecord records = 1;
+}
+
+message MarkStaffAttendanceRequest {
+  string date = 1;
+  repeated StaffAttendanceRecord marks = 2;
+}
+
+message MarkStaffAttendanceResponse {
+  string note = 1;
+}
+
+message LeaveRequest {
+  string id = 1;
+  string staff_id = 2;
+  string staff_name = 3;
+  // annual, sick, maternity, paternity, compassionate, study or unpaid.
+  string type = 4;
+  string starts_on = 5;
+  string ends_on = 6;
+  int32 days = 7;
+  optional string reason = 8;
+  // pending, hod_approved, approved, rejected or cancelled.
+  string status = 9;
+  optional string note = 10;
+  google.protobuf.Timestamp created_at = 11;
+}
+
+message ListLeaveRequest {
+  optional string status = 1;
+}
+
+message ListLeaveResponse {
+  repeated LeaveRequest requests = 1;
+}
+
+message RequestLeaveRequest {
+  string type = 1;
+  string starts_on = 2;
+  string ends_on = 3;
+  optional string reason = 4;
+}
+
+message RequestLeaveResponse {
+  string note = 1;
+}
+
+message DecideLeaveRequest {
+  string id = 1;
+  // approve or reject.
+  string decision = 2;
+  optional string note = 3;
+}
+
+message DecideLeaveResponse {
+  LeaveRequest request = 1;
+  string note = 2;
+}

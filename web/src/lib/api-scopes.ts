@@ -32,6 +32,16 @@ export const API_SCOPES = {
   "assignments:write": { label: "Set assignments and mark work", perms: ["learning.teach"] as Perm[] },
   "library:read": { label: "Library books and loans", perms: ["library.manage"] as Perm[] },
   "library:write": { label: "Add books, lend and take back copies, fines", perms: ["library.manage"] as Perm[] },
+  "hostel:read": { label: "Hostels, rooms, beds and incidents", perms: ["hostel.manage"] as Perm[] },
+  "hostel:write": { label: "Add hostels and rooms, give beds, check in and out, log incidents", perms: ["hostel.manage"] as Perm[] },
+  "transport:read": { label: "Vehicles, routes, riders and boarding records", perms: ["transport.manage"] as Perm[] },
+  "transport:write": { label: "Add vehicles and routes, assign riders, log boarding", perms: ["transport.manage"] as Perm[] },
+  "inventory:read": { label: "Store items, suppliers and stock movements", perms: ["inventory.manage"] as Perm[] },
+  "inventory:write": { label: "Add items and suppliers, move stock", perms: ["inventory.manage"] as Perm[] },
+  "staff:read": { label: "Staff records and staff attendance", perms: ["hr.manage"] as Perm[] },
+  "staff:write": { label: "Mark staff attendance", perms: ["hr.manage"] as Perm[] },
+  "leave:read": { label: "Leave requests the key's owner may see", perms: ["hr.self", "leave.approve"] as Perm[] },
+  "leave:write": { label: "Ask for leave for the key's owner, and decide requests they may decide", perms: ["hr.self", "leave.approve"] as Perm[] },
 } as const;
 
 export type ApiScope = keyof typeof API_SCOPES;
