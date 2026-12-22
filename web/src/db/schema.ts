@@ -2682,3 +2682,33 @@ export const workspaceVersions = pgTable("workspace_versions", {
   savedBy: uuid().references(() => users.id, { onDelete: "set null" }),
   savedAt: created(),
 }, (t) => [index().on(t.fileId, t.version)]);
+
+/* School website pages builder (C-EDU-086). Pages are blocks kept as JSON (no uploads); a school can point its own domain here. */
+export const sitePages = pgTable("site_pages", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  slug: text().notNull(),
+  title: text().notNull(),
+  blocks: jsonb().notNull(),
+  published: boolean().notNull().default(false),
+  inMenu: boolean().notNull().default(true),
+  sort: integer().notNull().default(0),
+  version: integer().notNull().default(1),
+  createdAt: created(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  updatedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+}, (t) => [uniqueIndex().on(t.schoolId, t.slug)]);
+
+export const siteDomains = pgTable("site_domains", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  domain: text().notNull().unique(),
+  token: text().notNull(),
+  // pending: waiting for the school's DNS records; verified: the TXT record matched; connected: EDUCOM's host serves it.
+  status: text().notNull().default("pending"),
+  lastCheckAt: timestamp({ withTimezone: true }),
+  lastResult: text(),
+  verifiedAt: timestamp({ withTimezone: true }),
+  connectedAt: timestamp({ withTimezone: true }),
+  createdAt: created(),
+}, (t) => [uniqueIndex().on(t.schoolId)]);

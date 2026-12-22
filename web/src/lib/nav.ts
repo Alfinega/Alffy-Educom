@@ -16,6 +16,7 @@ export const NAV_GROUPS: NavGroup[] = [
   { label: "Overview", items: [
     { href: "/platform", label: "Platform console", perms: [], platform: true },
     { href: "/platform/billing", label: "School billing", perms: [], platform: true },
+    { href: "/platform/domains", label: "School domains", perms: [], systemOnly: true },
     { href: "/dashboard", label: "Dashboard", perms: ["students.view", "fees.view", "settings.manage", "hr.self"] },
     { href: "/analytics", label: "Analytics", perms: ["analytics.view"] },
     { href: "/portal", label: "Portal", perms: ["portal"] },
@@ -47,6 +48,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { href: "/gradebook/uneb", label: "UNEB results", perms: ["grades.publish"] },
     { href: "/reports", label: "Report cards", perms: ["students.view"] },
     { href: "/curriculum", label: "Curriculum and subjects", perms: ["settings.manage"] },
+    { href: "/website", label: "School website", perms: ["settings.manage"] },
     { href: "/curriculum/topics", label: "Topics and competencies", perms: ["settings.manage", "grades.enter"] },
     { href: "/curriculum/electives", label: "S3 and S4 electives", perms: ["students.view", "students.manage"] },
   ] },

@@ -4505,3 +4505,119 @@ message EvaluateSheetResponse {
   // Each cell as shown, for example "83", "Yes", "#DIV/0!".
   repeated SheetRow rows = 1;
 }
+
+// The school's public website (C-EDU-086): pages built from blocks, published at /sites/<school code> on EDUCOM's
+// address or on the school's own domain once it has proved it owns it. School admins only.
+service SiteService {
+  rpc ListSitePages(ListSitePagesRequest) returns (ListSitePagesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetSitePage(GetSitePageRequest) returns (GetSitePageResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // New pages start as drafts. The page at address "home" is the front page.
+  rpc CreateSitePage(CreateSitePageRequest) returns (CreateSitePageResponse);
+  // base_version must be the page's current version, or the save is refused (someone else saved first).
+  rpc SaveSitePage(SaveSitePageRequest) returns (SaveSitePageResponse);
+  rpc PublishSitePage(PublishSitePageRequest) returns (PublishSitePageResponse);
+  rpc DeleteSitePage(DeleteSitePageRequest) returns (DeleteSitePageResponse);
+  // The school's own domain, its status and the DNS records to add.
+  rpc GetSiteDomain(GetSiteDomainRequest) returns (GetSiteDomainResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc SetSiteDomain(SetSiteDomainRequest) returns (SetSiteDomainResponse);
+  // Looks up the TXT record now; when it matches, EDUCOM connects the domain.
+  rpc CheckSiteDomain(CheckSiteDomainRequest) returns (CheckSiteDomainResponse);
+  rpc RemoveSiteDomain(RemoveSiteDomainRequest) returns (RemoveSiteDomainResponse);
+}
+
+message SitePage {
+  string id = 1;
+  string slug = 2;
+  string title = 3;
+  // The blocks as JSON: hero, text (Markdown), cards, button, contact, divider.
+  string blocks_json = 4;
+  bool published = 5;
+  bool in_menu = 6;
+  int32 sort = 7;
+  int32 version = 8;
+  google.protobuf.Timestamp updated_at = 9;
+  // Where the page shows when published, on EDUCOM's address.
+  string url = 10;
+}
+
+message ListSitePagesRequest {}
+message ListSitePagesResponse {
+  repeated SitePage pages = 1;
+}
+message GetSitePageRequest {
+  string id = 1;
+}
+message GetSitePageResponse {
+  SitePage page = 1;
+}
+message CreateSitePageRequest {
+  string slug = 1;
+  string title = 2;
+  // Optional; a starter page is made when empty.
+  string blocks_json = 3;
+}
+message CreateSitePageResponse {
+  SitePage page = 1;
+}
+message SaveSitePageRequest {
+  string id = 1;
+  optional string title = 2;
+  optional string slug = 3;
+  string blocks_json = 4;
+  optional bool in_menu = 5;
+  optional int32 sort = 6;
+  int32 base_version = 7;
+}
+message SaveSitePageResponse {
+  SitePage page = 1;
+}
+message PublishSitePageRequest {
+  string id = 1;
+  bool published = 2;
+}
+message PublishSitePageResponse {
+  SitePage page = 1;
+}
+message DeleteSitePageRequest {
+  string id = 1;
+}
+message DeleteSitePageResponse {}
+
+message SiteDnsRecord {
+  string type = 1;
+  string name = 2;
+  string value = 3;
+}
+message SiteDomain {
+  string domain = 1;
+  // pending, verified or connected.
+  string status = 2;
+  repeated SiteDnsRecord records = 3;
+  string last_result = 4;
+  google.protobuf.Timestamp last_check_at = 5;
+  google.protobuf.Timestamp verified_at = 6;
+  google.protobuf.Timestamp connected_at = 7;
+}
+message GetSiteDomainRequest {}
+message GetSiteDomainResponse {
+  // Empty when the school has no domain.
+  optional SiteDomain domain = 1;
+}
+message SetSiteDomainRequest {
+  string domain = 1;
+}
+message SetSiteDomainResponse {
+  SiteDomain domain = 1;
+}
+message CheckSiteDomainRequest {}
+message CheckSiteDomainResponse {
+  SiteDomain domain = 1;
+}
+message RemoveSiteDomainRequest {}
+message RemoveSiteDomainResponse {}
