@@ -135,3 +135,7 @@
 - The spec's "over 1,000 records in an hour" is a per-person limit for people and a per-key limit for API keys, counted across downloads and API lists, with a school setting from 100 to 100,000 (default 1,000). The daily download count (C-EDU-030) stays as well. EDUCOM System Masters and Admins are not limited. A request that would cross the limit is refused whole, not cut short.
 - Two-person approval for deletes of over 100 records: EDUCOM has no bulk delete today (D-EDU-072), so there is nothing to gate; any bulk delete added later must use two-person approval.
 - Cross-school alerts start with student records (the student page and the API), the data most worth protecting; scoping already blocks the access. Other record types can call the same helper.
+
+## D-EDU-076 · 2026-12-22 · Under-13 sign-ins and sealed medical records
+- A learner under 13 (by date of birth, on Kampala's date) gets a sign-in only while a parent's data protection consent is on record; withdrawing it (once the school acts on the parent's request) stops sign-in with a message that doesn't state the learner's age, since anyone can type an email at sign-in. Learners 13 and over are unaffected. Assumption: the spec's under-13 rule (12.3); Uganda's Act needs parental consent for every child, which enrolment already captures.
+- Medical records use the same AES-256-GCM sealing as national ID numbers (D-EDU-020), with a separate purpose key, stored as { _sealed } in the existing health column, so no migration and old rows keep working until the daily job seals them.

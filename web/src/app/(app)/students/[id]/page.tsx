@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { openId } from "@/lib/pii";
+import { openHealth, openId } from "@/lib/pii";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, desc, eq } from "drizzle-orm";
@@ -67,7 +67,7 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
       {tab === "bio" && <Bio st={st} enrols={enrols.map((x) => ({ year: x.year, stream: label.get(x.e.streamId) ?? "", status: x.e.status, admittedOn: x.e.admittedOn }))}  canEdit={ctx.perms.has("students.manage")} />}
       {tab === "family" && <Family studentId={st.id} />}
       {tab === "academics" && <Academics studentId={st.id} schoolId={ctx.school.id} />}
-      {tab === "medical" && <KV data={st.health} empty="No medical information recorded." />}
+      {tab === "medical" && <KV data={openHealth(st.health)} empty="No medical information recorded." />}
       {tab === "finance" && ctx.perms.has("fees.view") ? <Finance studentId={st.id} logistics={st.logistics} /> : tab === "finance" && <KV data={st.logistics as Record<string, string>} empty="" />}
       {tab === "compliance" && (
         <div className="card text-sm">

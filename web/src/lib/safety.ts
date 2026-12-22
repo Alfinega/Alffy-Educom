@@ -4,6 +4,8 @@ import { db, schema as s } from "@/db";
 import { FEATURES } from "./rbac";
 import { UserError } from "./errors";
 import { planModulesOff } from "./billing";
+import { under13Problem } from "./consent-rules";
+import { todayUG } from "./queries";
 
 const live = () => and(isNull(s.killSwitches.liftedAt), eq(s.killSwitches.status, "active"));
 
@@ -38,7 +40,12 @@ export async function loginBlock(userId: string, systemRole: string | null = nul
   const lockedSchools = new Set(locks.map((x) => x.schoolId));
   // Locked platform-wide, or locked in every school they belong to.
   const lock = locks.find((x) => !x.schoolId) ?? (!systemRole && schools.length && schools.every((id) => lockedSchools.has(id)) ? locks[0] : undefined);
-  if (!lock) return null;
+  if (!lock) {
+    // Under-13 learners need a parent's data protection consent on record to sign in (C-EDU-034).
+    const kid = await db.query.students.findFirst({ where: eq(s.students.userId, userId), columns: { dateOfBirth: true, consents: true } });
+    // Worded without the learner's age, since anyone can type an email at sign-in.
+    return kid && under13Problem(kid.dateOfBirth, kid.consents, todayUG()) ? "This account can't sign in until the school has a parent's consent on record. Ask the school office." : null;
+  }
   const until = lock.expiresAt ? ` until ${lock.expiresAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : "";
   return `This account is ${lock.level === 5 ? "closed" : "locked"}${until}. Reason: ${lock.reason}`;
 }

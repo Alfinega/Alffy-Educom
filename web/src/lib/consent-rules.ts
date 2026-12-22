@@ -37,3 +37,18 @@ export function consentFlags(c: Partial<Record<ConsentField, boolean>> | null | 
   if (c.crossBorderStorage === false) out.push("Cross-border storage not agreed");
   return out;
 }
+
+/* Under-13s (C-EDU-034, spec 12.3): a learner under 13 gets an EDUCOM sign-in only with a parent's data protection consent
+   on record, and can't sign in while it is withdrawn. Age is counted on Kampala's date. */
+export function ageOn(dateOfBirth: string, today: string): number {
+  const [by, bm, bd] = dateOfBirth.slice(0, 10).split("-").map(Number);
+  const [ty, tm, td] = today.slice(0, 10).split("-").map(Number);
+  return ty - by - (tm < bm || (tm === bm && td < bd) ? 1 : 0);
+}
+
+export function under13Problem(dateOfBirth: string | null | undefined, consents: { dataPrivacy?: boolean } | null | undefined, today: string): string | null {
+  if (!dateOfBirth) return null;
+  if (ageOn(dateOfBirth, today) >= 13) return null;
+  if (consents?.dataPrivacy) return null;
+  return "This learner is under 13, so they can have an EDUCOM sign-in only with a parent's data protection consent on record.";
+}

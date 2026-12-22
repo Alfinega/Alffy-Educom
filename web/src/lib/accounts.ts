@@ -10,7 +10,8 @@ import { createUserWithPassword } from "./credentials";
 import { tempPassword } from "./authority";
 import { audit } from "./audit";
 import { UserError } from "./errors";
-import { activeYear, visibleStreamIds } from "./queries";
+import { activeYear, todayUG, visibleStreamIds } from "./queries";
+import { under13Problem } from "./consent-rules";
 import { enrolInTx } from "./enrol";
 import { quickStudentToEnrolment, type QuickStudentInput } from "./validation";
 
@@ -97,7 +98,9 @@ export async function addSystemAccount(ctx: AddCtx, v: { name: string; email: st
   });
 }
 
-async function giveLogin(tx: Tx, ctx: AddCtx, student: { id: string; firstName: string; lastName: string }, email: string) {
+async function giveLogin(tx: Tx, ctx: AddCtx, student: { id: string; firstName: string; lastName: string; dateOfBirth: string; consents: { dataPrivacy?: boolean } | null }, email: string) {
+  const young = under13Problem(student.dateOfBirth, student.consents, todayUG());
+  if (young) throw new UserError(young);
   await emailFree(email, tx);
   const pw = tempPassword();
   const user = await createUserWithPassword({ email, name: `${student.firstName} ${student.lastName}` }, pw, tx);

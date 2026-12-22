@@ -7,7 +7,7 @@ import { finalizeOverdue } from "./exam-store";
 import { runSettlement } from "./fees";
 import { sweepImpersonations } from "./impersonation";
 import { sweepMarket } from "./market";
-import { isSealed, sealId } from "./pii";
+import { healthIsSealed, isSealed, sealHealth, sealId } from "./pii";
 import { reconcilePending } from "./payment-results";
 import { addDays, fromKampala, kampalaDay, kampalaTime, occurrences } from "./events";
 import { notifyEvent } from "./school-events";
@@ -92,6 +92,13 @@ export async function runDailyJobs(now = new Date()): Promise<JobResult[]> {
       .where(and(sql`${s.students.nationalId} is not null`, not(sql`${s.students.nationalId} like 'k1.%'`))).limit(5000);
     for (const r of plain) if (r.v && !isSealed(r.v)) await db.update(s.students).set({ nationalId: sealId(r.v) }).where(eq(s.students.id, r.id));
     return `${plain.length} national ID numbers encrypted`;
+  }));
+  results.push(await run("seal_health", async () => {
+    // Medical records saved before C-EDU-034 are plain; seal them (D-EDU-076).
+    const rows = await db.select({ id: s.students.id, h: s.students.health }).from(s.students)
+      .where(and(sql`${s.students.health} <> '{}'::jsonb`, sql`not (${s.students.health} ? '_sealed')`)).limit(5000);
+    for (const r of rows) if (!healthIsSealed(r.h)) await db.update(s.students).set({ health: sealHealth(r.h) }).where(eq(s.students.id, r.id));
+    return `${rows.length} medical records encrypted`;
   }));
   await audit(SYSTEM, "jobs.daily", "platform", null, { results });
   return results;

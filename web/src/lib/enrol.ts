@@ -2,7 +2,7 @@ import "server-only";
 import { and, count, eq, sql } from "drizzle-orm";
 import { schema as s, type Tx } from "@/db";
 import { assertWithinPlan } from "./billing";
-import { sealId } from "./pii";
+import { sealHealth, sealId } from "./pii";
 import { audit } from "./audit";
 import { UserError } from "./errors";
 import type { EnrolmentInput } from "./validation";
@@ -41,7 +41,7 @@ export async function enrolInTx(tx: Tx, ctx: EnrolCtx, v: EnrolmentInput, year: 
     house: v.admission.house,
     previousSchool: v.admission.previousSchool,
     transferReason: v.admission.transferReason,
-    health: clean({ bloodGroup: v.health.bloodGroup, allergies: v.health.allergies, conditions: v.health.conditions, doctorContact: v.health.doctorContact }),
+    health: sealHealth(clean({ bloodGroup: v.health.bloodGroup, allergies: v.health.allergies, conditions: v.health.conditions, doctorContact: v.health.doctorContact })),
     academicHistory: clean({ lastClass: v.health.lastClass, lastAverage: v.health.lastAverage }),
     logistics: { ...v.logistics, boarding: v.admission.studentType === "boarding" ? "yes" : "no" },
     consents: { ...v.consent, givenAt: now },
