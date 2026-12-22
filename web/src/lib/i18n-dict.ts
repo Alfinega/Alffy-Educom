@@ -72,6 +72,7 @@ const ROWS: Record<string, Row> = {
   "Announcements": ["Matangazo", "Annonces", "Ebirango", "الإعلانات"],
   "Events calendar": ["Kalenda ya matukio", "Calendrier des événements", "Kalenda y'emikolo", "تقويم الفعاليات"],
   "Permission slips": ["Fomu za ruhusa", "Autorisations parentales", "Ebbaluwa z'olukusa", "استمارات الإذن"],
+  "Video lessons": ["Masomo ya video", "Leçons vidéo", "Emisomo gya vidiyo", "دروس الفيديو"],
   "Mail": ["Barua", "Courrier", "Ebbaluwa", "البريد"],
   "Chat": ["Gumzo", "Messagerie", "Okwogera", "الدردشة"],
   "Community feed": ["Habari za jumuiya", "Fil de la communauté", "Amawulire g'essomero", "منشورات المجتمع"],

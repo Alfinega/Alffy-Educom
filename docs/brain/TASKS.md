@@ -149,3 +149,4 @@
 - [x] Wave 5 item 31, first step: languages for menus and frame (Kiswahili, French, Luganda, Arabic right to left), corrections page, with API (C-EDU-087). Still to do in item 31: page contents in other languages. Needs native speakers to check the drafts.
 - [x] Wave 5 item 31, second step: sign-in page and parent and student portal in the other languages (C-EDU-088). Still English: other pages' contents, emails and SMS. Next: item 28 (email client; streaming and video).
 - [x] Wave 5 item 28, first part: school mail inside EDUCOM, with API (C-EDU-089). Next: video lessons library.
+- [x] Wave 5 item 28, second part: video lessons from links with watch tracking and API (C-EDU-090). Live streaming stays with Online classes (C-EDU-0xx earlier); next: item 27 (AI workspace) and item 32 (biometric attendance), built switched off.

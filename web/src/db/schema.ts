@@ -2740,3 +2740,33 @@ export const mailRecipients = pgTable("mail_recipients", {
   gone: boolean().notNull().default(false), // emptied from the bin
   readAt: timestamp({ withTimezone: true }),
 }, (t) => [uniqueIndex().on(t.messageId, t.userId), index().on(t.userId, t.folder)]);
+
+/* Video lessons from links (C-EDU-090). Videos stay on YouTube, Vimeo or the teacher's own https file host; nothing is uploaded. */
+export const videoLessons = pgTable("video_lessons", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  ownerId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: text().notNull(),
+  description: text().notNull().default(""),
+  provider: text().notNull(), // youtube | vimeo | file
+  ref: text().notNull(),
+  subjectId: uuid().references(() => subjects.id, { onDelete: "set null" }),
+  wholeSchool: boolean().notNull().default(false),
+  archived: boolean().notNull().default(false),
+  createdAt: created(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index().on(t.schoolId, t.createdAt)]);
+
+export const videoLessonClasses = pgTable("video_lesson_classes", {
+  videoId: uuid().notNull().references(() => videoLessons.id, { onDelete: "cascade" }),
+  streamId: uuid().notNull().references(() => streams.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.videoId, t.streamId] })]);
+
+export const videoViews = pgTable("video_views", {
+  videoId: uuid().notNull().references(() => videoLessons.id, { onDelete: "cascade" }),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  progress: integer().notNull().default(0),
+  startedAt: created(),
+  lastAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  watchedAt: timestamp({ withTimezone: true }),
+}, (t) => [primaryKey({ columns: [t.videoId, t.userId] })]);

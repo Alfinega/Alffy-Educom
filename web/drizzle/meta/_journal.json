@@ -484,6 +484,13 @@
       "when": 1797972360831,
       "tag": "0068_mail",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1797972910508,
+      "tag": "0069_video_lessons",
+      "breakpoints": true
     }
   ]
 }

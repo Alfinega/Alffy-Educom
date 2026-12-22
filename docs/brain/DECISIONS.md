@@ -432,3 +432,11 @@
 - Bodies are sealed at rest like chat messages. Subject and text are screened when sent (rude words masked, threats blocked; with a student involved, the minor setting applies and safeguarding records follow the usual moderation path). Drafts aren't screened until sent.
 - Mail doesn't leave EDUCOM. Each recipient gets an in-app notification with the subject only; nothing goes to outside email addresses.
 - API: MailService (mail:read, mail:write) with REST /mail....
+
+## D-EDU-130 · 2026-12-22 · Video lessons from links (C-EDU-090)
+- Teachers share video lessons with the classes they teach; school admins can share with any class or the whole school. Students see their class's videos, parents their children's; staff who teach can see all of the school's videos. Only the teacher who added a video, or an admin, changes or deletes it. A video can be hidden from students without deleting it.
+- No uploads (standing rule). A video is a link: YouTube (played from the privacy-enhanced youtube-nocookie.com), Vimeo (with do-not-track), or a direct https link to an .mp4 or .webm file. Anything else is refused, including http links and look-alike hosts.
+- Watch tracking: progress only goes up and counts as watched at 90%, or when the viewer presses "I've watched it". The player reads progress from the video element for files and from the YouTube and Vimeo players' own postMessage events, so no outside script is loaded into EDUCOM. Teachers see each student in the video's classes with their progress.
+- Titles and descriptions are screened like other school text (rude words masked, threats blocked).
+- Class lists follow chat's rule (every class for admins, the classes they teach for staff), the same as mail.
+- API: VideoService with scopes video:read, video:write, video:watch; REST /videos....

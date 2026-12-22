@@ -4778,3 +4778,120 @@ message MarkMailRequest {
   bool read = 2;
 }
 message MarkMailResponse {}
+
+// Video lessons from links (C-EDU-090). Videos stay on YouTube, Vimeo or an https file host; nothing is uploaded.
+// Teachers add videos for classes they teach (admins also for the whole school); students see their class's videos,
+// parents their children's. Watch progress is the key owner's own.
+service VideoService {
+  // Videos the key owner can see. mine: only the ones they added.
+  rpc ListVideos(ListVideosRequest) returns (ListVideosResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetVideo(GetVideoRequest) returns (GetVideoResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Classes the key owner may share a video with.
+  rpc ListVideoClasses(ListVideoClassesRequest) returns (ListVideoClassesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc AddVideo(AddVideoRequest) returns (AddVideoResponse);
+  rpc UpdateVideo(UpdateVideoRequest) returns (UpdateVideoResponse);
+  rpc DeleteVideo(DeleteVideoRequest) returns (DeleteVideoResponse);
+  // Records how far the key owner watched (0 to 100; it only goes up). done marks it watched.
+  rpc RecordVideoWatch(RecordVideoWatchRequest) returns (RecordVideoWatchResponse);
+  // Staff only: each student in the video's classes and how far they got.
+  rpc GetVideoReport(GetVideoReportRequest) returns (GetVideoReportResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message VideoClass {
+  string class_id = 1;
+  string name = 2;
+}
+message Video {
+  string id = 1;
+  string title = 2;
+  string description = 3;
+  string provider = 4; // youtube, vimeo or file
+  string watch_url = 5;
+  string embed_url = 6;
+  optional string subject_id = 7;
+  optional string subject = 8;
+  repeated VideoClass classes = 9;
+  bool whole_school = 10;
+  bool hidden = 11;
+  string added_by = 12;
+  bool editable = 13;
+  google.protobuf.Timestamp created_at = 14;
+  int32 my_progress = 15;
+  string my_state = 16; // not started, started or watched
+}
+message ListVideosRequest {
+  bool mine = 1;
+}
+message ListVideosResponse {
+  repeated Video videos = 1;
+}
+message GetVideoRequest {
+  string id = 1;
+}
+message GetVideoResponse {
+  Video video = 1;
+}
+message ListVideoClassesRequest {}
+message ListVideoClassesResponse {
+  repeated VideoClass classes = 1;
+}
+message AddVideoRequest {
+  string title = 1;
+  string description = 2;
+  string url = 3;
+  optional string subject_id = 4;
+  repeated string class_ids = 5;
+  bool whole_school = 6;
+}
+message AddVideoResponse {
+  string id = 1;
+}
+message UpdateVideoRequest {
+  string id = 1;
+  string title = 2;
+  string description = 3;
+  string url = 4;
+  optional string subject_id = 5;
+  repeated string class_ids = 6;
+  bool whole_school = 7;
+  bool hidden = 8;
+}
+message UpdateVideoResponse {}
+message DeleteVideoRequest {
+  string id = 1;
+}
+message DeleteVideoResponse {}
+message RecordVideoWatchRequest {
+  string id = 1;
+  int32 progress = 2;
+  bool done = 3;
+}
+message RecordVideoWatchResponse {
+  int32 progress = 1;
+  string state = 2;
+}
+message GetVideoReportRequest {
+  string id = 1;
+}
+message VideoWatcher {
+  string user_id = 1;
+  string name = 2;
+  string class_name = 3;
+  int32 progress = 4;
+  string state = 5;
+  optional google.protobuf.Timestamp last_at = 6;
+}
+message GetVideoReportResponse {
+  repeated VideoWatcher students = 1;
+  int32 watched = 2;
+  int32 started = 3;
+  int32 total = 4;
+}
