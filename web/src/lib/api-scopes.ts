@@ -54,7 +54,7 @@ export const API_SCOPES = {
   "feed:moderate": { label: "Hide and restore posts and comments", perms: ["feed.manage"] as Perm[] },
   "market:read": { label: "Marketplace listings and the key owner's orders (all orders for managers)", perms: ["market.use", "market.manage"] as Perm[] },
   "market:write": { label: "List items for sale and withdraw the key owner's listings (no buying or refunds)", perms: ["market.use"] as Perm[] },
-  "market:manage": { label: "Review students' listings, take listings down and set promotion prices", perms: ["market.manage"] as Perm[] },
+  "market:manage": { label: "Review students' listings, take listings down, decide appeals and set promotion prices", perms: ["market.manage"] as Perm[] },
   "polls:read": { label: "Polls and elections, with totals where results may be shown", perms: ["polls.vote", "polls.manage"] as Perm[] },
   "polls:vote": { label: "Cast the key owner's vote", perms: ["polls.vote"] as Perm[] },
   "polls:write": { label: "Set up, close and cancel polls and elections", perms: ["polls.manage"] as Perm[] },

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, count, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import type { Ctx } from "./auth";
 import { isSystemStaff } from "./chain-rules";
@@ -59,6 +59,8 @@ export async function waitingFor(ctx: Ctx): Promise<Waiting[]> {
       .then((r) => ({ label: "Marketplace listings to review", count: n(r), href: "/market" })));
     add(db.select({ n: count() }).from(s.purchases).where(and(eq(s.purchases.schoolId, sid), eq(s.purchases.state, "DISPUTED")))
       .then((r) => ({ label: "Marketplace disputes to decide", count: n(r), href: "/market" })));
+    add(db.select({ n: count() }).from(s.purchases).where(and(eq(s.purchases.schoolId, sid), isNotNull(s.purchases.appealedAt), isNull(s.purchases.appealOutcome), inArray(s.purchases.state, ["DISPUTE_RESOLVED_BUYER", "DISPUTE_RESOLVED_SELLER"])))
+      .then((r) => ({ label: "Marketplace appeals to decide", count: n(r), href: "/market" })));
   }
 
   if (ctx.perms.has("wallet.manage")) {

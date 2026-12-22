@@ -158,6 +158,8 @@ export const REST_ENDPOINTS: RestEndpoint[] = [
   { verb: "POST", path: "/listings/{listingId}/buy", rpc: "OrderService/Buy", status: 201, params: ["listingId"] },
   { verb: "POST", path: "/orders/{orderId}/steps", rpc: "OrderService/OrderStep", status: 200, params: ["orderId"] },
   { verb: "POST", path: "/orders/{orderId}/resolve", rpc: "OrderService/ResolveDispute", status: 200, params: ["orderId"] },
+  { verb: "POST", path: "/orders/{orderId}/appeal", rpc: "OrderService/AppealDecision", status: 200, params: ["orderId"] },
+  { verb: "POST", path: "/orders/{orderId}/appeal-decision", rpc: "OrderService/DecideAppeal", status: 200, params: ["orderId"] },
   { verb: "GET", path: "/wallets", rpc: "WalletService/ListWallets", status: 200, query: ["limit", "offset"] },
   { verb: "GET", path: "/topups", rpc: "WalletService/ListTopups", status: 200, query: ["status", "limit", "offset"] },
   { verb: "POST", path: "/topups", rpc: "WalletService/RequestTopup", status: 201 },

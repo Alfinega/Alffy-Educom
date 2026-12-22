@@ -11,7 +11,8 @@ import { formatUGX } from "@/lib/money";
 import { moderate } from "@/lib/moderation";
 import { assertFeature } from "@/lib/safety";
 import { feeOf, sellerRule, spendCheck } from "@/lib/community-rules";
-import { capture, deliverDigital, lockPurchase, move, refund, returnStock, settle } from "@/lib/market";
+import { capture, deliverDigital, finishDecision, lockPurchase, move, refund, returnStock, settle } from "@/lib/market";
+import { APPEAL_DECIDE_DAYS, APPEAL_HOURS, appealDecisionRefusal, appealRefusal } from "@/lib/market-appeal";
 import { ageOfStudent, balanceOf, ensureWallet, lockWallet, spentToday, studentOf } from "@/lib/wallet";
 import type { FormState } from "@/components/action-form";
 import { flag, readField, text } from "@/lib/form";
@@ -188,7 +189,7 @@ export async function orderAction(_: FormState, fd: FormData): Promise<FormState
   });
 }
 
-/** The school admin decides institution disputes (spec 5.1). */
+/** The school admin decides institution disputes (spec 5.1). The money moves after the appeal window (C-EDU-075). */
 export async function resolveDispute(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requirePerm("market.manage");
@@ -197,19 +198,69 @@ export async function resolveDispute(_: FormState, fd: FormData): Promise<FormSt
     const reason = z.string().trim().min(5, "Record the reason for both sides").parse(fd.get("reason"));
     const by = { id: ctx.user.id, role: "school_admin" };
     await db.transaction(async (tx) => {
-      let p = await lockPurchase(tx, id);
+      const p = await lockPurchase(tx, id);
       if (p.schoolId !== ctx.school.id || p.state !== "DISPUTED") throw new UserError("No open dispute here.");
       if (p.buyerId === ctx.user.id || p.sellerId === ctx.user.id) throw new Forbidden("You can't decide a dispute you're part of.");
-      await tx.update(s.purchases).set({ resolution: `${winner === "buyer" ? "Buyer" : "Seller"} wins: ${reason}` }).where(eq(s.purchases.id, p.id));
-      if (winner === "seller") { p = await move(tx, p, "DISPUTE_RESOLVED_SELLER", by, reason); await settle(tx, p, by); return; }
-      p = await move(tx, p, "DISPUTE_RESOLVED_BUYER", by, reason);
-      p = await move(tx, p, "REFUND_INITIATED", by);
-      await refund(tx, p, by);
-      await move(tx, p, "REFUNDED", by);
+      await move(tx, p, winner === "buyer" ? "DISPUTE_RESOLVED_BUYER" : "DISPUTE_RESOLVED_SELLER", by, reason);
+      await tx.update(s.purchases).set({ resolution: `${winner === "buyer" ? "Buyer" : "Seller"} wins: ${reason}`, decidedAt: new Date(), decidedBy: ctx.user.id }).where(eq(s.purchases.id, p.id));
     });
     await audit(ctx, "market.resolve", "purchase", id, { winner, reason });
     done(id);
-    return winner === "buyer" ? "Refunded to the buyer." : "Released to the seller.";
+    return winner === "buyer"
+      ? `Decided for the buyer. They're refunded in ${APPEAL_HOURS} hours unless the seller appeals.`
+      : `Decided for the seller. They're paid in ${APPEAL_HOURS} hours unless the buyer appeals.`;
+  });
+}
+
+/** The side a dispute decision went against asks for it to be looked at again, once, within the window. */
+export async function appealDecision(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await marketCtx();
+    const id = z.uuid().parse(fd.get("purchaseId"));
+    const raw = z.string().trim().min(10, "Explain in a sentence or two why the decision is wrong").max(2000).parse(fd.get("reason"));
+    const st = await studentOf(ctx.user.id, ctx.school.id);
+    const age = ageOfStudent(st);
+    const reason = await moderate(ctx, "market appeal", raw, { minor: age != null && age < 18, studentId: st?.id });
+    await db.transaction(async (tx) => {
+      const p = await lockPurchase(tx, id);
+      if (p.schoolId !== ctx.school.id) throw new UserError("Purchase not found");
+      const why = appealRefusal(p, ctx.user.id);
+      if (why) throw new UserError(why);
+      await tx.update(s.purchases).set({ appealReason: reason, appealedAt: new Date(), appealedBy: ctx.user.id }).where(eq(s.purchases.id, p.id));
+      await tx.insert(s.purchaseEvents).values({ purchaseId: p.id, from: p.state, to: p.state, by: ctx.user.id, note: "Decision appealed" });
+    });
+    await audit(ctx, "market.appeal", "purchase", id);
+    done(id);
+    return `Appeal sent. The money stays held until another member of staff decides, within ${APPEAL_DECIDE_DAYS} days.`;
+  });
+}
+
+/** A different manager upholds or overturns the first decision; then the money moves. */
+export async function decideAppeal(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requirePerm("market.manage");
+    const id = z.uuid().parse(fd.get("purchaseId"));
+    const outcome = z.enum(["upheld", "overturned"]).parse(fd.get("outcome"));
+    const note = z.string().trim().min(5, "Record the reason for both sides").max(2000).parse(fd.get("note"));
+    const by = { id: ctx.user.id, role: "school_admin" };
+    const final = await db.transaction(async (tx) => {
+      let p = await lockPurchase(tx, id);
+      if (p.schoolId !== ctx.school.id) throw new UserError("Purchase not found");
+      const why = appealDecisionRefusal(p, ctx.user.id);
+      if (why) throw new UserError(why);
+      if (outcome === "overturned") {
+        const to = p.state === "DISPUTE_RESOLVED_BUYER" ? "DISPUTE_RESOLVED_SELLER" : "DISPUTE_RESOLVED_BUYER";
+        p = await move(tx, p, to, by, `Overturned on appeal: ${note}`);
+        await tx.update(s.purchases).set({ resolution: `${to === "DISPUTE_RESOLVED_BUYER" ? "Buyer" : "Seller"} wins on appeal: ${note}` }).where(eq(s.purchases.id, p.id));
+      }
+      await tx.update(s.purchases).set({ appealOutcome: outcome, appealDecidedBy: ctx.user.id, appealNote: note }).where(eq(s.purchases.id, p.id));
+      const before = p.state;
+      await finishDecision(tx, p, by, outcome === "upheld" ? `Appeal turned down: ${note}` : undefined);
+      return before;
+    });
+    await audit(ctx, "market.appeal_decide", "purchase", id, { outcome, note });
+    done(id);
+    return `${outcome === "upheld" ? "The first decision stands." : "The decision is overturned."} ${final === "DISPUTE_RESOLVED_BUYER" ? "The buyer has been refunded." : "The seller has been paid."}`;
   });
 }
 
@@ -224,7 +275,7 @@ export async function savePromoSettings(_: FormState, fd: FormData): Promise<For
     }).parse(Object.fromEntries(fd));
     if (v.promoPrice > 0 && v.promoPrice < 500) throw new UserError("Set at least UGX 500, or 0 to switch promotion off.");
     const school = (await db.query.schools.findFirst({ where: eq(s.schools.id, ctx.school.id) }))!;
-    await db.update(s.schools).set({ settings: { ...school.settings, market: { promoPrice: v.promoPrice, promoDays: v.promoDays } } }).where(eq(s.schools.id, ctx.school.id));
+    await db.update(s.schools).set({ settings: { ...school.settings, market: { ...school.settings.market, promoPrice: v.promoPrice, promoDays: v.promoDays } } }).where(eq(s.schools.id, ctx.school.id));
     await audit(ctx, "market.promo_settings", "school", ctx.school.id, v);
     done();
     return v.promoPrice ? `Sellers can promote a listing for ${formatUGX(v.promoPrice)} for ${v.promoDays} days.` : "Promoted listings are switched off.";

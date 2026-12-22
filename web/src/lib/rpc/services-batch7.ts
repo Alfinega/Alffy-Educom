@@ -8,7 +8,8 @@ import { callOf, invalid, notFound, page, pageInfo, uuid } from "./auth";
 import { runAction } from "./bridge";
 import { balanceOf, ensureWallet } from "../wallet";
 import { mayReadDigital } from "../market-tiers";
-import { buy, orderAction, resolveDispute } from "@/app/(app)/market/actions";
+import { appealDecision, buy, decideAppeal, orderAction, resolveDispute } from "@/app/(app)/market/actions";
+import { appealCloses } from "../market-appeal";
 import { confirmTopup, freezeWallet, requestTopup } from "@/app/(app)/wallet/actions";
 import { advanceRun, createRun } from "@/app/(app)/payroll/actions";
 import { buySmsCredits, cancelSmsOrder, payInvoice } from "@/app/(app)/billing/actions";
@@ -29,12 +30,17 @@ const money = (v: bigint, what: string, min: number, max: number) => {
   return Number(v);
 };
 
+/** The decision and appeal fields of an order (C-EDU-075). */
+export const appealFields = (o: typeof s.purchases.$inferSelect) => ({
+  decidedAt: ts(o.decidedAt), appealClosesAt: o.decidedAt ? ts(appealCloses(o.decidedAt)) : undefined, appealedAt: ts(o.appealedAt),
+  appealReason: opt(o.appealReason), appealOutcome: opt(o.appealOutcome), appealNote: opt(o.appealNote),
+});
 async function orderOut(schoolId: string, id: string, viewer: string, manager: boolean) {
   const [x] = await db.select({ p: s.purchases, title: s.listings.title, kind: s.listings.kind, content: s.listings.digitalContent }).from(s.purchases).innerJoin(s.listings, eq(s.listings.id, s.purchases.listingId)).where(and(eq(s.purchases.id, id), eq(s.purchases.schoolId, schoolId)));
   if (!x) return undefined;
   const o = x.p;
   return { id: o.id, listingId: o.listingId, listingTitle: x.title, buyerId: o.buyerId, sellerId: o.sellerId, amount: big(o.amount), fee: big(o.fee), state: o.state, handedOverAt: ts(o.handedOverAt), disputeReason: opt(o.disputeReason), resolution: opt(o.resolution), createdAt: ts(o.createdAt),
-    kind: x.kind, digitalContent: x.kind === "digital" && mayReadDigital(viewer, o.sellerId, manager, o.buyerId === viewer ? [o.state] : []) ? opt(x.content) : undefined };
+    ...appealFields(o), kind: x.kind, digitalContent: x.kind === "digital" && mayReadDigital(viewer, o.sellerId, manager, o.buyerId === viewer ? [o.state] : []) ? opt(x.content) : undefined };
 }
 async function walletOut(w: typeof s.wallets.$inferSelect) {
   const u = await db.query.users.findFirst({ where: eq(s.users.id, w.userId), columns: { name: true } });
@@ -74,6 +80,19 @@ export function batch7Routes(r: ConnectRouter) {
       if (!["buyer", "seller"].includes(req.winner)) throw invalid("winner must be buyer or seller.");
       const note = await runAction(resolveDispute, { purchaseId: id, winner: req.winner, reason: req.reason });
       return { order: await orderOut(ctx.school.id, id, ctx.user.id, ctx.perms.has("market.manage")), note };
+    },
+    async appealDecision(req, hc) {
+      const ctx = need(hc, ["market.use"], "Appeals");
+      const id = uuid(req.orderId, "order_id", true)!;
+      if (!(await orderOut(ctx.school.id, id, ctx.user.id, false))) throw notFound("No order with that id.");
+      const note = await runAction(appealDecision, { purchaseId: id, reason: req.reason });
+      return { order: await orderOut(ctx.school.id, id, ctx.user.id, ctx.perms.has("market.manage")), note };
+    },
+    async decideAppeal(req, hc) {
+      const ctx = need(hc, ["market.manage"], "Deciding appeals");
+      const id = uuid(req.orderId, "order_id", true)!;
+      const note = await runAction(decideAppeal, { purchaseId: id, outcome: req.uphold ? "upheld" : "overturned", note: req.note });
+      return { order: await orderOut(ctx.school.id, id, ctx.user.id, true), note };
     },
   });
 
