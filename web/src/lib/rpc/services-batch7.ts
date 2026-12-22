@@ -13,7 +13,11 @@ import { appealCloses } from "../market-appeal";
 import { orderVisible } from "../market-cross";
 import { confirmTopup, freezeWallet, requestTopup } from "@/app/(app)/wallet/actions";
 import { advanceRun, createRun } from "@/app/(app)/payroll/actions";
-import { buySmsCredits, cancelSmsOrder, payInvoice } from "@/app/(app)/billing/actions";
+import { buyApiPlan, buySmsCredits, cancelSmsOrder, payInvoice } from "@/app/(app)/billing/actions";
+import { apiPlansOf } from "../platform-pay";
+import { currentApiPlan, kampalaDay } from "../platform-pay-rules";
+import { vatSplit } from "../billing-rules";
+import { vatOf } from "../billing";
 
 const ts = (d: Date | null | undefined) => (d ? timestampFromDate(d) : undefined);
 const opt = <T>(v: T | null | undefined) => v ?? undefined;
@@ -54,7 +58,7 @@ async function runsOut(where: SQL) {
   const sums = runs.length ? await db.select({ id: s.payslips.runId, n: count(), gross: sql<string>`coalesce(sum(${s.payslips.gross}),0)`, net: sql<string>`coalesce(sum(${s.payslips.net}),0)` }).from(s.payslips).where(inArray(s.payslips.runId, runs.map((r) => r.id))).groupBy(s.payslips.runId) : [];
   return runs.map((r) => { const x = sums.find((y) => y.id === r.id); return { id: r.id, month: r.month, status: r.status, payslipCount: x?.n ?? 0, grossTotal: big(x?.gross), netTotal: big(x?.net), paidAt: ts(r.paidAt) }; });
 }
-const paymentOut = (p: typeof s.platformPayments.$inferSelect) => ({ id: p.id, kind: p.kind, invoiceId: opt(p.invoiceId), credits: opt(p.credits), amount: big(p.amount), reference: p.reference, method: p.method, status: p.status, note: opt(p.note), createdAt: ts(p.createdAt) });
+const paymentOut = (p: typeof s.platformPayments.$inferSelect) => ({ id: p.id, kind: p.kind, apiPlan: opt(p.apiPlan), invoiceId: opt(p.invoiceId), credits: opt(p.credits), amount: big(p.amount), reference: p.reference, method: p.method, status: p.status, note: opt(p.note), createdAt: ts(p.createdAt) });
 
 /** Money steps on the developer API, allowed by the owner on 22 Dec (D-EDU-108 amendment). Each runs the screen's own action. */
 export function batch7Routes(r: ConnectRouter) {
@@ -195,6 +199,24 @@ export function batch7Routes(r: ConnectRouter) {
       const ctx = need(hc, ["settings.manage"], "EDUCOM billing");
       const before = new Set((await db.select({ id: s.platformPayments.id }).from(s.platformPayments).where(eq(s.platformPayments.schoolId, ctx.school.id))).map((x) => x.id));
       const note = await runAction(buySmsCredits, { credits: req.credits, method: req.method, phone: req.phone ?? "" });
+      const p = (await db.select().from(s.platformPayments).where(eq(s.platformPayments.schoolId, ctx.school.id))).find((x) => !before.has(x.id));
+      return { payment: p ? paymentOut(p) : undefined, note };
+    },
+    async getApiPlan(_req, hc) {
+      const ctx = need(hc, ["settings.manage"], "EDUCOM billing");
+      const plans = await apiPlansOf(), now = currentApiPlan(ctx.school.settings.api), vat = await vatOf();
+      const [u] = await db.select({ calls: s.apiUsage.calls }).from(s.apiUsage).where(and(eq(s.apiUsage.schoolId, ctx.school.id), eq(s.apiUsage.day, kampalaDay())));
+      return {
+        plan: now.code, until: ts(now.until), dailyCalls: BigInt(plans[now.code].daily), usedToday: BigInt(u?.calls ?? 0),
+        offers: (["developer", "business"] as const).filter((k) => plans[k].price > 0).map((k) => ({ code: k, dailyCalls: BigInt(plans[k].daily), price: BigInt(vatSplit(plans[k].price, vat).total) })),
+      };
+    },
+    async buyApiPlan(req, hc) {
+      const ctx = need(hc, ["settings.manage"], "EDUCOM billing");
+      if (!["developer", "business"].includes(req.plan)) throw invalid("plan must be developer or business.");
+      if (!["mtn_momo", "airtel_money", "bank"].includes(req.method)) throw invalid("method must be mtn_momo, airtel_money or bank.");
+      const before = new Set((await db.select({ id: s.platformPayments.id }).from(s.platformPayments).where(eq(s.platformPayments.schoolId, ctx.school.id))).map((x) => x.id));
+      const note = await runAction(buyApiPlan, { plan: req.plan, method: req.method, phone: req.phone ?? "" });
       const p = (await db.select().from(s.platformPayments).where(eq(s.platformPayments.schoolId, ctx.school.id))).find((x) => !before.has(x.id));
       return { payment: p ? paymentOut(p) : undefined, note };
     },

@@ -5,7 +5,8 @@ import { audit } from "./audit";
 import { recordPlatformPayment, vatOf } from "./billing";
 import { UserError } from "./errors";
 import { airtelConfigured, mtnConfigured, providerFor } from "./providers";
-import { payReference, smsOrderProblem, smsOrderTotal, smsPrice, type SmsPrice } from "./platform-pay-rules";
+import { apiOrderProblem, apiPlanPeriod, apiPlans, currentApiPlan, payReference, smsOrderProblem, smsOrderTotal, smsPrice, type ApiPlanCode, type ApiPlans, type SmsPrice } from "./platform-pay-rules";
+import { vatSplit } from "./billing-rules";
 
 type Actor = { user: { id: string }; school: { id: string } | null; impersonation?: { id: string; by: { id: string } } | null } | null;
 type Mobile = "mtn_momo" | "airtel_money";
@@ -16,6 +17,11 @@ export const mobileConnected = (m: Mobile) => (m === "mtn_momo" ? mtnConfigured(
 export async function smsPriceOf(): Promise<SmsPrice> {
   const [row] = await db.select({ value: s.platformSettings.value }).from(s.platformSettings).where(eq(s.platformSettings.key, "sms"));
   return smsPrice(row?.value as Partial<SmsPrice> | undefined);
+}
+
+export async function apiPlansOf(): Promise<ApiPlans> {
+  const [row] = await db.select({ value: s.platformSettings.value }).from(s.platformSettings).where(eq(s.platformSettings.key, "api_plans"));
+  return apiPlans(row?.value as Parameters<typeof apiPlans>[0]);
 }
 
 const phoneOf = (raw: string) => raw.replace(/[\s-]/g, "").replace(/^0/, "+256").replace(/^256/, "+256");
@@ -57,6 +63,30 @@ export async function payInvoiceInApp(ctx: NonNullable<Actor> & { school: { id: 
   return { payment: p, invoice: inv };
 }
 
+/** A school orders a month of a paid API plan (C-EDU-079). Mobile money (when connected) prompts the phone; bank waits for EDUCOM. */
+export async function orderApiPlan(ctx: NonNullable<Actor> & { school: { id: string } }, v: { plan: string; method: Mobile | "bank"; phone: string | null }) {
+  const plans = await apiPlansOf();
+  const problem = apiOrderProblem(v.plan, plans);
+  if (problem) throw new UserError(problem);
+  const open = await db.select({ id: s.platformPayments.id }).from(s.platformPayments)
+    .where(and(eq(s.platformPayments.schoolId, ctx.school.id), eq(s.platformPayments.kind, "api_plan"), eq(s.platformPayments.status, "pending")));
+  if (open.length) throw new UserError("The school already has an API plan order waiting. Cancel it or wait for EDUCOM to confirm it.");
+  const t = vatSplit(plans[v.plan as ApiPlanCode].price, await vatOf());
+  const reference = payReference("api_plan");
+  const providerRef = v.method === "bank" ? null : await prompt(v.method, t.total, v.phone ?? "", reference);
+  const [p] = await db.insert(s.platformPayments).values({ schoolId: ctx.school.id, kind: "api_plan", apiPlan: v.plan, amount: t.total, vatAmount: t.vat,
+    reference, method: v.method, payerPhone: v.method === "bank" ? null : phoneOf(v.phone ?? ""), providerRef, requestedBy: ctx.user.id }).returning();
+  await audit(ctx, "billing.api_plan.order", "platform_payment", p.id, { plan: v.plan, amount: t.total, method: v.method, reference });
+  return p;
+}
+
+async function extendApiPlan(tx: Tx, schoolId: string, plan: ApiPlanCode) {
+  const [sc] = await tx.select({ settings: s.schools.settings }).from(s.schools).where(eq(s.schools.id, schoolId)).for("update");
+  const until = apiPlanPeriod(currentApiPlan(sc.settings.api), plan);
+  await tx.update(s.schools).set({ settings: { ...sc.settings, api: { plan, until: until.toISOString() } } }).where(eq(s.schools.id, schoolId));
+  return until;
+}
+
 async function addCredits(tx: Tx, schoolId: string, n: number) {
   await tx.update(s.schools).set({ settings: sql`jsonb_set(${s.schools.settings}, '{smsCredits}', to_jsonb(coalesce((${s.schools.settings}->>'smsCredits')::int, 0) + ${n}))` }).where(eq(s.schools.id, schoolId));
 }
@@ -72,6 +102,7 @@ export async function markPlatformPaid(actor: Actor, id: string, ref: string | n
       if (inv?.status === "unpaid") await recordPlatformPayment(actor, inv.id, { method: p.method, ref: p.providerRef ?? ref ?? p.reference }, tx);
     }
     if (p.kind === "sms_credits" && p.credits) await addCredits(tx, p.schoolId, p.credits);
+    if (p.kind === "api_plan" && (p.apiPlan === "developer" || p.apiPlan === "business")) await extendApiPlan(tx, p.schoolId, p.apiPlan);
     await audit(actor && { ...actor, school: { id: p.schoolId } }, "billing.platform_payment.paid", "platform_payment", p.id, { kind: p.kind, amount: p.amount, credits: p.credits, reference: p.reference }, tx);
     return p;
   });

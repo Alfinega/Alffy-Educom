@@ -3316,8 +3316,14 @@ service BillingService {
   rpc PayPlatformInvoice(PayPlatformInvoiceRequest) returns (PayPlatformInvoiceResponse);
   // Orders SMS credits by mobile money or bank transfer.
   rpc BuySmsCredits(BuySmsCreditsRequest) returns (BuySmsCreditsResponse);
-  // Cancels an SMS order paid by bank that EDUCOM hasn't confirmed.
+  // Cancels an SMS or API plan order paid by bank that EDUCOM hasn't confirmed.
   rpc CancelSmsOrder(CancelSmsOrderRequest) returns (CancelSmsOrderResponse);
+  // The school's API plan, today's calls and what can be bought (C-EDU-079).
+  rpc GetApiPlan(GetApiPlanRequest) returns (GetApiPlanResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Orders 30 days of the Developer or Business API plan, by mobile money or bank transfer.
+  rpc BuyApiPlan(BuyApiPlanRequest) returns (BuyApiPlanResponse);
 }
 
 message PlatformInvoice {
@@ -3341,7 +3347,7 @@ message ListPlatformInvoicesResponse {
 
 message PlatformPayment {
   string id = 1;
-  // invoice or sms_credits.
+  // invoice, sms_credits or api_plan.
   string kind = 2;
   optional string invoice_id = 3;
   optional int32 credits = 4;
@@ -3351,6 +3357,8 @@ message PlatformPayment {
   string status = 8;
   optional string note = 9;
   google.protobuf.Timestamp created_at = 10;
+  // developer or business, for an api_plan order.
+  optional string api_plan = 11;
 }
 
 message ListPlatformPaymentsRequest {}
@@ -3378,6 +3386,38 @@ message BuySmsCreditsRequest {
 }
 
 message BuySmsCreditsResponse {
+  optional PlatformPayment payment = 1;
+  string note = 2;
+}
+
+message ApiPlanOffer {
+  // developer or business.
+  string code = 1;
+  int64 daily_calls = 2;
+  // For 30 days, VAT included.
+  int64 price = 3;
+}
+
+message GetApiPlanRequest {}
+
+message GetApiPlanResponse {
+  // free, developer or business.
+  string plan = 1;
+  optional google.protobuf.Timestamp until = 2;
+  int64 daily_calls = 3;
+  // Calls counted today (Kampala time), this one included.
+  int64 used_today = 4;
+  repeated ApiPlanOffer offers = 5;
+}
+
+message BuyApiPlanRequest {
+  string plan = 1;
+  // mtn_momo, airtel_money or bank.
+  string method = 2;
+  optional string phone = 3;
+}
+
+message BuyApiPlanResponse {
   optional PlatformPayment payment = 1;
   string note = 2;
 }

@@ -185,6 +185,8 @@ export const REST_ENDPOINTS: RestEndpoint[] = [
   { verb: "POST", path: "/educom-invoices/{invoiceId}/pay", rpc: "BillingService/PayPlatformInvoice", status: 200, params: ["invoiceId"] },
   { verb: "POST", path: "/sms-credits", rpc: "BillingService/BuySmsCredits", status: 201 },
   { verb: "POST", path: "/sms-credits/{paymentId}/cancel", rpc: "BillingService/CancelSmsOrder", status: 200, params: ["paymentId"] },
+  { verb: "GET", path: "/api-plan", rpc: "BillingService/GetApiPlan", status: 200 },
+  { verb: "POST", path: "/api-plan", rpc: "BillingService/BuyApiPlan", status: 201 },
   { verb: "GET", path: "/question-bank", rpc: "QuestionBankService/ListBankQuestions", status: 200, query: ["subjectId", "levelId", "kind", "search"] },
   { verb: "POST", path: "/question-bank", rpc: "QuestionBankService/AddBankQuestion", status: 201 },
   { verb: "POST", path: "/question-bank/{questionId}/remove", rpc: "QuestionBankService/RemoveBankQuestion", status: 200, params: ["questionId"] },

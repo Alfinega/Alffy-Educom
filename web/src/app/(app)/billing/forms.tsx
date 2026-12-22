@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { ActionForm, Submit } from "@/components/action-form";
-import { buySmsCredits, cancelSmsOrder, payInvoice } from "./actions";
+import { buyApiPlan, buySmsCredits, cancelSmsOrder, payInvoice } from "./actions";
 
 const fmt = (n: number) => `USh ${n.toLocaleString("en-GB")}`;
 type Net = { value: "mtn_momo" | "airtel_money"; label: string };
@@ -21,6 +21,19 @@ export function BuySms({ price, min, vatRate, vatIncluded, networks, packs }: { 
       {method !== "bank" ? <div><label className="label" htmlFor="sms-p">Phone to prompt</label><input id="sms-p" name="phone" type="tel" className="input" placeholder="0772 123456" /></div> : <div />}
       <p className="text-sm sm:col-span-3">Total: <strong>{fmt(total)}</strong>{vatRate > 0 ? (vatIncluded ? ` including VAT at ${vatRate}%` : ` including VAT at ${vatRate}% (${fmt(total - base)})`) : ""}. One credit sends 160 characters to one phone.</p>
       <div className="sm:col-span-3"><Submit>Order credits</Submit></div>
+    </ActionForm>
+  );
+}
+
+export function BuyApiPlan({ plans, networks }: { plans: { code: string; label: string; total: number; daily: number }[]; networks: Net[] }) {
+  const [method, setMethod] = useState<string>(networks[0]?.value ?? "bank");
+  return (
+    <ActionForm action={buyApiPlan} className="grid gap-3 sm:grid-cols-3">
+      <div><label className="label" htmlFor="api-plan">Plan</label><select id="api-plan" name="plan" className="input">{plans.map((p) => <option key={p.code} value={p.code}>{p.label}: {p.daily.toLocaleString("en-GB")} calls a day, {fmt(p.total)} for 30 days</option>)}</select></div>
+      <div><label className="label" htmlFor="api-m">Pay by</label><select id="api-m" name="method" value={method} onChange={(e) => setMethod(e.target.value)} className="input">
+        {networks.map((n) => <option key={n.value} value={n.value}>{n.label}</option>)}<option value="bank">Bank transfer</option></select></div>
+      {method !== "bank" ? <div><label className="label" htmlFor="api-p">Phone to prompt</label><input id="api-p" name="phone" type="tel" className="input" placeholder="0772 123456" /></div> : <div />}
+      <div className="sm:col-span-3"><Submit>Order the plan</Submit></div>
     </ActionForm>
   );
 }
