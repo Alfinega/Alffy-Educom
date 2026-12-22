@@ -1889,3 +1889,60 @@ export const consentChanges = pgTable("consent_changes", {
   changedByName: text().notNull(),
   createdAt: created(),
 }, (t) => [index().on(t.studentId, t.createdAt)]);
+
+/* ---------- Parent change requests and permission slips (C-EDU-038) ---------- */
+
+export const requestStatus = pgEnum("parent_request_status", ["pending", "approved", "rejected"]);
+
+/** What a parent asked to change. Medical values are kept sealed, as on the student record. */
+export type ProfileChanges = {
+  guardian?: { name?: string; phone?: string; email?: string; occupation?: string };
+  student?: { phone?: string };
+  health?: Record<string, string>;
+};
+
+/** A parent's request to correct their own contact details or their child's details; the school approves it before it changes anything. */
+export const profileChangeRequests = pgTable("profile_change_requests", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  studentId: uuid().notNull().references(() => students.id, { onDelete: "cascade" }),
+  guardianId: uuid().notNull().references(() => guardians.id, { onDelete: "cascade" }),
+  changes: jsonb().$type<ProfileChanges>().notNull(),
+  note: text(),
+  status: requestStatus().notNull().default("pending"),
+  requestedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  requestedByName: text().notNull(),
+  decidedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  decidedAt: ts(),
+  reason: text(),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId, t.status)]);
+
+/** A permission slip staff send to the parents of a class or the whole school, such as for a trip. */
+export const permissionSlips = pgTable("permission_slips", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  title: text().notNull(),
+  details: text().notNull(),
+  /** Blank = every learner in the school. */
+  streamId: uuid().references(() => streams.id, { onDelete: "cascade" }),
+  yearId: uuid().notNull().references(() => academicYears.id),
+  eventId: uuid().references(() => schoolEvents.id, { onDelete: "set null" }),
+  cost: text(),
+  dueOn: date({ mode: "string" }).notNull(),
+  closedAt: ts(),
+  createdBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId, t.dueOn)]);
+
+/** A parent's answer for one child. The latest answer counts; it can change until the slip's due day. */
+export const slipAnswers = pgTable("slip_answers", {
+  slipId: uuid().notNull().references(() => permissionSlips.id, { onDelete: "cascade" }),
+  studentId: uuid().notNull().references(() => students.id, { onDelete: "cascade" }),
+  answer: text().$type<"yes" | "no">().notNull(),
+  /** The parent types their own full name to sign. */
+  signedName: text().notNull(),
+  note: text(),
+  answeredBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  answeredAt: created(),
+}, (t) => [primaryKey({ columns: [t.slipId, t.studentId] })]);
