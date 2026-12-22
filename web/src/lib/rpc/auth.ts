@@ -4,7 +4,7 @@ import { ZodError } from "zod";
 import { and, eq, isNull } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { auth } from "../better-auth";
-import { buildCtx, Forbidden, type Ctx } from "../auth";
+import { buildCtx, Forbidden, runAsApiKey, type Ctx } from "../auth";
 import { audit } from "../audit";
 import { UserError } from "../errors";
 import { API_SCOPES, toPermissions, type ApiScope } from "../api-scopes";
@@ -32,6 +32,25 @@ export const METHOD_SCOPES: Record<string, ApiScope> = {
   "educom.v1.TodoService/UpdateTodo": "todos:write",
   "educom.v1.TodoService/CompleteTodo": "todos:write",
   "educom.v1.TodoService/DeleteTodo": "todos:write",
+  "educom.v1.EventService/ListEvents": "events:read",
+  "educom.v1.EventService/CreateEvent": "events:write",
+  "educom.v1.EventService/CancelEvent": "events:write",
+  "educom.v1.EventService/RsvpEvent": "events:rsvp",
+  "educom.v1.NotificationService/ListNotifications": "notifications:read",
+  "educom.v1.NotificationService/MarkNotificationsRead": "notifications:write",
+  "educom.v1.AdmissionService/ListApplications": "admissions:read",
+  "educom.v1.AdmissionService/CreateApplication": "admissions:write",
+  "educom.v1.AdmissionService/UpdateApplicationStatus": "admissions:write",
+  "educom.v1.AssignmentService/ListAssignments": "assignments:read",
+  "educom.v1.AssignmentService/CreateAssignment": "assignments:write",
+  "educom.v1.AssignmentService/ListSubmissions": "assignments:read",
+  "educom.v1.AssignmentService/MarkSubmission": "assignments:write",
+  "educom.v1.LibraryService/ListBooks": "library:read",
+  "educom.v1.LibraryService/AddBook": "library:write",
+  "educom.v1.LibraryService/ListLoans": "library:read",
+  "educom.v1.LibraryService/IssueBook": "library:write",
+  "educom.v1.LibraryService/ReturnBook": "library:write",
+  "educom.v1.LibraryService/MarkFinePaid": "library:write",
   "educom.v1.FeeService/ListInvoices": "fees:read",
   "educom.v1.FeeService/ListPayments": "fees:read",
   "educom.v1.TimetableService/ListLessons": "timetable:read",
@@ -102,7 +121,7 @@ export const keyInterceptor: Interceptor = (next) => async (req) => {
   const call = await checkKey(req.header, scope);
   req.contextValues.set(kCall, call);
   try {
-    const res = await next(req);
+    const res = await runAsApiKey(call.ctx, () => next(req));
     if (scope.endsWith(":write")) await audit(call.ctx, `api.${scope}`, "api_key", call.keyId, { method: req.method.name });
     return res;
   } catch (e) {

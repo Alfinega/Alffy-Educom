@@ -2,6 +2,7 @@ import "server-only";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { auth } from "./better-auth";
@@ -51,8 +52,21 @@ export type Ctx = {
   impersonation: { id: string; by: { id: string; name: string }; endsAt: Date; reason: string } | null;
 };
 
+/**
+ * A developer API call runs as the person who made its key (D-EDU-104): the API sets that context here after
+ * checking the key, so the same checks and code the screens use apply to the API too. Never set from a page.
+ */
+const apiCaller = new AsyncLocalStorage<Ctx>();
+export function runAsApiKey<T>(ctx: Ctx, fn: () => Promise<T>): Promise<T> {
+  if (ctx.sessionId !== "") throw new Error("runAsApiKey is for API key contexts only");
+  return apiCaller.run(ctx, fn);
+}
+export const inApiCall = () => !!apiCaller.getStore();
+
 /** The signed-in user in their active school, or null. Cached per request. */
 export const getCtx = cache(async (): Promise<Ctx | null> => {
+  const viaKey = apiCaller.getStore();
+  if (viaKey) return viaKey;
   // Build the cookie header from cookies(), not the raw request: after a server action that rotates the
   // session (password change, two-step on/off), cookies() already holds the new token for this render.
   const h = new Headers(await headers());
