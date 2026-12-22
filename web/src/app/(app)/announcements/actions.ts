@@ -12,8 +12,6 @@ import { moderate } from "@/lib/moderation";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
 import { onAnnouncement } from "@/lib/notify-events";
-import { readField } from "@/lib/form";
-import { z } from "zod";
 
 /** Who receives an announcement by SMS/email. Parents are reached through the primary fee payer contact. */
 async function recipients(schoolId: string, audience: string, streamId?: string) {
@@ -74,19 +72,6 @@ export async function postAnnouncement(_: FormState, fd: FormData): Promise<Form
     await onAnnouncement(ctx, { title: v.title, body: v.body, audience: v.audience, streamId: v.streamId || null });
     revalidatePath("/announcements");
     return `Announcement posted.${note}`;
-  });
-}
-
-export async function topUpCredits(_: FormState, fd: FormData): Promise<FormState> {
-  return attempt(async () => {
-    const ctx = await requirePerm("settings.manage");
-    const n = readField(fd, "credits", z.coerce.number("Enter a whole number of credits between 1 and 100,000").int("Enter a whole number of credits between 1 and 100,000").min(1, "Enter a whole number of credits between 1 and 100,000").max(100000, "Enter a whole number of credits between 1 and 100,000"));
-    // ASSUMPTION: credit purchase isn't billed yet; an admin adds credits by hand and it is audited.
-    const school = (await db.query.schools.findFirst({ where: eq(s.schools.id, ctx.school.id) }))!;
-    await db.update(s.schools).set({ settings: { ...school.settings, smsCredits: (school.settings.smsCredits ?? 0) + n } }).where(eq(s.schools.id, ctx.school.id));
-    await audit(ctx, "sms.topup", "school", ctx.school.id, { credits: n });
-    revalidatePath("/announcements");
-    return `${n} credits added.`;
   });
 }
 

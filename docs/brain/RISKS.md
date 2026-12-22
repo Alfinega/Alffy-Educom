@@ -109,3 +109,6 @@
 
 ## 2026-12-22 · C-EDU-046
 - R-EDU-051 · 2026-12-22 · Receipt check codes are made with BETTER_AUTH_SECRET. If that secret is ever changed, every code already printed stops matching on the Check a receipt page (the receipts themselves are unaffected). Change it only with that in mind, or give receipt codes their own secret first. The public page has no rate limit; guessing a code is not practical, but heavy automated use would only show up in Vercel's logs. Open.
+
+## 2026-12-22 · C-EDU-047
+- R-EDU-052 · 2026-12-22 · Until the SMS price and bank details are entered on Platform billing (owner's decision), schools can't buy SMS credits and must ask EDUCOM to give them. If staff mark an invoice paid by hand while a mobile money payment for it is also waiting, and the network later confirms that payment too, the invoice stays paid once but EDUCOM has the money twice and must refund it by hand; the payment shows as paid in Billing. Mobile money in the app was tested only against a stand-in for MTN's API, not MTN itself. Open.

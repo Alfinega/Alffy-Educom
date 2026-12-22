@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { ActionForm, FieldError, Submit } from "@/components/action-form";
-import { postAnnouncement, topUpCredits } from "./actions";
+import { postAnnouncement } from "./actions";
 
 export function AnnouncementForm({ streams }: { streams: { id: string; label: string }[] }) {
   const [aud, setAud] = useState("all");
@@ -29,15 +29,6 @@ export function AnnouncementForm({ streams }: { streams: { id: string; label: st
         </div>
         <Submit>Post</Submit>
       </>)}
-    </ActionForm>
-  );
-}
-
-export function TopUp() {
-  return (
-    <ActionForm action={topUpCredits} className="flex items-end gap-2" resetOnSuccess>
-      <div><label className="label">Add SMS credits</label><input name="credits" type="number" min={1} className="input w-32" required /></div>
-      <Submit className="btn-secondary">Add</Submit>
     </ActionForm>
   );
 }

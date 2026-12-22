@@ -12,6 +12,9 @@ import { formatUGX } from "@/lib/money";
 import { FEATURES } from "@/lib/rbac";
 import { vatSettings } from "@/lib/billing-rules";
 import { vatOf } from "@/lib/billing";
+import { grantSmsCredits, markPlatformFailed, markPlatformPaid, payToOf, smsPriceOf } from "@/lib/platform-pay";
+import { smsPrice } from "@/lib/platform-pay-rules";
+import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
 
 const optInt = z.string().trim().optional().transform((v, c) => {
@@ -103,5 +106,54 @@ export async function saveVat(_: FormState, fd: FormData): Promise<FormState> {
     await audit({ ...ctx, school: null }, "billing.vat.update", "platform_settings", "billing", { before, after });
     done();
     return after.rate ? `VAT set to ${after.rate}%${after.pricesIncludeVat ? ", included in plan prices" : ", added on top of plan prices"}. New invoices use it.` : "VAT switched off. New invoices carry no VAT.";
+  });
+}
+
+/* Paying EDUCOM (C-EDU-047). */
+
+/** EDUCOM staff confirm that money for a waiting payment arrived (bank, or mobile money while no account is connected), or turn it down. */
+export async function decidePlatformPayment(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await staffCtx();
+    const v = z.object({ id: z.uuid(), outcome: z.enum(["paid", "failed"]), note: z.string().trim().max(200, "Keep the note under 200 characters").optional().transform((x) => x || null) }).parse(Object.fromEntries(fd));
+    if (v.outcome === "failed" && !v.note) throw new UserError("Say why the payment is turned down; the school sees it.");
+    const p = v.outcome === "paid" ? await markPlatformPaid({ ...ctx, school: null }, v.id, v.note) : await markPlatformFailed({ ...ctx, school: null }, v.id, "failed", v.note);
+    done();
+    return v.outcome === "paid" ? (p.kind === "sms_credits" ? `${p.reference} confirmed: ${(p.credits ?? 0).toLocaleString("en-GB")} credits added.` : `${p.reference} confirmed and the invoice marked paid.`) : `${p.reference} turned down.`;
+  });
+}
+
+/** The SMS credit price and how schools pay EDUCOM by bank. System Masters only. */
+export async function saveSmsSettings(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await staffCtx(true);
+    const v = z.object({
+      pricePerCredit: z.coerce.number("Enter the price per credit").int("Whole shillings only").min(0, "At least 0").max(1000, "At most 1,000"),
+      minCredits: z.coerce.number("Enter the smallest order").int("Whole credits only").min(1, "At least 1").max(100_000, "At most 100,000"),
+      payTo: z.string().trim().max(500, "Keep the bank details under 500 characters").default(""),
+    }).parse(Object.fromEntries(fd));
+    const before = { sms: await smsPriceOf(), payTo: await payToOf() };
+    const sms = smsPrice(v);
+    for (const [key, value] of [["sms", sms], ["pay_to", { text: v.payTo }]] as const) {
+      await db.insert(s.platformSettings).values({ key, value, updatedBy: ctx.user.id })
+        .onConflictDoUpdate({ target: s.platformSettings.key, set: { value, updatedBy: ctx.user.id, updatedAt: new Date() } });
+    }
+    await audit({ ...ctx, school: null }, "billing.sms_settings.update", "platform_settings", "sms", { before, after: { sms, payTo: v.payTo } });
+    done();
+    return sms.pricePerCredit ? `Saved. Schools can buy SMS credits at ${formatUGX(sms.pricePerCredit)} each.` : "Saved. SMS credits can't be bought until a price is set.";
+  });
+}
+
+/** Give a school SMS credits without payment, with a reason. */
+export async function giveSmsCredits(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await staffCtx();
+    const v = z.object({ schoolId: z.uuid("Choose a school"), credits: z.coerce.number("Enter the credits").int("Whole credits only").min(1, "At least 1").max(100_000, "At most 100,000"),
+      reason: z.string().trim().min(5, "Say why the credits are given").max(200) }).parse(Object.fromEntries(fd));
+    const school = await db.query.schools.findFirst({ where: eq(s.schools.id, v.schoolId), columns: { name: true } });
+    if (!school) throw new UserError("Choose a school.");
+    await grantSmsCredits({ ...ctx, school: null }, v.schoolId, v.credits, v.reason);
+    done();
+    return `${v.credits.toLocaleString("en-GB")} credits given to ${school.name}.`;
   });
 }

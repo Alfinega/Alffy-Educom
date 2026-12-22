@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePage, requireModule } from "@/lib/auth";
 import { activeYear, streamsOf, streamLabel } from "@/lib/queries";
-import { AnnouncementForm, TopUp } from "./forms";
+import { AnnouncementForm } from "./forms";
 
 export const metadata: Metadata = { title: "Announcements" };
 
@@ -46,7 +47,7 @@ export default async function Announcements() {
           <div className="card space-y-3">
             <div className="text-xs uppercase text-stone-500">SMS credits left</div>
             <div className="text-3xl font-semibold">{ctx.school.settings.smsCredits ?? 0}</div>
-            {ctx.perms.has("settings.manage") && <TopUp />}
+            {ctx.perms.has("settings.manage") && <Link className="btn-secondary btn-sm" href="/billing#sms">Buy SMS credits</Link>}
             <p className="text-xs text-stone-500">Sandbox mode: messages are recorded and marked sent, but no SMS provider is connected yet.</p>
           </div>
         </div>

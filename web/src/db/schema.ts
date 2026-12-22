@@ -301,6 +301,31 @@ export const platformInvoices = pgTable("platform_invoices", {
   createdAt: created(),
 }, (t) => [index().on(t.schoolId, t.status), uniqueIndex().on(t.subscriptionId, t.periodStart)]);
 
+/* Paying EDUCOM (C-EDU-047): a school pays one of EDUCOM's invoices in the app, or buys SMS credits. A mobile money
+   payment clears when the provider confirms it; a bank or cash payment, or any payment while no mobile money account is
+   connected, waits for EDUCOM staff to confirm the money arrived. */
+export const platformPaymentKind = pgEnum("platform_payment_kind", ["invoice", "sms_credits"]);
+export const platformPaymentStatus = pgEnum("platform_payment_status", ["pending", "paid", "failed", "cancelled"]);
+export const platformPayments = pgTable("platform_payments", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  kind: platformPaymentKind().notNull(),
+  invoiceId: uuid().references(() => platformInvoices.id, { onDelete: "set null" }),
+  credits: integer(), // sms_credits only
+  amount: bigint({ mode: "number" }).notNull(), // total, VAT included
+  vatAmount: bigint({ mode: "number" }).notNull().default(0),
+  reference: text().notNull().unique(), // what the school quotes when paying, e.g. SMS-7K2Q9M4X or the invoice number
+  method: text().notNull(), // mtn_momo | airtel_money | bank
+  payerPhone: text(),
+  providerRef: text().unique(),
+  status: platformPaymentStatus().notNull().default("pending"),
+  requestedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  decidedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  decidedAt: ts(),
+  note: text(),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId, t.status), index().on(t.status)]);
+
 /* Multi-campus (decision D-010, 2026-12-19): a school can run several campuses. Classes (streams), staff, fees,
    hostels and routes can belong to one campus; null on those rows means "every campus". */
 export const campuses = pgTable("campuses", {

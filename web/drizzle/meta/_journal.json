@@ -281,6 +281,13 @@
       "when": 1797930131943,
       "tag": "0039_expense_wht",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797930868125,
+      "tag": "0040_platform_payments",
+      "breakpoints": true
     }
   ]
 }

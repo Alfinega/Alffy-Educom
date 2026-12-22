@@ -4,6 +4,7 @@ import { db, schema as s } from "@/db";
 import { clearPayment, failPayment } from "./fees";
 import { providerOfRef } from "./providers";
 import { clearTopup } from "./wallet";
+import { applyPlatformResult } from "./platform-pay";
 
 export type ResultOutcome = "cleared" | "failed" | "pending" | "unknown" | "amount_mismatch";
 
@@ -24,7 +25,7 @@ export async function applyResult(providerRef: string, status: "SUCCESSFUL" | "F
     return "failed";
   }
   const t = await db.query.walletTopups.findFirst({ where: eq(s.walletTopups.providerRef, providerRef) });
-  if (!t) return "unknown";
+  if (!t) return (await applyPlatformResult(providerRef, status, amount)) ?? "unknown";
   if (status === "SUCCESSFUL") {
     if (amount !== null && amount !== t.amount) return "amount_mismatch";
     await clearTopup(t.id, null);
@@ -47,8 +48,9 @@ export async function reconcilePending(now = new Date()) {
   const before = new Date(now.getTime() - 15 * 60_000);
   const pays = await db.select({ ref: s.payments.providerRef }).from(s.payments).where(and(eq(s.payments.status, "pending"), lt(s.payments.createdAt, before)));
   const tops = await db.select({ ref: s.walletTopups.providerRef }).from(s.walletTopups).where(and(eq(s.walletTopups.status, "pending"), lt(s.walletTopups.createdAt, before)));
+  const plat = await db.select({ ref: s.platformPayments.providerRef }).from(s.platformPayments).where(and(eq(s.platformPayments.status, "pending"), lt(s.platformPayments.createdAt, before)));
   const out: Record<ResultOutcome, number> = { cleared: 0, failed: 0, pending: 0, unknown: 0, amount_mismatch: 0 };
-  for (const { ref } of [...pays, ...tops]) {
+  for (const { ref } of [...pays, ...tops, ...plat]) {
     if (!ref || !providerOfRef(ref).checkStatus) continue;
     try { out[await verifyAndApply(ref)]++; } catch (e) { console.error(JSON.stringify({ educom: "reconcile_failed", ref, error: e instanceof Error ? e.message : String(e) })); }
   }

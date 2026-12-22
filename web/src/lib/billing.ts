@@ -122,8 +122,9 @@ export async function changePlan(actor: Actor, schoolId: string, v: { planCode: 
 }
 
 /** Records a payment EDUCOM received for one of its invoices (bank, mobile money or cash). No money moves in EDUCOM itself. */
-export async function recordPlatformPayment(actor: Actor & {}, invoiceId: string, v: { method: string; ref: string | null }) {
-  return db.transaction(async (tx) => {
+export async function recordPlatformPayment(actor: Actor, invoiceId: string, v: { method: string; ref: string | null }, inTx?: Tx) {
+  const run = <T,>(f: (tx: Tx) => Promise<T>) => (inTx ? f(inTx) : db.transaction(f));
+  return run(async (tx) => {
     const [inv] = await tx.update(s.platformInvoices).set({ status: "paid", paidAt: new Date(), paymentMethod: v.method, paymentRef: v.ref, recordedBy: actor?.user.id ?? null })
       .where(and(eq(s.platformInvoices.id, invoiceId), eq(s.platformInvoices.status, "unpaid"))).returning();
     if (!inv) throw new UserError("That invoice is already paid or void.");
