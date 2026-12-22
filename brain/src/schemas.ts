@@ -634,3 +634,16 @@ export const slipAnswerSchema = z.object({
   signedName: z.string().trim().min(3, "Type your full name to sign").max(120, "Keep your name under 120 characters"),
   note: optText(300),
 });
+
+/* School expenses (C-EDU-041). */
+export const expenseFormSchema = z.object({
+  spentOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick the date it was paid"),
+  category: z.string().trim().min(2, "Choose a category").max(60),
+  description: z.string().trim().min(3, "Say what it was for").max(300, "Keep it under 300 characters"),
+  amount: z.coerce.number().int("Whole shillings only").min(1, "Enter the amount").max(10_000_000_000, "That amount is too large"),
+  paidTo: z.string().trim().min(2, "Say who was paid").max(120),
+  method: z.enum(["mtn_momo", "airtel_money", "bank", "cash"], "Choose how it was paid"),
+  reference: z.string().trim().max(80).optional().transform((v) => v || null),
+  campusId: z.union([z.literal(""), z.uuid()]).optional().transform((v) => v || null),
+});
+export const voidExpenseSchema = z.object({ id: z.uuid(), reason: z.string().trim().min(5, "Say why it is being voided").max(300) });

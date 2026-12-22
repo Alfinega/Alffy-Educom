@@ -1946,3 +1946,24 @@ export const slipAnswers = pgTable("slip_answers", {
   answeredBy: uuid().references(() => users.id, { onDelete: "set null" }),
   answeredAt: created(),
 }, (t) => [primaryKey({ columns: [t.slipId, t.studentId] })]);
+
+/* ---------- School expenses (C-EDU-041) ---------- */
+
+/** Money the school spent, recorded by the bursar for finance reports. Never deleted: a mistake is voided with a reason. */
+export const expenses = pgTable("expenses", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  campusId: uuid().references(() => campuses.id, { onDelete: "set null" }),
+  spentOn: date({ mode: "string" }).notNull(),
+  category: text().notNull(),
+  description: text().notNull(),
+  amount: money().notNull(),
+  paidTo: text().notNull(),
+  method: paymentMethod().notNull(),
+  reference: text(),
+  recordedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  voidedAt: ts(),
+  voidedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  voidReason: text(),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId, t.spentOn)]);
