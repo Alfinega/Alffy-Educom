@@ -942,6 +942,8 @@ export type SchoolSettings = {
   payments?: { methods: ("mtn_momo" | "airtel_money" | "bank" | "cash")[] };
   /** Withholding tax on payments to suppliers (C-EDU-045). Missing or rate 0 = switched off. Figures come from the school. */
   tax?: { whtRate: number; whtThreshold: number; tin: string };
+  /** The setup checklist on the dashboard (C-EDU-070): when an admin hid it. Missing = showing until every step is done. */
+  onboarding?: { hiddenAt: string; hiddenBy: string };
 };
 
 export type Consents = {

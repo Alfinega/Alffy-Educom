@@ -73,6 +73,7 @@ export const API_SCOPES = {
   "billing:read": { label: "The school's EDUCOM invoices and payments", perms: ["settings.manage"] as Perm[] },
   "billing:write": { label: "Pay EDUCOM invoices and buy SMS credits (moves money)", perms: ["settings.manage"] as Perm[] },
   "insights:read": { label: "Predicted scores and teaching insights for classes the key's owner teaches", perms: ["grades.enter"] as Perm[] },
+  "analytics:read": { label: "How the school uses EDUCOM: active people by role and changes by area", perms: ["analytics.view"] as Perm[] },
 } as const;
 
 export type ApiScope = keyof typeof API_SCOPES;

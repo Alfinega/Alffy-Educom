@@ -21,6 +21,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { href: "/portal", label: "Portal", perms: ["portal"] },
     { href: "/campus", label: "Campus 3D", perms: ["students.view", "portal"] },
     { href: "/todos", label: "To-dos", perms: ["announce.view"] },
+    { href: "/help", label: "Help centre", perms: ["announce.view", "portal", "learning.study", "hr.self", "students.view", "settings.manage", "fees.view"] },
   ] },
   { label: "Students", items: [
     { href: "/admissions", label: "Admissions", perms: ["admissions.manage"] },

@@ -3256,3 +3256,85 @@ message GetTeachingInsightsRequest {
 message GetTeachingInsightsResponse {
   repeated TeachingInsight insights = 1;
 }
+
+// ---------------------------------------------------------------------------
+// Usage, setup checklist and help centre
+// ---------------------------------------------------------------------------
+
+// How the school uses EDUCOM, its setup checklist, and the help centre's guides.
+// Scopes: analytics:read (usage), school:read (setup checklist, for settings managers; help guides).
+service UsageService {
+  rpc GetUsage(GetUsageRequest) returns (GetUsageResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetSetupChecklist(GetSetupChecklistRequest) returns (GetSetupChecklistResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListHelpArticles(ListHelpArticlesRequest) returns (ListHelpArticlesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message RoleUsage {
+  string role = 1;
+  int32 people = 2;
+  int32 active_7_days = 3;
+  int32 active_in_period = 4;
+}
+
+message AreaUsage {
+  string area = 1;
+  int32 changes = 2;
+}
+
+message DayUsage {
+  string day = 1;
+  int32 changes = 2;
+}
+
+message GetUsageRequest {
+  // 1 to 90; defaults to 30.
+  int32 days = 1;
+}
+
+message GetUsageResponse {
+  int32 days = 1;
+  repeated RoleUsage roles = 2;
+  repeated AreaUsage areas = 3;
+  repeated DayUsage daily = 4;
+}
+
+message SetupStep {
+  string key = 1;
+  string title = 2;
+  string why = 3;
+  string path = 4;
+  bool done = 5;
+}
+
+message GetSetupChecklistRequest {}
+
+message GetSetupChecklistResponse {
+  repeated SetupStep steps = 1;
+  int32 done = 2;
+  int32 total = 3;
+  // True when an admin hid the checklist from the dashboard.
+  bool hidden = 4;
+}
+
+message HelpArticle {
+  string slug = 1;
+  string section = 2;
+  string title = 3;
+  string summary = 4;
+  repeated string steps = 5;
+  repeated string paths = 6;
+}
+
+message ListHelpArticlesRequest {
+  optional string search = 1;
+}
+
+message ListHelpArticlesResponse {
+  repeated HelpArticle articles = 1;
+}

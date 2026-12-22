@@ -13,6 +13,8 @@ import { whtSettings } from "@/lib/tax-rules";
 import { ReceiptDesigner } from "./receipt-designer";
 import { lscRule } from "@/lib/lsc-promotion";
 import { saveLscPromotion } from "../promotion/actions";
+import { RowAction } from "@/components/quick-form";
+import { setChecklistHidden } from "../dashboard/setup-actions";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -35,6 +37,7 @@ export default async function Settings() {
   return (
     <div className="space-y-8">
       <h1 className="h1">Settings</h1>
+      {st.onboarding && <div className="card flex flex-wrap items-center justify-between gap-2 text-sm"><span>The setup checklist is hidden from the dashboard.</span><RowAction action={setChecklistHidden} hidden={{}} label="Show it again" /></div>}
 
       <ActionForm action={saveSettings} className="space-y-4">
         <section className="card grid gap-4 sm:grid-cols-2">
