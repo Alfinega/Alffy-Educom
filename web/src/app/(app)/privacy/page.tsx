@@ -35,6 +35,12 @@ export default async function Privacy() {
         <p className="muted">Records for Uganda&apos;s Data Protection and Privacy Act 2019: who answers for the school&apos;s data, what people have asked about their data, and any data breach. Deadlines and when to report are for your legal adviser to confirm.</p>
       </div>
 
+      <section className="card space-y-2">
+        <h2 className="h2">A copy of the school&apos;s records</h2>
+        <p className="text-sm text-stone-600">One Excel file with learners, guardians, classes, staff, invoices, payments, published results and this year&apos;s attendance, for the school to keep or move. National ID numbers and medical records are left out. Only school admins can download it, and each download is logged.</p>
+        <a className="btn-secondary btn-sm" href="/api/school/export">Download all records (Excel)</a>
+      </section>
+
       <section className="card space-y-3">
         <h2 className="h2">Data protection officer</h2>
         <ActionForm action={savePrivacySettings} className="grid gap-3 sm:grid-cols-3">
