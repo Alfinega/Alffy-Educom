@@ -27,6 +27,7 @@ const ROWS: Record<string, Row> = {
   // Navigation items
   "Platform console": ["Dashibodi ya jukwaa", "Console de la plateforme", "Ekifo ky'abakulira EDUCOM", "لوحة المنصة"],
   "School billing": ["Malipo ya shule", "Facturation des écoles", "Ebisale by'amasomero", "فواتير المدارس"],
+  "AI workspace switch": ["Swichi ya eneo la AI", "Interrupteur de l'espace IA", "Ekisumuluzo kya AI", "مفتاح مساحة الذكاء الاصطناعي"],
   "School domains": ["Vikoa vya shule", "Domaines des écoles", "Endagiriro z'amasomero", "نطاقات المدارس"],
   "Dashboard": ["Dashibodi", "Tableau de bord", "Ekipande ekikulu", "لوحة التحكم"],
   "Analytics": ["Takwimu", "Analyses", "Ebibalo", "التحليلات"],
@@ -72,6 +73,7 @@ const ROWS: Record<string, Row> = {
   "Announcements": ["Matangazo", "Annonces", "Ebirango", "الإعلانات"],
   "Events calendar": ["Kalenda ya matukio", "Calendrier des événements", "Kalenda y'emikolo", "تقويم الفعاليات"],
   "Permission slips": ["Fomu za ruhusa", "Autorisations parentales", "Ebbaluwa z'olukusa", "استمارات الإذن"],
+  "AI workspace": ["Eneo la AI", "Espace IA", "Ekifo kya AI", "مساحة الذكاء الاصطناعي"],
   "Video lessons": ["Masomo ya video", "Leçons vidéo", "Emisomo gya vidiyo", "دروس الفيديو"],
   "Mail": ["Barua", "Courrier", "Ebbaluwa", "البريد"],
   "Chat": ["Gumzo", "Messagerie", "Okwogera", "الدردشة"],

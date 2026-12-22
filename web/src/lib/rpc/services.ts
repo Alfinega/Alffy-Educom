@@ -38,6 +38,7 @@ import { siteRoutes } from "./services-site";
 import { languageRoutes } from "./services-language";
 import { mailRoutes } from "./services-mail";
 import { videoRoutes } from "./services-video";
+import { aiRoutes } from "./services-ai";
 import { runAction } from "./bridge";
 import { COUNTRIES } from "../currency";
 import { fxOf } from "../school-currency";
@@ -106,6 +107,7 @@ export function routes(r: ConnectRouter) {
   languageRoutes(r);
   mailRoutes(r);
   videoRoutes(r);
+  aiRoutes(r);
   r.service(SchoolService, {
     async getSchool(_req, hc) {
       const sc = callOf(hc).ctx.school;

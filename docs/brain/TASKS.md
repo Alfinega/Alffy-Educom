@@ -151,3 +151,4 @@
 - [x] Wave 5 item 28, first part: school mail inside EDUCOM, with API (C-EDU-089). Next: video lessons library.
 - [x] Wave 5 item 28, second part: video lessons from links with watch tracking and API (C-EDU-090). Live streaming stays with Online classes (C-EDU-0xx earlier); next: item 27 (AI workspace) and item 32 (biometric attendance), built switched off.
 - TASKS amendment for the C-EDU-090 line: live streaming is Online classes, C-EDU-060 (and earlier online-class changes).
+- [x] Wave 5 item 27: AI workspace, built switched off, with API (C-EDU-091). His to decide before it can run: whether Claude is the provider (the default built in), the model, an Anthropic API key in Vercel's settings, and then switching it on at AI workspace switch and per school. Next: item 32 (biometric attendance devices).

@@ -4895,3 +4895,92 @@ message GetVideoReportResponse {
   int32 started = 3;
   int32 total = 4;
 }
+
+// AI workspace (C-EDU-091): assistant, writing help and tutor. Runs only when EDUCOM has switched it on and the school has turned it
+// on for the key owner's group (staff, students or parents). Conversations belong to the key owner.
+service AiService {
+  // Whether the key owner can ask now, why not, and today's use.
+  rpc GetAiStatus(GetAiStatusRequest) returns (GetAiStatusResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListAiConversations(ListAiConversationsRequest) returns (ListAiConversationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetAiConversation(GetAiConversationRequest) returns (GetAiConversationResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Asks a question. Without conversation_id a new conversation starts in the given mode (assistant, writing or tutor);
+  // writing needs task: improve, simplify, proofread, summarise or formal.
+  rpc AskAi(AskAiRequest) returns (AskAiResponse);
+  rpc DeleteAiConversation(DeleteAiConversationRequest) returns (DeleteAiConversationResponse);
+  // School admins: who at the school may use it and how many questions a person may ask a day.
+  rpc GetSchoolAiSettings(GetSchoolAiSettingsRequest) returns (GetSchoolAiSettingsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc SetSchoolAiSettings(SetSchoolAiSettingsRequest) returns (SetSchoolAiSettingsResponse);
+}
+
+message GetAiStatusRequest {}
+message GetAiStatusResponse {
+  bool available = 1;
+  optional string reason = 2;
+  int32 used_today = 3;
+  int32 daily_limit = 4;
+}
+message AiConversationSummary {
+  string id = 1;
+  string mode = 2;
+  string title = 3;
+  google.protobuf.Timestamp updated_at = 4;
+}
+message ListAiConversationsRequest {}
+message ListAiConversationsResponse {
+  repeated AiConversationSummary conversations = 1;
+}
+message GetAiConversationRequest {
+  string id = 1;
+}
+message AiMessage {
+  string id = 1;
+  string role = 2; // user or assistant
+  string text = 3;
+  google.protobuf.Timestamp at = 4;
+}
+message GetAiConversationResponse {
+  AiConversationSummary conversation = 1;
+  repeated AiMessage messages = 2;
+}
+message AskAiRequest {
+  optional string conversation_id = 1;
+  string mode = 2;
+  string text = 3;
+  string task = 4;
+}
+message AskAiResponse {
+  string conversation_id = 1;
+  string answer = 2;
+  bool declined = 3;
+  bool held_by_filter = 4;
+  int32 used_today = 5;
+  int32 daily_limit = 6;
+}
+message DeleteAiConversationRequest {
+  string id = 1;
+}
+message DeleteAiConversationResponse {}
+message GetSchoolAiSettingsRequest {}
+message GetSchoolAiSettingsResponse {
+  SchoolAiSettings settings = 1;
+}
+message SetSchoolAiSettingsRequest {
+  SchoolAiSettings settings = 1;
+}
+message SetSchoolAiSettingsResponse {
+  SchoolAiSettings settings = 1;
+}
+message SchoolAiSettings {
+  bool staff = 1;
+  bool students = 2;
+  bool parents = 3;
+  int32 daily_limit = 4;
+}

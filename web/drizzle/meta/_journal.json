@@ -491,6 +491,13 @@
       "when": 1797972910508,
       "tag": "0069_video_lessons",
       "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1797973594893,
+      "tag": "0070_ai_workspace",
+      "breakpoints": true
     }
   ]
 }

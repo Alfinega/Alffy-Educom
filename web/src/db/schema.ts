@@ -942,6 +942,8 @@ export type SchoolSettings = {
   /** Data protection officer and request deadline (days) for the Uganda Data Protection and Privacy Act. */
   privacy?: { dpoName: string; dpoContact: string; requestDays: number; exportsPerDay?: number; recordsPerHour?: number };
   /** Security & Privacy. Schools can only make these stricter than the platform defaults. */
+  /** AI workspace (C-EDU-091): who at the school may use it and how many questions a day. Missing = off for everyone. */
+  ai?: { staff: boolean; students: boolean; parents: boolean; dailyLimit: number };
   security?: { mfaRoles: ("institution_admin" | "hod" | "staff")[]; maxSessions: number; filterExtraWords: string[]; filterStrict: boolean };
   /** School colour for emails and PDFs (C-EDU-039). Missing = EDUCOM navy. */
   branding?: { colour: string };
@@ -2770,3 +2772,25 @@ export const videoViews = pgTable("video_views", {
   lastAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   watchedAt: timestamp({ withTimezone: true }),
 }, (t) => [primaryKey({ columns: [t.videoId, t.userId] })]);
+
+/* AI workspace (C-EDU-091). Conversations belong to one person; message text is sealed at rest. */
+export const aiConversations = pgTable("ai_conversations", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  mode: text().notNull(), // assistant | writing | tutor
+  title: text().notNull(),
+  createdAt: created(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index().on(t.userId, t.updatedAt)]);
+
+export const aiMessages = pgTable("ai_messages", {
+  id: uuid().primaryKey().defaultRandom(),
+  conversationId: uuid().notNull().references(() => aiConversations.id, { onDelete: "cascade" }),
+  role: text().notNull(), // user | assistant
+  body: text().notNull(),
+  model: text(),
+  inputTokens: integer(),
+  outputTokens: integer(),
+  createdAt: created(),
+}, (t) => [index().on(t.conversationId, t.createdAt)]);

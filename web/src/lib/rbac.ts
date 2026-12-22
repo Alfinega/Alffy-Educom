@@ -106,6 +106,7 @@ export const GRANTABLE = new Set<Perm>(PERM_GROUPS.flatMap((g) => g.perms.map((p
 export const FEATURES: Record<string, { label: string; perms: Perm[] }> = {
   payments: { label: "Fee payments", perms: ["fees.record"] },
   sms: { label: "SMS sending", perms: [] },
+  ai: { label: "AI workspace", perms: [] },
   email: { label: "Email sending", perms: [] },
   announcements: { label: "Announcements", perms: ["announce.send"] },
   grading: { label: "Grade entry and publishing", perms: ["grades.enter", "grades.publish", "grades.correct"] },
