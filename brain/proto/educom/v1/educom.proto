@@ -3187,3 +3187,72 @@ message AddBankQuestionsToExamResponse {
   // Already in the exam, so left out.
   int32 skipped = 2;
 }
+
+// ---------------------------------------------------------------------------
+// Teaching insights
+// ---------------------------------------------------------------------------
+
+// Predicted scores and teaching insights. Scope: insights:read. Only classes and subjects the key's owner teaches or heads.
+service InsightsService {
+  // Next-term predictions for a class's learners, from their published results, lowest first.
+  rpc GetPredictions(GetPredictionsRequest) returns (GetPredictionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // This term's figures for each class and subject the key's owner teaches, or for one class's subjects.
+  rpc GetTeachingInsights(GetTeachingInsightsRequest) returns (GetTeachingInsightsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message PredictedScore {
+  string student_id = 1;
+  string name = 2;
+  string subject_id = 3;
+  string subject = 4;
+  // Published totals, oldest term first.
+  repeated double history = 5;
+  double predicted = 6;
+  // up, down or steady.
+  string trend = 7;
+  // low (one term), medium (two) or high (three or more).
+  string confidence = 8;
+  // at_risk (below the pass mark), borderline (within 5 marks of it) or ok.
+  string risk = 9;
+}
+
+message GetPredictionsRequest {
+  string class_id = 1;
+  optional string subject_id = 2;
+}
+
+message GetPredictionsResponse {
+  repeated PredictedScore predictions = 1;
+  int32 pass_mark = 2;
+}
+
+message TeachingInsight {
+  string class_id = 1;
+  string subject_id = 2;
+  int32 learners = 3;
+  // This term, counting marks entered but not yet published.
+  optional double average = 4;
+  // Last term, published marks only.
+  optional double previous_average = 5;
+  optional double change = 6;
+  int32 marks_entered = 7;
+  int32 marks_published = 8;
+  int32 at_risk = 9;
+  int32 borderline = 10;
+  // Share of learners who handed in assignments due in the last 30 days.
+  optional int32 hand_in_rate = 11;
+  int32 assignments_to_mark = 12;
+  int32 exam_answers_to_mark = 13;
+}
+
+message GetTeachingInsightsRequest {
+  optional string class_id = 1;
+}
+
+message GetTeachingInsightsResponse {
+  repeated TeachingInsight insights = 1;
+}

@@ -299,3 +299,8 @@
 - One bank per school and subject, shared by everyone who teaches or heads that subject (admins see all). A question may be tied to a class level or left for any level, and may carry a topic.
 - The same question is kept once per subject (compared without case, spacing or end punctuation). Adding to an exam copies the question, so editing or removing it in the bank never changes an exam already set; "times used" counts copies.
 - Only the teacher who added a question, the head of department or an admin removes it. Questions go through the school's word filter like exam questions.
+
+## D-EDU-110 · 2026-12-22 · How predicted scores work (C-EDU-069)
+- A learner's next-term score in a subject is halfway between their latest published total and where the best-fitting straight line through their last four published totals points. One term repeats itself and is marked low confidence; two is medium; three or more is high. Results stay within 0 to 100.
+- Below the school's pass mark is "below the pass mark"; within 5 marks above it is "close to the pass mark". Only published results count, so drafts and corrections in progress never move a prediction.
+- Teaching insights show this term's average counting marks entered but not yet published (and say how many aren't published), last term's published average, hand-in for assignments due in the last 30 days, and what is waiting to be marked. Teachers see the classes and subjects they teach; heads and admins choose a class.
