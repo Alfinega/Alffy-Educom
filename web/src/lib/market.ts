@@ -27,6 +27,15 @@ export async function capture(tx: Tx, p: Purchase, buyerWalletId: string, by: By
   return move(tx, a, "CAPTURED", by, "Paid from wallet, held in escrow");
 }
 
+/** A digital item is delivered the moment it's paid for (C-EDU-073): the buyer can read it, and the 48-hour window to raise a problem starts. */
+export async function deliverDigital(tx: Tx, p: Purchase, byId: string | null) {
+  const [l] = await tx.select({ kind: s.listings.kind }).from(s.listings).where(eq(s.listings.id, p.listingId));
+  if (l?.kind !== "digital") return false;
+  await tx.update(s.purchases).set({ handedOverAt: new Date() }).where(eq(s.purchases.id, p.id));
+  await tx.insert(s.purchaseEvents).values({ purchaseId: p.id, from: p.state, to: p.state, by: byId, note: "Digital item delivered" });
+  return true;
+}
+
 /** Escrow pays the seller, less the platform fee. */
 export async function settle(tx: Tx, p: Purchase, by: By, note?: string) {
   const seller = await ensureWallet(p.sellerId, p.schoolId, tx);

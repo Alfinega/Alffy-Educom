@@ -132,3 +132,4 @@
 - [x] Wave 4 item 24 complete: question bank (C-EDU-068), predicted scores and teaching insights (C-EDU-069), setup checklist, help centre and usage analytics (C-EDU-070), each with API methods. Next: item 25 (follows, shares, trending topics, professional network).
 - [x] Wave 4 item 25a: follows, shares and trending topics, with API (C-EDU-071). Next: 25b professional network for staff, with API.
 - [x] Wave 4 item 25b: professional network for staff, with API (C-EDU-072). Wave 4 complete. Next: Wave 5 item 26 (marketplace depth, other subscription types, multiple currencies).
+- [x] Wave 5 item 26a: seller tiers and digital items, with API (C-EDU-073). Next in item 26: promoted listings, cross-school selling and appeals, other subscription types, multiple currencies.

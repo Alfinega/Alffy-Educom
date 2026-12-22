@@ -13,6 +13,8 @@ import { addComment, createPost, deleteOwnPost, followUser, moderateItem, report
 import { following, followingIds, shareInfo, trendingFor } from "../social";
 import { normaliseTag } from "../social-rules";
 import { createListing, removeListing, reviewListing } from "@/app/(app)/market/actions";
+import { tiersFor } from "../market-seller";
+import { mayReadDigital, shownTier } from "../market-tiers";
 import { cancelPoll, castVote, closePoll, createPoll } from "@/app/(app)/voting/actions";
 import { decideTranscript, requestTranscript, saveAlumnus } from "@/app/(app)/alumni/actions";
 
@@ -61,13 +63,17 @@ async function onePost(hc: HC, id: string) {
 
 /* ───────── Market ───────── */
 
-async function listingsOut(rows: (typeof s.listings.$inferSelect)[]) {
-  const who = await names(rows.map((l) => l.sellerId));
+async function listingsOut(rows: (typeof s.listings.$inferSelect)[], viewer: { id: string; manage: boolean; schoolId: string }) {
+  const [who, tiers] = await Promise.all([names(rows.map((l) => l.sellerId)), tiersFor(viewer.schoolId, rows.map((l) => l.sellerId))]);
   return rows.map((l) => ({
     id: l.id, sellerId: l.sellerId, sellerName: who.get(l.sellerId) ?? "", title: l.title, description: l.description, category: l.category,
     price: BigInt(Math.round(Number(l.price))), quantity: l.quantity, status: l.status, ageRating: l.ageRating, sellerIsMinor: l.sellerIsMinor, reviewNote: opt(l.reviewNote), createdAt: ts(l.createdAt),
+    kind: l.kind, sellerTier: shownTier(tiers.get(l.sellerId) ?? "new", viewer.id, l.sellerId, viewer.manage),
+    // A digital item's content is for its seller and the school's managers; buyers read it on their order.
+    digitalContent: l.kind === "digital" && (viewer.manage || viewer.id === l.sellerId) ? opt(l.digitalContent) : undefined,
   }));
 }
+const viewerOf = (ctx: { user: { id: string }; school: { id: string }; perms: { has(p: "market.manage"): boolean } }) => ({ id: ctx.user.id, schoolId: ctx.school.id, manage: ctx.perms.has("market.manage") });
 
 /* ───────── Polls ───────── */
 
@@ -215,23 +221,28 @@ export function batch4Routes(r: ConnectRouter) {
         db.select().from(s.listings).where(and(...where)).orderBy(desc(s.listings.createdAt)).limit(p.limit).offset(p.offset),
         db.select({ n: count() }).from(s.listings).where(and(...where)),
       ]);
-      return { listings: await listingsOut(rows), page: pageInfo(p, rows.length, n) };
+      return { listings: await listingsOut(rows, viewerOf(ctx)), page: pageInfo(p, rows.length, n) };
     },
     async createListing(req, hc) {
       const ctx = need(hc, ["market.use"], "Selling");
       if (req.price > BigInt(Number.MAX_SAFE_INTEGER) || req.price < BigInt(0)) throw invalid("price is out of range.");
       const before = new Set((await db.select({ id: s.listings.id }).from(s.listings).where(and(eq(s.listings.schoolId, ctx.school.id), eq(s.listings.sellerId, ctx.user.id)))).map((x) => x.id));
-      const note = await runAction(createListing, { title: req.title, description: req.description, category: req.category, price: Number(req.price), quantity: req.quantity, ageRating: req.ageRating ?? "all" });
+      const kind = req.kind ?? "physical";
+      if (!["physical", "digital"].includes(kind)) throw invalid("kind must be physical or digital.");
+      const note = await runAction(createListing, {
+        title: req.title, description: req.description, category: req.category, price: Number(req.price), quantity: kind === "digital" ? 1 : req.quantity, ageRating: req.ageRating ?? "all",
+        kind, digitalContent: req.digitalContent ?? "", ...(req.ownWork ? { ownWork: "on" } : {}),
+      });
       const l = (await db.select().from(s.listings).where(and(eq(s.listings.schoolId, ctx.school.id), eq(s.listings.sellerId, ctx.user.id)))).find((x) => !before.has(x.id));
       if (!l) throw notFound("The listing was saved but couldn't be read back.");
-      return { listing: (await listingsOut([l]))[0], note };
+      return { listing: (await listingsOut([l], viewerOf(ctx)))[0], note };
     },
     async reviewListing(req, hc) {
       const ctx = need(hc, ["market.manage"], "Reviewing listings");
       const id = uuid(req.listingId, "listing_id", true)!;
       const note = await runAction(reviewListing, { listingId: id, approve: req.approve, note: req.note ?? "" });
       const l = await db.query.listings.findFirst({ where: and(eq(s.listings.id, id), eq(s.listings.schoolId, ctx.school.id)) });
-      return { listing: (await listingsOut([l!]))[0], note };
+      return { listing: (await listingsOut([l!], viewerOf(ctx)))[0], note };
     },
     async removeListing(req, hc) {
       need(hc, ["market.use", "market.manage"], "The marketplace");
@@ -243,11 +254,12 @@ export function batch4Routes(r: ConnectRouter) {
       if (!ctx.perms.has("market.manage")) where.push(or(eq(s.purchases.buyerId, ctx.user.id), eq(s.purchases.sellerId, ctx.user.id))!);
       if (req.state) where.push(eq(s.purchases.state, req.state as "PENDING"));
       const [rows, [{ n }]] = await Promise.all([
-        db.select({ p: s.purchases, title: s.listings.title }).from(s.purchases).innerJoin(s.listings, eq(s.listings.id, s.purchases.listingId)).where(and(...where)).orderBy(desc(s.purchases.createdAt)).limit(p.limit).offset(p.offset),
+        db.select({ p: s.purchases, title: s.listings.title, kind: s.listings.kind, content: s.listings.digitalContent }).from(s.purchases).innerJoin(s.listings, eq(s.listings.id, s.purchases.listingId)).where(and(...where)).orderBy(desc(s.purchases.createdAt)).limit(p.limit).offset(p.offset),
         db.select({ n: count() }).from(s.purchases).where(and(...where)),
       ]);
       return {
-        orders: rows.map(({ p: o, title }) => ({
+        orders: rows.map(({ p: o, title, kind, content }) => ({
+          kind, digitalContent: kind === "digital" && mayReadDigital(ctx.user.id, o.sellerId, ctx.perms.has("market.manage"), o.buyerId === ctx.user.id ? [o.state] : []) ? opt(content) : undefined,
           id: o.id, listingId: o.listingId, listingTitle: title, buyerId: o.buyerId, sellerId: o.sellerId, amount: BigInt(Math.round(Number(o.amount))), fee: BigInt(Math.round(Number(o.fee))),
           state: o.state, handedOverAt: ts(o.handedOverAt), disputeReason: opt(o.disputeReason), resolution: opt(o.resolution), createdAt: ts(o.createdAt),
         })),

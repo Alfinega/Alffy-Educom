@@ -2213,6 +2213,12 @@ message Listing {
   bool seller_is_minor = 11;
   optional string review_note = 12;
   google.protobuf.Timestamp created_at = 13;
+  // physical or digital.
+  string kind = 14;
+  // The seller's standing in this school: new, trusted, top or watch. A seller under watch shows an empty tier to everyone but themselves and market managers.
+  string seller_tier = 15;
+  // A digital item's content, shown only to its seller and the school's market managers.
+  optional string digital_content = 16;
 }
 
 message ListListingsRequest {
@@ -2231,11 +2237,17 @@ message ListListingsResponse {
 message CreateListingRequest {
   string title = 1;
   string description = 2;
-  // books, uniform, stationery, tutoring, sports or other.
+  // books, uniform, stationery, notes, tutoring, sports or other.
   string category = 3;
   int64 price = 4;
   int32 quantity = 5;
   optional string age_rating = 6;
+  // physical (the default) or digital. A digital item is text the buyer reads once paid; quantity is ignored.
+  optional string kind = 7;
+  // Required for a digital item: at least 20 characters.
+  optional string digital_content = 8;
+  // Required true for a digital item: the seller confirms it is their own work.
+  bool own_work = 9;
 }
 
 message CreateListingResponse {
@@ -2277,6 +2289,10 @@ message Order {
   optional string dispute_reason = 10;
   optional string resolution = 11;
   google.protobuf.Timestamp created_at = 12;
+  // physical or digital.
+  string kind = 13;
+  // A digital item's content, once the buyer's payment went through (and always for the seller and market managers).
+  optional string digital_content = 14;
 }
 
 message ListOrdersRequest {

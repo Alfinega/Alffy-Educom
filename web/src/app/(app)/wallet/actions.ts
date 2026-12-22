@@ -12,7 +12,7 @@ import { formatUGX } from "@/lib/money";
 import { providerForSchool } from "@/lib/payouts";
 import { myStudents } from "@/lib/queries";
 import { assertFeature } from "@/lib/safety";
-import { capture, lockPurchase, move, returnStock } from "@/lib/market";
+import { capture, deliverDigital, lockPurchase, move, returnStock } from "@/lib/market";
 import { spendCheck } from "@/lib/community-rules";
 import { balanceOf, clearTopup, ensureWallet, lockWallet, spentToday } from "@/lib/wallet";
 import type { FormState } from "@/components/action-form";
@@ -115,6 +115,7 @@ export async function decidePurchase(_: FormState, fd: FormData): Promise<FormSt
     const { asParent } = await operable(ctx, buyerWallet.id);
     if (!asParent) throw new Forbidden("Only the child's parent can approve this.");
     const by = { id: ctx.user.id, role: "parent" };
+    let digital = false;
     await db.transaction(async (tx) => {
       const p = await lockPurchase(tx, id);
       if (p.state !== "PENDING") throw new UserError("This purchase has already been handled.");
@@ -122,10 +123,10 @@ export async function decidePurchase(_: FormState, fd: FormData): Promise<FormSt
       const w = await lockWallet(tx, buyerWallet.id);
       const check = spendCheck({ balance: await balanceOf(w.id, tx), frozen: w.frozen, dailyLimit: w.dailyLimit, approveAbove: null, spentToday: await spentToday(w.id, tx) }, p.amount);
       if (check !== "ok") throw new UserError(check);
-      await capture(tx, p, w.id, by);
+      digital = await deliverDigital(tx, await capture(tx, p, w.id, by), ctx.user.id);
     });
     await audit(ctx, approve ? "market.parent_approve" : "market.parent_decline", "purchase", id);
     done();
-    return approve ? "Approved. The money is held safely until your child receives the item." : "Declined. Nothing was paid.";
+    return !approve ? "Declined. Nothing was paid." : digital ? "Approved. Your child can open the digital item now." : "Approved. The money is held safely until your child receives the item.";
   });
 }

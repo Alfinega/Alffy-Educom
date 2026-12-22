@@ -12,6 +12,7 @@ import { ActionForm, FormFieldError, Submit } from "@/components/action-form";
 import { RowAction } from "@/components/quick-form";
 import { orderAction, resolveDispute } from "../../actions";
 import { idParam } from "@/lib/ids";
+import { mayReadDigital } from "@/lib/market-tiers";
 
 export const metadata: Metadata = { title: "Order" };
 const when = (d: Date) => d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" });
@@ -28,6 +29,8 @@ export default async function Order({ params }: PageProps<"/market/orders/[id]">
   const [l, events] = await Promise.all([db.query.listings.findFirst({ where: eq(s.listings.id, p.listingId) }), db.select().from(s.purchaseEvents).where(eq(s.purchaseEvents.purchaseId, p.id)).orderBy(asc(s.purchaseEvents.createdAt))]);
   const names = await members(ctx.school.id, [p.buyerId, p.sellerId, ...events.map((e) => e.by).filter((x): x is string => !!x)]);
   const nm = (u: string | null) => (u ? names.get(u)?.name ?? "Someone" : "EDUCOM (automatic)");
+  const digital = l?.kind === "digital";
+  const canRead = digital && mayReadDigital(ctx.user.id, p.sellerId, manage, buyer ? [p.state] : []);
   const step = (st: string, label: string, cls?: string) => <RowAction action={orderAction} hidden={{ purchaseId: p.id, step: st }} label={label} className={cls} />;
 
   return (
@@ -35,10 +38,13 @@ export default async function Order({ params }: PageProps<"/market/orders/[id]">
       <Link href="/market" className="text-sm text-stone-500">← Marketplace</Link>
       <div><h1 className="h1">{l?.title}</h1><p className="muted">{formatUGX(p.amount)} · bought by {nm(p.buyerId)} from {nm(p.sellerId)} · <span className="badge" data-testid="order-state">{STATE_LABEL[p.state]}</span></p></div>
 
+      {digital && (canRead && l?.digitalContent
+        ? <section className="card space-y-2" aria-labelledby="digital"><h2 id="digital" className="font-semibold">Your digital item</h2><div className="whitespace-pre-wrap rounded bg-stone-50 p-3 text-sm" data-testid="digital-content">{l.digitalContent}</div></section>
+        : <p className="card muted text-sm">This is a digital item. You can read it here once the payment goes through.</p>)}
       {p.state === "CAPTURED" && (
         <div className="card space-y-3 text-sm">
           {buyer && (<>
-            <p>{p.handedOverAt ? `The seller says they handed it over on ${when(p.handedOverAt)}. Confirm, or raise a problem within ${AUTO_CONFIRM_HOURS} hours; after that the seller is paid automatically.` : "Your money is held in escrow. Confirm once you have the item."}</p>
+            <p>{digital && p.handedOverAt ? `Your digital item is above. If it isn't what was described, raise a problem within ${AUTO_CONFIRM_HOURS} hours of ${when(p.handedOverAt)}; after that the seller is paid automatically.` : p.handedOverAt ? `The seller says they handed it over on ${when(p.handedOverAt)}. Confirm, or raise a problem within ${AUTO_CONFIRM_HOURS} hours; after that the seller is paid automatically.` : "Your money is held in escrow. Confirm once you have the item."}</p>
             <div className="flex flex-wrap gap-2">{step("received", "I've received it", "btn btn-sm")}{!p.handedOverAt && step("cancel", "Cancel order")}</div>
             <ActionForm action={orderAction} className="space-y-2"><input type="hidden" name="purchaseId" value={p.id} /><input type="hidden" name="step" value="dispute" />
               <label className="label" htmlFor="text">Something wrong?</label><textarea id="text" name="text" className="input min-h-16" placeholder="What happened?" /><FormFieldError name="text" />

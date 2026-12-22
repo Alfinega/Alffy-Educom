@@ -15,6 +15,8 @@ import { report } from "../feed/actions";
 import { Appeal } from "@/components/appeal";
 import { AGE_LABEL, AGE_RATINGS, ratingsFor } from "@/lib/moderation-rules";
 import { myAppeals, viewerAge } from "@/lib/moderation-queue";
+import { LIVE_LIMIT, TIER_LABEL, shownTier } from "@/lib/market-tiers";
+import { tiersFor } from "@/lib/market-seller";
 
 export const metadata: Metadata = { title: "Marketplace" };
 
@@ -39,6 +41,8 @@ export default async function Market() {
   const names = await members(ctx.school.id, [...new Set([...live, ...review].map((l) => l.sellerId).concat(orders.flatMap((o) => [o.p.buyerId, o.p.sellerId])))]);
   const appeals = await myAppeals(ctx, mine.map((l) => l.id));
   const nm = (id: string) => names.get(id)?.name ?? "Someone";
+  const tiers = await tiersFor(ctx.school.id, [...new Set([me, ...live.map((l) => l.sellerId), ...review.map((l) => l.sellerId)])]);
+  const myTier = tiers.get(me)!;
 
   return (
     <div className="space-y-8">
@@ -52,7 +56,8 @@ export default async function Market() {
           <h2 className="font-semibold">For the school to check</h2>
           {review.map((l) => (
             <div key={l.id} className="rounded-lg bg-stone-50 p-3 text-sm">
-              <p><b>{l.title}</b> · {formatUGX(l.price)} · by {nm(l.sellerId)} (student under 18)</p><p className="muted whitespace-pre-wrap">{l.description}</p>
+              <p><b>{l.title}</b> · {formatUGX(l.price)} · by {nm(l.sellerId)} ({l.sellerIsMinor ? "student under 18" : "seller under review"}){l.kind === "digital" && <span className="badge ml-1">Digital</span>}</p><p className="muted whitespace-pre-wrap">{l.description}</p>
+              {l.kind === "digital" && l.digitalContent && <details className="mt-1"><summary className="cursor-pointer text-xs text-stone-500">Read the digital item</summary><p className="whitespace-pre-wrap rounded bg-white p-2 text-xs">{l.digitalContent}</p></details>}
               <div className="mt-2 flex flex-wrap gap-2">
                 <RowAction action={reviewListing} hidden={{ listingId: l.id, approve: "1" }} label="Approve" className="btn btn-sm" />
                 <ActionForm action={reviewListing} className="flex gap-1"><input type="hidden" name="listingId" value={l.id} /><input type="hidden" name="approve" value="0" /><input name="note" aria-label="Why rejected" placeholder="Why rejected" className="input py-1 text-xs" /><Submit className="btn-secondary btn-sm">Reject</Submit></ActionForm>
@@ -70,7 +75,7 @@ export default async function Market() {
             <div key={l.id} className="card flex flex-col gap-2 text-sm">
               <div className="flex justify-between gap-2"><b>{l.title}</b><span className="whitespace-nowrap font-semibold">{formatUGX(l.price)}</span></div>
               <p className="muted flex-1 whitespace-pre-wrap">{l.description}</p>
-              <p className="text-xs text-stone-500">{l.category} · {nm(l.sellerId)} · {l.quantity} left{l.ageRating !== "all" ? ` · ${AGE_LABEL[l.ageRating as keyof typeof AGE_LABEL]}` : ""}</p>
+              <p className="text-xs text-stone-500">{l.kind === "digital" && <span className="badge mr-1">Digital</span>}{l.category} · {nm(l.sellerId)} {(() => { const shown = shownTier(tiers.get(l.sellerId) ?? "new", me, l.sellerId, manage); return shown ? <span className="badge" data-testid="tier">{TIER_LABEL[shown]}</span> : null; })()} · {l.kind === "digital" ? "read straight after paying" : `${l.quantity} left`}{l.ageRating !== "all" ? ` · ${AGE_LABEL[l.ageRating as keyof typeof AGE_LABEL]}` : ""}</p>
               {ctx.perms.has("market.use") && <RowAction action={buy} hidden={{ listingId: l.id }} label={`Buy for ${formatUGX(l.price)}`} className="btn btn-sm" />}
               {manage ? <RowAction action={removeListing} hidden={{ listingId: l.id }} label="Take down" /> : (
                 <details className="text-xs"><summary className="cursor-pointer text-stone-500">Report</summary>
@@ -98,17 +103,21 @@ export default async function Market() {
             <h2 className="font-semibold">Sell something</h2>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="sm:col-span-2"><label className="label" htmlFor="title">Title</label><input id="title" name="title" className="input" required /><FormFieldError name="title" /></div>
-              <div><label className="label" htmlFor="category">Category</label><select id="category" name="category" className="input">{["books", "uniform", "stationery", "tutoring", "sports", "other"].map((c) => <option key={c}>{c}</option>)}</select></div>
+              <div><label className="label" htmlFor="kind">What kind</label><select id="kind" name="kind" className="input"><option value="physical">Something to hand over</option><option value="digital">Digital: notes or a guide the buyer reads here</option></select></div>
+              <div><label className="label" htmlFor="category">Category</label><select id="category" name="category" className="input">{["books", "notes", "uniform", "stationery", "tutoring", "sports", "other"].map((c) => <option key={c}>{c}</option>)}</select></div>
               <div><label className="label" htmlFor="price">Price (UGX)</label><input id="price" name="price" type="number" min={500} step={100} className="input" required /><FormFieldError name="price" /></div>
               <div><label className="label" htmlFor="quantity">How many</label><input id="quantity" name="quantity" type="number" min={1} max={100} defaultValue={1} className="input" /></div>
               <div><label className="label" htmlFor="ageRating">Who can see it</label><select id="ageRating" name="ageRating" className="input">{AGE_RATINGS.filter((r) => ratings.includes(r)).map((r) => <option key={r} value={r}>{AGE_LABEL[r]}</option>)}</select></div>
               <div className="sm:col-span-2"><label className="label" htmlFor="description">Description</label><textarea id="description" name="description" className="input min-h-20" required /><FormFieldError name="description" /></div>
+              <div className="sm:col-span-2"><label className="label" htmlFor="digitalContent">For a digital item: the item itself</label><textarea id="digitalContent" name="digitalContent" className="input min-h-24" maxLength={20000} placeholder="Only buyers who have paid can read this." />
+                <label className="mt-1 block text-xs"><input type="checkbox" name="ownWork" /> This digital item is my own work</label></div>
             </div>
             <p className="muted text-xs">No phone numbers or meeting places: buyers and sellers talk through the order page. Students under 18 need a parent&apos;s permission, and their listings are checked first.</p>
             <Submit>List it</Submit>
           </ActionForm>
           <div className="card space-y-2 text-sm">
             <h2 className="font-semibold">My listings</h2>
+            <p className="text-xs text-stone-500"><span className="badge" data-testid="my-tier">{TIER_LABEL[myTier]}</span> You can have {LIVE_LIMIT[myTier]} listings up at once. Clean sales move you up; orders refunded to buyers move you down.</p>
             {mine.map((l) => <div key={l.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-1">
               <span>{l.title} · {formatUGX(l.price)} · <span className="badge">{l.status.replace("_", " ")}</span>{l.reviewNote ? <span className="muted"> ({l.reviewNote})</span> : null}</span>
               {(l.status === "live" || l.status === "pending_review") && <RowAction action={removeListing} hidden={{ listingId: l.id }} label="Remove" />}
