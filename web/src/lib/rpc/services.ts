@@ -29,6 +29,7 @@ import { batch7Routes } from "./services-batch7";
 import { bankRoutes } from "./services-bank";
 import { insightsRoutes } from "./services-insights";
 import { networkRoutes } from "./services-network";
+import { courseRoutes } from "./services-courses";
 import { usageRoutes } from "./services-usage";
 
 /** The records-per-hour cap on personal records sent out through the API (C-EDU-033), counted per key. */
@@ -85,6 +86,7 @@ export function routes(r: ConnectRouter) {
   bankRoutes(r);
   insightsRoutes(r);
   networkRoutes(r);
+  courseRoutes(r);
   usageRoutes(r);
   r.service(SchoolService, {
     async getSchool(_req, hc) {

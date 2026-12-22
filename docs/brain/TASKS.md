@@ -137,3 +137,4 @@
 - [x] Wave 5 item 26c: appeals against marketplace dispute decisions, with API (C-EDU-075). Next in item 26: selling across schools, other subscription types, multiple currencies.
 - [x] Wave 5 item 26d: selling across EDUCOM schools, with API (C-EDU-076). Marketplace depth is done. Next in item 26: other subscription types, multiple currencies.
 - [x] Wave 5 item 26e: seller libraries for a person, department or whole school, with API (C-EDU-077). Next: course subscriptions (drip lessons), API subscriptions, multiple currencies.
+- [x] Wave 5 item 26f: courses (self-paced, drip, cohort) with class joining, with API (C-EDU-078). Next: API subscriptions, multiple currencies.
