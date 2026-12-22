@@ -159,3 +159,7 @@
 ## D-EDU-082 · 2026-12-22 · The school's own data export
 - A school can take a copy of its records (data portability, and a backup it controls) as one Excel workbook. National ID numbers and medical records stay sealed in EDUCOM and are not in the file; they are given only through a data protection request, because a lost spreadsheet is the most common way such data leaks.
 - Only Institution Admins (and EDUCOM staff) can download it. It counts as a personal-data download and each learner, guardian and staff member counts toward the records-per-hour limit, so a large school raises that limit for a moment on purpose, which is itself logged.
+
+## D-EDU-083 · 2026-12-22 · Finance reports
+- "Collected" for a term counts cleared payments against that term's invoices, capped at each invoice's amount due, so an overpayment doesn't inflate the rate. "Money in" and "money out" for a term count what cleared or was spent between the term's start and end dates, which is a different question (cash flow) and is labelled as such. The 12-month table shows both by month in Kampala time.
+- Expenses are recorded by people with fees.manage and are never deleted; a wrong entry is voided with a reason and stays visible, struck through. The finance report download holds totals only (no names), so it is logged but not counted as a personal-data download.
