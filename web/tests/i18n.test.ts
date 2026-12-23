@@ -41,7 +41,7 @@ test("every line a translated page asks for has drafts", async () => {
   const fs = await import("node:fs");
   for (const f of ["src/app/(app)/portal/page.tsx", "src/app/(site)/login/page.tsx", "src/app/(app)/layout.tsx", "src/app/(site)/layout.tsx", "src/app/(site)/page.tsx", "src/components/school-site.tsx", "src/app/account/page.tsx", "src/app/(site)/features/page.tsx", "src/app/(site)/pricing/page.tsx", "src/app/(site)/download/page.tsx", "src/app/(site)/developers/page.tsx", "src/app/(site)/contact/page.tsx", "src/app/(site)/enquiry/page.tsx"]) {
     const src = fs.readFileSync(f, "utf8");
-    for (const m of src.matchAll(/\bt\("((?:[^"\\]|\\.)+)"\)/g)) assert.ok(KEYS.includes(m[1].replace(/\\'/g, "'")), `${f}: ${m[1]}`);
+    for (const m of src.matchAll(/\bt\("((?:[^"\\]|\\.)+)"\)/g)) assert.ok(KEYS.includes(JSON.parse(`"${m[1]}"`)), `${f}: ${m[1]}`);
   }
   for (const v of ["present", "late", "absent", "excused", "unpaid", "partial", "paid", "void"]) assert.ok(KEYS.includes(v), v);
 });
@@ -54,4 +54,32 @@ test("every line of the home page and site menus has drafts (C-EDU-093)", async 
   const layout = fs.readFileSync("src/app/(site)/layout.tsx", "utf8");
   for (const m of layout.matchAll(/(?:label|hint): t\("((?:[^"\\]|\\.)+)"\)/g)) assert.ok(KEYS.includes(m[1]), m[1]);
   for (const k of ["Contact us", "Website by EDUCOM", "Open menu", "Close menu", "Language"]) assert.ok(KEYS.includes(k), k);
+});
+
+test("every t(\"...\") line anywhere in the web app has drafts (C-EDU-096)", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const walk = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name)) : /\.(tsx|ts)$/.test(e.name) ? [path.join(d, e.name)] : []);
+  const missing: string[] = [];
+  for (const f of walk("src")) {
+    if (/i18n-(dict|site|pages|app|client-keys)\.ts$/.test(f) || f.endsWith("i18n-client.tsx")) continue;
+    for (const m of fs.readFileSync(f, "utf8").matchAll(/\bt\("((?:[^"\\]|\\.)+)"\)/g)) { const k = JSON.parse(`"${m[1]}"`); if (!KEYS.includes(k)) missing.push(`${f}: ${k}`); }
+  }
+  assert.deepEqual(missing, []);
+});
+
+test("the client translation list is current (C-EDU-096)", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const { CLIENT_KEYS } = await import("../src/lib/i18n-client-keys");
+  const walk = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name)) : /\.(tsx|ts)$/.test(e.name) ? [path.join(d, e.name)] : []);
+  const used = new Set<string>();
+  for (const f of walk("src")) {
+    if (f.endsWith("i18n-client.tsx")) continue;
+    const src = fs.readFileSync(f, "utf8");
+    if (!/^\s*["']use client["']/.test(src)) continue;
+    for (const m of src.matchAll(/\bt\("((?:[^"\\]|\\.)+)"\)/g)) used.add(JSON.parse(`"${m[1]}"`));
+  }
+  const missing = [...used].filter((k) => !CLIENT_KEYS.includes(k));
+  assert.deepEqual(missing, [], "run the client-keys script to refresh src/lib/i18n-client-keys.ts");
 });

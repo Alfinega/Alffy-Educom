@@ -2,7 +2,9 @@ import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ACCENT_COOKIE, MODE_COOKIE, parseAccent, parseMode } from "@/lib/theme";
-import { currentLocale } from "@/lib/i18n";
+import { getT } from "@/lib/i18n";
+import { I18nProvider } from "@/lib/i18n-client";
+import { CLIENT_KEYS } from "@/lib/i18n-client-keys";
 import { dirOf } from "@/lib/i18n-dict";
 import "./globals.css";
 
@@ -22,12 +24,13 @@ const SYSTEM_THEME = `(function(){try{var d=document.documentElement;var m=match
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const jar = await cookies();
   const mode = parseMode(jar.get(MODE_COOKIE)?.value), accent = parseAccent(jar.get(ACCENT_COOKIE)?.value);
-  const locale = await currentLocale();
+  const { t, locale } = await getT();
+  const dict = locale === "en" ? {} : Object.fromEntries(CLIENT_KEYS.map((k) => [k, t(k)]).filter(([k, v]) => v !== k));
   return (
     <html lang={locale} dir={dirOf(locale)} data-mode={mode} data-theme={mode === "system" ? "light" : mode} data-accent={accent} suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <head><script dangerouslySetInnerHTML={{ __html: SYSTEM_THEME }} /></head>
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full"><I18nProvider dict={dict}>{children}</I18nProvider></body>
     </html>
   );
 }

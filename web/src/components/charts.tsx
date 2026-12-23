@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { getT } from "@/lib/i18n";
 
 /* Small, dependency-free charts that render on the server. One hue (the school's accent),
    values in text colours, a hover tooltip on every mark, and a table view for each chart. */
@@ -66,11 +67,12 @@ export function Columns({ points, max = 100, unit = "%", empty = "Nothing to sho
 }
 
 /** "Show as a table" under a chart, for screen readers, printing and exact numbers. */
-export function TableView({ head, rows }: { head: string[]; rows: (string | number)[][] }) {
+export async function TableView({ head, rows }: { head: string[]; rows: (string | number)[][] }) {
   if (!rows.length) return null;
+  const { t } = await getT();
   return (
     <details className="mt-3 text-sm">
-      <summary className="cursor-pointer text-xs text-stone-500">Show as a table</summary>
+      <summary className="cursor-pointer text-xs text-stone-500">{t("Show as a table")}</summary>
       <table className="table mt-2">
         <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
         <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={j ? "tabular-nums" : ""}>{c}</td>)}</tr>)}</tbody>
