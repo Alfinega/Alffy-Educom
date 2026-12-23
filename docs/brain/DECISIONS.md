@@ -494,3 +494,8 @@
 - Remote MCP inside the web app at /api/mcp, stateless Streamable HTTP, authenticated with the existing EDUCOM API keys as a Bearer token. No new permission system: every tool is an API method and runs through the API's own key check, scopes, limits and audit, so MCP can never do more than the API (and everything kept off the API stays off MCP).
 - Tools are generated from the .proto, one per method, so parity with the API is automatic and a test fails if it ever drifts. tools/list is public like the OpenAPI file; every call needs a key.
 - No OAuth sign-in yet, so claude.ai and ChatGPT custom connectors can't connect; Claude Code, Cursor, Claude Desktop (via mcp-remote) and other header-capable clients can. Adding OAuth is a later step if he wants those.
+## D-EDU-143 · 2026-12-23 · Claude-only OAuth sign-in for the MCP server (C-EDU-107)
+- Owner's words: "limit to claude ai only". Registration and the authorise step accept only https return addresses on claude.ai or claude.com. Other AI apps use API keys.
+- Stateless design (signed client ids, requests and codes; single-use codes via rate_limits) instead of OAuth tables, so no migration and nothing to clean up; the access token is a normal 90-day API key so revoking works where admins already manage keys.
+- Any signed-in school user may connect Claude, limited to scopes their role allows; Claude then acts as them. Money scopes additionally need settings.manage. No refresh tokens: after 90 days Claude signs in again (the MCP server's 401 triggers it).
+- Supersedes the "No OAuth sign-in yet" line of D-EDU-142.
