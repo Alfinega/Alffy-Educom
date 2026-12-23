@@ -4,6 +4,7 @@ import { ActionForm, Submit } from "@/components/action-form";
 import { ReceiptView, type ReceiptSchool } from "@/components/receipt-view";
 import { PAPER_LABEL, PAPERS, type Paper, type ReceiptSettings } from "@/lib/receipt-rules";
 import { saveReceiptSettings } from "./actions";
+import { useT } from "@/lib/i18n-client";
 
 const SAMPLE = {
   student: "Sample Learner", admissionNo: "ADM/2026/001", invoice: "INV-000123", term: "Term 1", paidAt: "5 Feb 2027, 10:30", method: "MTN MoMo · 1234567890",
@@ -18,6 +19,7 @@ const BOXES: [keyof ReceiptSettings, string][] = [
 
 /** Receipt layout with a live preview of a sample receipt (C-EDU-046). The logo waits for uploads. */
 export function ReceiptDesigner({ initial, prefix, school, verifyUrl }: { initial: ReceiptSettings; prefix: string; school: ReceiptSchool; verifyUrl: string }) {
+  const t = useT();
   const [r, setR] = useState(initial);
   const [pre, setPre] = useState(prefix);
   const set = <K extends keyof ReceiptSettings>(k: K, v: ReceiptSettings[K]) => setR((x) => ({ ...x, [k]: v }));
@@ -39,7 +41,7 @@ export function ReceiptDesigner({ initial, prefix, school, verifyUrl }: { initia
       </ActionForm>
       <div className="min-w-0 rounded-lg bg-stone-100 p-3">
         <p className="mb-2 text-xs font-medium text-stone-500">Preview with made-up details</p>
-        <ReceiptView school={school} layout={r} d={{ ...SAMPLE, receiptNo: `${pre.trim().toUpperCase() || "RCP"}-000123`, verifyUrl }} />
+        <ReceiptView t={t} school={school} layout={r} d={{ ...SAMPLE, receiptNo: `${pre.trim().toUpperCase() || "RCP"}-000123`, verifyUrl }} />
       </div>
     </section>
   );

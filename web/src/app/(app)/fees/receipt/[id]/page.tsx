@@ -8,15 +8,21 @@ import { idParam } from "@/lib/ids";
 import { receiptSettings, receiptTotals } from "@/lib/receipt-rules";
 import { receiptCode, receiptSecret } from "@/lib/receipt-code";
 import { brandColour } from "@/lib/school-prefs";
+import { getLoc, getT } from "@/lib/i18n";
 import { ReceiptView } from "@/components/receipt-view";
 
-export const metadata: Metadata = { title: "Receipt" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("Receipt") };
+}
 
 const METHOD: Record<string, string> = { mtn_momo: "MTN MoMo", airtel_money: "Airtel Money", card: "Card", bank: "Bank", cash: "Cash" };
 
 /** Printable fee receipt. Finance staff see any receipt of their school; a student or guardian sees only their own. */
 export default async function Receipt({ params }: PageProps<"/fees/receipt/[id]">) {
   const ctx = await requireCtx();
+  const { t } = await getT();
+  const loc = await getLoc();
   const id = idParam((await params).id);
   const row = await db.select({ p: s.payments, inv: s.invoices, st: s.students, term: s.terms }).from(s.payments)
     .innerJoin(s.invoices, eq(s.invoices.id, s.payments.invoiceId)).innerJoin(s.students, eq(s.students.id, s.invoices.studentId))
@@ -37,11 +43,11 @@ export default async function Receipt({ params }: PageProps<"/fees/receipt/[id]"
   return (
     <div className="space-y-4">
       <div className="mx-auto flex max-w-xl justify-end print:hidden"><PrintButton /></div>
-      <ReceiptView layout={layout}
+      <ReceiptView t={t} layout={layout}
         school={{ name: ctx.school.name, motto: ctx.school.motto, address: ctx.school.address, phone: ctx.school.phone, email: ctx.school.email, colour: brandColour(ctx.school.settings) }}
         d={{ receiptNo: row.p.receiptNo, student: `${row.st.firstName} ${row.st.lastName}`, admissionNo: row.st.admissionNo, invoice: row.inv.number, term: row.term.name,
-          paidAt: row.p.clearedAt!.toLocaleString("en-GB", { timeZone: "Africa/Kampala", dateStyle: "medium", timeStyle: "short" }),
-          method: `${METHOD[row.p.method] ?? row.p.method}${row.p.providerRef ? ` · ${row.p.providerRef}` : ""}`,
+          paidAt: row.p.clearedAt!.toLocaleString(loc, { timeZone: "Africa/Kampala", dateStyle: "medium", timeStyle: "short" }),
+          method: `${METHOD[row.p.method] ? t(METHOD[row.p.method]) : row.p.method}${row.p.providerRef ? ` · ${row.p.providerRef}` : ""}`,
           lines: row.inv.lines, discount: row.inv.discount, amount: row.p.amount, totals,
           recordedBy: by?.name ?? null, code: receiptCode(row.p.id, receiptSecret()), verifyUrl: `${base.replace(/^https?:\/\//, "")}/verify` }} />
     </div>
