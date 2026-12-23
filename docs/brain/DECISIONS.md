@@ -466,3 +466,8 @@
 - Form choices keep their English value when sent (role, enquiry topic), so the server, the reply wording and reports are unchanged; only the label shown is translated.
 - Left in English on purpose: names, figures and code samples; the API reference (/docs/api) and the scope descriptions on the developers page fall back to English until drafts are added (they are technical and follow the API's own words); the confirmation or error text shown after sending a form is still English.
 - Lines with a value put in use "%s" (for example "Version %s"). Drafts, to be checked by native speakers; EDUCOM staff can correct any line on the Translations page. No database change.
+
+## D-EDU-135 · 2026-12-23 · Navbar fits in every language (C-EDU-095)
+- The founder sent a screenshot of /download in Luganda at about 1366px: the menu ran under the logo and labels broke onto two lines. He then asked to remove the width limit, header only ("Header only"), and to push it live using the plugin.
+- Headers (public site, signed-in top bar, school websites) now span the full screen width with side padding; page bodies keep their max width. Menu labels never wrap. The public header measures real widths: when tight, the theme switch leaves the header first (it is always in the footer and the phone menu), and only if the menu still does not fit does the menu button take over. Phones (under 768px) always use the menu button.
+- The language picker is now compact everywhere: a globe and the short code (EN, SW, FR, LG, AR); the list still shows full names. Download file labels and theme names are translated. No database or API change.

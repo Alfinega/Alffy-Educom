@@ -47,12 +47,14 @@ export function FitHeader({ logo, nav, labels, theme, extras, lang, cta, menu }:
         <div className={show("hidden", "block", "xl:hidden")}>{menu}</div>
       </div>
       {/* Copies used only to measure how wide the full menu would be; never seen or reached. */}
-      <div aria-hidden="true" inert className="pointer-events-none invisible absolute start-0 top-0 -z-10 flex">
+      <div aria-hidden="true" inert className="pointer-events-none invisible absolute start-0 top-0 -z-10 h-0 w-0 overflow-hidden">
+        <div className="flex w-max">
         <div ref={navM} className="flex items-center gap-1 whitespace-nowrap text-[0.95rem] font-medium">
           {labels.map((l, i) => <span key={i} className="flex items-center gap-1.5 px-3 py-2">{l.text}{l.drop && <span className="inline-block w-4" />}</span>)}
         </div>
         <div ref={extrasM} className="flex items-center gap-2 whitespace-nowrap">{extras}</div>
         <div ref={themeM} className="flex">{theme}</div>
+        </div>
       </div>
     </div>
   );
