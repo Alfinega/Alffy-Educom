@@ -480,3 +480,6 @@
 ## D-EDU-137 · 2026-12-23 · Messages with values, stored words and dates (C-EDU-097)
 - Messages that carry a name or number ("That stream is full (40)...") are matched by their English shape against lines with "%s" and filled in the reader's language; only lines with enough fixed words take part, so short lines cannot swallow other messages. Where a message builds plurals by adding "s", the code now has a line for one and a line for many.
 - Stored words (status, day or boarding, admissions stages, attendance marks, device results) stay English in the database and API; screens show a translated name. Dates on these pages follow the reader's language. Data that schools type (names, class and term names, places) is not translated.
+## D-EDU-138 · 2026-12-23 · Plurals and default remarks (C-EDU-098)
+- Messages that changed with a plural ending ("%s day%s left") are written as two messages, one for one item and one for several, because the "s" trick does not work in the other four languages.
+- Grade remarks are shown translated only when they match EDUCOM's default scale words; a school's own remark text is school data and is shown as typed.

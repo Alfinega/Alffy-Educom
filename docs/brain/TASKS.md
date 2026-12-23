@@ -158,3 +158,4 @@
 - [x] 2026-12-23: public page bodies translated (C-EDU-094). Still English: API reference, scope descriptions, form confirmation messages.
 - [x] 2026-12-23: whole-app translation batch 1 (C-EDU-096): sign-in screens, account, dashboard, finance reports, audit log. Next: batch 2 (students, admissions, attendance).
 - [x] 2026-12-23: whole-app translation batch 2 (C-EDU-097): students, admissions, attendance, import. Next: batch 3 (marks, exams, report cards).
+- [x] 2026-12-23: whole-app translation batch 3 (C-EDU-098): gradebook, grading, exams, question bank, assignments, report cards, transcripts, promotion, curriculum, insights. Next: batch 4 (fees, payments, wallet, payroll).

@@ -13,10 +13,15 @@ import { PrintButton } from "@/components/print-button";
 import { lscReportCard } from "@/lib/lsc-report-data";
 import { LscCard } from "./lsc-card";
 import { idParam } from "@/lib/ids";
+import { getT } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Report card" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("Report card") };
+}
 
 export default async function ReportCard({ params, searchParams }: PageProps<"/reports/[studentId]">) {
+  const { t } = await getT();
   const ctx = await requireCtx();
   const studentId = idParam((await params).studentId);
   const { term: termParam } = await searchParams;
@@ -42,7 +47,8 @@ export default async function ReportCard({ params, searchParams }: PageProps<"/r
     const visible = await visibleStreamIds(ctx);
     if (visible && !visible.includes(enrol.streamId)) notFound();
   }
-  const stream = (await streamsOf(ctx.school.id)).find((x) => x.id === enrol.streamId)!;
+  const stream = (await streamsOf(ctx.school.id)).find((x) => x.id === enrol.streamId);
+  if (!stream) notFound();
   const { scale, passMark } = ctx.school.settings.grading;
   // Lower Secondary Curriculum: no position, GPA, pass mark or A to F grade; topic scores 0 to 3 from the competency gradebook.
   const marks = usesMarks(stream.curriculum);
@@ -54,43 +60,43 @@ export default async function ReportCard({ params, searchParams }: PageProps<"/r
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <div className="flex justify-end gap-2 print:hidden"><Link className="btn-secondary" href={`/reports/${st.id}/transcript`}>Transcript</Link><a className="btn-secondary" href={`/api/reports/pdf?term=${term.id}&student=${st.id}`}>Download PDF</a><PrintButton /></div>
+      <div className="flex justify-end gap-2 print:hidden"><Link className="btn-secondary" href={`/reports/${st.id}/transcript`}>{t("Transcript")}</Link><a className="btn-secondary" href={`/api/reports/pdf?term=${term.id}&student=${st.id}`}>{t("Download PDF")}</a><PrintButton /></div>
       <article className="card space-y-5 print:border-0 print:shadow-none">
         <header className="border-b border-stone-200 pb-4 text-center">
           <h1 className="text-xl font-bold uppercase tracking-wide">{ctx.school.name}</h1>
           {ctx.school.motto && <p className="text-sm italic text-stone-500">&ldquo;{ctx.school.motto}&rdquo;</p>}
           <p className="text-xs text-stone-500">{ctx.school.address} · {ctx.school.phone}</p>
-          <h2 className="mt-3 text-sm font-semibold uppercase">Report card · {term.name}, {term.year}</h2>
+          <h2 className="mt-3 text-sm font-semibold uppercase">{t("Report card ·")}{" "}{term.name}, {term.year}</h2>
         </header>
         <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-          <div><dt className="label">Name</dt><dd>{st.firstName} {st.lastName}</dd></div>
-          <div><dt className="label">Student no.</dt><dd className="font-mono text-xs">{st.studentNo}</dd></div>
-          <div><dt className="label">Class</dt><dd>{streamLabel(stream)}</dd></div>
-          <div><dt className="label">House</dt><dd>{st.house ?? "–"}</dd></div>
+          <div><dt className="label">{t("Name")}</dt><dd>{st.firstName} {st.lastName}</dd></div>
+          <div><dt className="label">{t("Student no.")}</dt><dd className="font-mono text-xs">{st.studentNo}</dd></div>
+          <div><dt className="label">{t("Class")}</dt><dd>{streamLabel(stream)}</dd></div>
+          <div><dt className="label">{t("House")}</dt><dd>{st.house ?? "–"}</dd></div>
           {st.lin && <div><dt className="label">LIN</dt><dd className="font-mono text-xs">{st.lin}</dd></div>}
         </dl>
         {lsc ? <LscCard {...lsc} courseworkWeight={courseworkWeight} /> : (
           <>
         <table className="table">
-          <thead><tr><th>Subject</th><th>Mark</th>{marks && <><th>Grade</th><th>Remark</th></>}</tr></thead>
+          <thead><tr><th>{t("Subject")}</th><th>{t("Mark")}</th>{marks && <><th>{t("Grade")}</th><th>{t("Remark")}</th></>}</tr></thead>
           <tbody>
             {me.scores.map((x) => { const g = gradeFor(x.total, scale); return (
-              <tr key={x.code}><td>{x.subjectName}{x.category === "extra" && <span className="text-xs text-stone-400"> (not counted)</span>}</td>
-                <td className={`tabular-nums ${marks && x.total != null && x.total < passMark ? "text-red-600" : ""}`}>{x.total}</td>{marks && <><td className="font-medium">{g?.grade}</td><td>{g?.remark}</td></>}</tr>
+              <tr key={x.code}><td>{x.subjectName}{x.category === "extra" && <span className="text-xs text-stone-400">{" "}{t("(not counted)")}</span>}</td>
+                <td className={`tabular-nums ${marks && x.total != null && x.total < passMark ? "text-red-600" : ""}`}>{x.total}</td>{marks && <><td className="font-medium">{g?.grade}</td><td>{g?.remark ? t(g.remark) : null}</td></>}</tr>
             ); })}
-            {!me.scores.length && <tr><td colSpan={marks ? 4 : 2} className="py-6 text-center text-stone-500">No published results for this term yet.</td></tr>}
+            {!me.scores.length && <tr><td colSpan={marks ? 4 : 2} className="py-6 text-center text-stone-500">{t("No published results for this term yet.")}</td></tr>}
           </tbody>
         </table>
           <div className="grid grid-cols-3 gap-3 text-center text-sm">
-            <div className="rounded-lg bg-stone-50 p-3"><div className="label">Average</div><div className="text-lg font-semibold">{me.average ?? "–"}</div></div>
+            <div className="rounded-lg bg-stone-50 p-3"><div className="label">{t("Average")}</div><div className="text-lg font-semibold">{me.average ?? "–"}</div></div>
             <div className="rounded-lg bg-stone-50 p-3"><div className="label">GPA</div><div className="text-lg font-semibold">{me.gpa ?? "–"}</div></div>
-            <div className="rounded-lg bg-stone-50 p-3"><div className="label">Position</div><div className="text-lg font-semibold">{me.position ? `${me.position} of ${ranked}` : "–"}</div></div>
+            <div className="rounded-lg bg-stone-50 p-3"><div className="label">{t("Position")}</div><div className="text-lg font-semibold">{me.position ? `${me.position} of ${ranked}` : "–"}</div></div>
           </div>
           </>
         )}
         <div className="grid grid-cols-2 gap-8 pt-6 text-sm">
-          <div className="border-t border-stone-300 pt-1 text-stone-500">Class teacher</div>
-          <div className="border-t border-stone-300 pt-1 text-stone-500">Head teacher</div>
+          <div className="border-t border-stone-300 pt-1 text-stone-500">{t("Class teacher")}</div>
+          <div className="border-t border-stone-300 pt-1 text-stone-500">{t("Head teacher")}</div>
         </div>
       </article>
     </div>

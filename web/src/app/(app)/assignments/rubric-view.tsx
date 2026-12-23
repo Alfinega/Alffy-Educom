@@ -1,11 +1,13 @@
 import type { Rubric } from "@/lib/rubric";
+import { getT } from "@/lib/i18n";
 
 /** The rubric as a table. With picks, the chosen level of each criterion is highlighted; with name, each level is a radio button for marking. */
-export function RubricTable({ rubric, picks, name }: { rubric: Rubric; picks?: number[] | null; name?: string }) {
+export async function RubricTable({ rubric, picks, name }: { rubric: Rubric; picks?: number[] | null; name?: string }) {
+  const { t } = await getT();
   return (
     <div className="overflow-x-auto">
       <table className="table text-xs">
-        <thead><tr><th>Criterion</th><th>Levels</th></tr></thead>
+        <thead><tr><th>{t("Criterion")}</th><th>{t("Levels")}</th></tr></thead>
         <tbody>{rubric.criteria.map((c, i) => (
           <tr key={i}>
             <td className="font-medium">{c.name}</td>
