@@ -4,6 +4,7 @@ import { requireCtx } from "@/lib/auth";
 import { aiStatus, listConversations, schoolAi } from "@/lib/ai";
 import { AI_MODE_LABEL, type AiMode } from "@/lib/ai-rules";
 import { QuickForm } from "@/components/quick-form";
+import { CopyButton } from "@/components/copy-button";
 import { AskBox } from "./ask-box";
 import { saveSchoolAiAction } from "./actions";
 import { getT } from "@/lib/i18n";
@@ -24,16 +25,17 @@ export default async function Ai() {
   return (
     <div className="space-y-5">
       <div><h1 className="h1">{t("AI workspace")}</h1><p className="muted">{t("An assistant, help with writing, and a tutor that explains step by step. It can't see school records or act in EDUCOM.")}</p></div>
-      {st.refusal ? <p className="rounded border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-700 dark:bg-amber-950" data-testid="ai-off">{st.refusal}</p>
+      {st.refusal ? <p className="rounded border border-amber-300 bg-amber-50 p-3 text-sm" data-testid="ai-off">{st.refusal}</p>
         : <><AskBox /><p className="muted text-xs">{st.used} of {st.limit}{" "}{t("questions used in the last 24 hours. What you write goes to the AI service outside Uganda; don't include anyone's personal details. Rude words are hidden and threats are blocked.")}</p></>}
       {convs.length > 0 && <section className="space-y-2"><h2 className="h2">{t("Your conversations")}</h2>
-        <ul className="card divide-y divide-stone-200 p-0 dark:divide-stone-800" data-testid="ai-list">{convs.map((c) => <li key={c.id}><Link href={`/ai/${c.id}`} className="flex flex-wrap gap-x-3 px-4 py-2 hover:bg-stone-50 dark:hover:bg-stone-900"><span className="flex-1 truncate">{c.title}</span><span className="muted text-xs">{AI_MODE_LABEL[c.mode as AiMode]} · {when(c.updatedAt)}</span></Link></li>)}</ul></section>}
+        <ul className="card divide-y divide-stone-200 p-0" data-testid="ai-list">{convs.map((c) => <li key={c.id}><Link href={`/ai/${c.id}`} className="flex flex-wrap gap-x-3 px-4 py-2 hover:bg-stone-50"><span className="flex-1 truncate">{c.title}</span><span className="muted text-xs">{AI_MODE_LABEL[c.mode as AiMode]} · {when(c.updatedAt)}</span></Link></li>)}</ul></section>}
       <section className="card space-y-2" data-testid="ai-claude">
         <h2 className="h2">{t("Use EDUCOM from Claude")}</h2>
         <p className="text-sm">{t("Connect Claude to EDUCOM and it can look up records and do work for you, only within what your role allows. Every change it makes is logged under your name.")}</p>
         <ol className="list-decimal space-y-1 ps-5 text-sm">
           <li>{t("In Claude, open Settings, then Connectors, and choose Add custom connector.")}</li>
-          <li>{t("Name it EDUCOM and paste this address:")} <code dir="ltr" className="select-all rounded bg-stone-100 px-1 dark:bg-stone-800">{MCP_URL}</code></li>
+          <li>{t("Name it EDUCOM and paste this address:")}
+            <span className="mt-1 flex flex-wrap items-center gap-2"><code dir="ltr" className="select-all break-all rounded border border-stone-300 bg-stone-100 px-2 py-1 font-mono text-xs text-ink">{MCP_URL}</code><CopyButton text={MCP_URL} label={t("Copy")} /></span></li>
           <li>{t("Claude opens EDUCOM's sign-in. Tick what Claude may do and press Allow.")}</li>
         </ol>
         <Link href="/developers#mcp" className="text-sm underline">{t("More ways to connect AI agents")}</Link>

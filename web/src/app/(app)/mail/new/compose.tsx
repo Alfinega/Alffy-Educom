@@ -20,7 +20,7 @@ function Picker({ label, people, value, onChange }: { label: string; people: Per
       <span className="label">{label}</span>
       <div className="flex flex-wrap gap-1">{chosen.map((p) => <button key={p.userId} type="button" className="badge" onClick={() => onChange(value.filter((x) => x !== p.userId))} aria-label={fill(t("Remove %s"), p.name)}>{p.name} ×</button>)}</div>
       <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Type a name")} aria-label={`${label}: add a person`} data-testid={`pick-${label.toLowerCase()}`} />
-      {matches.length > 0 && <ul className="card space-y-0.5 p-1">{matches.map((p) => <li key={p.userId}><button type="button" className="w-full rounded px-2 py-1 text-left text-sm hover:bg-stone-100 dark:hover:bg-stone-800" onClick={() => { onChange([...value, p.userId]); setQ(""); }}>{p.name} <span className="muted">· {p.role}</span></button></li>)}</ul>}
+      {matches.length > 0 && <ul className="card space-y-0.5 p-1">{matches.map((p) => <li key={p.userId}><button type="button" className="w-full rounded px-2 py-1 text-left text-sm hover:bg-stone-100" onClick={() => { onChange([...value, p.userId]); setQ(""); }}>{p.name} <span className="muted">· {p.role}</span></button></li>)}</ul>}
     </div>
   );
 }

@@ -168,3 +168,4 @@
 - [x] 2026-12-23: translation batch 7c (C-EDU-105): notifications, push, sign-in and security emails, website replies and parent SMS in each person's language; SMS credits counted as billed. Open: native-speaker check of all four languages (his); a school default language setting, if he wants one.
 - [x] 2026-12-23: MCP server for AI agents (C-EDU-106): /api/mcp, 251 tools = every API method, Developers page setup, Features page lists everything live. Open: OAuth sign-in for claude.ai/ChatGPT connectors (his call); per-group write tests.
 - [x] 2026-12-23: Claude sign-in for the MCP server (C-EDU-107): OAuth limited to claude.ai, consent page, keys revocable under Developer API; AI workspace "Use EDUCOM from Claude" card. Open: confirm with a real claude.ai connector on production.
+- [x] 2026-12-23: unreadable warning and address boxes in Light mode fixed app-wide (C-EDU-108); no dark: classes, school sites always light.

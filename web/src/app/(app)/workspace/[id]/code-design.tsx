@@ -79,7 +79,7 @@ export function CodeEditor(p: Common & { code: CodeContent }) {
         <select aria-label={t("Language")} className="input w-auto" value={code.lang} onChange={(e) => { const lang = e.target.value === "js" ? "js" : "web"; setCode((c) => ({ ...c, lang })); if (lang === "js") setTab("js"); s.setDirty(true); }}>
           <option value="web">{t("Web page (HTML, CSS, JavaScript)")}</option><option value="js">{t("JavaScript only")}</option>
         </select>} />}
-      {!p.mine && <p className="rounded border border-amber-300 bg-amber-50 p-2 text-sm dark:border-amber-700 dark:bg-amber-950">{t("Written by")}{" "}{p.ownerName}{t(". It only runs when you press Run, in a closed box that can't reach EDUCOM, your account or the internet.")}</p>}
+      {!p.mine && <p className="rounded border border-amber-300 bg-amber-50 p-2 text-sm">{t("Written by")}{" "}{p.ownerName}{t(". It only runs when you press Run, in a closed box that can't reach EDUCOM, your account or the internet.")}</p>}
       <div className="grid gap-3 lg:grid-cols-2">
         <div className="space-y-2">
           <div role="tablist" className="flex gap-1">{tabs.map((t) => <button key={t} role="tab" type="button" aria-selected={tab === t} className={tab === t ? "btn" : "btn-secondary"} onClick={() => setTab(t)}>{label[t]}</button>)}</div>
@@ -162,7 +162,7 @@ export function DesignEditor(p: Common & { design: DesignContent }) {
         <label className="text-xs">{t("Background")}<input type="color" className="h-9 w-12" value={d.background.length === 7 ? d.background : "#ffffff"} onChange={(e) => change((dd) => ({ ...dd, background: e.target.value }))} /></label>
       </div>}
       <div className="grid gap-3 lg:grid-cols-[1fr_16rem]">
-        <div className="card overflow-auto bg-stone-100 p-2 dark:bg-stone-900" tabIndex={0} onKeyDown={(e) => {
+        <div className="card overflow-auto bg-stone-100 p-2" tabIndex={0} onKeyDown={(e) => {
           if (!p.canEdit || !cur) return;
           const step = e.shiftKey ? 10 : 1, mv: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
           if (mv[e.key]) { e.preventDefault(); patch(cur.id, { x: cur.x + mv[e.key][0], y: cur.y + mv[e.key][1] }); }

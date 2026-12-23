@@ -482,3 +482,10 @@
 - Return addresses must be https on claude.ai or claude.com; ChatGPT and others are refused at registration and keep API keys.
 - AI workspace: "Use EDUCOM from Claude" card with the three steps and the server address. Developers page: Claude setup first, OAuth note replaced, ChatGPT dropped from the intro.
 - 24 new dictionary lines (tr/b9). Tests: tests/oauth.test.ts. Decision D-EDU-143. Verification V-EDU-187.
+
+## C-EDU-108 (2026-12-23): unreadable boxes in Light mode on a dark-set computer
+- Owner's screenshot of /ai in Light mode: the warning banner was a dark brown box with dark text, and the MCP address box was near-black with dark text.
+- Cause: Tailwind's `dark:` classes follow the computer's dark-mode setting, not EDUCOM's Light/Dark/Device switch. EDUCOM's own dark theme already flips the stone, amber, red and brand colours through CSS variables, so the extra `dark:` classes were redundant in Dark mode (some even turned light) and wrong in Light mode on a dark-set computer.
+- Removed every `dark:` class from the signed-in app (12 files: AI workspace and conversation, to-dos, mail and compose, QR registers, workspace editors and code/design, website page, OAuth consent, simulation player). School websites (components/school-site.tsx) are now an always-light island (data-theme="light"), like the public site. The built CSS no longer has any prefers-color-scheme rule.
+- AI workspace: the address is in a bordered, readable box with a Copy button.
+- Decision D-EDU-144. Verification V-EDU-188.

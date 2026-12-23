@@ -37,7 +37,7 @@ export function StartQr({ streams, defaultStream }: { streams: { id: string; lab
           <span>{t("Check where students are. Only scans within the distance below of where you are now count, so a code shared outside the room doesn't work.")}</span>
         </label>
         {check && (
-          <div className="grid gap-3 rounded-md bg-stone-50 p-3 text-sm sm:grid-cols-2 dark:bg-stone-900">
+          <div className="grid gap-3 rounded-md bg-stone-50 p-3 text-sm sm:grid-cols-2">
             <div><label className="label" htmlFor="qr-radius">{t("Distance (metres)")}</label><input id="qr-radius" name="radiusM" type="number" min={30} max={2000} defaultValue={150} className="input" /></div>
             <div className="self-end">
               {pos ? <p>{t("Your location is set (within about")}{" "}{pos.accuracy} m). <button type="button" className="underline" onClick={locate}>{t("Find it again")}</button></p>

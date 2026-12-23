@@ -25,8 +25,8 @@ export default async function Mail({ searchParams }: { searchParams: Promise<{ f
       <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="h1">{t("Mail")}</h1><Link href="/mail/new" className="btn" data-testid="compose">{t("Write")}</Link></div>
       <nav className="flex flex-wrap gap-2" aria-label={t("Folders")}>{FOLDERS.map((f) => <Link key={f} href={`/mail?folder=${f}`} aria-current={f === folder ? "page" : undefined} className={f === folder ? "btn" : "btn-secondary"}>{FOLDER_LABEL[f]}{f === "inbox" && unread ? ` (${unread})` : ""}</Link>)}</nav>
       <form className="flex gap-2"><input type="hidden" name="folder" value={folder} /><input name="q" defaultValue={sp.q ?? ""} placeholder={t("Search this folder")} className="input max-w-sm" aria-label={t("Search")} /><button className="btn-secondary">{t("Search")}</button></form>
-      {rows.length ? <ul className="card divide-y divide-stone-200 p-0 dark:divide-stone-800" data-testid="mail-list">{rows.map((m) => (
-        <li key={m.id}><Link href={`/mail/${m.id}`} className="flex flex-wrap items-baseline gap-x-3 px-4 py-3 hover:bg-stone-50 dark:hover:bg-stone-900">
+      {rows.length ? <ul className="card divide-y divide-stone-200 p-0" data-testid="mail-list">{rows.map((m) => (
+        <li key={m.id}><Link href={`/mail/${m.id}`} className="flex flex-wrap items-baseline gap-x-3 px-4 py-3 hover:bg-stone-50">
           <span className={`w-40 truncate ${m.unread ? "font-semibold" : ""}`}>{m.mine ? `To: ${m.to.join(", ") || "(nobody yet)"}` : m.from}</span>
           <span className={`min-w-0 flex-1 truncate ${m.unread ? "font-semibold" : ""}`}>{m.subject || t("(no subject)")} <span className="muted font-normal">· {m.snippet}</span></span>
           <span className="muted text-xs">{when(m.at)}</span>

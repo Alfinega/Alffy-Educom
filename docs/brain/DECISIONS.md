@@ -499,3 +499,5 @@
 - Stateless design (signed client ids, requests and codes; single-use codes via rate_limits) instead of OAuth tables, so no migration and nothing to clean up; the access token is a normal 90-day API key so revoking works where admins already manage keys.
 - Any signed-in school user may connect Claude, limited to scopes their role allows; Claude then acts as them. Money scopes additionally need settings.manage. No refresh tokens: after 90 days Claude signs in again (the MCP server's 401 triggers it).
 - Supersedes the "No OAuth sign-in yet" line of D-EDU-142.
+## D-EDU-144 · 2026-12-23 · No `dark:` classes; themes come from CSS variables (C-EDU-108)
+- EDUCOM's themes swap colour variables under [data-theme]; Tailwind's `dark:` variant follows the OS instead, so it must not be used in the app. Write the light colour only (bg-amber-50, bg-stone-100) and let the theme flip it. School websites stay light.

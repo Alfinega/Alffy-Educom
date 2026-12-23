@@ -63,7 +63,7 @@ export function LiveRegister({ id, className, initial }: { id: string; className
         </div>
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         {note && <p role="status" className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-700">{note}</p>}
-        <ul className="divide-y divide-stone-200 text-sm dark:divide-stone-800">
+        <ul className="divide-y divide-stone-200 text-sm">
           {counted.map((c) => <li key={c.name} className="flex justify-between py-1"><span>{c.name}</span><span className="text-stone-500">{t(LABEL[c.status])} · {time(c.at, loc)}{c.distanceM !== null ? ` · ${c.distanceM} m` : ""}</span></li>)}
         </ul>
         {counted.length === 0 && <p className="muted">{t("No one yet.")}</p>}
