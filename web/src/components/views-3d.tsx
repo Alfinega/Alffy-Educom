@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Model3d } from "@/lib/molecules";
 import { ELEMENTS } from "@/lib/molecules";
+import { fill } from "@/lib/i18n-dict";
+import { useT } from "@/lib/i18n-client";
 
 /* 3D views for the Learning lab (C-EDU-083): a rotatable bar chart, a molecule viewer, and AR where the device has it.
    Drawn with Babylon.js, which the campus view already uses; it loads only on these screens, after the page is up. */
@@ -13,6 +15,7 @@ const valueColour = (v: number) => (v < 40 ? "#dc2626" : v < 60 ? "#f59e0b" : "#
 
 /** Classes along one side, subjects along the other, bar height = average mark out of 100. Drag to turn, scroll to zoom. */
 export function Bars3d({ classes, subjects, cells }: { classes: Axis; subjects: Axis; cells: Cell[] }) {
+  const t = useT();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [hover, setHover] = useState<string | null>(null);
   useEffect(() => {
@@ -66,8 +69,8 @@ export function Bars3d({ classes, subjects, cells }: { classes: Axis; subjects: 
   }, [classes, subjects, cells]);
   return (
     <div className="space-y-1">
-      <canvas ref={canvas} className="card block w-full p-0" style={{ height: 420, touchAction: "none" }} data-testid="bars3d" aria-label="3D bar chart of average marks by class and subject" />
-      <p className="muted text-sm" role="status">{hover ?? "Drag to turn the chart, scroll or pinch to zoom, and point at a bar for its numbers."}</p>
+      <canvas ref={canvas} className="card block w-full p-0" style={{ height: 420, touchAction: "none" }} data-testid="bars3d" aria-label={t("3D bar chart of average marks by class and subject")} />
+      <p className="muted text-sm" role="status">{hover ?? t("Drag to turn the chart, scroll or pinch to zoom, and point at a bar for its numbers.")}</p>
     </div>
   );
 }
@@ -91,6 +94,7 @@ export function useDeviceSupport(): Support {
 
 /** A molecule as balls and sticks. Turns by itself; drag to turn it yourself. "View in your space" opens AR where supported. */
 export function MoleculeView({ model }: { model: Model3d }) {
+  const t = useT();
   const canvas = useRef<HTMLCanvasElement>(null);
   const support = useDeviceSupport();
   const startAr = useRef<(() => Promise<void>) | null>(null);
@@ -142,7 +146,7 @@ export function MoleculeView({ model }: { model: Model3d }) {
             if (st === B.WebXRState.NOT_IN_XR) { root.scaling.setAll(1); root.position = B.Vector3.Zero(); }
           });
           await xr.baseExperience.enterXRAsync("immersive-ar", "local", xr.renderTarget);
-        } catch (e) { setArError(`Couldn't start AR: ${e instanceof Error ? e.message : "unknown error"}.`); }
+        } catch (e) { setArError(fill(t("Couldn't start AR: %s."), e instanceof Error ? e.message : "unknown error")); }
       };
       engine.runRenderLoop(() => scene.render());
       const resize = () => engine.resize();
@@ -150,13 +154,13 @@ export function MoleculeView({ model }: { model: Model3d }) {
       cleanup = () => { window.removeEventListener("resize", resize); engine.dispose(); startAr.current = null; };
     })();
     return () => { disposed = true; cleanup(); };
-  }, [model]);
+  }, [model, t]);
   return (
     <div className="space-y-2">
       <canvas ref={canvas} className="card block w-full p-0" style={{ height: 360, touchAction: "none" }} data-testid="molecule" aria-label={`3D model of ${model.name}`} />
       <div className="flex flex-wrap items-center gap-3">
-        {support.ar && <button type="button" className="btn" onClick={() => startAr.current?.()}>View in your space</button>}
-        <p className="muted text-sm">{arError ?? (support.ar ? "This device can show the model in your room: press the button and look around." : support.ar === false ? "This device or browser can't show models in your room (AR). The 3D view above still works." : "Checking whether this device can show models in your room…")}</p>
+        {support.ar && <button type="button" className="btn" onClick={() => startAr.current?.()}>{t("View in your space")}</button>}
+        <p className="muted text-sm">{arError ?? (support.ar ? t("This device can show the model in your room: press the button and look around.") : support.ar === false ? t("This device or browser can't show models in your room (AR). The 3D view above still works.") : t("Checking whether this device can show models in your room…"))}</p>
       </div>
     </div>
   );

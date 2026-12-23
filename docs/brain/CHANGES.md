@@ -415,3 +415,10 @@
 - Dates on these pages follow the reader's language. Payment status, plan status and wallet entry types show translated names; stored values in the database and the API are unchanged.
 - Left in English on purpose: school data (names, fee item names, wallet memos, receipt header and footer a school types), provider names (MTN MoMo, Airtel Money), amounts.
 - Decisions: none new (D-EDU-137 and D-EDU-138 apply). Verification: V-EDU-179.
+
+## C-EDU-100 · 2026-12-23 · Whole-app translation, batch 5a: staff, school running and the app frame
+- Files: `web/src/lib/i18n-app.ts` (about 1,120 more lines), `web/src/lib/i18n-format.ts` (urgent, high, normal), `web/src/lib/i18n-client-keys.ts`, the pages under `web/src/app/(app)/{hr,users,roles,settings,timetable,campuses,campus,announcements,events,notifications,todos,library,hostel,transport,inventory,lab,chat,mail,feed,alumni,analytics,ai,help,attend,leads,portal,safeguarding,privacy}`, the app frame pages (`error`, `not-found`, `offline`, `denied`, layout) and the shared components in `web/src/components` (sign-in prompt, notification bell, chat passcode, safeguarding key, 3D and AR views, offline banner, support-session banner, charts).
+- Permission names, role names, safeguarding categories, data-request kinds, age ratings, HR tabs and day names show translated; stored values and the API are unchanged. Event dates follow the reader's language.
+- Fixes found while doing it: two client components imported the server-only translator (removed), two hooks were missing the translator in their dependency list (added).
+- Left in English on purpose: school data (names, posts, notices, book titles, routes), stored notification text written before this change, the help-centre guide bodies and simulation descriptions (long content, next batch), the API reference.
+- Decisions: none new. Verification: V-EDU-180.

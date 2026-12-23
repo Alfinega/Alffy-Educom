@@ -1,9 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useT } from "@/lib/i18n-client";
 
 export type Block = { stage: string; name: string; color: string; rooms: { label: string; students: number | null; capacity: number }[] };
 
 export function CampusScene({ blocks }: { blocks: Block[] }) {
+  const t = useT();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [picked, setPicked] = useState<Block | null>(null);
 
@@ -81,7 +83,7 @@ export function CampusScene({ blocks }: { blocks: Block[] }) {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_280px]">
-      <canvas ref={canvas} className="h-[520px] w-full rounded-xl border border-stone-200 outline-none" aria-label="3D campus view" />
+      <canvas ref={canvas} className="h-[520px] w-full rounded-xl border border-stone-200 outline-none" aria-label={t("3D campus view")} />
       <aside className="card">
         {picked ? (
           <>
@@ -94,13 +96,13 @@ export function CampusScene({ blocks }: { blocks: Block[] }) {
           </>
         ) : (
           <>
-            <h2 className="h2 mb-2">Blocks</h2>
+            <h2 className="h2 mb-2">{t("Blocks")}</h2>
             <ul className="space-y-2 text-sm">
               {blocks.map((b) => (
-                <li key={b.stage}><button className="flex items-center gap-2" onClick={() => setPicked(b)}><span className="h-3 w-3 rounded" style={{ background: b.color }} /> {b.name} ({b.rooms.length} classes)</button></li>
+                <li key={b.stage}><button className="flex items-center gap-2" onClick={() => setPicked(b)}><span className="h-3 w-3 rounded" style={{ background: b.color }} /> {b.name} ({b.rooms.length}{" "}{t("classes)")}</button></li>
               ))}
             </ul>
-            <p className="muted mt-4 text-xs">Drag to orbit, scroll to zoom.</p>
+            <p className="muted mt-4 text-xs">{t("Drag to orbit, scroll to zoom.")}</p>
           </>
         )}
       </aside>

@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { runSim, type Sim } from "@/lib/sims";
+import { fill } from "@/lib/i18n-dict";
+import { useT } from "@/lib/i18n-client";
 
 /* Science simulation player (C-EDU-082): sliders on the left, a live drawing, and the results from lib/sims. */
 
@@ -9,6 +11,7 @@ type Props = { sim: Sim; initial?: Record<string, number>; onParams?: (p: Record
 const fmt = (v: number | null, unit: string) => (v == null ? "—" : `${v.toLocaleString("en-GB", { maximumFractionDigits: 3 })}${unit ? ` ${unit}` : ""}`);
 
 export function SimPlayer({ sim, initial, onParams }: Props) {
+  const t = useT();
   const [params, setParams] = useState<Record<string, number>>(() => Object.fromEntries(sim.params.map((p) => [p.key, initial?.[p.key] ?? p.value])));
   const result = useMemo(() => runSim(sim.key, params), [sim.key, params]);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -51,14 +54,14 @@ export function SimPlayer({ sim, initial, onParams }: Props) {
             )}
           </div>
         ))}
-        <button type="button" className="btn-secondary text-sm" onClick={() => setParams(Object.fromEntries(sim.params.map((p) => [p.key, initial?.[p.key] ?? p.value])))}>Reset</button>
+        <button type="button" className="btn-secondary text-sm" onClick={() => setParams(Object.fromEntries(sim.params.map((p) => [p.key, initial?.[p.key] ?? p.value])))}>{t("Reset")}</button>
       </div>
       <div className="space-y-3">
-        <canvas ref={canvas} width={640} height={320} className="card w-full p-0 text-stone-900 dark:text-stone-100" aria-label={`${sim.title} drawing`} />
+        <canvas ref={canvas} width={640} height={320} className="card w-full p-0 text-stone-900 dark:text-stone-100" aria-label={fill(t("%s drawing"), sim.title)} />
         <dl className="grid gap-2 sm:grid-cols-3" data-testid="sim-results">
           {result?.outputs.map((o) => <div key={o.key + o.unit} className="card"><dt className="muted text-xs">{o.label}</dt><dd className="text-lg font-semibold">{o.text ?? fmt(o.value, o.unit)}</dd></div>)}
         </dl>
-        <p className="muted text-xs">Model: {sim.model}</p>
+        <p className="muted text-xs">{t("Model:")}{" "}{sim.model}</p>
       </div>
     </div>
   );

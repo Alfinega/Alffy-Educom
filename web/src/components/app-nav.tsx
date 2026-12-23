@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { isCurrent, isHere } from "@/lib/nav";
+import { useT } from "@/lib/i18n-client";
 
 type Groups = { label: string; items: { href: string; label: string }[] }[];
 
@@ -16,13 +17,14 @@ const Chevron = ({ open }: { open: boolean }) => (
  * the one that was open). The category holding the current page starts open, and opens again after each new page.
  */
 export function SideNav({ groups }: { groups: Groups }) {
+  const t = useT();
   const path = usePathname();
   const current = groups.find((g) => g.items.some((i) => isHere(path, i.href)))?.label ?? null;
   // The person's choice only counts on the page where they made it; a new page falls back to its own category.
   const [chosen, setChosen] = useState<{ at: string; label: string | null } | null>(null);
   const openLabel = chosen && chosen.at === path ? chosen.label : current;
   return (
-    <nav aria-label="Main" className="-mx-1 flex flex-1 flex-col gap-1 overflow-y-auto px-1" data-testid="side-nav">
+    <nav aria-label={t("Main")} className="-mx-1 flex flex-1 flex-col gap-1 overflow-y-auto px-1" data-testid="side-nav">
       {groups.map((g) => {
         const open = openLabel === g.label;
         const id = `side-${g.label.toLowerCase()}`;

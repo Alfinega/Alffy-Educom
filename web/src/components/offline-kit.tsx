@@ -2,6 +2,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { deviceNotice } from "@/lib/device-notices";
+import { fill } from "@/lib/i18n-dict";
+import { useT } from "@/lib/i18n-client";
 
 /*
  * Offline support for the signed-in pages (see public/sw.js for the service worker that does the work):
@@ -83,6 +85,7 @@ const timeText = (iso: string) => {
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 export function OfflineKit({ owner: who, pages: list, enabled, embedded = false }: { owner: string; pages: string[]; enabled: boolean; embedded?: boolean }) {
+  const t = useT();
   const s = useOffline();
   const path = usePathname();
   const router = useRouter();
@@ -168,7 +171,7 @@ export function OfflineKit({ owner: who, pages: list, enabled, embedded = false 
       if (f?.dataset.offline !== "signout") return;
       if (!state.online) {
         e.preventDefault(); e.stopImmediatePropagation();
-        setToast({ text: "Signing out needs an internet connection.", tone: "warn" });
+        setToast({ text: t("Signing out needs an internet connection."), tone: "warn" });
         return;
       }
       askWorker({ type: "wipe" }).catch(() => {});
@@ -201,14 +204,14 @@ export function OfflineKit({ owner: who, pages: list, enabled, embedded = false 
     <>
       {offline && !embedded && (
         <div role="status" className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 sm:px-6" data-testid="offline-banner">
-          <b>You&apos;re offline.</b>{" "}
-          {s.savedAt ? `Showing what was saved ${timeText(s.savedAt)}. ` : "Showing what's saved on this device. "}
-          Changes you make are kept on this device and sent when you&apos;re back online.
+          <b>{t("You're offline.")}</b>{" "}
+          {s.savedAt ? fill(t("Showing what was saved %s. "), timeText(s.savedAt)) : t("Showing what's saved on this device. ")}
+          {t("Changes you make are kept on this device and sent when you're back online.")}
           {s.queued > 0 && <> <b>{plural(s.queued, "change")} waiting.</b></>}
         </div>
       )}
       {!offline && s.queued > 0 && (
-        <div role="status" className="border-b border-brand-200 bg-brand-50 px-3 py-2 text-sm text-brand-800 sm:px-6">Sending {plural(s.queued, "change")} saved while you were offline…</div>
+        <div role="status" className="border-b border-brand-200 bg-brand-50 px-3 py-2 text-sm text-brand-800 sm:px-6">{t("Sending")}{" "}{plural(s.queued, "change")}{" "}{t("saved while you were offline…")}</div>
       )}
       {toast && (
         <div role="status" aria-live="polite" data-testid="offline-toast"

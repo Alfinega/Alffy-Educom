@@ -7,11 +7,16 @@ import { todayUG } from "@/lib/queries";
 import { slipOpen } from "@/lib/parent-requests";
 import { myChildren } from "@/lib/parent-links";
 import { AnswerForm } from "./answer-form";
+import { getT } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Permission slips" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("Permission slips") };
+}
 
 /** Permission slips for each of the parent's children, to answer and sign (C-EDU-038). */
 export default async function ParentSlips() {
+  const { t } = await getT();
   const ctx = await requirePage("portal");
   requireModule(ctx, "portal");
   const kids = await myChildren(ctx.school.id, ctx.user.id);
@@ -29,20 +34,20 @@ export default async function ParentSlips() {
   const past = items.filter((i) => !slipOpen(i.slip, today));
   return (
     <div className="space-y-6">
-      <div><Link href="/portal" className="text-sm text-stone-500">← My children</Link>
-        <h1 className="h1">Permission slips</h1>
-        <p className="muted">Trips and activities the school needs your permission for. You can change your answer until the last day.</p></div>
-      {!open.length && <div className="card muted">Nothing needs your answer right now.</div>}
+      <div><Link href="/portal" className="text-sm text-stone-500">{t("← My children")}</Link>
+        <h1 className="h1">{t("Permission slips")}</h1>
+        <p className="muted">{t("Trips and activities the school needs your permission for. You can change your answer until the last day.")}</p></div>
+      {!open.length && <div className="card muted">{t("Nothing needs your answer right now.")}</div>}
       {open.map(({ slip, st, a }) => (
         <section key={`${slip.id}-${st.id}`} className="card space-y-3">
-          <div><h2 className="font-semibold">{slip.title}</h2><p className="text-sm text-stone-500">For {st.firstName} {st.lastName} · answer by {slip.dueOn}{slip.cost ? ` · ${slip.cost}` : ""}</p></div>
+          <div><h2 className="font-semibold">{slip.title}</h2><p className="text-sm text-stone-500">{t("For")}{" "}{st.firstName} {st.lastName}{" "}{t("· answer by")}{" "}{slip.dueOn}{slip.cost ? ` · ${slip.cost}` : ""}</p></div>
           <p className="whitespace-pre-wrap text-sm">{slip.details}</p>
-          {a && <p className="text-sm text-brand-700">You answered {a.answer === "yes" ? "yes" : "no"}, signed {a.signedName}.</p>}
+          {a && <p className="text-sm text-brand-700">{t("You answered")}{" "}{a.answer === "yes" ? "yes" : "no"}{t(", signed")}{" "}{a.signedName}.</p>}
           <AnswerForm slipId={slip.id} studentId={st.id} childName={st.firstName} current={a ? { answer: a.answer, signedName: a.signedName, note: a.note } : undefined} />
         </section>
       ))}
       {past.length > 0 && (
-        <details className="card"><summary className="cursor-pointer font-medium">Closed slips</summary>
+        <details className="card"><summary className="cursor-pointer font-medium">{t("Closed slips")}</summary>
           <ul className="mt-3 space-y-1 text-sm">{past.map(({ slip, st, a }) => <li key={`${slip.id}-${st.id}`}>{slip.title} · {st.firstName}: {a ? (a.answer === "yes" ? "yes" : "no") : "no answer"}</li>)}</ul>
         </details>
       )}

@@ -5,8 +5,12 @@ import { db, schema as s } from "@/db";
 import { requirePage, requireModule } from "@/lib/auth";
 import { activeYear, streamsOf, streamLabel } from "@/lib/queries";
 import { AnnouncementForm } from "./forms";
+import { getT } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Announcements" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("Announcements") };
+}
 
 const AUD: Record<string, string> = { all: "Whole school", staff: "Staff", parents: "Parents", students: "Students", stream: "One class" };
 
@@ -25,6 +29,7 @@ async function visibleAudience(ctx: Awaited<ReturnType<typeof requirePage>>) {
 }
 
 export default async function Announcements() {
+  const { t } = await getT();
   const ctx = await requirePage("announce.view", "announce.send");
   requireModule(ctx, "announcements");
   const vis = await visibleAudience(ctx);
@@ -40,15 +45,15 @@ export default async function Announcements() {
 
   return (
     <div className="space-y-6">
-      <div><h1 className="h1">Announcements</h1><p className="muted">School notices, with optional SMS and email.</p></div>
+      <div><h1 className="h1">{t("Announcements")}</h1><p className="muted">{t("School notices, with optional SMS and email.")}</p></div>
       {ctx.perms.has("announce.send") && (
         <div className="grid gap-4 lg:grid-cols-3">
           <div className="lg:col-span-2"><AnnouncementForm streams={streams.map((x) => ({ id: x.id, label: streamLabel(x) }))} /></div>
           <div className="card space-y-3">
-            <div className="text-xs uppercase text-stone-500">SMS credits left</div>
+            <div className="text-xs uppercase text-stone-500">{t("SMS credits left")}</div>
             <div className="text-3xl font-semibold">{ctx.school.settings.smsCredits ?? 0}</div>
-            {ctx.perms.has("settings.manage") && <Link className="btn-secondary btn-sm" href="/billing#sms">Buy SMS credits</Link>}
-            <p className="text-xs text-stone-500">Sandbox mode: messages are recorded and marked sent, but no SMS provider is connected yet.</p>
+            {ctx.perms.has("settings.manage") && <Link className="btn-secondary btn-sm" href="/billing#sms">{t("Buy SMS credits")}</Link>}
+            <p className="text-xs text-stone-500">{t("Sandbox mode: messages are recorded and marked sent, but no SMS provider is connected yet.")}</p>
           </div>
         </div>
       )}
@@ -63,16 +68,16 @@ export default async function Announcements() {
               </div>
             </div>
             <p className="mt-2 whitespace-pre-wrap text-sm">{a.body}</p>
-            <p className="mt-2 text-xs text-stone-500">{by ?? "School"} · {a.createdAt.toLocaleString("en-GB", { timeZone: "Africa/Kampala" })}</p>
+            <p className="mt-2 text-xs text-stone-500">{by ?? t("School")} · {a.createdAt.toLocaleString("en-GB", { timeZone: "Africa/Kampala" })}</p>
           </article>
         ))}
-        {!items.length && <div className="card muted">No announcements yet.</div>}
+        {!items.length && <div className="card muted">{t("No announcements yet.")}</div>}
       </div>
       {outbox.length > 0 && (
         <div className="card overflow-x-auto">
-          <h2 className="mb-3 font-semibold">Delivery report</h2>
+          <h2 className="mb-3 font-semibold">{t("Delivery report")}</h2>
           <table className="table">
-            <thead><tr><th>When</th><th>Type</th><th>To</th><th>Status</th><th>Credits</th></tr></thead>
+            <thead><tr><th>{t("When")}</th><th>{t("Type")}</th><th>{t("To")}</th><th>{t("Status")}</th><th>{t("Credits")}</th></tr></thead>
             <tbody>{outbox.map((m) => (
               <tr key={m.id}><td className="text-xs">{m.createdAt.toLocaleString("en-GB", { timeZone: "Africa/Kampala" })}</td><td>{m.channel} · {m.kind.replace("_", " ")}</td><td>{m.to}</td>
                 <td><span className="badge">{m.status}</span>{m.error && <span className="ml-1 text-xs text-red-600">{m.error}</span>}</td><td>{m.credits}</td></tr>

@@ -7,10 +7,15 @@ import { QuickForm, RowAction } from "@/components/quick-form";
 import { campusLimit, inCampus } from "@/lib/campus-rules";
 import { campusesOf } from "@/lib/queries";
 import { addHostel, addIncident, addRoom, allocate, checkInOut } from "./actions";
+import { getT } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Hostel" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("Hostel") };
+}
 
 export default async function Hostel() {
+  const { t } = await getT();
   const ctx = await requirePage("hostel.manage");
   const limit = campusLimit(ctx.memberships, ctx.user.systemRole);
   const campuses = await campusesOf(ctx.school.id);
@@ -29,31 +34,31 @@ export default async function Hostel() {
   const beds = rooms.reduce((a, r) => a + r.beds, 0);
   return (
     <div className="space-y-6">
-      <div><h1 className="h1">Hostel</h1><p className="muted">{allocs.length} of {beds} beds taken · {boarders.filter((b) => !housed.has(b.id)).length} boarders without a bed. Boarding fees come from the fee structure.</p></div>
+      <div><h1 className="h1">{t("Hostel")}</h1><p className="muted">{allocs.length} of {beds}{" "}{t("beds taken ·")}{" "}{boarders.filter((b) => !housed.has(b.id)).length}{" "}{t("boarders without a bed. Boarding fees come from the fee structure.")}</p></div>
       <div className="grid gap-4 lg:grid-cols-3">
-        <QuickForm action={addHostel} title="Add a hostel" cols={1} fields={[{ name: "name", label: "Name", required: true }, { name: "gender", label: "For", type: "select", required: true, options: [{ value: "female", label: "Girls" }, { value: "male", label: "Boys" }, { value: "mixed", label: "Mixed" }] }, { name: "wardenName", label: "Warden / matron" }, ...(campuses.length > 1 ? [{ name: "campusId", label: "Campus (blank = every campus)", type: "select" as const, options: campuses.filter((c) => inCampus(c.id, limit)).map((c) => ({ value: c.id, label: c.name })) }] : [])]} />
-        <QuickForm action={addRoom} title="Add a room" cols={1} fields={[{ name: "hostelId", label: "Hostel", type: "select", required: true, options: hostels.map((h) => ({ value: h.id, label: h.name })) }, { name: "name", label: "Room", required: true }, { name: "beds", label: "Beds", type: "number", required: true }]} />
-        <QuickForm action={allocate} title="Allocate a bed" cols={1} fields={[
-          { name: "studentId", label: "Boarder", type: "select", required: true, options: boarders.filter((b) => !housed.has(b.id)).map((x) => ({ value: x.id, label: x.label })) },
-          { name: "roomId", label: "Room", type: "select", required: true, options: rooms.map((r) => ({ value: r.id, label: `${hostels.find((h) => h.id === r.hostelId)?.name} · ${r.name} (${allocs.filter((a) => a.a.roomId === r.id).length}/${r.beds})` })) }]} />
+        <QuickForm action={addHostel} title={t("Add a hostel")} cols={1} fields={[{ name: "name", label: t("Name"), required: true }, { name: "gender", label: t("For"), type: "select", required: true, options: [{ value: "female", label: t("Girls") }, { value: "male", label: t("Boys") }, { value: "mixed", label: t("Mixed") }] }, { name: "wardenName", label: t("Warden / matron") }, ...(campuses.length > 1 ? [{ name: "campusId", label: t("Campus (blank = every campus)"), type: "select" as const, options: campuses.filter((c) => inCampus(c.id, limit)).map((c) => ({ value: c.id, label: c.name })) }] : [])]} />
+        <QuickForm action={addRoom} title={t("Add a room")} cols={1} fields={[{ name: "hostelId", label: t("Hostel"), type: "select", required: true, options: hostels.map((h) => ({ value: h.id, label: h.name })) }, { name: "name", label: t("Room"), required: true }, { name: "beds", label: t("Beds"), type: "number", required: true }]} />
+        <QuickForm action={allocate} title={t("Allocate a bed")} cols={1} fields={[
+          { name: "studentId", label: t("Boarder"), type: "select", required: true, options: boarders.filter((b) => !housed.has(b.id)).map((x) => ({ value: x.id, label: x.label })) },
+          { name: "roomId", label: t("Room"), type: "select", required: true, options: rooms.map((r) => ({ value: r.id, label: `${hostels.find((h) => h.id === r.hostelId)?.name} · ${r.name} (${allocs.filter((a) => a.a.roomId === r.id).length}/${r.beds})` })) }]} />
       </div>
       {hostels.map((h) => (
         <div key={h.id} className="card space-y-3">
-          <div className="flex justify-between"><h2 className="font-semibold">{h.name}</h2><span className="badge">{h.gender === "mixed" ? "Mixed" : h.gender === "female" ? "Girls" : "Boys"}{h.wardenName ? ` · ${h.wardenName}` : ""}</span></div>
+          <div className="flex justify-between"><h2 className="font-semibold">{h.name}</h2><span className="badge">{h.gender === "mixed" ? t("Mixed") : h.gender === "female" ? t("Girls") : t("Boys")}{h.wardenName ? ` · ${h.wardenName}` : ""}</span></div>
           <div className="grid gap-3 md:grid-cols-3">{rooms.filter((r) => r.hostelId === h.id).map((r) => (
             <div key={r.id} className="rounded-lg border border-stone-200 p-3 text-sm">
-              <div className="mb-1 font-medium">Room {r.name}</div>
+              <div className="mb-1 font-medium">{t("Room")}{" "}{r.name}</div>
               {Array.from({ length: r.beds }, (_, i) => i + 1).map((b) => {
                 const a = allocs.find((x) => x.a.roomId === r.id && x.a.bed === b);
-                return <div key={b} className="flex items-center justify-between gap-2 py-0.5 text-xs"><span>Bed {b}: {a ? `${a.first} ${a.last}` : <span className="text-stone-400">free</span>}</span>
-                  {a && <span className="space-x-1">{!a.a.checkedInAt && <RowAction action={checkInOut} hidden={{ id: a.a.id, action: "in" }} label="Check in" />}<RowAction action={checkInOut} hidden={{ id: a.a.id, action: "out" }} label="Check out" /></span>}</div>;
+                return <div key={b} className="flex items-center justify-between gap-2 py-0.5 text-xs"><span>{t("Bed")}{" "}{b}: {a ? `${a.first} ${a.last}` : <span className="text-stone-400">free</span>}</span>
+                  {a && <span className="space-x-1">{!a.a.checkedInAt && <RowAction action={checkInOut} hidden={{ id: a.a.id, action: "in" }} label={t("Check in")} />}<RowAction action={checkInOut} hidden={{ id: a.a.id, action: "out" }} label={t("Check out")} /></span>}</div>;
               })}
             </div>
           ))}</div>
-          <QuickForm action={addIncident} hidden={{ hostelId: h.id }} submit="Record incident" cols={3} fields={[{ name: "studentId", label: "Student (optional)", type: "select", options: allocs.filter((a) => rooms.find((r) => r.id === a.a.roomId)?.hostelId === h.id).map((a) => ({ value: a.a.studentId, label: `${a.first} ${a.last}` })) }, { name: "note", label: "What happened", required: true, wide: true }]} button="btn-secondary" />
+          <QuickForm action={addIncident} hidden={{ hostelId: h.id }} submit={t("Record incident")} cols={3} fields={[{ name: "studentId", label: t("Student (optional)"), type: "select", options: allocs.filter((a) => rooms.find((r) => r.id === a.a.roomId)?.hostelId === h.id).map((a) => ({ value: a.a.studentId, label: `${a.first} ${a.last}` })) }, { name: "note", label: t("What happened"), required: true, wide: true }]} button="btn-secondary" />
         </div>
       ))}
-      {incidents.length > 0 && <div className="card"><h2 className="mb-2 font-semibold">Incident notes</h2>
+      {incidents.length > 0 && <div className="card"><h2 className="mb-2 font-semibold">{t("Incident notes")}</h2>
         <table className="table"><tbody>{incidents.map(({ i, first }) => <tr key={i.id}><td className="text-xs">{i.createdAt.toLocaleDateString("en-GB")}</td><td>{first ?? "—"}</td><td>{i.note}</td></tr>)}</tbody></table></div>}
     </div>
   );

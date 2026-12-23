@@ -48,11 +48,12 @@ export function BarList({ rows, max, empty = "Nothing to show yet.", unit = "" }
 }
 
 /** Vertical columns over time (e.g. daily attendance). Hover a column for its value. */
-export function Columns({ points, max = 100, unit = "%", empty = "Nothing to show yet." }: { points: { label: string; value: number | null; note?: string }[]; max?: number; unit?: string; empty?: string }) {
+export async function Columns({ points, max = 100, unit = "%", empty = "Nothing to show yet." }: { points: { label: string; value: number | null; note?: string }[]; max?: number; unit?: string; empty?: string }) {
+  const { t } = await getT();
   if (!points.some((p) => p.value !== null)) return <p className="muted text-sm">{empty}</p>;
   return (
     <div>
-      <div className="flex h-40 items-end gap-1 border-b border-stone-200 sm:gap-1.5" role="img" aria-label="Column chart; values are in the table below">
+      <div className="flex h-40 items-end gap-1 border-b border-stone-200 sm:gap-1.5" role="img" aria-label={t("Column chart; values are in the table below")}>
         {points.map((p) => (
           <div key={p.label} className="group relative flex h-full flex-1 items-end">
             <div className="w-full rounded-t bg-brand-500 group-hover:bg-brand-700" style={{ height: p.value === null ? 0 : `${Math.max(2, (p.value / max) * 100)}%` }} />

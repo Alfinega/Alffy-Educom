@@ -1,6 +1,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { moveGame, sendAnswer } from "../../actions";
+import { fill } from "@/lib/i18n-dict";
+import { useT } from "@/lib/i18n-client";
 
 type View = {
   id: string; title: string; mode: "live" | "practice"; status: "lobby" | "question" | "reveal" | "finished"; code: string | null; host: boolean;
@@ -15,6 +17,7 @@ const LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
 
 /** The live quiz screen for both the host and the players. It asks the server for the game every 1.5 seconds. */
 export function GameLive({ initial }: { initial: View }) {
+  const t = useT();
   const [v, setV] = useState<View>(initial);
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -47,7 +50,7 @@ export function GameLive({ initial }: { initial: View }) {
   const answer = (choice: number) => start(async () => {
     const r = await sendAnswer(v.id, v.index, choice);
     if (!r) return;
-    setMsg(r.error ?? (r.result ? (r.result.correct ? `Right! +${r.result.points}` : "Not this time.") : null));
+    setMsg(r.error ?? (r.result ? (r.result.correct ? fill(t("Right! +%s"), r.result.points) : t("Not this time.")) : null));
     await refresh();
   });
 
@@ -56,13 +59,13 @@ export function GameLive({ initial }: { initial: View }) {
     <div className="space-y-4" data-testid="game-live" data-status={v.status}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="h1">{v.title}</h1>
-        {v.host && v.code && <p className="text-lg">Code: <span className="font-mono text-3xl font-bold tracking-widest" data-testid="game-code">{v.code}</span></p>}
+        {v.host && v.code && <p className="text-lg">{t("Code:")}{" "}<span className="font-mono text-3xl font-bold tracking-widest" data-testid="game-code">{v.code}</span></p>}
       </div>
       <p className="muted text-sm">
-        {v.status === "lobby" ? `Waiting to start. ${v.players} player${v.players === 1 ? "" : "s"} joined.` : v.status === "finished" ? "Game over." : `Question ${v.index + 1} of ${v.total}`}
-        {v.me && v.status !== "lobby" ? ` · Your score ${v.me.score}${v.me.rank ? ` · place ${v.me.rank}` : ""}` : ""}
-        {left != null && v.status === "question" ? ` · ${Math.ceil(left / 1000)} s left` : ""}
-        {v.host && v.status === "question" ? ` · ${v.answered} of ${v.players} answered` : ""}
+        {v.status === "lobby" ? fill(t("Waiting to start. %s player%s joined."), v.players, v.players === 1 ? "" : "s") : v.status === "finished" ? t("Game over.") : fill(t("Question %s of %s"), v.index + 1, v.total)}
+        {v.me && v.status !== "lobby" ? fill(t(" · Your score %s%s"), v.me.score, v.me.rank ? ` · place ${v.me.rank}` : "") : ""}
+        {left != null && v.status === "question" ? fill(t(" · %s s left"), Math.ceil(left / 1000)) : ""}
+        {v.host && v.status === "question" ? fill(t(" · %s of %s answered"), v.answered, v.players) : ""}
       </p>
 
       {q && (
@@ -81,7 +84,7 @@ export function GameLive({ initial }: { initial: View }) {
               );
             })}
           </div>
-          {v.me?.choice != null && v.status === "question" && v.mode === "live" && <p className="muted text-sm">Answer sent. Wait for your teacher to show the answer.</p>}
+          {v.me?.choice != null && v.status === "question" && v.mode === "live" && <p className="muted text-sm">{t("Answer sent. Wait for your teacher to show the answer.")}</p>}
         </section>
       )}
 
@@ -89,16 +92,16 @@ export function GameLive({ initial }: { initial: View }) {
 
       {v.host && v.status !== "finished" && (
         <div className="flex flex-wrap gap-2">
-          {v.status === "lobby" && <button type="button" className="btn" disabled={pending} onClick={() => step("start")}>Start the game</button>}
-          {v.status === "question" && <button type="button" className="btn" disabled={pending} onClick={() => step("reveal")}>Show the answer</button>}
-          {v.status === "reveal" && <button type="button" className="btn" disabled={pending} onClick={() => step("next")}>{v.index + 1 >= v.total ? "Finish" : "Next question"}</button>}
-          <button type="button" className="btn-secondary" disabled={pending} onClick={() => step("end")}>End the game</button>
+          {v.status === "lobby" && <button type="button" className="btn" disabled={pending} onClick={() => step("start")}>{t("Start the game")}</button>}
+          {v.status === "question" && <button type="button" className="btn" disabled={pending} onClick={() => step("reveal")}>{t("Show the answer")}</button>}
+          {v.status === "reveal" && <button type="button" className="btn" disabled={pending} onClick={() => step("next")}>{v.index + 1 >= v.total ? t("Finish") : t("Next question")}</button>}
+          <button type="button" className="btn-secondary" disabled={pending} onClick={() => step("end")}>{t("End the game")}</button>
         </div>
       )}
 
       {v.leaderboard.length > 0 && (
         <section className="card p-0">
-          <table className="table text-sm"><thead><tr><th>Place</th><th>Player</th><th className="text-right">Score</th></tr></thead>
+          <table className="table text-sm"><thead><tr><th>{t("Place")}</th><th>{t("Player")}</th><th className="text-right">{t("Score")}</th></tr></thead>
             <tbody>{v.leaderboard.map((p, i) => <tr key={i}><td>{p.rank}</td><td>{p.name}</td><td className="text-right tabular-nums">{p.score}</td></tr>)}</tbody></table>
         </section>
       )}

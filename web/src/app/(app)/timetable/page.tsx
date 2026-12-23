@@ -6,10 +6,16 @@ import { currentTerm, streamsOf, streamLabel, termsOf } from "@/lib/queries";
 import { DAYS, defaultTimetable, periodTime } from "@/lib/timetable";
 import { openTodosOnSlots } from "@/lib/todos";
 import { AutoFill, DeleteSlot, SlotForm } from "./forms";
+import { fill } from "@/lib/i18n-dict";
+import { getT } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Timetable" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("Timetable") };
+}
 
 export default async function Timetable({ searchParams }: PageProps<"/timetable">) {
+  const { t } = await getT();
   const ctx = await requirePage("timetable.view", "timetable.manage");
   const sp = await searchParams;
   const cfg = ctx.school.settings.timetable ?? defaultTimetable;
@@ -20,7 +26,7 @@ export default async function Timetable({ searchParams }: PageProps<"/timetable"
   const myIds = ctx.memberships.filter((m) => m.role === "staff" || m.role === "hod").map((m) => m.id);
   const mine = sp.view === "mine" || (!ctx.perms.has("timetable.manage") && sp.view !== "class");
   const termId = typeof sp.term === "string" ? sp.term : cur?.id ?? "";
-  const term = terms.find((t) => t.id === termId);
+  const term = terms.find((tv) => tv.id === termId);
   const streamId = typeof sp.stream === "string" ? sp.stream : streams.find((x) => x.level === "S4")?.id ?? "";
   const stream = streams.find((x) => x.id === streamId);
   const staff = await db.select({ id: s.memberships.id, name: s.users.name, dept: s.memberships.department }).from(s.memberships)
@@ -39,20 +45,20 @@ export default async function Timetable({ searchParams }: PageProps<"/timetable"
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="h1">Timetable</h1>
-          <p className="muted">{cfg.periodsPerDay} periods of {cfg.periodMinutes} minutes from {cfg.startTime}. Clashes for a class, a teacher or a room are blocked.</p></div>
+        <div><h1 className="h1">{t("Timetable")}</h1>
+          <p className="muted">{cfg.periodsPerDay}{" "}{t("periods of")}{" "}{cfg.periodMinutes}{" "}{t("minutes from")}{" "}{cfg.startTime}{t(". Clashes for a class, a teacher or a room are blocked.")}</p></div>
         {canManage && <AutoFill termId={term!.id} streamId={stream!.id} />}
       </div>
       <form className="card flex flex-wrap items-end gap-3">
-        <div><label className="label">Term</label>
-          <select name="term" defaultValue={termId} className="input w-auto">{terms.map((t) => <option key={t.id} value={t.id}>{t.name} {t.year}</option>)}</select></div>
-        <div><label className="label">View</label>
+        <div><label className="label">{t("Term")}</label>
+          <select name="term" defaultValue={termId} className="input w-auto">{terms.map((tv) => <option key={tv.id} value={tv.id}>{tv.name} {tv.year}</option>)}</select></div>
+        <div><label className="label">{t("View")}</label>
           <select name="view" defaultValue={mine ? "mine" : "class"} className="input w-auto">
-            {myIds.length > 0 && <option value="mine">My lessons</option>}<option value="class">A class</option>
+            {myIds.length > 0 && <option value="mine">{t("My lessons")}</option>}<option value="class">{t("A class")}</option>
           </select></div>
-        <div><label className="label">Class</label>
+        <div><label className="label">{t("Class")}</label>
           <select name="stream" defaultValue={streamId} className="input w-auto">{streams.map((x) => <option key={x.id} value={x.id}>{streamLabel(x)}</option>)}</select></div>
-        <button className="btn-secondary">Show</button>
+        <button className="btn-secondary">{t("Show")}</button>
       </form>
       {canManage && (
         <SlotForm termId={term!.id} streamId={stream!.id} periods={cfg.periodsPerDay}
@@ -60,9 +66,9 @@ export default async function Timetable({ searchParams }: PageProps<"/timetable"
           teachers={staff.map((x) => ({ id: x.id, label: `${x.name}${x.dept ? ` · ${x.dept}` : ""}` }))} />
       )}
       <div className="card overflow-x-auto">
-        <h2 className="mb-3 font-semibold">{mine ? "My lessons" : stream ? streamLabel(stream) : "Choose a class"}{term ? ` · ${term.name} ${term.year}` : ""}</h2>
+        <h2 className="mb-3 font-semibold">{mine ? t("My lessons") : stream ? streamLabel(stream) : t("Choose a class")}{term ? ` · ${term.name} ${term.year}` : ""}</h2>
         <table className="table min-w-[720px] table-fixed">
-          <thead><tr><th className="w-20">Period</th>{DAYS.map((d) => <th key={d}>{d}</th>)}</tr></thead>
+          <thead><tr><th className="w-20">{t("Period")}</th>{DAYS.map((d) => <th key={d}>{t(d)}</th>)}</tr></thead>
           <tbody>
             {Array.from({ length: cfg.periodsPerDay }, (_, i) => i + 1).map((p) => (
               <tr key={p}>
@@ -74,8 +80,8 @@ export default async function Timetable({ searchParams }: PageProps<"/timetable"
                       {here.map((x) => (
                         <div key={x.id} className="mb-1 rounded-md bg-brand-50 px-2 py-1 text-xs">
                           <div className="font-medium">{subj.get(x.subjectId)?.code}</div>
-                          <div className="text-stone-500">{mine ? where.get(x.streamId) : who.get(x.teacherId ?? "") ?? "No teacher"}{x.room ? ` · ${x.room}` : ""}</div>
-                          {todos.filter((t) => t.slotId === x.id).map((t) => <a key={t.id} href="/todos" className="mt-1 block truncate text-amber-800" title={`Your to-do: ${t.title}`}>☐ {t.title}</a>)}
+                          <div className="text-stone-500">{mine ? where.get(x.streamId) : who.get(x.teacherId ?? "") ?? t("No teacher")}{x.room ? ` · ${x.room}` : ""}</div>
+                          {todos.filter((tv) => tv.slotId === x.id).map((tv) => <a key={tv.id} href="/todos" className="mt-1 block truncate text-amber-800" title={fill(t("Your to-do: %s"), tv.title)}>☐ {tv.title}</a>)}
                           {canManage && <DeleteSlot id={x.id} />}
                         </div>
                       ))}
@@ -86,7 +92,7 @@ export default async function Timetable({ searchParams }: PageProps<"/timetable"
             ))}
           </tbody>
         </table>
-        {slots.length === 0 && <p className="muted mt-3">No lessons yet.</p>}
+        {slots.length === 0 && <p className="muted mt-3">{t("No lessons yet.")}</p>}
       </div>
     </div>
   );

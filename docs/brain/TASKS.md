@@ -160,3 +160,4 @@
 - [x] 2026-12-23: whole-app translation batch 2 (C-EDU-097): students, admissions, attendance, import. Next: batch 3 (marks, exams, report cards).
 - [x] 2026-12-23: whole-app translation batch 3 (C-EDU-098): gradebook, grading, exams, question bank, assignments, report cards, transcripts, promotion, curriculum, insights. Next: batch 4 (fees, payments, wallet, payroll).
 - [x] 2026-12-23: whole-app translation batch 4 (C-EDU-099): fees, receipts, expenses, refunds, payout account, statements, tax, payroll, wallet, billing. Next: batch 5 (staff, HR and the rest).
+- [x] 2026-12-23: whole-app translation batch 5a (C-EDU-100): HR, users, roles, settings, timetable, campuses, announcements, events, to-dos, library, hostel, transport, inventory, lab, chat, mail, feed, alumni, analytics, AI, help, portal, safeguarding, privacy, app frame. Next: batch 5b (platform pages, marketplace, online classes, workspace, website builder, voting, the rest) and help-guide bodies.

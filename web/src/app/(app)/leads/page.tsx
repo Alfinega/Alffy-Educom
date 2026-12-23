@@ -3,11 +3,16 @@ import { desc } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { db, schema as s } from "@/db";
 import { requireCtx } from "@/lib/auth";
+import { getT } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Demo requests and messages" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("Demo requests and messages") };
+}
 
 /** Demo requests from the public website. EDUCOM staff (System Master and System Admin) only. */
 export default async function Leads() {
+  const { t } = await getT();
   const ctx = await requireCtx();
   if (ctx.user.systemRole !== "system_master" && ctx.user.systemRole !== "system_admin") redirect("/denied");
   const [rows, inquiries] = await Promise.all([
@@ -17,11 +22,11 @@ export default async function Leads() {
   const when = (d: Date) => d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" });
   return (
     <div className="space-y-6">
-      <div><h1 className="h1">Demo requests</h1><p className="muted">Schools that asked for a demo on the website, newest first.</p></div>
+      <div><h1 className="h1">{t("Demo requests")}</h1><p className="muted">{t("Schools that asked for a demo on the website, newest first.")}</p></div>
       <div className="card">
-        {rows.length === 0 ? <p className="muted">No requests yet.</p> : (
+        {rows.length === 0 ? <p className="muted">{t("No requests yet.")}</p> : (
           <table className="table">
-            <thead><tr><th>When</th><th>School</th><th>Pupils</th><th>Contact</th><th>Message</th></tr></thead>
+            <thead><tr><th>{t("When")}</th><th>{t("School")}</th><th>{t("Pupils")}</th><th>{t("Contact")}</th><th>{t("Message")}</th></tr></thead>
             <tbody>{rows.map((r) => (
               <tr key={r.id}>
                 <td className="text-xs">{r.createdAt.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" })}</td>
@@ -33,11 +38,11 @@ export default async function Leads() {
           </table>
         )}
       </div>
-      <div><h2 className="h2">Messages</h2><p className="muted">Questions sent through the Contact page, newest first. Each one was also emailed to the team inbox.</p></div>
+      <div><h2 className="h2">{t("Messages")}</h2><p className="muted">{t("Questions sent through the Contact page, newest first. Each one was also emailed to the team inbox.")}</p></div>
       <div className="card">
-        {inquiries.length === 0 ? <p className="muted">No messages yet.</p> : (
+        {inquiries.length === 0 ? <p className="muted">{t("No messages yet.")}</p> : (
           <table className="table">
-            <thead><tr><th>When</th><th>Topic</th><th>From</th><th>Message</th></tr></thead>
+            <thead><tr><th>{t("When")}</th><th>{t("Topic")}</th><th>{t("From")}</th><th>{t("Message")}</th></tr></thead>
             <tbody>{inquiries.map((r) => (
               <tr key={r.id}>
                 <td className="text-xs">{when(r.createdAt)}</td>

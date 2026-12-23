@@ -9,10 +9,15 @@ import { QuickForm, RowAction } from "@/components/quick-form";
 import { campusLimit, inCampus } from "@/lib/campus-rules";
 import { campusesOf } from "@/lib/queries";
 import { addBook, issueBook, payFine, reserveBook, returnBook } from "./actions";
+import { getT } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Library" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("Library") };
+}
 
 export default async function Library({ searchParams }: PageProps<"/library">) {
+  const { t } = await getT();
   const ctx = await requirePage("library.manage", "portal", "hr.self");
   requireModule(ctx, "library");
   const sp = await searchParams;
@@ -46,33 +51,33 @@ export default async function Library({ searchParams }: PageProps<"/library">) {
 
   return (
     <div className="space-y-6">
-      <div><h1 className="h1">Library</h1><p className="muted">Catalogue, loans, reservations and fines ({ctx.school.currency} {(ctx.school.settings.library?.finePerDay ?? 500).toLocaleString()} per day late).</p></div>
+      <div><h1 className="h1">{t("Library")}</h1><p className="muted">{t("Catalogue, loans, reservations and fines (")}{ctx.school.currency} {(ctx.school.settings.library?.finePerDay ?? 500).toLocaleString()}{" "}{t("per day late).")}</p></div>
       {manage && (
         <div className="grid gap-4 lg:grid-cols-2">
-          <QuickForm action={addBook} title="Add a book" cols={2} fields={[{ name: "title", label: "Title", required: true, wide: true }, { name: "author", label: "Author", required: true }, { name: "isbn", label: "ISBN" }, { name: "category", label: "Category" }, { name: "copies", label: "Copies", type: "number", required: true, defaultValue: 1 }, ...campusField]} />
-          <QuickForm action={issueBook} title="Issue a book" cols={2} fields={[
-            { name: "bookId", label: "Book", type: "select", required: true, wide: true, options: books.filter((b) => b.copies - loaned(b.id) > 0).map((b) => ({ value: b.id, label: `${b.title} (${b.copies - loaned(b.id)} on shelf)` })) },
-            { name: "borrower", label: "Borrower", type: "select", required: true, wide: true, options: [...students.map((x) => ({ value: `student:${x.id}`, label: `Student · ${x.label}` })), ...staff.map((x) => ({ value: `staff:${x.id}`, label: `Staff · ${x.name}` }))] },
-            { name: "days", label: "Loan days", type: "number", required: true, defaultValue: ctx.school.settings.library?.loanDays ?? 14 }]} />
+          <QuickForm action={addBook} title={t("Add a book")} cols={2} fields={[{ name: "title", label: t("Title"), required: true, wide: true }, { name: "author", label: t("Author"), required: true }, { name: "isbn", label: "ISBN" }, { name: "category", label: t("Category") }, { name: "copies", label: t("Copies"), type: "number", required: true, defaultValue: 1 }, ...campusField]} />
+          <QuickForm action={issueBook} title={t("Issue a book")} cols={2} fields={[
+            { name: "bookId", label: t("Book"), type: "select", required: true, wide: true, options: books.filter((b) => b.copies - loaned(b.id) > 0).map((b) => ({ value: b.id, label: `${b.title} (${b.copies - loaned(b.id)} on shelf)` })) },
+            { name: "borrower", label: t("Borrower"), type: "select", required: true, wide: true, options: [...students.map((x) => ({ value: `student:${x.id}`, label: `Student · ${x.label}` })), ...staff.map((x) => ({ value: `staff:${x.id}`, label: `Staff · ${x.name}` }))] },
+            { name: "days", label: t("Loan days"), type: "number", required: true, defaultValue: ctx.school.settings.library?.loanDays ?? 14 }]} />
         </div>
       )}
-      {mineOnly && myLoans.length > 0 && <div className="card"><h2 className="mb-2 font-semibold">My loans</h2>{myLoans.map((x) => <div key={x.l.id} className="text-sm">{x.title} · due {x.l.dueOn}{x.l.dueOn < today ? <span className="ml-1 text-red-600">overdue</span> : null}</div>)}</div>}
+      {mineOnly && myLoans.length > 0 && <div className="card"><h2 className="mb-2 font-semibold">{t("My loans")}</h2>{myLoans.map((x) => <div key={x.l.id} className="text-sm">{x.title}{" "}{t("· due")}{" "}{x.l.dueOn}{x.l.dueOn < today ? <span className="ml-1 text-red-600">overdue</span> : null}</div>)}</div>}
       {manage && (
-        <div className="card overflow-x-auto"><h2 className="mb-2 font-semibold">On loan</h2>
-          <table className="table"><thead><tr><th>Book</th><th>Borrower</th><th>Due</th><th /></tr></thead>
+        <div className="card overflow-x-auto"><h2 className="mb-2 font-semibold">{t("On loan")}</h2>
+          <table className="table"><thead><tr><th>{t("Book")}</th><th>{t("Borrower")}</th><th>{t("Due")}</th><th /></tr></thead>
             <tbody>{openHere.filter((x) => !x.l.returnedOn).map((x) => <tr key={x.l.id}><td>{x.title}</td><td>{x.sf ? `${x.sf} ${x.sl}` : x.staff}</td>
-              <td className={x.l.dueOn < today ? "font-medium text-red-600" : ""}>{x.l.dueOn}</td><td><RowAction action={returnBook} hidden={{ id: x.l.id }} label="Return" /></td></tr>)}</tbody></table>
-          {!openHere.some((x) => !x.l.returnedOn) && <p className="muted">Nothing on loan.</p>}</div>
+              <td className={x.l.dueOn < today ? "font-medium text-red-600" : ""}>{x.l.dueOn}</td><td><RowAction action={returnBook} hidden={{ id: x.l.id }} label={t("Return")} /></td></tr>)}</tbody></table>
+          {!openHere.some((x) => !x.l.returnedOn) && <p className="muted">{t("Nothing on loan.")}</p>}</div>
       )}
-      {manage && fines.length > 0 && <div className="card"><h2 className="mb-2 font-semibold">Unpaid fines</h2>
-        <table className="table"><tbody>{fines.map((x) => <tr key={x.l.id}><td>{x.title}</td><td>{x.sf ?? x.staff}</td><td>{formatUGX(x.l.fine, ctx.school.currency)}</td><td><RowAction action={payFine} hidden={{ id: x.l.id }} label="Mark paid" /></td></tr>)}</tbody></table></div>}
-      {manage && reserv.length > 0 && <div className="card"><h2 className="mb-2 font-semibold">Reservations</h2>{reserv.map((x) => <div key={x.r.id} className="text-sm">{x.title} · {x.sf ?? x.staff}</div>)}</div>}
+      {manage && fines.length > 0 && <div className="card"><h2 className="mb-2 font-semibold">{t("Unpaid fines")}</h2>
+        <table className="table"><tbody>{fines.map((x) => <tr key={x.l.id}><td>{x.title}</td><td>{x.sf ?? x.staff}</td><td>{formatUGX(x.l.fine, ctx.school.currency)}</td><td><RowAction action={payFine} hidden={{ id: x.l.id }} label={t("Mark paid")} /></td></tr>)}</tbody></table></div>}
+      {manage && reserv.length > 0 && <div className="card"><h2 className="mb-2 font-semibold">{t("Reservations")}</h2>{reserv.map((x) => <div key={x.r.id} className="text-sm">{x.title} · {x.sf ?? x.staff}</div>)}</div>}
       <div className="card overflow-x-auto">
-        <form className="mb-3 flex gap-2"><input name="q" defaultValue={q} placeholder="Search title, author or ISBN" className="input" /><button className="btn-secondary">Search</button></form>
-        <table className="table"><thead><tr><th>Title</th><th>Author</th><th>Category</th>{multi && <th>Campus</th>}<th>On shelf</th><th /></tr></thead>
-          <tbody>{books.map((b) => <tr key={b.id}><td className="font-medium">{b.title}</td><td>{b.author}</td><td>{b.category ?? ""}</td>{multi && <td>{b.campusId ? campusName.get(b.campusId) : "Shared"}</td>}<td>{b.copies - loaned(b.id)} / {b.copies}</td>
-            <td>{!manage && b.copies - loaned(b.id) === 0 && <RowAction action={reserveBook} hidden={{ bookId: b.id }} label="Reserve" />}</td></tr>)}</tbody></table>
-        {!books.length && <p className="muted">No books found.</p>}
+        <form className="mb-3 flex gap-2"><input name="q" defaultValue={q} placeholder={t("Search title, author or ISBN")} className="input" /><button className="btn-secondary">{t("Search")}</button></form>
+        <table className="table"><thead><tr><th>{t("Title")}</th><th>{t("Author")}</th><th>{t("Category")}</th>{multi && <th>{t("Campus")}</th>}<th>{t("On shelf")}</th><th /></tr></thead>
+          <tbody>{books.map((b) => <tr key={b.id}><td className="font-medium">{b.title}</td><td>{b.author}</td><td>{b.category ?? ""}</td>{multi && <td>{b.campusId ? campusName.get(b.campusId) : t("Shared")}</td>}<td>{b.copies - loaned(b.id)} / {b.copies}</td>
+            <td>{!manage && b.copies - loaned(b.id) === 0 && <RowAction action={reserveBook} hidden={{ bookId: b.id }} label={t("Reserve")} />}</td></tr>)}</tbody></table>
+        {!books.length && <p className="muted">{t("No books found.")}</p>}
       </div>
     </div>
   );

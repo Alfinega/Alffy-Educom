@@ -8,11 +8,16 @@ import { streamsOf, streamLabel } from "@/lib/queries";
 import { ROLE_LABEL } from "@/lib/rbac";
 import { ActionForm, Submit } from "@/components/action-form";
 import { createClassGroup, startChat } from "./actions";
+import { getT } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Chat" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("Chat") };
+}
 const when = (d: Date) => d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" });
 
 export default async function Chat() {
+  const { t } = await getT();
   const ctx = await requirePage("chat.use", "safeguarding.manage");
   requireModule(ctx, "chat");
   const mine = await myConversations(ctx);
@@ -31,19 +36,19 @@ export default async function Chat() {
 
   return (
     <div className="space-y-6">
-      <div><h1 className="h1">Chat</h1><p className="muted">Encrypted chat: messages are locked on the sender&apos;s device and checked by the content filter there. They are not strictly end-to-end encrypted: the school&apos;s safeguarding lead can open a chat only with an open safeguarding case, a second approver and a time limit, and every message opened is logged.</p></div>
+      <div><h1 className="h1">{t("Chat")}</h1><p className="muted">{t("Encrypted chat: messages are locked on the sender's device and checked by the content filter there. They are not strictly end-to-end encrypted: the school's safeguarding lead can open a chat only with an open safeguarding case, a second approver and a time limit, and every message opened is logged.")}</p></div>
       {g && (
         <div className="grid gap-4 sm:grid-cols-2">
           <ActionForm action={startChat} className="card flex items-end gap-2">
-            <div className="flex-1"><label className="label" htmlFor="userId">New chat with</label>
-              <select id="userId" name="userId" className="input" required><option value="">Choose…</option>{contacts.map((p) => <option key={p.userId} value={p.userId}>{p.name} ({ROLE_LABEL[p.role]})</option>)}</select></div>
-            <Submit>Open</Submit>
+            <div className="flex-1"><label className="label" htmlFor="userId">{t("New chat with")}</label>
+              <select id="userId" name="userId" className="input" required><option value="">{t("Choose…")}</option>{contacts.map((p) => <option key={p.userId} value={p.userId}>{p.name} ({ROLE_LABEL[p.role]})</option>)}</select></div>
+            <Submit>{t("Open")}</Submit>
           </ActionForm>
           {groupStreams.length > 0 && (
             <ActionForm action={createClassGroup} className="card flex items-end gap-2">
-              <div className="flex-1"><label className="label" htmlFor="streamId">Class group for</label>
+              <div className="flex-1"><label className="label" htmlFor="streamId">{t("Class group for")}</label>
                 <select id="streamId" name="streamId" className="input" required>{groupStreams.map((x) => <option key={x.id} value={x.id}>{streamLabel(x)}</option>)}</select></div>
-              <Submit className="btn-secondary">Open group</Submit>
+              <Submit className="btn-secondary">{t("Open group")}</Submit>
             </ActionForm>
           )}
         </div>
@@ -51,13 +56,13 @@ export default async function Chat() {
       <div className="card divide-y p-0">
         {list.map(({ c, name, unread, at }) => (
           <Link key={c.id} href={`/chat/${c.id}`} className="flex items-center justify-between gap-2 p-3 hover:bg-stone-50">
-            <span className={unread ? "font-semibold" : ""}>{name || "Just you"}{c.kind === "class" && <span className="badge ml-2">group</span>}</span>
+            <span className={unread ? "font-semibold" : ""}>{name || t("Just you")}{c.kind === "class" && <span className="badge ml-2">group</span>}</span>
             <span className="muted text-xs">{unread && <span className="badge mr-2 bg-brand-100 text-brand-800">new</span>}{when(at)}</span>
           </Link>
         ))}
-        {!list.length && <p className="muted p-3">No chats yet.</p>}
+        {!list.length && <p className="muted p-3">{t("No chats yet.")}</p>}
       </div>
-      {lead && <p className="muted text-sm">To open a chat involving a student, ask from the student&apos;s case on <Link href="/safeguarding" className="underline">Safeguarding</Link>. A second lead has to approve it.</p>}
+      {lead && <p className="muted text-sm">{t("To open a chat involving a student, ask from the student's case on")}{" "}<Link href="/safeguarding" className="underline">{t("Safeguarding")}</Link>{t(". A second lead has to approve it.")}</p>}
     </div>
   );
 }

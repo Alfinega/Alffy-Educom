@@ -1,5 +1,6 @@
 "use client";
 import { createContext, startTransition, useActionState, useContext, useEffect, useRef, type ReactNode } from "react";
+import { useT } from "@/lib/i18n-client";
 
 export type FormState = { ok?: string; error?: string; fields?: Record<string, string> } | null;
 
@@ -52,9 +53,10 @@ export function Notice({ state }: { state: FormState }) {
 }
 
 export function Submit({ children, className = "btn", name, value, pending: forced }: { children: ReactNode; className?: string; name?: string; value?: string; pending?: boolean }) {
+  const t = useT();
   const ctxPending = useContext(Pending);
   const pending = forced ?? ctxPending;
-  return <button type="submit" className={className} disabled={pending} name={name} value={value}>{pending ? "Working…" : children}</button>;
+  return <button type="submit" className={className} disabled={pending} name={name} value={value}>{pending ? t("Working…") : children}</button>;
 }
 
 export function FieldError({ state, name }: { state: FormState; name: string }) {
