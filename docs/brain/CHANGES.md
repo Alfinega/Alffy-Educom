@@ -422,3 +422,12 @@
 - Fixes found while doing it: two client components imported the server-only translator (removed), two hooks were missing the translator in their dependency list (added).
 - Left in English on purpose: school data (names, posts, notices, book titles, routes), stored notification text written before this change, the help-centre guide bodies and simulation descriptions (long content, next batch), the API reference.
 - Decisions: none new. Verification: V-EDU-180.
+
+## C-EDU-101 (2026-12-23): whole-app translation, batch 5b
+- Areas: EDUCOM platform pages (billing, AML checks, providers, safety net, sign-in security, government requests, domains, translations, AI switch), marketplace (items, orders, disputes, libraries, courses), online classes (list, room, schedule form), workspace (files, editors, presenter), safety switches, voting, website builder, staff network, integrations, video lessons, support sign-in, moderation, API keys; plus the role names in the app frame.
+- About 1,400 page lines and 140 action messages got Swahili, French, Luganda and Arabic. Status and label maps (order states, seller tiers, age groups, course modes, library scopes, file kinds, poll states and audiences, AML rules, system roles, payout methods, feature names, API access descriptions, webhook events, government record fields, data-use modes, listing categories) are shown through the translator.
+- Dates on these pages now follow the reader's language. `audienceLabels` and `kampalaTime` (lib/online-classes.ts) take an optional translator or locale and default to English, so notifications stay as they were.
+- Messages reworded so each is one whole sentence that translates: moderation counts ("Hid 1 item." / "Hid %s items."), stream count on the audience picker, poll vote counts, the promotion message (a stray nested template was split out).
+- Fix: three online-class room hooks gained `t` in their dependency lists (t is stable per language).
+- Left in English on purpose in this batch: the online-class whiteboard toolbar (its wrap broke imports; reverted), action messages that show a one-time secret (break-glass password, provider key, webhook secret, new API key), school data and examples written by people.
+- Decisions: none new. Verification: V-EDU-181.

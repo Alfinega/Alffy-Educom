@@ -28,8 +28,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   // Shown in the person's language; the English names stay the keys for offline pages and tests.
   const groups = navGroups.map((g) => ({ ...g, label: t(g.label), items: g.items.map((i) => ({ ...i, label: t(i.label) })) }));
   const roleText = ctx.user.systemRole
-    ? SYSTEM_ROLE_LABEL[ctx.user.systemRole] + (ctx.user.systemFunction ? ` · ${OPERATOR_FUNCTIONS[ctx.user.systemFunction]?.label ?? ctx.user.systemFunction}` : "")
-    : ctx.memberships.map((m) => ROLE_LABEL[m.role] + (m.department ? ` · ${m.department}` : "")).join(", ");
+    ? t(SYSTEM_ROLE_LABEL[ctx.user.systemRole]) + (ctx.user.systemFunction ? ` · ${t(OPERATOR_FUNCTIONS[ctx.user.systemFunction]?.label ?? ctx.user.systemFunction)}` : "")
+    : ctx.memberships.map((m) => t(ROLE_LABEL[m.role]) + (m.department ? ` · ${m.department}` : "")).join(", ");
   const jar = await cookies();
   const savedLang = await userLanguage(ctx.user.id);
   const sidebar = (<>

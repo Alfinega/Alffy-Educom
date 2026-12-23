@@ -7,11 +7,17 @@ import { eq } from "drizzle-orm";
 import { assignableClasses, listVideos, mayUseVideos } from "@/lib/video-lessons";
 import { VideoForm } from "./video-form";
 import { addVideoAction } from "./actions";
+import { fill } from "@/lib/i18n-dict";
+import { getT } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Video lessons" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("Video lessons") };
+}
 
 /** Video lessons from links (C-EDU-090). */
 export default async function Videos({ searchParams }: { searchParams: Promise<{ subject?: string; mine?: string }> }) {
+  const { t } = await getT();
   const ctx = await requireCtx();
   if (!mayUseVideos(ctx)) redirect("/dashboard");
   const sp = await searchParams;
@@ -22,19 +28,19 @@ export default async function Videos({ searchParams }: { searchParams: Promise<{
   const rows = sp.subject ? all.filter((v) => v.subject === sp.subject) : all;
   return (
     <div className="space-y-6">
-      <div><h1 className="h1">Video lessons</h1><p className="muted">{teach ? "Share videos with the classes you teach and see who has watched them." : "Videos your teachers have shared with your class."}</p></div>
-      {teach && <details className="space-y-2"><summary className="btn inline-block cursor-pointer">Add a video</summary>
-        <VideoForm action={addVideoAction} classes={classes} subjects={subjects} admin={ctx.perms.has("settings.manage")} submit="Add video" /></details>}
-      <nav className="flex flex-wrap gap-2 text-sm" aria-label="Filter">
-        <Link href="/videos" className={!sp.subject && !sp.mine ? "btn" : "btn-secondary"}>All</Link>
-        {teach && <Link href="/videos?mine=1" className={sp.mine ? "btn" : "btn-secondary"}>Added by me</Link>}
+      <div><h1 className="h1">{t("Video lessons")}</h1><p className="muted">{teach ? t("Share videos with the classes you teach and see who has watched them.") : t("Videos your teachers have shared with your class.")}</p></div>
+      {teach && <details className="space-y-2"><summary className="btn inline-block cursor-pointer">{t("Add a video")}</summary>
+        <VideoForm action={addVideoAction} classes={classes} subjects={subjects} admin={ctx.perms.has("settings.manage")} submit={t("Add video")} /></details>}
+      <nav className="flex flex-wrap gap-2 text-sm" aria-label={t("Filter")}>
+        <Link href="/videos" className={!sp.subject && !sp.mine ? "btn" : "btn-secondary"}>{t("All")}</Link>
+        {teach && <Link href="/videos?mine=1" className={sp.mine ? "btn" : "btn-secondary"}>{t("Added by me")}</Link>}
         {names.map((n) => <Link key={n} href={`/videos?subject=${encodeURIComponent(n)}`} className={sp.subject === n ? "btn" : "btn-secondary"}>{n}</Link>)}
       </nav>
       {rows.length ? <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="video-list">{rows.map((v) => (
         <li key={v.id} className="card space-y-1"><Link href={`/videos/${v.id}`} className="font-semibold underline">{v.title}</Link>
           <p className="muted text-sm">{[v.subject, v.wholeSchool ? "Whole school" : v.classes.map((c) => c.name).join(", "), v.owner].filter(Boolean).join(" · ")}</p>
-          <p className="text-sm">{v.state === "watched" ? "Watched" : v.state === "started" ? `Started · ${v.progress}%` : "Not started"}{v.archived ? " · hidden from students" : ""}</p>
-        </li>))}</ul> : <p className="muted">No videos yet.</p>}
+          <p className="text-sm">{v.state === "watched" ? t("Watched") : v.state === "started" ? fill(t("Started · %s%"), v.progress) : t("Not started")}{v.archived ? t(" · hidden from students") : ""}</p>
+        </li>))}</ul> : <p className="muted">{t("No videos yet.")}</p>}
     </div>
   );
 }

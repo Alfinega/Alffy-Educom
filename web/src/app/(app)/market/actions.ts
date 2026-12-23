@@ -330,7 +330,8 @@ export async function promoteListing(_: FormState, fd: FormData): Promise<FormSt
     });
     await audit(ctx, "market.promote", "listing", listingId, { price: offer!.promoPrice, until: until.toISOString() });
     done();
-    return `Promoted for ${formatUGX(offer!.promoPrice, ctx.school.currency)}. It shows first until ${until.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Kampala" })}.`;
+    const untilDay = until.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Kampala" });
+    return `Promoted for ${formatUGX(offer!.promoPrice, ctx.school.currency)}. It shows first until ${untilDay}.`;
   });
 }
 

@@ -7,12 +7,17 @@ import { API_SCOPES, SCOPE_IDS, fromPermissions } from "@/lib/api-scopes";
 import { ActionForm, FormFieldError, Submit } from "@/components/action-form";
 import { RowAction } from "@/components/quick-form";
 import { createKey, revokeKey } from "./actions";
+import { getT } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Developer API" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("Developer API") };
+}
 
 const when = (d: Date | null) => (d ? d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Kampala" }) : "—");
 
 export default async function ApiKeys() {
+  const { t } = await getT();
   const ctx = await requirePage("settings.manage");
   // metadata is JSON text written by Better Auth; narrow with LIKE, then check exactly.
   const rows = (await db.select().from(s.apiKeys).where(like(s.apiKeys.metadata, `%${ctx.school.id}%`)).orderBy(desc(s.apiKeys.createdAt)))
@@ -23,21 +28,21 @@ export default async function ApiKeys() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="h1">Developer API</h1>
-          <p className="muted max-w-2xl">Connect EDUCOM to your own systems: a gate scanner that marks attendance, an accounting package that reads fee payments, or a school website that shows announcements. A key works for this school only and can never do more than the person who made it.</p>
+          <h1 className="h1">{t("Developer API")}</h1>
+          <p className="muted max-w-2xl">{t("Connect EDUCOM to your own systems: a gate scanner that marks attendance, an accounting package that reads fee payments, or a school website that shows announcements. A key works for this school only and can never do more than the person who made it.")}</p>
         </div>
-        <div className="flex gap-2"><Link href="/docs/api" className="btn-secondary btn-sm">API reference</Link><a href="/api/rpc/educom.proto" className="btn-secondary btn-sm">educom.proto</a></div>
+        <div className="flex gap-2"><Link href="/docs/api" className="btn-secondary btn-sm">{t("API reference")}</Link><a href="/api/rpc/educom.proto" className="btn-secondary btn-sm">educom.proto</a></div>
       </div>
 
       <ActionForm action={createKey} resetOnSuccess className="card space-y-4">
-        <h2 className="font-semibold">New key</h2>
+        <h2 className="font-semibold">{t("New key")}</h2>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div><label className="label" htmlFor="key-name">Name</label><input id="key-name" name="name" className="input" placeholder="Gate scanner" required /><FormFieldError name="name" /></div>
-          <div><label className="label" htmlFor="key-exp">Expires</label>
-            <select id="key-exp" name="expires" className="input" defaultValue="365"><option value="30">In 30 days</option><option value="90">In 90 days</option><option value="365">In a year</option><option value="never">Never</option></select></div>
+          <div><label className="label" htmlFor="key-name">{t("Name")}</label><input id="key-name" name="name" className="input" placeholder={t("Gate scanner")} required /><FormFieldError name="name" /></div>
+          <div><label className="label" htmlFor="key-exp">{t("Expires")}</label>
+            <select id="key-exp" name="expires" className="input" defaultValue="365"><option value="30">{t("In 30 days")}</option><option value="90">{t("In 90 days")}</option><option value="365">{t("In a year")}</option><option value="never">{t("Never")}</option></select></div>
         </div>
         <fieldset>
-          <legend className="label">Scopes (what the key may do)</legend>
+          <legend className="label">{t("Scopes (what the key may do)")}</legend>
           <div className="grid gap-1 sm:grid-cols-2">
             {SCOPE_IDS.map((sc) => {
               const allowed = !API_SCOPES[sc].perms.length || API_SCOPES[sc].perms.some((p) => ctx.perms.has(p));
@@ -51,26 +56,26 @@ export default async function ApiKeys() {
           </div>
           <FormFieldError name="scopes" />
         </fieldset>
-        <Submit>Create key</Submit>
+        <Submit>{t("Create key")}</Submit>
       </ActionForm>
 
       <section className="card">
-        <h2 className="mb-3 font-semibold">Keys for {ctx.school.name}</h2>
-        {rows.length === 0 ? <p className="muted">No keys yet.</p> : (
+        <h2 className="mb-3 font-semibold">{t("Keys for")}{" "}{ctx.school.name}</h2>
+        {rows.length === 0 ? <p className="muted">{t("No keys yet.")}</p> : (
           <table className="table">
-            <thead><tr><th>Name</th><th>Key</th><th>Scopes</th><th>Made by</th><th>Last used</th><th>Expires</th><th></th></tr></thead>
+            <thead><tr><th>{t("Name")}</th><th>{t("Key")}</th><th>{t("Scopes")}</th><th>{t("Made by")}</th><th>{t("Last used")}</th><th>{t("Expires")}</th><th></th></tr></thead>
             <tbody>{rows.map((k) => {
               const off = k.enabled === false, expired = !!k.expiresAt && k.expiresAt < now;
               const scopes = fromPermissions(k.permissions ? (JSON.parse(k.permissions) as Record<string, string[]>) : null);
               return (
                 <tr key={k.id} className={off || expired ? "opacity-60" : ""}>
-                  <td className="font-medium">{k.name}{off && <span className="badge ml-2">Revoked</span>}{expired && !off && <span className="badge ml-2">Expired</span>}</td>
+                  <td className="font-medium">{k.name}{off && <span className="badge ml-2">{t("Revoked")}</span>}{expired && !off && <span className="badge ml-2">{t("Expired")}</span>}</td>
                   <td className="font-mono text-xs">{k.start ?? k.prefix}…</td>
                   <td className="text-xs">{scopes.join(", ") || "none"}</td>
                   <td className="text-xs">{owners.find((o) => o.id === k.referenceId)?.name ?? "—"}</td>
                   <td className="text-xs">{when(k.lastRequest)}</td>
-                  <td className="text-xs">{k.expiresAt ? when(k.expiresAt) : "Never"}</td>
-                  <td>{!off && <RowAction action={revokeKey} hidden={{ id: k.id }} label="Revoke" />}</td>
+                  <td className="text-xs">{k.expiresAt ? when(k.expiresAt) : t("Never")}</td>
+                  <td>{!off && <RowAction action={revokeKey} hidden={{ id: k.id }} label={t("Revoke")} />}</td>
                 </tr>
               );
             })}</tbody>

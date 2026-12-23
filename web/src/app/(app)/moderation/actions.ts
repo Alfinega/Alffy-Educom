@@ -26,7 +26,8 @@ export async function bulkModerate(_: FormState, fd: FormData): Promise<FormStat
       else { await setHidden(ctx, kind, id, op === "hide", op === "hide" ? reason : null); n++; }
     }
     done();
-    return `${op === "hide" ? "Hid" : op === "restore" ? "Restored" : "Dismissed the reports on"} ${n} item${n === 1 ? "" : "s"}.`;
+    if (n === 1) return op === "hide" ? "Hid 1 item." : op === "restore" ? "Restored 1 item." : "Dismissed the reports on 1 item.";
+    return op === "hide" ? `Hid ${n} items.` : op === "restore" ? `Restored ${n} items.` : `Dismissed the reports on ${n} items.`;
   });
 }
 
