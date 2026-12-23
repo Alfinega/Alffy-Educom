@@ -47,9 +47,9 @@ export default async function DownloadPage() {
                     {files.map((f) => (
                       <li key={f.name}>
                         <a href={f.href} download className={f.primary ? "s-btn" : "font-semibold text-[var(--s-link)] hover:underline"}>
-                          {f.primary ? fill(t("Download for %s"), t(p.name)) : f.label}
+                          {f.primary ? fill(t("Download for %s"), t(p.name)) : t(f.label)}
                         </a>
-                        <span className="s-muted ml-3 text-sm">{f.primary ? `${f.label}, ` : ""}v{versionOf(f.name)}, {formatSize(f.size)}</span>
+                        <span className="s-muted ml-3 text-sm">{f.primary ? `${t(f.label)}, ` : ""}v{versionOf(f.name)}, {formatSize(f.size)}</span>
                       </li>
                     ))}
                   </ul>

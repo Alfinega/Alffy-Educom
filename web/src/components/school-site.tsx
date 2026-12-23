@@ -36,9 +36,9 @@ export function SchoolSite({ site, slug, base, locale, t }: { site: Site; slug: 
   const menu = site.pages.filter((p) => p.inMenu);
   return (
     <div className="min-h-screen bg-white text-stone-900 dark:bg-stone-950 dark:text-stone-100" data-school-site>
-      <header className="border-b dark:border-stone-800"><div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-4">
-        <Link href={base || "/"} className="text-lg font-bold">{site.school.name}</Link>
-        <div className="flex flex-wrap items-center gap-4"><nav className="flex flex-wrap gap-4 text-sm">{menu.map((p) => <Link key={p.slug} href={href(base, p.slug)} aria-current={p.slug === slug ? "page" : undefined} className={p.slug === slug ? "font-semibold underline" : ""}>{p.title}</Link>)}</nav>
+      <header className="border-b dark:border-stone-800"><div className="flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4 sm:px-8">
+        <Link href={base || "/"} className="min-w-0 text-lg font-bold">{site.school.name}</Link>
+        <div className="ms-auto flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2"><nav aria-label={t("Main")} className="flex flex-wrap gap-x-4 gap-y-2 text-sm">{menu.map((p) => <Link key={p.slug} href={href(base, p.slug)} aria-current={p.slug === slug ? "page" : undefined} className={`whitespace-nowrap ${p.slug === slug ? "font-semibold underline" : ""}`}>{p.title}</Link>)}</nav>
           <LanguagePicker locale={locale} label={t("Language")} /></div>
       </div></header>
       <main className="mx-auto max-w-5xl space-y-8 px-4 py-8">{page.blocks.map((b, i) => <BlockView key={i} b={b} base={base} school={site.school} t={t} />)}</main>
