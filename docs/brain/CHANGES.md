@@ -409,3 +409,9 @@
 - Fix found in the local check: the report card page crashed (500) when a learner's enrolment pointed at a class outside the stages the school offers; it now shows "not found" instead.
 - Left in English on purpose: school data (names, classes, terms, subjects, questions typed by teachers), the rubric example placeholder, the API reference.
 - Decisions: D-EDU-138. Verification: V-EDU-178.
+
+## C-EDU-099 · 2026-12-23 · Whole-app translation, batch 4: fees, payments, wallet, payroll, billing
+- Files: `web/src/lib/i18n-app.ts` (about 360 more lines: fees tabs, invoices, payments, fee structure, escrow, expenses, refunds, payout account, statement matching, financial statements and debt ageing, withholding tax, payroll and payslips, wallet, EDUCOM billing and SMS/API orders, and the messages from their actions), `web/src/lib/i18n-format.ts` (stored words cleared and spent), `web/src/components/receipt-view.tsx` (takes an optional translator so the printed receipt and the Settings preview follow the reader's language), `web/src/app/(app)/settings/receipt-designer.tsx`, the pages under `web/src/app/(app)/{fees,wallet,payroll,billing}`, `web/src/lib/i18n-client-keys.ts`.
+- Dates on these pages follow the reader's language. Payment status, plan status and wallet entry types show translated names; stored values in the database and the API are unchanged.
+- Left in English on purpose: school data (names, fee item names, wallet memos, receipt header and footer a school types), provider names (MTN MoMo, Airtel Money), amounts.
+- Decisions: none new (D-EDU-137 and D-EDU-138 apply). Verification: V-EDU-179.

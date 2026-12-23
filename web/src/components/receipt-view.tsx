@@ -17,7 +17,7 @@ const WIDTH = { a4: "max-w-xl", a5: "max-w-md", thermal: "max-w-[80mm]" } as con
 const PAGE = { a4: "A4", a5: "A5", thermal: "80mm auto" } as const;
 
 /** A fee receipt as printed (C-EDU-046), used by the receipt page and by the live preview in Settings. No hooks, so both can render it. */
-export function ReceiptView({ school, layout, d }: { school: ReceiptSchool; layout: ReceiptSettings; d: ReceiptData }) {
+export function ReceiptView({ school, layout, d, t = (x: string) => x }: { school: ReceiptSchool; layout: ReceiptSettings; d: ReceiptData; t?: (x: string) => string }) {
   const thermal = layout.paper === "thermal";
   return (
     <div className={`mx-auto w-full ${WIDTH[layout.paper]}`}>
@@ -30,26 +30,26 @@ export function ReceiptView({ school, layout, d }: { school: ReceiptSchool; layo
           <div className="text-xs text-stone-500">{[school.address, school.phone, school.email].filter(Boolean).join(" · ")}</div>
         </div>
         <div className="flex items-baseline justify-between border-y border-stone-200 py-2">
-          <span className="font-semibold">Receipt</span><span className="font-mono">{d.receiptNo}</span>
+          <span className="font-semibold">{t("Receipt")}</span><span className="font-mono">{d.receiptNo}</span>
         </div>
         <div className={`grid gap-2 ${thermal ? "grid-cols-1" : "grid-cols-2 text-sm"}`}>
-          <div><div className="label">Student</div>{d.student}</div>
-          <div><div className="label">Admission no.</div>{d.admissionNo}</div>
-          <div><div className="label">Invoice</div>{d.invoice} · {d.term}</div>
-          <div><div className="label">Paid</div>{d.paidAt}</div>
-          <div><div className="label">Method</div>{d.method}</div>
-          {layout.showRecordedBy && <div><div className="label">Received by</div>{d.recordedBy ?? "Paid online"}</div>}
+          <div><div className="label">{t("Student")}</div>{d.student}</div>
+          <div><div className="label">{t("Admission no.")}</div>{d.admissionNo}</div>
+          <div><div className="label">{t("Invoice")}</div>{d.invoice} · {d.term}</div>
+          <div><div className="label">{t("Paid")}</div>{d.paidAt}</div>
+          <div><div className="label">{t("Method")}</div>{d.method}</div>
+          {layout.showRecordedBy && <div><div className="label">{t("Received by")}</div>{d.recordedBy ?? t("Paid online")}</div>}
         </div>
         <div className={thermal ? "" : "text-sm"}>
           {layout.showLines && d.lines.map((l) => <Row key={l.name} l={l.name} v={formatUGX(l.amount)} />)}
-          {layout.showLines && d.discount > 0 && <Row l="Discount" v={`-${formatUGX(d.discount)}`} />}
-          {layout.showLines && <Row l="Total due" v={formatUGX(d.totals.due)} strong />}
-          <Row l="Amount received" v={formatUGX(d.amount)} strong />
-          {layout.showBalance && <Row l="Paid to date" v={formatUGX(d.totals.paidToDate)} />}
-          {layout.showBalance && <Row l={d.totals.overpaid ? "Paid in advance" : "Balance"} v={formatUGX(d.totals.overpaid || d.totals.balance)} />}
+          {layout.showLines && d.discount > 0 && <Row l={t("Discount")} v={`-${formatUGX(d.discount)}`} />}
+          {layout.showLines && <Row l={t("Total due")} v={formatUGX(d.totals.due)} strong />}
+          <Row l={t("Amount received")} v={formatUGX(d.amount)} strong />
+          {layout.showBalance && <Row l={t("Paid to date")} v={formatUGX(d.totals.paidToDate)} />}
+          {layout.showBalance && <Row l={d.totals.overpaid ? t("Paid in advance") : t("Balance")} v={formatUGX(d.totals.overpaid || d.totals.balance)} />}
         </div>
-        {layout.showSignature && <div className={`grid gap-6 pt-6 ${thermal ? "grid-cols-1" : "grid-cols-2"} text-xs text-stone-600`}><div className="border-t border-stone-400 pt-1">Received by (name)</div><div className="border-t border-stone-400 pt-1">Signature and stamp</div></div>}
-        {layout.showCheckCode && d.code && <p className="text-center text-xs text-stone-600">Check this receipt at {d.verifyUrl} with code <span className="font-mono font-semibold">{d.code}</span></p>}
+        {layout.showSignature && <div className={`grid gap-6 pt-6 ${thermal ? "grid-cols-1" : "grid-cols-2"} text-xs text-stone-600`}><div className="border-t border-stone-400 pt-1">{t("Received by (name)")}</div><div className="border-t border-stone-400 pt-1">{t("Signature and stamp")}</div></div>}
+        {layout.showCheckCode && d.code && <p className="text-center text-xs text-stone-600">{t("Check this receipt at")} {d.verifyUrl} {t("with code")} <span className="font-mono font-semibold">{d.code}</span></p>}
         {layout.footer && <p className="border-t border-stone-200 pt-2 text-center text-xs text-stone-500">{layout.footer}</p>}
       </div>
     </div>

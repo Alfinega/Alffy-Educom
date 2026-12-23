@@ -8,10 +8,15 @@ import { campusesOf, todayUG } from "@/lib/queries";
 import { campusTotals } from "@/lib/payroll-campus";
 import { QuickForm, RowAction } from "@/components/quick-form";
 import { advanceRun, createRun } from "./actions";
+import { getT } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Payroll" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("Payroll") };
+}
 
 export default async function Payroll({ searchParams }: PageProps<"/payroll">) {
+  const { t } = await getT();
   const ctx = await requirePage("payroll.manage", "payroll.approve");
   requireModule(ctx, "payroll");
   const sp = await searchParams;
@@ -32,9 +37,9 @@ export default async function Payroll({ searchParams }: PageProps<"/payroll">) {
 
   return (
     <div className="space-y-6">
-      <div><h1 className="h1">Payroll</h1>
-        <p className="muted">PAYE uses the July 2026 resident bands; NSSF is 5% from the employee and 10% from the school. Approval: Finance HOD, then Institution Admin.</p></div>
-      {canManage && <QuickForm action={createRun} title="Run payroll" submit="Create draft" cols={3} fields={[{ name: "month", label: "Month", type: "month", required: true, defaultValue: todayUG().slice(0, 7) }]} />}
+      <div><h1 className="h1">{t("Payroll")}</h1>
+        <p className="muted">{t("PAYE uses the July 2026 resident bands; NSSF is 5% from the employee and 10% from the school. Approval: Finance HOD, then Institution Admin.")}</p></div>
+      {canManage && <QuickForm action={createRun} title={t("Run payroll")} submit={t("Create draft")} cols={3} fields={[{ name: "month", label: t("Month"), type: "month", required: true, defaultValue: todayUG().slice(0, 7) }]} />}
       <nav className="flex flex-wrap gap-2">{runs.map((r) => <Link key={r.id} href={`/payroll?run=${r.id}`} className={r.id === runId ? "btn btn-sm" : "btn-secondary btn-sm"}>{r.month} · {r.status.replace("_", " ")}</Link>)}</nav>
       {run && (<>
         <div className="grid gap-3 sm:grid-cols-5">
@@ -44,43 +49,43 @@ export default async function Payroll({ searchParams }: PageProps<"/payroll">) {
         </div>
         <div className="card flex flex-wrap items-center gap-2">
           <span className="badge">{run.status.replace("_", " ")}</span>
-          {run.financeBy && <span className="text-xs text-stone-500">Finance: {people.get(run.financeBy)}</span>}
-          {run.adminBy && <span className="text-xs text-stone-500">Admin: {people.get(run.adminBy)}</span>}
+          {run.financeBy && <span className="text-xs text-stone-500">{t("Finance:")}{" "}{people.get(run.financeBy)}</span>}
+          {run.adminBy && <span className="text-xs text-stone-500">{t("Admin:")}{" "}{people.get(run.adminBy)}</span>}
           <span className="flex-1" />
           {run.status === "draft" && canManage && (<>
-            <RowAction action={advanceRun} hidden={{ id: run.id, step: "recalculate" }} label="Recalculate" />
-            <RowAction action={advanceRun} hidden={{ id: run.id, step: "finance" }} label="Approve (finance)" className="btn btn-sm" />
-            <RowAction action={advanceRun} hidden={{ id: run.id, step: "delete" }} label="Delete draft" />
+            <RowAction action={advanceRun} hidden={{ id: run.id, step: "recalculate" }} label={t("Recalculate")} />
+            <RowAction action={advanceRun} hidden={{ id: run.id, step: "finance" }} label={t("Approve (finance)")} className="btn btn-sm" />
+            <RowAction action={advanceRun} hidden={{ id: run.id, step: "delete" }} label={t("Delete draft")} />
           </>)}
-          {run.status === "finance_approved" && canApprove && <RowAction action={advanceRun} hidden={{ id: run.id, step: "admin" }} label="Final approval" className="btn btn-sm" />}
-          {run.status === "approved" && canManage && <RowAction action={advanceRun} hidden={{ id: run.id, step: "paid" }} label="Mark as paid" className="btn btn-sm" />}
+          {run.status === "finance_approved" && canApprove && <RowAction action={advanceRun} hidden={{ id: run.id, step: "admin" }} label={t("Final approval")} className="btn btn-sm" />}
+          {run.status === "approved" && canManage && <RowAction action={advanceRun} hidden={{ id: run.id, step: "paid" }} label={t("Mark as paid")} className="btn btn-sm" />}
           {(run.status === "approved" || run.status === "paid") && (<>
-            <a className="btn-secondary btn-sm" href={`/api/payroll/${run.id}?type=bank`}>Bank file (CSV)</a>
-            <a className="btn-secondary btn-sm" href={`/api/payroll/${run.id}?type=mobile_money`}>Mobile money file (CSV)</a>
+            <a className="btn-secondary btn-sm" href={`/api/payroll/${run.id}?type=bank`}>{t("Bank file (CSV)")}</a>
+            <a className="btn-secondary btn-sm" href={`/api/payroll/${run.id}?type=mobile_money`}>{t("Mobile money file (CSV)")}</a>
           </>)}
         </div>
         {multi && allSlips.length > 0 && (
           <div className="card overflow-x-auto">
-            <h2 className="mb-2 font-semibold">By campus</h2>
-            <table className="table"><thead><tr><th>Campus</th><th className="text-right">Staff</th><th className="text-right">Gross</th><th className="text-right">Net</th><th className="text-right">Cost to school</th><th /></tr></thead>
+            <h2 className="mb-2 font-semibold">{t("By campus")}</h2>
+            <table className="table"><thead><tr><th>{t("Campus")}</th><th className="text-right">{t("Staff")}</th><th className="text-right">{t("Gross")}</th><th className="text-right">{t("Net")}</th><th className="text-right">{t("Cost to school")}</th><th /></tr></thead>
               <tbody>{byCampus.map((c) => (
                 <tr key={c.key}><td>{c.name}</td><td className="text-right">{c.staff}</td><td className="text-right">{formatUGX(c.gross, ctx.school.currency)}</td><td className="text-right">{formatUGX(c.net, ctx.school.currency)}</td><td className="text-right">{formatUGX(c.cost, ctx.school.currency)}</td>
-                  <td><Link className="text-xs text-brand-700" href={`/payroll?run=${run.id}&campus=${c.key}`}>Show staff</Link></td></tr>
+                  <td><Link className="text-xs text-brand-700" href={`/payroll?run=${run.id}&campus=${c.key}`}>{t("Show staff")}</Link></td></tr>
               ))}</tbody></table>
-            {campusFilter && <p className="mt-2 text-sm">Showing one campus. <Link className="text-brand-700" href={`/payroll?run=${run.id}`}>Show everyone</Link></p>}
+            {campusFilter && <p className="mt-2 text-sm">{t("Showing one campus.")}{" "}<Link className="text-brand-700" href={`/payroll?run=${run.id}`}>{t("Show everyone")}</Link></p>}
           </div>
         )}
         <div className="card overflow-x-auto">
           <table className="table">
-            <thead><tr><th>Staff</th><th className="text-right">Gross</th><th className="text-right">PAYE</th><th className="text-right">NSSF 5%</th><th className="text-right">Other</th><th className="text-right">Net</th><th>Pay to</th><th /></tr></thead>
+            <thead><tr><th>{t("Staff")}</th><th className="text-right">{t("Gross")}</th><th className="text-right">PAYE</th><th className="text-right">{t("NSSF 5%")}</th><th className="text-right">{t("Other")}</th><th className="text-right">{t("Net")}</th><th>{t("Pay to")}</th><th /></tr></thead>
             <tbody>{slips.map((x) => (
               <tr key={x.id}><td className="font-medium">{x.name}</td><td className="text-right">{formatUGX(x.gross, ctx.school.currency)}</td><td className="text-right">{formatUGX(x.paye, ctx.school.currency)}</td>
                 <td className="text-right">{formatUGX(x.nssfEmployee, ctx.school.currency)}</td><td className="text-right">{formatUGX(x.otherDeductions.reduce((a, d) => a + d.amount, 0), ctx.school.currency)}</td>
                 <td className="text-right font-semibold">{formatUGX(x.net, ctx.school.currency)}</td><td className="text-xs">{x.payMethod.replace("_", " ")} {x.payTo}</td>
-                <td><Link className="text-xs text-brand-700" href={`/payroll/slip/${x.id}`}>Payslip</Link></td></tr>
+                <td><Link className="text-xs text-brand-700" href={`/payroll/slip/${x.id}`}>{t("Payslip")}</Link></td></tr>
             ))}</tbody>
           </table>
-          {!slips.length && <p className="muted">No staff with a salary on record. Add basic salaries in HR first.</p>}
+          {!slips.length && <p className="muted">{t("No staff with a salary on record. Add basic salaries in HR first.")}</p>}
         </div>
       </>)}
     </div>

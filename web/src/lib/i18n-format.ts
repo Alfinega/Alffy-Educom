@@ -312,6 +312,6 @@ export const VALUE_LABELS: Record<string, string> = {
   payment_pending: "Payment pending", enrolled: "Enrolled", rejected: "Rejected",
   present: "Present", late: "Late", absent: "Absent", excused: "Excused",
   pending: "Pending", approved: "Approved", declined: "Declined", cancelled: "Cancelled", paid: "Paid", unpaid: "Unpaid", partial: "Partly paid", void: "Void",
-  open: "Open", closed: "Closed", published: "Published", provisional: "Provisional", released: "Released", scheduled: "Scheduled", submitted: "Submitted", passed: "Passed", failed: "Failed", waived: "Waived",
+  open: "Open", closed: "Closed", published: "Published", provisional: "Provisional", released: "Released", cleared: "Cleared", spent: "Spent", scheduled: "Scheduled", submitted: "Submitted", passed: "Passed", failed: "Failed", waived: "Waived",
 };
 export const valueLabel = (v: string) => VALUE_LABELS[v] ?? v.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
