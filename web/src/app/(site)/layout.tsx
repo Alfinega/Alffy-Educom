@@ -5,6 +5,7 @@ import { getCtx } from "@/lib/auth";
 import { MODE_COOKIE, parseMode } from "@/lib/theme";
 import { ModeSwitch } from "./mode-switch";
 import { MobileMenu, type SiteNav } from "./mobile-menu";
+import { FitHeader } from "./fit-header";
 import { NavDropdown } from "@/components/nav-dropdown";
 import "./site.css";
 import { BrandLogo } from "@/components/brand-logo";
@@ -38,37 +39,35 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   const mode = parseMode(jar.get(MODE_COOKIE)?.value);
   const { t, locale } = await getT();
   const NAV = navIn(t);
+  const modeNames = { light: t("Light"), dark: t("Dark"), system: t("Device"), theme: t("Theme") };
   const saved = ctx ? await userLanguage(ctx.user.id) : null;
   const lang = <LanguagePicker locale={locale} saved={saved} hasCookie={!!jar.get(LANG_COOKIE)?.value} signedIn={signedIn} label={t("Language")} />;
   return (
     <div className={`site ${display.variable} min-h-screen`}>
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-[var(--s-paper)] focus:px-3 focus:py-2">{t("Skip to content")}</a>
       <header className="s-header border-b border-[var(--s-line)]">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3.5 lg:py-4">
-          <Link href="/" className="flex items-center gap-2.5" aria-label={t("EDUCOM home")}>
+        <FitHeader
+          logo={<Link href="/" className="flex items-center gap-2.5 whitespace-nowrap" aria-label={t("EDUCOM home")}>
             <BrandLogo size={36} className="rounded-lg" />
             <span className="display text-lg font-extrabold sm:text-xl">EDUCOM</span>
-          </Link>
-          <nav aria-label="Main" className="hidden items-center gap-1 text-[0.95rem] font-medium lg:flex">
-            {NAV.map((n) => "items" in n
-              ? <NavDropdown key={n.label} label={n.label} items={n.items} classes={{
-                  button: "flex items-center gap-1.5 rounded-full px-3 py-2 hover:text-[var(--s-link)] aria-expanded:bg-[var(--s-wash)]",
-                  panel: "absolute top-full z-50 mt-2 w-80 rounded-2xl border border-[var(--s-line)] bg-[var(--s-card)] p-2 shadow-[0_18px_40px_-18px_rgba(19,32,26,.45)]",
-                  item: "block rounded-xl px-3.5 py-2.5 font-semibold hover:bg-[var(--s-wash)] focus-visible:bg-[var(--s-wash)]",
-                  itemActive: "text-[var(--s-link)]",
-                  hint: "mt-0.5 text-sm font-normal text-[var(--s-ink-2)]",
-                }} />
-              : <Link key={n.href} href={n.href} className="rounded-full px-3 py-2 hover:text-[var(--s-link)]">{n.label}</Link>)}
-          </nav>
-          <div className="flex items-center gap-2">
-            {lang}
-            <div className="hidden lg:block"><ModeSwitch mode={mode} /></div>
-            {signedIn
-              ? <Link href="/start" className="s-btn whitespace-nowrap max-[380px]:px-3.5 max-[380px]:text-sm">{t("Open EDUCOM")}</Link>
-              : <><Link href="/login" className="hidden px-3 py-2 font-medium hover:text-[var(--s-link)] lg:inline">{t("Sign in")}</Link><Link href="/contact" className="s-btn whitespace-nowrap max-[380px]:px-3.5 max-[380px]:text-sm">{t("Book a demo")}</Link></>}
-            <MobileMenu mode={mode} nav={signedIn ? NAV : [...NAV, { href: "/login", label: t("Sign in") }]} labels={{ open: t("Open menu"), close: t("Close menu") }} />
-          </div>
-        </div>
+          </Link>}
+          labels={NAV.map((n) => ({ text: n.label, drop: "items" in n }))}
+          nav={NAV.map((n) => "items" in n
+            ? <NavDropdown key={n.label} label={n.label} items={n.items} classes={{
+                button: "flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 hover:text-[var(--s-link)] aria-expanded:bg-[var(--s-wash)]",
+                panel: "absolute top-full z-50 mt-2 w-80 whitespace-normal rounded-2xl border border-[var(--s-line)] bg-[var(--s-card)] p-2 shadow-[0_18px_40px_-18px_rgba(19,32,26,.45)]",
+                item: "block rounded-xl px-3.5 py-2.5 font-semibold hover:bg-[var(--s-wash)] focus-visible:bg-[var(--s-wash)]",
+                itemActive: "text-[var(--s-link)]",
+                hint: "mt-0.5 text-sm font-normal text-[var(--s-ink-2)]",
+              }} />
+            : <Link key={n.href} href={n.href} className="whitespace-nowrap rounded-full px-3 py-2 hover:text-[var(--s-link)]">{n.label}</Link>)}
+          lang={lang}
+          extras={<><ModeSwitch mode={mode} names={modeNames} />{!signedIn && <Link href="/login" className="whitespace-nowrap px-3 py-2 font-medium hover:text-[var(--s-link)]">{t("Sign in")}</Link>}</>}
+          cta={signedIn
+            ? <Link href="/start" className="s-btn whitespace-nowrap max-[380px]:px-3.5 max-[380px]:text-sm">{t("Open EDUCOM")}</Link>
+            : <Link href="/contact" className="s-btn whitespace-nowrap max-[380px]:px-3.5 max-[380px]:text-sm">{t("Book a demo")}</Link>}
+          menu={<MobileMenu mode={mode} modeNames={modeNames} nav={signedIn ? NAV : [...NAV, { href: "/login", label: t("Sign in") }]} labels={{ open: t("Open menu"), close: t("Close menu"), theme: t("Theme") }} />}
+        />
       </header>
       <main id="main">{children}</main>
       <footer className="mt-24 bg-[var(--s-green-deep)] text-[#dbe8e0]">

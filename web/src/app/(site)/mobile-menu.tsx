@@ -13,7 +13,7 @@ const Chevron = ({ open }: { open: boolean }) => (
 );
 
 /** The site menu on phones and tablets: one button that opens a panel; categories drop down inside it. */
-export function MobileMenu({ nav, mode, labels = { open: "Open menu", close: "Close menu" } }: { nav: SiteNav; mode: Mode; labels?: { open: string; close: string } }) {
+export function MobileMenu({ nav, mode, modeNames, labels = { open: "Open menu", close: "Close menu", theme: "Theme" } }: { nav: SiteNav; mode: Mode; modeNames?: Record<Mode | "theme", string>; labels?: { open: string; close: string; theme: string } }) {
   const [open, setOpen] = useState(false);
   const [section, setSection] = useState<string | null>(null);
   useEffect(() => {
@@ -24,7 +24,7 @@ export function MobileMenu({ nav, mode, labels = { open: "Open menu", close: "Cl
   }, [open]);
   const close = () => setOpen(false);
   return (
-    <div className="lg:hidden">
+    <div>
       <button type="button" aria-expanded={open} aria-controls="site-menu" onClick={() => setOpen((o) => !o)}
         className="grid h-11 w-11 place-items-center rounded-full border-[1.5px] border-[var(--s-ink)]">
         <span className="sr-only">{open ? labels.close : labels.open}</span>
@@ -57,7 +57,7 @@ export function MobileMenu({ nav, mode, labels = { open: "Open menu", close: "Cl
               </li>
             ))}
           </ul>
-          <div className="mt-4 flex items-center justify-between gap-3"><span className="text-sm font-medium text-[var(--s-ink-2)]">Theme</span><ModeSwitch mode={mode} labels /></div>
+          <div className="mt-4 flex items-center justify-between gap-3"><span className="text-sm font-medium text-[var(--s-ink-2)]">{labels.theme}</span><ModeSwitch mode={mode} labels names={modeNames} /></div>
         </nav>
       )}
     </div>
