@@ -76,6 +76,6 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const embedded = jar.get(APP_EMBED_COOKIE)?.value === "1";
   const offline = <OfflineKit owner={`${ctx.user.id}:${ctx.school.id}`} pages={["/offline", ...navGroups.flatMap((g) => g.items.map((i) => i.href))]} enabled={!ctx.impersonation} embedded={embedded} />;
   if (embedded) return <div className="min-h-screen">{offline}{support}{banner}<main className="mx-auto w-full max-w-6xl p-3 sm:p-6">{children}</main></div>;
-  const draftNote = locale !== "en" ? <p className="border-b border-stone-200 px-3 py-1 text-xs text-stone-500 sm:px-6" data-testid="translation-note">{t("Some words are still in English while EDUCOM finishes the translation.")}</p> : null;
-  return <Shell sidebar={sidebar} top={top} banner={<>{offline}{support}{banner}{draftNote}</>} collapsed={jar.get(SIDEBAR_COOKIE)?.value === "hidden"}>{children}</Shell>;
+  // The "some words are still in English" note was removed once every screen was translated (C-EDU-102).
+  return <Shell sidebar={sidebar} top={top} banner={<>{offline}{support}{banner}</>} collapsed={jar.get(SIDEBAR_COOKIE)?.value === "hidden"}>{children}</Shell>;
 }

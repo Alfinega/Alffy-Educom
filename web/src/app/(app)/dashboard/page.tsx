@@ -13,7 +13,7 @@ import { isSystemStaff, SYSTEM_ROLE_LABEL } from "@/lib/chain-rules";
 import { Stat, WaitingCard } from "@/components/waiting";
 import { SetupChecklist } from "./setup-checklist";
 import { currentLocale, getT } from "@/lib/i18n";
-import { actionText, dateLocale } from "@/lib/i18n-format";
+import { actionText, dateLocale, valueLabel } from "@/lib/i18n-format";
 import { fill } from "@/lib/i18n-dict";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -344,7 +344,7 @@ async function MineBlock({ ctx }: { ctx: Ctx }) {
     <section className="card text-sm">
       <div className="mb-2 flex items-baseline justify-between"><h2 className="h2">{t("My leave")}</h2><Link href="/hr" className="underline">{t("Ask for leave")}</Link></div>
       {!mine.length && <p className="muted">{t("No leave requests yet.")}</p>}
-      <ul className="space-y-1">{mine.map((r) => <li key={r.id}>{r.type} {r.startsOn} to {r.endsOn} · <span className="muted">{label[r.status] ? t(label[r.status]) : r.status}</span></li>)}</ul>
+      <ul className="space-y-1">{mine.map((r) => <li key={r.id}>{t(valueLabel(r.type))} {r.startsOn} to {r.endsOn} · <span className="muted">{label[r.status] ? t(label[r.status]) : r.status}</span></li>)}</ul>
     </section>
   );
 }

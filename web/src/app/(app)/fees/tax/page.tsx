@@ -5,7 +5,7 @@ import { todayUG } from "@/lib/queries";
 import { formatUGX } from "@/lib/money";
 import { whtForMonth, whtMonths } from "@/lib/tax";
 import { isMonth, longMonth, whtSettings } from "@/lib/tax-rules";
-import { getT } from "@/lib/i18n";
+import { getLoc, getT } from "@/lib/i18n";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -15,6 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Tax the school kept back from suppliers and owes URA, month by month (C-EDU-045). */
 export default async function Tax({ searchParams }: PageProps<"/fees/tax">) {
   const { t } = await getT();
+  const loc = await getLoc();
   const ctx = await requirePage("fees.view");
   const sp = await searchParams;
   const month = isMonth(sp.month) ? sp.month : todayUG().slice(0, 7);
@@ -35,7 +36,7 @@ export default async function Tax({ searchParams }: PageProps<"/fees/tax">) {
         ? <p className="text-sm text-stone-600">{t("Set to")}{" "}{wht.rate}{t("% on payments of")}{" "}{formatUGX(wht.threshold, ctx.school.currency)}{" "}{t("or more")}{wht.tin ? `, school TIN ${wht.tin}` : t(", with no school TIN entered yet")}.{ctx.perms.has("settings.manage") && <> <Link className="text-brand-700 underline" href="/settings">{t("Change in Settings")}</Link></>}</p>
         : <p className="card text-sm">{t("Withholding tax is off for this school, so new expenses are recorded in full.")}{ctx.perms.has("settings.manage") ? <>{" "}{t("An administrator can switch it on in")}{" "}<Link className="text-brand-700 underline" href="/settings">{t("Settings")}</Link>.</> : t(" An administrator can switch it on in Settings.")}</p>}
       <section className="card space-y-3">
-        <h2 className="h2">{longMonth(month)}: {formatUGX(m.withheld, ctx.school.currency)}{" "}{t("owed to URA")}</h2>
+        <h2 className="h2">{longMonth(month, loc)}: {formatUGX(m.withheld, ctx.school.currency)}{" "}{t("owed to URA")}</h2>
         <div className="overflow-x-auto"><table className="table text-sm">
           <thead><tr><th>{t("Date")}</th><th>{t("Supplier")}</th><th>{t("What for")}</th><th className="text-right">{t("Bill")}</th><th className="text-right">{t("Rate")}</th><th className="text-right">{t("Withheld")}</th><th className="text-right">{t("Paid to supplier")}</th></tr></thead>
           <tbody>{m.rows.map((r) => (
@@ -49,7 +50,7 @@ export default async function Tax({ searchParams }: PageProps<"/fees/tax">) {
       {months.length > 0 && <section className="card space-y-2">
         <h2 className="h2">{t("Recent months")}</h2>
         <table className="table text-sm"><thead><tr><th>{t("Month")}</th><th className="text-right">{t("Payments")}</th><th className="text-right">{t("Bills")}</th><th className="text-right">{t("Withheld")}</th></tr></thead>
-          <tbody>{months.map((r) => <tr key={r.month}><td><Link className="text-brand-700 underline" href={`/fees/tax?month=${r.month}`}>{longMonth(r.month)}</Link></td><td className="text-right">{r.count}</td><td className="text-right tabular-nums">{formatUGX(r.gross, ctx.school.currency)}</td><td className="text-right tabular-nums">{formatUGX(r.tax, ctx.school.currency)}</td></tr>)}</tbody></table>
+          <tbody>{months.map((r) => <tr key={r.month}><td><Link className="text-brand-700 underline" href={`/fees/tax?month=${r.month}`}>{longMonth(r.month, loc)}</Link></td><td className="text-right">{r.count}</td><td className="text-right tabular-nums">{formatUGX(r.gross, ctx.school.currency)}</td><td className="text-right tabular-nums">{formatUGX(r.tax, ctx.school.currency)}</td></tr>)}</tbody></table>
       </section>}
     </div>
   );

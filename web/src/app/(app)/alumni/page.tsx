@@ -6,6 +6,7 @@ import { requirePage } from "@/lib/auth";
 import { QuickForm, RowAction } from "@/components/quick-form";
 import { decideTranscript, requestTranscript, saveAlumnus } from "./actions";
 import { getT } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n-format";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -32,7 +33,7 @@ export default async function Alumni() {
           <td className="text-xs">{[a?.email, a?.phone].filter(Boolean).join(" · ") || "—"}</td><td>{a?.occupation ?? "—"}</td><td>{a?.contactOk === false ? "No" : t("Yes")}</td></tr>)}</tbody></table>
         {!grads.length && <p className="muted">{t("No graduates yet. They appear after the final class is promoted.")}</p>}</div>
       {reqs.length > 0 && <div className="card"><h2 className="mb-2 font-semibold">{t("Transcript requests")}</h2><table className="table"><tbody>{reqs.map(({ r, first, last }) => <tr key={r.id}>
-        <td>{first} {last}</td><td>{r.purpose}</td><td><span className="badge">{r.status}</span></td>
+        <td>{first} {last}</td><td>{r.purpose}</td><td><span className="badge">{t(valueLabel(r.status))}</span></td>
         <td className="space-x-1">{r.status === "requested" && (<><Link className="btn-secondary btn-sm" href={`/reports/${r.studentId}`}>{t("Open results")}</Link><RowAction action={decideTranscript} hidden={{ id: r.id, status: "issued" }} label={t("Mark issued")} /><RowAction action={decideTranscript} hidden={{ id: r.id, status: "rejected" }} label={t("Reject")} /></>)}</td></tr>)}</tbody></table></div>}
     </div>
   );

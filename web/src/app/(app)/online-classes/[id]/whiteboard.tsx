@@ -4,6 +4,8 @@ import {
   LABELS, LINE_GAP, NEW_GRAPH, SHAPES, TEXT_FONT, compile, textSize, drawItem, extentOf, graphAt, handleAt, handles, niceStep, norm, pick, resize, sx as toSx, sy as toSy,
   type Box, type Graph, type Item, type Rect, type Screen, type Shape, type ShapeKind, type Stroke, type View,
 } from "./board-model";
+import { fill } from "@/lib/i18n-dict";
+import { useT } from "@/lib/i18n-client";
 
 export { replay, type Stroke } from "./board-model";
 
@@ -43,6 +45,7 @@ const trim = (n: number, z: number) => { const q = Math.pow(10, Math.min(12, Mat
 export function Whiteboard({ items, canDraw, canUndo = false, canRedo = false, onStep, children }: {
   items: Item[]; canDraw: boolean; canUndo?: boolean; canRedo?: boolean; onStep(s: Stroke): void; children?: ReactNode;
 }) {
+  const t = useT();
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [color, setColor] = useState(COLORS[0]);
@@ -411,27 +414,27 @@ export function Whiteboard({ items, canDraw, canUndo = false, canRedo = false, o
         {canDraw && (
           <>
             {COLORS.map((c) => (
-              <button key={c} type="button" aria-label={`Pen colour ${c}`} aria-pressed={color === c && tool !== "eraser"} onClick={() => pickColor(c)}
+              <button key={c} type="button" aria-label={fill(t("Pen colour %s"), c)} aria-pressed={color === c && tool !== "eraser"} onClick={() => pickColor(c)}
                 className={`h-7 w-7 rounded-full border-2 ${color === c && tool !== "eraser" ? "border-brand-500 ring-2 ring-brand-500/40" : "border-stone-300"}`} style={{ background: c }} />
             ))}
-            <button type="button" aria-pressed={tool === "pen"} onClick={() => setTool("pen")} className={`${tbtn} ${on(tool === "pen")}`} title="Pen" aria-label="Pen">✏️</button>
-            <button type="button" aria-pressed={tool === "eraser"} onClick={() => setTool("eraser")} className={`${tbtn} ${on(tool === "eraser")}`}>Eraser</button>
+            <button type="button" aria-pressed={tool === "pen"} onClick={() => setTool("pen")} className={`${tbtn} ${on(tool === "pen")}`} title={t("Pen")} aria-label={t("Pen")}>✏️</button>
+            <button type="button" aria-pressed={tool === "eraser"} onClick={() => setTool("eraser")} className={`${tbtn} ${on(tool === "eraser")}`}>{t("Eraser")}</button>
             <span className="relative">
               <button type="button" onClick={() => setMenu((m) => (m === "shapes" ? null : "shapes"))} aria-expanded={menu === "shapes"} data-testid="board-shapes"
-                className={`${tbtn} ${on(!!shapeIcon || menu === "shapes")}`} title="Shapes and graphs">{shapeIcon ? shapeIcon.icon : "◇"} Shapes</button>
+                className={`${tbtn} ${on(!!shapeIcon || menu === "shapes")}`} title={t("Shapes and graphs")}>{shapeIcon ? shapeIcon.icon : "◇"}{" "}{t("Shapes")}</button>
               {menu === "shapes" && (
                 <span className="absolute left-0 top-9 z-20 grid w-48 grid-cols-2 gap-1 rounded-lg border border-stone-200 bg-white p-2 shadow-lg">
                   {SHAPES.map((s) => (
                     <button key={s.id} type="button" onClick={() => { setTool(s.id); setMenu(null); setSelected(null); }} data-testid={`board-shape-${s.id}`}
-                      className={`${tbtn} justify-start gap-2 ${on(tool === s.id)}`}><span className="w-4 text-center">{s.icon}</span>{s.label}</button>
+                      className={`${tbtn} justify-start gap-2 ${on(tool === s.id)}`}><span className="w-4 text-center">{s.icon}</span>{t(s.label)}</button>
                   ))}
                 </span>
               )}
             </span>
-            <button type="button" aria-pressed={tool === "text"} onClick={() => { setTool("text"); setSelected(null); }} className={`${tbtn} font-serif font-bold ${on(tool === "text")}`} title="Text: tap the board and type" data-testid="board-text">T</button>
-            <button type="button" aria-pressed={tool === "select"} onClick={() => setTool("select")} className={`${tbtn} ${on(tool === "select")}`} title="Select, move and resize shapes" data-testid="board-select">⬚ Select</button>
+            <button type="button" aria-pressed={tool === "text"} onClick={() => { setTool("text"); setSelected(null); }} className={`${tbtn} font-serif font-bold ${on(tool === "text")}`} title={t("Text: tap the board and type")} data-testid="board-text">T</button>
+            <button type="button" aria-pressed={tool === "select"} onClick={() => setTool("select")} className={`${tbtn} ${on(tool === "select")}`} title={t("Select, move and resize shapes")} data-testid="board-select">{t("⬚ Select")}</button>
             <span className="relative">
-              <button type="button" onClick={() => setMenu((m) => (m === "size" ? null : "size"))} aria-expanded={menu === "size"} aria-label={`Pen size ${width}`} title="Pen size" data-testid="board-size"
+              <button type="button" onClick={() => setMenu((m) => (m === "size" ? null : "size"))} aria-expanded={menu === "size"} aria-label={fill(t("Pen size %s"), width)} title={t("Pen size")} data-testid="board-size"
                 className={`${tbtn} gap-1.5 ${on(menu === "size")}`}>
                 <span className="inline-block rounded-full" style={{ width: Math.min(18, width + 2), height: Math.min(18, width + 2), background: tool === "eraser" ? "#a8a29e" : color }} />
                 <span className="text-xs tabular-nums">{width}</span>
@@ -440,33 +443,33 @@ export function Whiteboard({ items, canDraw, canUndo = false, canRedo = false, o
                 <span className="absolute left-0 top-9 z-20 flex w-56 flex-col gap-2 rounded-lg border border-stone-200 bg-white p-2 shadow-lg" data-testid="board-size-panel">
                   <span className="flex flex-wrap items-center gap-1">
                     {SIZES.map((w) => (
-                      <button key={w} type="button" aria-label={`Size ${w}`} aria-pressed={width === w} onClick={() => { setWidth(w); setMenu(null); if (sel && tool === "select") edit(sel, { width: lineFor(w) }); }}
+                      <button key={w} type="button" aria-label={fill(t("Size %s"), w)} aria-pressed={width === w} onClick={() => { setWidth(w); setMenu(null); if (sel && tool === "select") edit(sel, { width: lineFor(w) }); }}
                         className={`flex h-8 w-8 items-center justify-center rounded-md ${on(width === w)}`}>
                         <span className="inline-block rounded-full" style={{ width: Math.min(24, w + 1), height: Math.min(24, w + 1), background: "currentColor" }} />
                       </button>
                     ))}
                   </span>
                   <label className="flex items-center gap-2 text-xs">
-                    Size
-                    <input type="range" min={1} max={40} value={width} onChange={(e) => setWidth(Number(e.target.value))} className="flex-1 accent-brand-600" aria-label="Pen size" />
+                    {t("Size")}
+                    <input type="range" min={1} max={40} value={width} onChange={(e) => setWidth(Number(e.target.value))} className="flex-1 accent-brand-600" aria-label={t("Pen size")} />
                     <span className="w-6 text-right tabular-nums">{width}</span>
                   </label>
                 </span>
               )}
             </span>
-            <button type="button" aria-pressed={tool === "hand"} onClick={() => setTool((t) => (t === "hand" ? "pen" : "hand"))} className={`${tbtn} ${on(tool === "hand")}`} title="Move around the board; double tap to zoom">✋ Move</button>
-            <button type="button" onClick={() => onStep({ kind: "undo" })} disabled={!canUndo} className={`${tbtn} hover:bg-stone-100 disabled:opacity-40`} aria-label="Undo" title="Undo (Ctrl+Z)" data-testid="board-undo">↶</button>
-            <button type="button" onClick={() => onStep({ kind: "redo" })} disabled={!canRedo} className={`${tbtn} hover:bg-stone-100 disabled:opacity-40`} aria-label="Redo" title="Redo (Ctrl+Shift+Z)" data-testid="board-redo">↷</button>
-            <button type="button" onClick={() => { setSelected(null); onStep({ kind: "clear" }); }} className={`${tbtn} text-red-700 hover:bg-stone-100`}>Clear</button>
+            <button type="button" aria-pressed={tool === "hand"} onClick={() => setTool((t) => (t === "hand" ? "pen" : "hand"))} className={`${tbtn} ${on(tool === "hand")}`} title={t("Move around the board; double tap to zoom")}>{t("✋ Move")}</button>
+            <button type="button" onClick={() => onStep({ kind: "undo" })} disabled={!canUndo} className={`${tbtn} hover:bg-stone-100 disabled:opacity-40`} aria-label={t("Undo")} title={t("Undo (Ctrl+Z)")} data-testid="board-undo">↶</button>
+            <button type="button" onClick={() => onStep({ kind: "redo" })} disabled={!canRedo} className={`${tbtn} hover:bg-stone-100 disabled:opacity-40`} aria-label={t("Redo")} title={t("Redo (Ctrl+Shift+Z)")} data-testid="board-redo">↷</button>
+            <button type="button" onClick={() => { setSelected(null); onStep({ kind: "clear" }); }} className={`${tbtn} text-red-700 hover:bg-stone-100`}>{t("Clear")}</button>
           </>
         )}
-        <span className="ml-auto inline-flex items-center gap-1" role="group" aria-label="Zoom">
-          <button type="button" onClick={() => zoomTo(view.z / 1.25)} disabled={view.z <= MIN_ZOOM * 1.001} className={`${tbtn} hover:bg-stone-100 disabled:opacity-40`} aria-label="Zoom out">−</button>
-          <input type="range" min={0} max={100} value={slider} aria-label="Zoom" className="w-20 accent-brand-600 sm:w-28"
+        <span className="ml-auto inline-flex items-center gap-1" role="group" aria-label={t("Zoom")}>
+          <button type="button" onClick={() => zoomTo(view.z / 1.25)} disabled={view.z <= MIN_ZOOM * 1.001} className={`${tbtn} hover:bg-stone-100 disabled:opacity-40`} aria-label={t("Zoom out")}>−</button>
+          <input type="range" min={0} max={100} value={slider} aria-label={t("Zoom")} className="w-20 accent-brand-600 sm:w-28"
             onChange={(e) => zoomTo(Math.exp(logMin + (Number(e.target.value) / 100) * (logMax - logMin)))} />
-          <button type="button" onClick={() => zoomTo(view.z * 1.25)} disabled={view.z >= MAX_ZOOM} className={`${tbtn} hover:bg-stone-100 disabled:opacity-40`} aria-label="Zoom in">+</button>
+          <button type="button" onClick={() => zoomTo(view.z * 1.25)} disabled={view.z >= MAX_ZOOM} className={`${tbtn} hover:bg-stone-100 disabled:opacity-40`} aria-label={t("Zoom in")}>+</button>
           <span className="w-14 text-right text-xs tabular-nums" data-testid="board-zoom">{pct(view.z)}</span>
-          <button type="button" onClick={fit} className={`${tbtn} text-xs hover:bg-stone-100`} title="Show the whole drawing">Fit</button>
+          <button type="button" onClick={fit} className={`${tbtn} text-xs hover:bg-stone-100`} title={t("Show the whole drawing")}>{t("Fit")}</button>
         </span>
       </div>
       {/* 16:9 on every screen, so a drawing lands in the same place for everyone. */}
@@ -479,7 +482,7 @@ export function Whiteboard({ items, canDraw, canUndo = false, canRedo = false, o
             // Double click a text box to change its words.
             if (tool === "select") { const [px, py] = local(e.clientX, e.clientY); const hit = pick(items, screen(), px, py, 6); if (hit?.shape === "text") editText(hit); }
           }}
-          aria-label="Whiteboard" role="img" />
+          aria-label={t("Whiteboard")} role="img" />
         {/* Scrollbars */}
         <div className="absolute bottom-0 left-0 right-3 h-3 touch-none" onPointerDown={(e) => scrollDrag("x", e)} data-testid="board-scroll-x" aria-hidden>
           <div className="absolute inset-x-1 bottom-1 top-1 rounded-full" style={{ background: "rgb(0 0 0 / 0.06)" }}>
@@ -492,13 +495,13 @@ export function Whiteboard({ items, canDraw, canUndo = false, canRedo = false, o
           </div>
         </div>
         {typing && (
-          <textarea autoFocus value={typing.value} data-testid="board-typing" aria-label="Type on the board" rows={typing.value.split("\n").length}
+          <textarea autoFocus value={typing.value} data-testid="board-typing" aria-label={t("Type on the board")} rows={typing.value.split("\n").length}
             onChange={(e) => setTyping({ ...typing, value: e.target.value })} onBlur={commitText}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); commitText(); }
               else if (e.key === "Escape") { e.preventDefault(); setTyping(null); }
             }}
-            placeholder="Type, then Enter" className="absolute z-20 resize-none overflow-hidden p-0 outline-none"
+            placeholder={t("Type, then Enter")} className="absolute z-20 resize-none overflow-hidden p-0 outline-none"
             style={{
               left: typing.x, top: typing.y, fontSize: typing.px, lineHeight: LINE_GAP, fontFamily: TEXT_FONT, color, background: "rgb(255 255 255 / 0.85)",
               border: "1px dashed #0284c7", minWidth: "6em", width: `${Math.max(6, ...typing.value.split("\n").map((l) => l.length + 2))}ch`, maxWidth: `calc(100% - ${typing.x}px)`,
@@ -522,10 +525,11 @@ function SelectedBar({ it, tool, setTool, tbtn, on, onDelete, onFront, onBack, o
   it: Shape; tool: Tool; setTool(t: Tool): void; tbtn: string; on(t: boolean): string;
   onDelete(): void; onFront(): void; onBack(): void; onGraph(g: Graph): void; onEditText(): void;
 }) {
+  const t = useT();
   const g = it.graph ?? NEW_GRAPH;
   const [fn, setFn] = useState("");
   const [bad, setBad] = useState(false);
-  const label = LABELS[it.shape] ?? "Shape";
+  const label = t(LABELS[it.shape] ?? "Shape");
   const range = (axis: "x" | "y", i: 0 | 1, v: string) => {
     const n = Number(v), r: [number, number] = [...g[axis]];
     r[i] = n;
@@ -536,21 +540,21 @@ function SelectedBar({ it, tool, setTool, tbtn, on, onDelete, onFront, onBack, o
   return (
     <div className="flex flex-wrap items-center gap-1 border-t border-stone-200 bg-white px-2 py-1 text-xs text-ink" data-testid="board-selected">
       <span className="font-medium">{label}</span>
-      <span className="text-stone-500">· drag to move, handles to resize</span>
-      <button type="button" onClick={onFront} className={`${tbtn} text-xs hover:bg-stone-100`}>To front</button>
-      <button type="button" onClick={onBack} className={`${tbtn} text-xs hover:bg-stone-100`}>To back</button>
-      <button type="button" onClick={onDelete} className={`${tbtn} text-xs text-red-700 hover:bg-stone-100`} data-testid="board-delete">Delete</button>
-      {it.shape === "text" && <button type="button" onClick={onEditText} className={`${tbtn} text-xs hover:bg-stone-100`} data-testid="board-edit-text">✎ Edit text</button>}
+      <span className="text-stone-500">{t("· drag to move, handles to resize")}</span>
+      <button type="button" onClick={onFront} className={`${tbtn} text-xs hover:bg-stone-100`}>{t("To front")}</button>
+      <button type="button" onClick={onBack} className={`${tbtn} text-xs hover:bg-stone-100`}>{t("To back")}</button>
+      <button type="button" onClick={onDelete} className={`${tbtn} text-xs text-red-700 hover:bg-stone-100`} data-testid="board-delete">{t("Delete")}</button>
+      {it.shape === "text" && <button type="button" onClick={onEditText} className={`${tbtn} text-xs hover:bg-stone-100`} data-testid="board-edit-text">{t("✎ Edit text")}</button>}
       {it.shape === "graph" && (
         <span className="flex w-full flex-wrap items-center gap-1 pt-1">
           <span>x</span>
-          <input key={`x0${g.x[0]}`} defaultValue={g.x[0]} type="number" aria-label="x from" className={num} onBlur={(e) => range("x", 0, e.target.value)} onKeyDown={enter} />
+          <input key={`x0${g.x[0]}`} defaultValue={g.x[0]} type="number" aria-label={t("x from")} className={num} onBlur={(e) => range("x", 0, e.target.value)} onKeyDown={enter} />
           <span>to</span>
-          <input key={`x1${g.x[1]}`} defaultValue={g.x[1]} type="number" aria-label="x to" className={num} onBlur={(e) => range("x", 1, e.target.value)} onKeyDown={enter} />
+          <input key={`x1${g.x[1]}`} defaultValue={g.x[1]} type="number" aria-label={t("x to")} className={num} onBlur={(e) => range("x", 1, e.target.value)} onKeyDown={enter} />
           <span className="ml-2">y</span>
-          <input key={`y0${g.y[0]}`} defaultValue={g.y[0]} type="number" aria-label="y from" className={num} onBlur={(e) => range("y", 0, e.target.value)} onKeyDown={enter} />
+          <input key={`y0${g.y[0]}`} defaultValue={g.y[0]} type="number" aria-label={t("y from")} className={num} onBlur={(e) => range("y", 0, e.target.value)} onKeyDown={enter} />
           <span>to</span>
-          <input key={`y1${g.y[1]}`} defaultValue={g.y[1]} type="number" aria-label="y to" className={num} onBlur={(e) => range("y", 1, e.target.value)} onKeyDown={enter} />
+          <input key={`y1${g.y[1]}`} defaultValue={g.y[1]} type="number" aria-label={t("y to")} className={num} onBlur={(e) => range("y", 1, e.target.value)} onKeyDown={enter} />
           <form className="ml-2 inline-flex items-center gap-1" onSubmit={(e) => {
             e.preventDefault();
             if (!fn.trim()) return;
@@ -558,21 +562,21 @@ function SelectedBar({ it, tool, setTool, tbtn, on, onDelete, onFront, onBack, o
             onGraph({ ...g, fns: [...g.fns, fn.trim().replace(/^\s*y\s*=\s*/i, "")].slice(-6) }); setFn("");
           }}>
             <span>y =</span>
-            <input value={fn} onChange={(e) => { setFn(e.target.value); setBad(false); }} placeholder="2x + 1, x^2, sin(x)" maxLength={80} aria-label="Function" data-testid="board-fn"
+            <input value={fn} onChange={(e) => { setFn(e.target.value); setBad(false); }} placeholder="2x + 1, x^2, sin(x)" maxLength={80} aria-label={t("Function")} data-testid="board-fn"
               className={`input h-8 w-36 px-1 py-0 text-xs ${bad ? "border-red-500" : ""}`} />
-            <button type="submit" className={`${tbtn} text-xs hover:bg-stone-100`}>Plot</button>
+            <button type="submit" className={`${tbtn} text-xs hover:bg-stone-100`}>{t("Plot")}</button>
           </form>
-          {bad && <span className="text-red-700">Use numbers, x, + − × ÷ ^, brackets, sin, cos, tan, sqrt, log, ln, abs.</span>}
+          {bad && <span className="text-red-700">{t("Use numbers, x, + − × ÷ ^, brackets, sin, cos, tan, sqrt, log, ln, abs.")}</span>}
           {g.fns.map((f, i) => (
             <span key={`${f}${i}`} className="inline-flex items-center gap-1 rounded bg-stone-100 px-1.5 py-0.5">
               y = {f}
-              <button type="button" aria-label={`Remove y = ${f}`} onClick={() => onGraph({ ...g, fns: g.fns.filter((_, j) => j !== i) })}>✕</button>
+              <button type="button" aria-label={fill(t("Remove y = %s"), f)} onClick={() => onGraph({ ...g, fns: g.fns.filter((_, j) => j !== i) })}>✕</button>
             </span>
           ))}
           <button type="button" aria-pressed={tool === "points"} onClick={() => setTool(tool === "points" ? "select" : "points")} className={`${tbtn} text-xs ${on(tool === "points")}`} data-testid="board-points">
-            {tool === "points" ? "Done adding points" : "• Add points"}
+            {tool === "points" ? t("Done adding points") : "• Add points"}
           </button>
-          {g.pts.length > 0 && <button type="button" onClick={() => onGraph({ ...g, pts: [] })} className={`${tbtn} text-xs hover:bg-stone-100`}>Clear points</button>}
+          {g.pts.length > 0 && <button type="button" onClick={() => onGraph({ ...g, pts: [] })} className={`${tbtn} text-xs hover:bg-stone-100`}>{t("Clear points")}</button>}
         </span>
       )}
     </div>

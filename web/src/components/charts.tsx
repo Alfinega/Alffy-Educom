@@ -58,7 +58,7 @@ export async function Columns({ points, max = 100, unit = "%", empty = "Nothing 
           <div key={p.label} className="group relative flex h-full flex-1 items-end">
             <div className="w-full rounded-t bg-brand-500 group-hover:bg-brand-700" style={{ height: p.value === null ? 0 : `${Math.max(2, (p.value / max) * 100)}%` }} />
             <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap chart-tip group-hover:block">
-              {p.label}: {p.value === null ? "not marked" : `${p.value}${unit}`}{p.note ? ` · ${p.note}` : ""}
+              {p.label}: {p.value === null ? t("not marked") : `${p.value}${unit}`}{p.note ? ` · ${p.note}` : ""}
             </span>
           </div>
         ))}

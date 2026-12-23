@@ -15,6 +15,7 @@ import { vatSplit } from "@/lib/billing-rules";
 import { BuyApiPlan, BuySms, CancelOrder, PayInvoice } from "./forms";
 import { fill } from "@/lib/i18n-dict";
 import { getLoc, getT } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n-format";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -65,7 +66,7 @@ export default async function Billing() {
       <section className="card overflow-x-auto p-0">
         <table className="table"><thead><tr><th>{t("Invoice")}</th><th>{t("Plan and period")}</th><th>{t("Amount")}</th><th>{t("Due")}</th><th>{t("Status")}</th>{networks.length > 0 && <th />}</tr></thead>
           <tbody>{invoices.map((i) => (
-            <tr key={i.id}><td className="font-mono text-xs">{i.number}</td><td>{i.planName} · {i.periodStart} to {i.periodEnd}</td><td className="tabular-nums">{formatUGX(i.amount)}{i.vatAmount > 0 && <span className="muted block text-xs">{t("incl. VAT")}{" "}{formatUGX(i.vatAmount)} ({Number(i.vatRate)}%)</span>}</td><td>{i.dueOn}</td><td className="capitalize">{i.status}{waitingFor.has(i.id) && <span className="muted block text-xs">{t("Payment waiting for the network")}</span>}</td>
+            <tr key={i.id}><td className="font-mono text-xs">{i.number}</td><td>{i.planName} · {i.periodStart} to {i.periodEnd}</td><td className="tabular-nums">{formatUGX(i.amount)}{i.vatAmount > 0 && <span className="muted block text-xs">{t("incl. VAT")}{" "}{formatUGX(i.vatAmount)} ({Number(i.vatRate)}%)</span>}</td><td>{i.dueOn}</td><td className="capitalize">{t(valueLabel(i.status))}{waitingFor.has(i.id) && <span className="muted block text-xs">{t("Payment waiting for the network")}</span>}</td>
               {networks.length > 0 && <td>{i.status === "unpaid" && !waitingFor.has(i.id) && <PayInvoice invoiceId={i.id} networks={networks} />}</td>}</tr>))}
             {!invoices.length && <tr><td colSpan={6} className="py-8 text-center text-stone-500">{t("No invoices yet.")}</td></tr>}</tbody></table>
       </section>

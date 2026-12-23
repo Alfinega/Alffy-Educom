@@ -50,7 +50,7 @@ export default async function Hostel() {
               <div className="mb-1 font-medium">{t("Room")}{" "}{r.name}</div>
               {Array.from({ length: r.beds }, (_, i) => i + 1).map((b) => {
                 const a = allocs.find((x) => x.a.roomId === r.id && x.a.bed === b);
-                return <div key={b} className="flex items-center justify-between gap-2 py-0.5 text-xs"><span>{t("Bed")}{" "}{b}: {a ? `${a.first} ${a.last}` : <span className="text-stone-400">free</span>}</span>
+                return <div key={b} className="flex items-center justify-between gap-2 py-0.5 text-xs"><span>{t("Bed")}{" "}{b}: {a ? `${a.first} ${a.last}` : <span className="text-stone-400">{t("Free")}</span>}</span>
                   {a && <span className="space-x-1">{!a.a.checkedInAt && <RowAction action={checkInOut} hidden={{ id: a.a.id, action: "in" }} label={t("Check in")} />}<RowAction action={checkInOut} hidden={{ id: a.a.id, action: "out" }} label={t("Check out")} /></span>}</div>;
               })}
             </div>

@@ -75,7 +75,7 @@ export default async function Events({ searchParams }: { searchParams: Promise<{
 
   return (
     <div className="space-y-6">
-      <div><h1 className="h1">{t("Events calendar")}</h1><p className="muted">{t("School events, term dates and who is coming. Your own")}{" "}<Link className="underline" href="/todos">to-dos</Link>{" "}{t("with a date show here too.")}</p></div>
+      <div><h1 className="h1">{t("Events calendar")}</h1><p className="muted">{t("School events, term dates and who is coming. Your own")}{" "}<Link className="underline" href="/todos">{t("to-dos")}</Link>{" "}{t("with a date show here too.")}</p></div>
       {manage && (
         <EventForm today={today}
           streams={streams.filter((x) => inCampus(x.campusId, limit)).map((x) => ({ value: x.id, label: streamLabel(x) }))}
@@ -103,7 +103,7 @@ export default async function Events({ searchParams }: { searchParams: Promise<{
                 ))}
                 {(byDay.get(d)?.length ?? 0) > 3 && <div className="text-stone-500">+{byDay.get(d)!.length - 3} more</div>}
                 {(todosOn.get(d) ?? []).slice(0, 2).map((tv) => <Link key={tv.id} href="/todos" className="block truncate text-amber-800" title={fill(t("Your to-do: %s"), tv.title)}>☐ {tv.title}</Link>)}
-                {(todosOn.get(d)?.length ?? 0) > 2 && <Link href="/todos" className="block text-amber-800">+{todosOn.get(d)!.length - 2} to-dos</Link>}
+                {(todosOn.get(d)?.length ?? 0) > 2 && <Link href="/todos" className="block text-amber-800">{fill(t("+%s to-dos"), todosOn.get(d)!.length - 2)}</Link>}
               </td>
             ))}</tr>
           ))}</tbody>

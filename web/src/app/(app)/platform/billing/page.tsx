@@ -18,6 +18,7 @@ import { decidePlatformPayment, giveSmsCredits, recordSchoolPayment, runBillingN
 import { apiPlansOf, payToOf, pendingPlatformPayments, smsPriceOf } from "@/lib/platform-pay";
 import { fill } from "@/lib/i18n-dict";
 import { getT } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n-format";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -192,7 +193,7 @@ export default async function PlatformBilling() {
           <tbody>{invoices.map(({ inv, school }) => (
             <tr key={inv.id}><td className="font-mono text-xs">{inv.number}</td><td>{school}</td><td>{inv.planName} · {inv.periodStart} to {inv.periodEnd}</td>
               <td className="tabular-nums">{formatUGX(inv.amount)}{inv.vatAmount > 0 && <span className="muted block text-xs">{t("incl. VAT")}{" "}{formatUGX(inv.vatAmount)} ({Number(inv.vatRate)}%)</span>}</td><td>{inv.dueOn}</td>
-              <td className="capitalize">{inv.status}{inv.paymentMethod ? <span className="muted text-xs"> · {inv.paymentMethod}{inv.paymentRef ? ` ${inv.paymentRef}` : ""}</span> : null}</td>
+              <td className="capitalize">{t(valueLabel(inv.status))}{inv.paymentMethod ? <span className="muted text-xs"> · {inv.paymentMethod}{inv.paymentRef ? ` ${inv.paymentRef}` : ""}</span> : null}</td>
               <td className="text-right">{staff && inv.status === "unpaid" && (
                 <ActionForm action={recordSchoolPayment} className="flex flex-wrap justify-end gap-1">
                   <input type="hidden" name="invoiceId" value={inv.id} />

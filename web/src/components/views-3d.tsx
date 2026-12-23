@@ -169,6 +169,7 @@ export function MoleculeView({ model }: { model: Model3d }) {
 /** The device check, in words. */
 export function DeviceCheck() {
   const s = useDeviceSupport();
-  const row = (label: string, v: boolean | null) => <li data-testid={`support-${label.split(" ")[0].toLowerCase()}`}>{label}: <strong>{v == null ? "checking…" : v ? "yes" : "no"}</strong></li>;
+  const t = useT();
+  const row = (label: string, v: boolean | null) => <li data-testid={`support-${label.split(" ")[0].toLowerCase()}`}>{t(label)}: <strong>{v == null ? t("checking…") : v ? t("yes") : t("no")}</strong></li>;
   return <ul className="text-sm">{row("3D graphics (WebGL)", s.webgl)}{row("Augmented reality in the browser (WebXR AR)", s.ar)}{row("Virtual reality headsets (WebXR VR)", s.vr)}</ul>;
 }

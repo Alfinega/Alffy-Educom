@@ -12,6 +12,7 @@ import { decideLeave, markStaff, requestLeave, saveProfile } from "./actions";
 import { StaffRegister } from "./register";
 import { fill } from "@/lib/i18n-dict";
 import { getT } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n-format";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -42,7 +43,7 @@ export default async function HR({ searchParams }: PageProps<"/hr">) {
           { name: "membershipId", label: t("Staff member"), type: "select", required: true, defaultValue: edit?.id, options: staff.map((x) => ({ value: x.id, label: `${x.name} (${x.role.replace("_", " ")})` })) },
           { name: "staffNo", label: t("Staff number"), required: true, defaultValue: edit?.profile?.staffNo },
           { name: "jobTitle", label: t("Job title"), required: true, defaultValue: edit?.profile?.jobTitle },
-          { name: "contractType", label: t("Contract"), type: "select", required: true, defaultValue: edit?.profile?.contractType ?? "permanent", options: ["permanent", "contract", "part_time", "volunteer"].map((v) => ({ value: v, label: v.replace("_", " ") })) },
+          { name: "contractType", label: t("Contract"), type: "select", required: true, defaultValue: edit?.profile?.contractType ?? "permanent", options: ["permanent", "contract", "part_time", "volunteer"].map((v) => ({ value: v, label: t(valueLabel(v)) })) },
           { name: "startDate", label: t("Start date"), type: "date", required: true, defaultValue: edit?.profile?.startDate },
           { name: "endDate", label: t("Contract end"), type: "date", defaultValue: edit?.profile?.endDate ?? undefined },
           { name: "basicSalary", label: fill(t("Basic salary (%s/month)"), ctx.school.currency), type: "number", required: true, defaultValue: edit?.profile?.basicSalary },
@@ -64,7 +65,7 @@ export default async function HR({ searchParams }: PageProps<"/hr">) {
               <td><div className="font-medium">{x.name}</div><div className="text-xs text-stone-500">{x.profile?.staffNo ?? t("No HR record")} · {x.email}</div></td>
               <td>{t(ROLE_LABEL[x.role as keyof typeof ROLE_LABEL] ?? x.role)}{x.department ? ` · ${x.department}` : ""}</td>
               <td>{x.profile?.jobTitle ?? "—"}</td>
-              <td>{x.profile ? `${x.profile.contractType.replace("_", " ")}${x.profile.endDate ? ` to ${x.profile.endDate}` : ""}` : "—"}</td>
+              <td>{x.profile ? `${t(valueLabel(x.profile.contractType))}${x.profile.endDate ? ` → ${x.profile.endDate}` : ""}` : "—"}</td>
               <td className="text-right">{x.profile ? formatUGX(x.profile.basicSalary, ctx.school.currency) : "—"}</td>
               <td className="text-xs">{x.profile?.payMethod === "mobile_money" ? x.profile.momoPhone : x.profile?.payMethod === "bank" ? `${x.profile.bankName ?? ""} ${x.profile.accountNo ?? ""}` : x.profile?.payMethod ?? ""}</td>
               <td><Link className="text-xs text-brand-700" href={`/hr?tab=staff&edit=${x.id}`}>{t("Edit")}</Link></td>
@@ -94,9 +95,9 @@ export default async function HR({ searchParams }: PageProps<"/hr">) {
           <tbody>{rows.map(({ r, name, dept }) => (
             <tr key={r.id}>
               <td><div className="font-medium">{name}</div><div className="text-xs text-stone-500">{dept ?? ""}</div></td>
-              <td className="capitalize">{r.type} · {r.days} days{r.reason && <div className="text-xs text-stone-500">{r.reason}</div>}</td>
+              <td className="capitalize">{t(valueLabel(r.type))} · {r.days} days{r.reason && <div className="text-xs text-stone-500">{r.reason}</div>}</td>
               <td className="text-xs">{r.startsOn} to {r.endsOn}</td>
-              <td><span className="badge">{r.status.replace("_", " ")}</span></td>
+              <td><span className="badge">{t(valueLabel(r.status))}</span></td>
               <td className="space-x-1 whitespace-nowrap">{(r.status === "pending" || r.status === "hod_approved") && (<>
                 <RowAction action={decideLeave} hidden={{ id: r.id, decision: "approve" }} label={t("Approve")} />
                 <RowAction action={decideLeave} hidden={{ id: r.id, decision: "reject" }} label={t("Reject")} />
@@ -130,7 +131,7 @@ export default async function HR({ searchParams }: PageProps<"/hr">) {
           <div className="text-3xl font-semibold">{(prof?.annualLeaveDays ?? 21) - used}</div><div className="muted">of {prof?.annualLeaveDays ?? 21} days</div></div>
       </div>
       <div className="card overflow-x-auto"><h2 className="mb-2 font-semibold">{t("My requests")}</h2>
-        <table className="table"><tbody>{mine.map((r) => <tr key={r.id}><td className="capitalize">{r.type}</td><td>{r.startsOn} to {r.endsOn}</td><td>{r.days} days</td><td><span className="badge">{r.status.replace("_", " ")}</span></td></tr>)}</tbody></table>
+        <table className="table"><tbody>{mine.map((r) => <tr key={r.id}><td className="capitalize">{t(valueLabel(r.type))}</td><td>{r.startsOn} to {r.endsOn}</td><td>{r.days} days</td><td><span className="badge">{t(valueLabel(r.status))}</span></td></tr>)}</tbody></table>
         {!mine.length && <p className="muted">{t("None yet.")}</p>}</div>
       <div className="card overflow-x-auto"><h2 className="mb-2 font-semibold">{t("My payslips")}</h2>
         <table className="table"><thead><tr><th>{t("Month")}</th><th className="text-right">{t("Gross")}</th><th className="text-right">PAYE</th><th className="text-right">NSSF</th><th className="text-right">{t("Net")}</th><th /></tr></thead>

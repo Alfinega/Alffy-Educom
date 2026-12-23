@@ -40,7 +40,7 @@ export default async function Activity({ params }: { params: Promise<{ id: strin
         </>
       ) : (
         <>
-          <p className="text-sm">{t("Starting settings:")}{" "}{sim.params.map((p) => `${p.label} ${a.params[p.key]}${p.unit ? ` ${p.unit}` : ""}`).join(", ")}. <Link className="underline" href={`/lab/sims/${a.simKey}`}>{t("Open the simulation")}</Link></p>
+          <p className="text-sm">{t("Starting settings:")}{" "}{sim.params.map((p) => `${t(p.label)} ${a.params[p.key]}${p.unit ? ` ${p.unit}` : ""}`).join(", ")}. <Link className="underline" href={`/lab/sims/${a.simKey}`}>{t("Open the simulation")}</Link></p>
           <QuickForm action={closeSimActivity} title={a.closed ? t("Reopen for answers") : t("Close to answers")} submit={a.closed ? t("Reopen") : t("Close")} hidden={{ id: a.id, closed: a.closed ? "0" : "1" }} fields={[]} />
           <section className="space-y-2">
             <h2 className="h2">{t("Answers (")}{v.responses.length})</h2>

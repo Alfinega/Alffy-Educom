@@ -30,7 +30,7 @@ export default async function Mail({ searchParams }: { searchParams: Promise<{ f
           <span className={`w-40 truncate ${m.unread ? "font-semibold" : ""}`}>{m.mine ? `To: ${m.to.join(", ") || "(nobody yet)"}` : m.from}</span>
           <span className={`min-w-0 flex-1 truncate ${m.unread ? "font-semibold" : ""}`}>{m.subject || t("(no subject)")} <span className="muted font-normal">· {m.snippet}</span></span>
           <span className="muted text-xs">{when(m.at)}</span>
-        </Link></li>))}</ul> : <p className="muted">{t("Nothing in")}{" "}{FOLDER_LABEL[folder].toLowerCase()}{sp.q ? t(" matches your search") : ""}.</p>}
+        </Link></li>))}</ul> : <p className="muted">{t("Nothing in")}{" "}{t(FOLDER_LABEL[folder]).toLowerCase()}{sp.q ? t(" matches your search") : ""}.</p>}
       <p className="muted text-xs">{t("Mail stays inside EDUCOM. You can write to the people your role lets you reach, the same as chat. Rude words are hidden and threats are blocked.")}</p>
     </div>
   );

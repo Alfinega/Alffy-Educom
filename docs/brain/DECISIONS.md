@@ -483,3 +483,4 @@
 ## D-EDU-138 · 2026-12-23 · Plurals and default remarks (C-EDU-098)
 - Messages that changed with a plural ending ("%s day%s left") are written as two messages, one for one item and one for several, because the "s" trick does not work in the other four languages.
 - Grade remarks are shown translated only when they match EDUCOM's default scale words; a school's own remark text is school data and is shown as typed.
+- D-EDU-139 (2026-12-23): the signed-in app's "some words are still in English" note is removed because every screen's own text now has Swahili, French, Luganda and Arabic (untranslated-keys check at 0, Arabic sweep of 100 pages shows only school data in English). Downloads (PDF, Excel), emails and SMS stay English for now and are named as such in reports, not on every page. Translations are drafts until native speakers check them; corrections go through Platform > Translations.

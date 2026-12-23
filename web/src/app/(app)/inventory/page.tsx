@@ -7,6 +7,7 @@ import { campusLimit, inCampus } from "@/lib/campus-rules";
 import { campusesOf } from "@/lib/queries";
 import { addItem, addSupplier, moveStock } from "./actions";
 import { getT } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n-format";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -48,7 +49,7 @@ export default async function Inventory() {
         { name: "qty", label: t("Quantity"), type: "number", required: true }, { name: "department", label: t("Department"), placeholder: "e.g. Sciences" }, { name: "note", label: t("Note"), wide: true }]} />
       <div className="card overflow-x-auto"><table className="table"><thead><tr><th>{t("Item")}</th>{multi && <th>{t("Campus")}</th>}<th>{t("In stock")}</th><th>{t("Reorder at")}</th><th>{t("Supplier")}</th></tr></thead>
         <tbody>{items.map((x) => <tr key={x.i.id}><td className="font-medium">{x.i.name}</td>{multi && <td>{x.i.campusId ? campusName.get(x.i.campusId) : t("Shared")}</td>}<td className={x.stock <= x.i.reorderLevel ? "font-semibold text-amber-700" : ""}>{x.stock} {x.i.unit}</td><td>{x.i.reorderLevel}</td><td>{x.i.supplierId ? sup.get(x.i.supplierId)?.name : "—"}</td></tr>)}</tbody></table></div>
-      {moves.length > 0 && <div className="card"><h2 className="mb-2 font-semibold">{t("Recent movements")}</h2><table className="table"><tbody>{moves.map(({ m, name, unit }) => <tr key={m.id}><td className="text-xs">{m.createdAt.toLocaleDateString("en-GB")}</td><td>{name}</td><td className={m.qty < 0 ? "text-red-700" : "text-brand-700"}>{m.qty > 0 ? "+" : ""}{m.qty} {unit}</td><td>{m.kind}{m.department ? ` → ${m.department}` : ""}</td><td className="text-xs text-stone-500">{m.note}</td></tr>)}</tbody></table></div>}
+      {moves.length > 0 && <div className="card"><h2 className="mb-2 font-semibold">{t("Recent movements")}</h2><table className="table"><tbody>{moves.map(({ m, name, unit }) => <tr key={m.id}><td className="text-xs">{m.createdAt.toLocaleDateString("en-GB")}</td><td>{name}</td><td className={m.qty < 0 ? "text-red-700" : "text-brand-700"}>{m.qty > 0 ? "+" : ""}{m.qty} {unit}</td><td>{t(valueLabel(m.kind))}{m.department ? ` → ${m.department}` : ""}</td><td className="text-xs text-stone-500">{m.note}</td></tr>)}</tbody></table></div>}
     </div>
   );
 }

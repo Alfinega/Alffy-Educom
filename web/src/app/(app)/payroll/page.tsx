@@ -9,6 +9,7 @@ import { campusTotals } from "@/lib/payroll-campus";
 import { QuickForm, RowAction } from "@/components/quick-form";
 import { advanceRun, createRun } from "./actions";
 import { getT } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n-format";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -40,7 +41,7 @@ export default async function Payroll({ searchParams }: PageProps<"/payroll">) {
       <div><h1 className="h1">{t("Payroll")}</h1>
         <p className="muted">{t("PAYE uses the July 2026 resident bands; NSSF is 5% from the employee and 10% from the school. Approval: Finance HOD, then Institution Admin.")}</p></div>
       {canManage && <QuickForm action={createRun} title={t("Run payroll")} submit={t("Create draft")} cols={3} fields={[{ name: "month", label: t("Month"), type: "month", required: true, defaultValue: todayUG().slice(0, 7) }]} />}
-      <nav className="flex flex-wrap gap-2">{runs.map((r) => <Link key={r.id} href={`/payroll?run=${r.id}`} className={r.id === runId ? "btn btn-sm" : "btn-secondary btn-sm"}>{r.month} · {r.status.replace("_", " ")}</Link>)}</nav>
+      <nav className="flex flex-wrap gap-2">{runs.map((r) => <Link key={r.id} href={`/payroll?run=${r.id}`} className={r.id === runId ? "btn btn-sm" : "btn-secondary btn-sm"}>{r.month} · {t(valueLabel(r.status))}</Link>)}</nav>
       {run && (<>
         <div className="grid gap-3 sm:grid-cols-5">
           {([["Gross", sum("gross")], ["PAYE to URA", sum("paye")], ["NSSF (5%+10%)", sum("nssfEmployee") + sum("nssfEmployer")], ["Net pay", sum("net")], ["Cost to school", sum("gross") + sum("nssfEmployer")]] as const).map(([l, v]) => (
@@ -48,7 +49,7 @@ export default async function Payroll({ searchParams }: PageProps<"/payroll">) {
           ))}
         </div>
         <div className="card flex flex-wrap items-center gap-2">
-          <span className="badge">{run.status.replace("_", " ")}</span>
+          <span className="badge">{t(valueLabel(run.status))}</span>
           {run.financeBy && <span className="text-xs text-stone-500">{t("Finance:")}{" "}{people.get(run.financeBy)}</span>}
           {run.adminBy && <span className="text-xs text-stone-500">{t("Admin:")}{" "}{people.get(run.adminBy)}</span>}
           <span className="flex-1" />

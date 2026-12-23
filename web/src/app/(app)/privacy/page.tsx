@@ -10,6 +10,7 @@ import { QuickForm, RowAction } from "@/components/quick-form";
 import { addBreach, addRequest, markBreach, savePrivacySettings, updateRequest } from "./actions";
 import { fill } from "@/lib/i18n-dict";
 import { getT } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n-format";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -68,10 +69,10 @@ export default async function Privacy() {
             {!data.requests.length && <p className="muted text-sm">{t("None recorded.")}</p>}
             {data.requests.length > 0 && <table className="table text-sm"><thead><tr><th>{t("Received")}</th><th>{t("From")}</th><th>{t("Asked to")}</th><th>{t("Answer by")}</th><th>{t("Status")}</th><th /></tr></thead>
               <tbody>{data.requests.map((r) => (
-                <tr key={r.id}><td>{r.receivedOn}</td><td>{r.requesterName} <span className="muted text-xs">{r.relation}{r.aboutName ? fill(t(" · about %s"), r.aboutName) : ""}</span></td>
+                <tr key={r.id}><td>{r.receivedOn}</td><td>{r.requesterName} <span className="muted text-xs">{t(valueLabel(r.relation))}{r.aboutName ? fill(t(" · about %s"), r.aboutName) : ""}</span></td>
                   <td>{t(KIND_LABEL[r.kind])}<div className="muted text-xs">{r.details}</div></td>
                   <td className={isOverdue({ status: r.status as RequestState, dueOn: r.dueOn }, today) ? "font-semibold text-red-700" : ""}>{r.dueOn}</td>
-                  <td className="capitalize">{r.status.replace("_", " ")}{r.outcome ? <div className="muted text-xs">{r.outcome}</div> : null}</td>
+                  <td className="capitalize">{t(valueLabel(r.status))}{r.outcome ? <div className="muted text-xs">{r.outcome}</div> : null}</td>
                   <td>{(r.status === "open" || r.status === "in_progress") && (
                     <ActionForm action={updateRequest} className="flex flex-wrap gap-1">
                       <input type="hidden" name="id" value={r.id} /><input type="hidden" name="scope" value={key} />
