@@ -21,13 +21,22 @@ const DAY = [
 
 const PLATFORMS = ["Windows", "Mac", "Linux", "Android", "iPhone", "Any browser"];
 
-const EVERYTHING: { group: string; text: string }[] = [
-  { group: "Students", text: "From the first application to graduation day, every student's story in one place." },
-  { group: "Teaching", text: "Timetables, live lessons, assignments, exams and report cards that work together." },
-  { group: "Money", text: "Fees, payroll, wallets and a school marketplace, with books that balance themselves." },
-  { group: "Community", text: "Announcements, chat, a school feed and student elections." },
-  { group: "Operations", text: "Staff and leave, transport, hostels, library and stores." },
-  { group: "Leadership", text: "Dashboards for every role, analytics, a 3D campus and connections to your other systems." },
+/* Everything that's live, grouped like the app's own menu (updated C-EDU-106). Names match the menu, so they read the same. */
+const EVERYTHING: { group: string; text: string; items: string[] }[] = [
+  { group: "Students", text: "From the first application to graduation day, every student's story in one place.",
+    items: ["Admissions", "Students", "Details changes", "Attendance", "QR register", "Promotion", "Alumni"] },
+  { group: "Teaching", text: "Timetables, live lessons, assignments, exams and report cards that work together.",
+    items: ["Timetable", "Online classes", "Assignments", "Exams", "Grading", "Competency scores", "Report cards", "UNEB pack", "UNEB results", "Teaching insights", "Results in 3D", "Curriculum and subjects", "S3 and S4 electives", "Learning lab", "Video lessons"] },
+  { group: "Money", text: "Fees, payroll, wallets and a school marketplace, with books that balance themselves.",
+    items: ["Fees", "Finance reports", "Expenses", "Refunds", "Financial statements", "Withholding tax", "Match a statement", "Payroll", "Wallet", "Marketplace", "Courses", "Fees in several currencies"] },
+  { group: "Community", text: "Announcements, chat, a school feed and student elections.",
+    items: ["Announcements", "Events calendar", "Permission slips", "Mail", "Chat", "Community feed", "Professional network", "Voting"] },
+  { group: "Operations", text: "Staff and leave, transport, hostels, library and stores.",
+    items: ["HR and leave", "Transport", "Hostel", "Library", "Inventory", "Fingerprint and card attendance devices", "Campuses and departments", "Bulk import"] },
+  { group: "Leadership", text: "Dashboards for every role, analytics, a 3D campus and connections to your other systems.",
+    items: ["Dashboard", "Analytics", "Campus 3D", "To-dos", "Safeguarding", "Safety controls", "Help centre"] },
+  { group: "Work and connect", text: "An office suite, a school website, five languages, and ways to connect your other systems and AI agents.",
+    items: ["Documents, spreadsheets and slides", "Code editor", "Design tool", "School website", "English, Swahili, French, Luganda and Arabic", "Developer API", "MCP server for AI agents", "Apps for Windows, Mac, Linux and Android that work offline"] },
 ];
 
 function Check() {
@@ -265,6 +274,9 @@ export default async function Features() {
             <div key={g.group} className="border-t-2 border-[var(--s-ink)] pt-4">
               <h3 className="display text-xl font-bold">{t(g.group)}</h3>
               <p className="s-muted mt-3 leading-7">{t(g.text)}</p>
+              <ul className="mt-4 flex flex-wrap gap-1.5 text-sm">
+                {g.items.map((x) => <li key={x} className="rounded-full border border-[var(--s-line)] px-3 py-1">{t(x)}</li>)}
+              </ul>
             </div>
           ))}
         </div>
