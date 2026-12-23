@@ -6,11 +6,16 @@ import { requirePage } from "@/lib/auth";
 import { streamLabel, streamsOf, todayUG, visibleStreamIds } from "@/lib/queries";
 import { slipOpen } from "@/lib/parent-requests";
 import { SlipForm } from "./forms";
+import { getT } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Permission slips" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("Permission slips") };
+}
 
 /** Permission slips staff send to parents, with how many have answered (C-EDU-038). */
 export default async function Slips() {
+  const { t } = await getT();
   const ctx = await requirePage("announce.send");
   const [streams, visible] = await Promise.all([streamsOf(ctx.school.id), visibleStreamIds(ctx)]);
   const mine = visible ? streams.filter((x) => visible.includes(x.id)) : streams;
@@ -26,23 +31,23 @@ export default async function Slips() {
   const by = new Map(counts.map((c) => [c.slipId, c]));
   return (
     <div className="space-y-6">
-      <div><Link href="/events" className="text-sm text-stone-500">← Events calendar</Link>
-        <h1 className="h1">Permission slips</h1>
-        <p className="muted">Ask parents to agree to a trip or activity. Each parent answers yes or no for their child and signs by typing their name.</p></div>
+      <div><Link href="/events" className="text-sm text-stone-500">{t("← Events calendar")}</Link>
+        <h1 className="h1">{t("Permission slips")}</h1>
+        <p className="muted">{t("Ask parents to agree to a trip or activity. Each parent answers yes or no for their child and signs by typing their name.")}</p></div>
       <SlipForm classes={mine.map((x) => ({ id: x.id, label: streamLabel(x) }))} events={events.map((e) => ({ id: e.id, label: `${e.title}, ${e.startsAt.toLocaleDateString("en-GB", { timeZone: "Africa/Kampala" })}` }))} allowWhole={!visible} today={today} />
       <div className="card overflow-x-auto p-0">
         <table className="table">
-          <thead><tr><th>Slip</th><th>For</th><th>Answer by</th><th>Yes</th><th>No</th><th /></tr></thead>
+          <thead><tr><th>{t("Slip")}</th><th>{t("For")}</th><th>{t("Answer by")}</th><th>{t("Yes")}</th><th>{t("No")}</th><th /></tr></thead>
           <tbody>
             {shown.map((x) => { const c = by.get(x.id); const st = streams.find((y) => y.id === x.streamId); return (
               <tr key={x.id}>
-                <td>{x.title}</td><td className="text-sm">{st ? streamLabel(st) : "Whole school"}</td>
-                <td className="text-sm">{x.dueOn}{!slipOpen(x, today) && <span className="text-stone-500"> (closed)</span>}</td>
+                <td>{x.title}</td><td className="text-sm">{st ? streamLabel(st) : t("Whole school")}</td>
+                <td className="text-sm">{x.dueOn}{!slipOpen(x, today) && <span className="text-stone-500">{" "}{t("(closed)")}</span>}</td>
                 <td className="tabular-nums">{c?.yes ?? 0}</td><td className="tabular-nums">{c?.no ?? 0}</td>
-                <td><Link className="text-sm text-brand-700 underline" href={`/events/slips/${x.id}`}>Answers</Link></td>
+                <td><Link className="text-sm text-brand-700 underline" href={`/events/slips/${x.id}`}>{t("Answers")}</Link></td>
               </tr>
             ); })}
-            {!shown.length && <tr><td colSpan={6} className="py-8 text-center text-stone-500">No slips yet.</td></tr>}
+            {!shown.length && <tr><td colSpan={6} className="py-8 text-center text-stone-500">{t("No slips yet.")}</td></tr>}
           </tbody>
         </table>
       </div>

@@ -4,8 +4,12 @@ import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
 import { activeYear, streamsOf, streamLabel } from "@/lib/queries";
 import { CampusScene, type Block } from "./scene";
+import { getT } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Campus 3D" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("Campus 3D") };
+}
 
 const BLOCKS: { stage: string; name: string; color: string }[] = [
   { stage: "nursery", name: "Nursery block", color: "#f2b84b" },
@@ -15,6 +19,7 @@ const BLOCKS: { stage: string; name: string; color: string }[] = [
 ];
 
 export default async function Campus() {
+  const { t } = await getT();
   const ctx = await requirePage("students.view", "portal");
   const year = await activeYear(ctx.school.id);
   const streams = await streamsOf(ctx.school.id);
@@ -31,7 +36,7 @@ export default async function Campus() {
 
   return (
     <div className="space-y-4">
-      <div><h1 className="h1">Campus</h1><p className="muted">A 3D view of {ctx.school.name}. Each classroom is a room in its block; its fill shows enrolment against capacity. Click a block for details.</p></div>
+      <div><h1 className="h1">{t("Campus")}</h1><p className="muted">{t("A 3D view of")}{" "}{ctx.school.name}{t(". Each classroom is a room in its block; its fill shows enrolment against capacity. Click a block for details.")}</p></div>
       <CampusScene blocks={blocks} />
     </div>
   );

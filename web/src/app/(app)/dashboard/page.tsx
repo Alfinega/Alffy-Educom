@@ -47,7 +47,7 @@ export default async function Dashboard() {
 
   const roleText = [
     ctx.user.systemRole ? `${SYSTEM_ROLE_LABEL[ctx.user.systemRole]} (EDUCOM)` : null,
-    ...ctx.memberships.map((m) => ROLE_LABEL[m.role] + (m.department ? ` · ${m.department}` : "") + (m.attributes.title ? ` · ${m.attributes.title}` : "")),
+    ...ctx.memberships.map((m) => t(ROLE_LABEL[m.role]) + (m.department ? ` · ${m.department}` : "") + (m.attributes.title ? ` · ${m.attributes.title}` : "")),
   ].filter(Boolean).join(", ");
 
   return (

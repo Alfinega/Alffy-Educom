@@ -43,7 +43,7 @@ export function QuickForm({
                 {f.type === "select" ? (
                   <select id={`qf-${f.name}`} name={f.name} className="input" required={f.required} defaultValue={f.defaultValue ?? ""}>
                     {!f.required && <option value="">—</option>}
-                    {f.required && f.defaultValue == null && <option value="">Choose…</option>}
+                    {f.required && f.defaultValue == null && <option value="">{t("Choose…")}</option>}
                     {f.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                   </select>
                 ) : f.type === "textarea" ? (

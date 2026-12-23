@@ -11,10 +11,15 @@ import { adderOf, studentStreamsInReach } from "@/lib/accounts";
 import { OPERATOR_FUNCTIONS } from "@/lib/chain-rules";
 import { ActionForm, Submit } from "@/components/action-form";
 import { addStaffUser, addStudentSignIn, addStudentUser, addSystemUser } from "./actions";
+import { getT } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Add user" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("Add user") };
+}
 
 export default async function AddUser() {
+  const { t } = await getT();
   const ctx = await requireCtx();
   const adder = adderOf(ctx);
   const roles = addableRoles(adder);
@@ -45,72 +50,72 @@ export default async function AddUser() {
 
   return (
     <div className="space-y-6">
-      <Link href="/users" className="text-sm text-stone-500">← Users</Link>
+      <Link href="/users" className="text-sm text-stone-500">{t("← Users")}</Link>
       <div>
-        <h1 className="h1">Add user</h1>
-        <p className="muted">{scopeNote} You can only add roles below your own level. Each new account gets a temporary password shown once, which they change at first sign-in, and the audit log records who added it.</p>
+        <h1 className="h1">{t("Add user")}</h1>
+        <p className="muted">{scopeNote}{" "}{t("You can only add roles below your own level. Each new account gets a temporary password shown once, which they change at first sign-in, and the audit log records who added it.")}</p>
       </div>
 
       {staffRoles.length > 0 && (
         <section className="card space-y-4">
-          <h2 className="h2">Staff account</h2>
+          <h2 className="h2">{t("Staff account")}</h2>
           <ActionForm action={addStaffUser} resetOnSuccess className="grid gap-3 sm:grid-cols-3">
-            <div><label className="label">Full name</label><input name="name" className="input" required maxLength={120} /></div>
-            <div><label className="label">Email (their sign-in)</label><input name="email" type="email" className="input" required autoComplete="off" /></div>
-            <div><label className="label">Phone (optional)</label><input name="phone" className="input" placeholder="0772 123456" /></div>
-            <div><label className="label">Role</label><select name="role" className="input">{staffRoles.map((r) => <option key={r} value={r}>{NEW_ROLE_LABEL[r]}</option>)}</select></div>
+            <div><label className="label">{t("Full name")}</label><input name="name" className="input" required maxLength={120} /></div>
+            <div><label className="label">{t("Email (their sign-in)")}</label><input name="email" type="email" className="input" required autoComplete="off" /></div>
+            <div><label className="label">{t("Phone (optional)")}</label><input name="phone" className="input" placeholder="0772 123456" /></div>
+            <div><label className="label">{t("Role")}</label><select name="role" className="input">{staffRoles.map((r) => <option key={r} value={r}>{NEW_ROLE_LABEL[r]}</option>)}</select></div>
             {hodOnly ? (
-              <div><label className="label">Department</label><select name="department" className="input" required>{myDepts.map((d) => <option key={d} value={d}>{d}</option>)}</select></div>
+              <div><label className="label">{t("Department")}</label><select name="department" className="input" required>{myDepts.map((d) => <option key={d} value={d}>{d}</option>)}</select></div>
             ) : (
-              <div><label className="label">Department</label><input name="department" className="input" list="add-dept-list" placeholder="Sciences, Finance…" /><datalist id="add-dept-list">{departments.map((d) => <option key={d.id} value={d.name} />)}</datalist></div>
+              <div><label className="label">{t("Department")}</label><input name="department" className="input" list="add-dept-list" placeholder={t("Sciences, Finance…")} /><datalist id="add-dept-list">{departments.map((d) => <option key={d.id} value={d.name} />)}</datalist></div>
             )}
             {myCampuses.length > 1 && (
-              <div><label className="label">Campus</label><select name="campusId" className="input">{limit === null && <option value="">Every campus</option>}{myCampuses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+              <div><label className="label">{t("Campus")}</label><select name="campusId" className="input">{limit === null && <option value="">{t("Every campus")}</option>}{myCampuses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
             )}
-            {!hodOnly && <label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" name="finance" /> Finance access (bursar or finance officer)</label>}
-            <div className="sm:col-span-3"><Submit>Add staff account</Submit></div>
+            {!hodOnly && <label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" name="finance" />{" "}{t("Finance access (bursar or finance officer)")}</label>}
+            <div className="sm:col-span-3"><Submit>{t("Add staff account")}</Submit></div>
           </ActionForm>
-          <p className="muted">If the email already has an EDUCOM account, it is linked to this school and keeps its password.</p>
+          <p className="muted">{t("If the email already has an EDUCOM account, it is linked to this school and keeps its password.")}</p>
         </section>
       )}
 
       {canStudents && (
         <section className="card space-y-4">
-          <h2 className="h2">Student account</h2>
-          {!year ? <p className="muted">Set an active academic year in Settings before adding students.</p> : !myStreams.length ? <p className="muted">There are no classes you can add students to yet.</p> : (
+          <h2 className="h2">{t("Student account")}</h2>
+          {!year ? <p className="muted">{t("Set an active academic year in Settings before adding students.")}</p> : !myStreams.length ? <p className="muted">{t("There are no classes you can add students to yet.")}</p> : (
             <>
-              <h3 className="font-medium">Enrol a new student</h3>
+              <h3 className="font-medium">{t("Enrol a new student")}</h3>
               <ActionForm action={addStudentUser} resetOnSuccess className="grid gap-3 sm:grid-cols-3">
-                <div><label className="label">First name</label><input name="firstName" className="input" required /></div>
-                <div><label className="label">Last name</label><input name="lastName" className="input" required /></div>
-                <div><label className="label">Gender</label><select name="gender" className="input"><option value="female">Female</option><option value="male">Male</option></select></div>
-                <div><label className="label">Date of birth</label><input name="dateOfBirth" type="date" className="input" required /></div>
-                <div><label className="label">Nationality</label><input name="nationality" className="input" defaultValue="Ugandan" required /></div>
-                <div><label className="label">Class and stream</label><select name="streamId" className="input" required>{myStreams.map((x) => <option key={x.id} value={x.id}>{streamName.get(x.id)}</option>)}</select></div>
-                <div><label className="label">Day or boarding</label><select name="studentType" className="input"><option value="day">Day</option><option value="boarding">Boarding</option></select></div>
-                <div><label className="label">Admitted on</label><input name="admittedOn" type="date" className="input" defaultValue={today} required /></div>
-                <div><label className="label">Student&apos;s email for sign-in (optional)</label><input name="email" type="email" className="input" autoComplete="off" /></div>
-                <div><label className="label">Parent or guardian</label><input name="guardianName" className="input" required /></div>
-                <div><label className="label">Relationship</label><input name="guardianRelationship" className="input" placeholder="Mother, Father, Aunt…" required /></div>
-                <div><label className="label">Guardian phone</label><input name="guardianPhone" className="input" placeholder="0772 123456" required /></div>
-                <div><label className="label">Guardian email (optional)</label><input name="guardianEmail" type="email" className="input" /></div>
-                <div><label className="label">Consent given by</label><input name="consentBy" className="input" required /></div>
+                <div><label className="label">{t("First name")}</label><input name="firstName" className="input" required /></div>
+                <div><label className="label">{t("Last name")}</label><input name="lastName" className="input" required /></div>
+                <div><label className="label">{t("Gender")}</label><select name="gender" className="input"><option value="female">{t("Female")}</option><option value="male">{t("Male")}</option></select></div>
+                <div><label className="label">{t("Date of birth")}</label><input name="dateOfBirth" type="date" className="input" required /></div>
+                <div><label className="label">{t("Nationality")}</label><input name="nationality" className="input" defaultValue="Ugandan" required /></div>
+                <div><label className="label">{t("Class and stream")}</label><select name="streamId" className="input" required>{myStreams.map((x) => <option key={x.id} value={x.id}>{streamName.get(x.id)}</option>)}</select></div>
+                <div><label className="label">{t("Day or boarding")}</label><select name="studentType" className="input"><option value="day">{t("Day")}</option><option value="boarding">{t("Boarding")}</option></select></div>
+                <div><label className="label">{t("Admitted on")}</label><input name="admittedOn" type="date" className="input" defaultValue={today} required /></div>
+                <div><label className="label">{t("Student's email for sign-in (optional)")}</label><input name="email" type="email" className="input" autoComplete="off" /></div>
+                <div><label className="label">{t("Parent or guardian")}</label><input name="guardianName" className="input" required /></div>
+                <div><label className="label">{t("Relationship")}</label><input name="guardianRelationship" className="input" placeholder={t("Mother, Father, Aunt…")} required /></div>
+                <div><label className="label">{t("Guardian phone")}</label><input name="guardianPhone" className="input" placeholder="0772 123456" required /></div>
+                <div><label className="label">{t("Guardian email (optional)")}</label><input name="guardianEmail" type="email" className="input" /></div>
+                <div><label className="label">{t("Consent given by")}</label><input name="consentBy" className="input" required /></div>
                 <div className="space-y-1 self-end text-sm">
-                  <label className="flex items-center gap-2"><input type="checkbox" name="consentEnrolment" required /> The guardian consents to enrolment</label>
-                  <label className="flex items-center gap-2"><input type="checkbox" name="consentPrivacy" required /> The guardian accepts the data privacy agreement (Uganda DPPA 2019)</label>
+                  <label className="flex items-center gap-2"><input type="checkbox" name="consentEnrolment" required />{" "}{t("The guardian consents to enrolment")}</label>
+                  <label className="flex items-center gap-2"><input type="checkbox" name="consentPrivacy" required />{" "}{t("The guardian accepts the data privacy agreement (Uganda DPPA 2019)")}</label>
                 </div>
-                <div className="sm:col-span-3"><Submit>Enrol and add student</Submit></div>
+                <div className="sm:col-span-3"><Submit>{t("Enrol and add student")}</Submit></div>
               </ActionForm>
-              <p className="muted">Media and cross-border consent start off, with standard fees. Use the full enrolment form on the Students page for health, transport and fee details.</p>
+              <p className="muted">{t("Media and cross-border consent start off, with standard fees. Use the full enrolment form on the Students page for health, transport and fee details.")}</p>
 
-              <h3 className="font-medium">Give an enrolled student a sign-in</h3>
+              <h3 className="font-medium">{t("Give an enrolled student a sign-in")}</h3>
               {studentsNoLogin.length ? (
                 <ActionForm action={addStudentSignIn} resetOnSuccess className="grid gap-3 sm:grid-cols-3">
-                  <div className="sm:col-span-2"><label className="label">Student</label><select name="studentId" className="input" required>{studentsNoLogin.map((x) => <option key={x.id} value={x.id}>{x.lastName} {x.firstName} · {x.studentNo} · {streamName.get(x.streamId)}</option>)}</select></div>
-                  <div><label className="label">Student&apos;s email for sign-in</label><input name="email" type="email" className="input" required autoComplete="off" /></div>
-                  <div className="sm:col-span-3"><Submit className="btn-secondary">Give sign-in</Submit></div>
+                  <div className="sm:col-span-2"><label className="label">{t("Student")}</label><select name="studentId" className="input" required>{studentsNoLogin.map((x) => <option key={x.id} value={x.id}>{x.lastName} {x.firstName} · {x.studentNo} · {streamName.get(x.streamId)}</option>)}</select></div>
+                  <div><label className="label">{t("Student's email for sign-in")}</label><input name="email" type="email" className="input" required autoComplete="off" /></div>
+                  <div className="sm:col-span-3"><Submit className="btn-secondary">{t("Give sign-in")}</Submit></div>
                 </ActionForm>
-              ) : <p className="muted">Every student in your classes already has a sign-in.</p>}
+              ) : <p className="muted">{t("Every student in your classes already has a sign-in.")}</p>}
             </>
           )}
         </section>
@@ -118,15 +123,15 @@ export default async function AddUser() {
 
       {systemRoles.length > 0 && (
         <section className="card space-y-4">
-          <h2 className="h2">EDUCOM platform account</h2>
+          <h2 className="h2">{t("EDUCOM platform account")}</h2>
           <ActionForm action={addSystemUser} resetOnSuccess className="grid gap-3 sm:grid-cols-3">
-            <div><label className="label">Full name</label><input name="name" className="input" required maxLength={120} /></div>
-            <div><label className="label">Email (their sign-in)</label><input name="email" type="email" className="input" required autoComplete="off" /></div>
-            <div><label className="label">Platform role</label><select name="role" className="input">{systemRoles.map((r) => <option key={r} value={r}>{NEW_ROLE_LABEL[r]}</option>)}</select></div>
-            <div><label className="label">Operator&apos;s job (System Operators only)</label><select name="systemFunction" className="input"><option value="">—</option>{Object.entries(OPERATOR_FUNCTIONS).map(([k, f]) => <option key={k} value={k}>{f.label}</option>)}</select></div>
-            <div className="sm:col-span-3"><Submit>Add platform account</Submit></div>
+            <div><label className="label">{t("Full name")}</label><input name="name" className="input" required maxLength={120} /></div>
+            <div><label className="label">{t("Email (their sign-in)")}</label><input name="email" type="email" className="input" required autoComplete="off" /></div>
+            <div><label className="label">{t("Platform role")}</label><select name="role" className="input">{systemRoles.map((r) => <option key={r} value={r}>{NEW_ROLE_LABEL[r]}</option>)}</select></div>
+            <div><label className="label">{t("Operator's job (System Operators only)")}</label><select name="systemFunction" className="input"><option value="">—</option>{Object.entries(OPERATOR_FUNCTIONS).map(([k, f]) => <option key={k} value={k}>{f.label}</option>)}</select></div>
+            <div className="sm:col-span-3"><Submit>{t("Add platform account")}</Submit></div>
           </ActionForm>
-          <p className="muted">Platform accounts work across every school. System Masters and Admins must set up two-step sign-in before they can use EDUCOM.</p>
+          <p className="muted">{t("Platform accounts work across every school. System Masters and Admins must set up two-step sign-in before they can use EDUCOM.")}</p>
         </section>
       )}
     </div>

@@ -67,7 +67,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     <div className="space-y-1 border-b border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 sm:px-6" role="status">
       {ctx.readOnly && <p><b>{t("Read-only.")}</b> {ctx.readOnly}</p>}
       {ctx.warnings.map((w) => <p key={w}>{w}</p>)}
-      {ctx.switchedOff.map((k) => <p key={k.feature}><b>{k.feature}</b> is switched off{k.region ? ` in ${k.region}` : k.platform ? " on EDUCOM" : ""}: {k.reason}</p>)}
+      {ctx.switchedOff.map((k) => <p key={k.feature}><b>{k.feature}</b>{" "}{t("is switched off")}{k.region ? ` in ${k.region}` : k.platform ? " on EDUCOM" : ""}: {k.reason}</p>)}
     </div>
   ) : null;
   const support = ctx.impersonation && <SupportBanner imp={ctx.impersonation} userName={ctx.user.name} />;

@@ -6,11 +6,16 @@ import { getMail, mailContacts, mayUseMail } from "@/lib/school-mail";
 import { quoted, replySubject } from "@/lib/mail-rules";
 import { ROLE_LABEL } from "@/lib/rbac";
 import { Compose } from "./compose";
+import { getT } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Write mail" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("Write mail") };
+}
 const when = (d: Date) => new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Kampala" }).format(d);
 
 export default async function NewMail({ searchParams }: { searchParams: Promise<{ reply?: string; all?: string; forward?: string; draft?: string; to?: string }> }) {
+  const { t } = await getT();
   const ctx = await requireCtx();
   if (!mayUseMail(ctx)) redirect("/dashboard");
   const sp = await searchParams;
@@ -34,10 +39,10 @@ export default async function NewMail({ searchParams }: { searchParams: Promise<
   } catch { /* an unknown or unreadable message: start empty */ }
   return (
     <div className="space-y-4">
-      <Link href="/mail" className="text-sm text-stone-500">← Mail</Link>
-      <h1 className="h1">{init.draftId ? "Draft" : init.replyToId ? "Reply" : "Write mail"}</h1>
+      <Link href="/mail" className="text-sm text-stone-500">{t("← Mail")}</Link>
+      <h1 className="h1">{init.draftId ? t("Draft") : init.replyToId ? t("Reply") : t("Write mail")}</h1>
       {people.length ? <Compose people={people.map((p) => ({ userId: p.userId, name: p.name, role: ROLE_LABEL[p.role] }))} classes={classes} init={init} />
-        : <p className="muted">There&apos;s nobody you can write to yet.</p>}
+        : <p className="muted">{t("There's nobody you can write to yet.")}</p>}
     </div>
   );
 }

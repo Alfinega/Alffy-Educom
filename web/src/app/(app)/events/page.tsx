@@ -10,13 +10,20 @@ import { eventScope } from "@/lib/school-events";
 import { openTodosForCalendar } from "@/lib/todos";
 import { EventForm } from "./forms";
 import { cancelEvent, rsvpEvent } from "./actions";
+import { fill } from "@/lib/i18n-dict";
+import { getLoc, getT } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Events calendar" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("Events calendar") };
+}
 
 const AUD: Record<string, string> = { all: "Whole school", staff: "Staff", parents: "Parents", students: "Students", stream: "One class" };
 const ANSWER: Record<string, string> = { yes: "Coming", maybe: "Maybe", no: "Not coming" };
 
 export default async function Events({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
+  const { t } = await getT();
+  const loc = await getLoc();
   const ctx = await requirePage("announce.view", "announce.send");
   const manage = ctx.perms.has("announce.send");
   const month = monthParam((await searchParams).m);
@@ -44,9 +51,9 @@ export default async function Events({ searchParams }: { searchParams: Promise<{
     openTodosForCalendar(ctx),
   ]);
   const todosOn = new Map<string, typeof todos>();
-  for (const t of todos) if (t.dueOn) todosOn.set(t.dueOn, [...(todosOn.get(t.dueOn) ?? []), t]);
+  for (const tv of todos) if (tv.dueOn) todosOn.set(tv.dueOn, [...(todosOn.get(tv.dueOn) ?? []), tv]);
   const todosFor = new Map<string, typeof todos>();
-  for (const t of todos) if (t.eventId) todosFor.set(t.eventId, [...(todosFor.get(t.eventId) ?? []), t]);
+  for (const tv of todos) if (tv.eventId) todosFor.set(tv.eventId, [...(todosFor.get(tv.eventId) ?? []), tv]);
   const mine = new Map(rsvps.filter((r) => r.userId === ctx.user.id).map((r) => [r.eventId, r.response]));
   const campusName = new Map(campuses.map((c) => [c.id, c.name]));
   const multi = campuses.length > 1;
@@ -58,17 +65,17 @@ export default async function Events({ searchParams }: { searchParams: Promise<{
   for (const r of events) for (const d of occurrences(r.e, from, to)) byDay.set(d, [...(byDay.get(d) ?? []), r]);
   for (const list of byDay.values()) list.sort((a, b) => kampalaTime(a.e.startsAt).localeCompare(kampalaTime(b.e.startsAt)));
   const termMarks = new Map<string, string[]>();
-  for (const t of terms) {
-    termMarks.set(t.startsOn, [...(termMarks.get(t.startsOn) ?? []), `${t.name} starts`]);
-    termMarks.set(t.endsOn, [...(termMarks.get(t.endsOn) ?? []), `${t.name} ends`]);
+  for (const tv of terms) {
+    termMarks.set(tv.startsOn, [...(termMarks.get(tv.startsOn) ?? []), `${tv.name} starts`]);
+    termMarks.set(tv.endsOn, [...(termMarks.get(tv.endsOn) ?? []), `${tv.name} ends`]);
   }
   const upcoming = [...byDay.entries()].filter(([d]) => d >= today && d <= listEnd).sort(([a], [b]) => a.localeCompare(b));
   const cancelled = manage ? events.filter((r) => r.e.cancelledAt && kampalaDay(r.e.cancelledAt) >= addDays(today, -30)) : [];
-  const monthName = new Date(`${month}-15T12:00:00+03:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "Africa/Kampala" });
+  const monthName = new Date(`${month}-15T12:00:00+03:00`).toLocaleDateString(loc, { month: "long", year: "numeric", timeZone: "Africa/Kampala" });
 
   return (
     <div className="space-y-6">
-      <div><h1 className="h1">Events calendar</h1><p className="muted">School events, term dates and who is coming. Your own <Link className="underline" href="/todos">to-dos</Link> with a date show here too.</p></div>
+      <div><h1 className="h1">{t("Events calendar")}</h1><p className="muted">{t("School events, term dates and who is coming. Your own")}{" "}<Link className="underline" href="/todos">to-dos</Link>{" "}{t("with a date show here too.")}</p></div>
       {manage && (
         <EventForm today={today}
           streams={streams.filter((x) => inCampus(x.campusId, limit)).map((x) => ({ value: x.id, label: streamLabel(x) }))}
@@ -78,24 +85,24 @@ export default async function Events({ searchParams }: { searchParams: Promise<{
 
       <div className="card overflow-x-auto">
         <div className="mb-3 flex items-center justify-between gap-2">
-          <Link className="btn-secondary" href={`/events?m=${shiftMonth(month, -1)}`}>Previous</Link>
+          <Link className="btn-secondary" href={`/events?m=${shiftMonth(month, -1)}`}>{t("Previous")}</Link>
           <h2 className="font-semibold">{monthName}</h2>
-          <Link className="btn-secondary" href={`/events?m=${shiftMonth(month, 1)}`}>Next</Link>
+          <Link className="btn-secondary" href={`/events?m=${shiftMonth(month, 1)}`}>{t("Next")}</Link>
         </div>
         <table className="w-full min-w-[640px] table-fixed border-collapse text-xs">
-          <thead><tr>{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <th key={d} className="p-1 text-left font-medium text-stone-500">{d}</th>)}</tr></thead>
+          <thead><tr>{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <th key={d} className="p-1 text-left font-medium text-stone-500">{t(d)}</th>)}</tr></thead>
           <tbody>{weeks.map((w) => (
             <tr key={w[0]}>{w.map((d) => (
               <td key={d} className={`h-24 border border-stone-200 p-1 align-top ${d.slice(0, 7) !== month ? "bg-stone-50 text-stone-400" : ""} ${d === today ? "ring-2 ring-inset ring-brand-500" : ""}`}>
                 <div className="font-semibold">{Number(d.slice(8))}</div>
-                {(termMarks.get(d) ?? []).map((t) => <div key={t} className="truncate text-[11px] text-amber-700">{t}</div>)}
+                {(termMarks.get(d) ?? []).map((tv) => <div key={tv} className="truncate text-[11px] text-amber-700">{tv}</div>)}
                 {(byDay.get(d) ?? []).slice(0, 3).map((r) => (
                   <div key={r.e.id} className={`truncate rounded px-1 ${r.e.cancelledAt ? "line-through text-stone-400" : "bg-brand-50 text-brand-800"}`} title={r.e.title}>
                     {r.e.allDay ? "" : `${kampalaTime(r.e.startsAt)} `}{r.e.title}
                   </div>
                 ))}
                 {(byDay.get(d)?.length ?? 0) > 3 && <div className="text-stone-500">+{byDay.get(d)!.length - 3} more</div>}
-                {(todosOn.get(d) ?? []).slice(0, 2).map((t) => <Link key={t.id} href="/todos" className="block truncate text-amber-800" title={`Your to-do: ${t.title}`}>☐ {t.title}</Link>)}
+                {(todosOn.get(d) ?? []).slice(0, 2).map((tv) => <Link key={tv.id} href="/todos" className="block truncate text-amber-800" title={fill(t("Your to-do: %s"), tv.title)}>☐ {tv.title}</Link>)}
                 {(todosOn.get(d)?.length ?? 0) > 2 && <Link href="/todos" className="block text-amber-800">+{todosOn.get(d)!.length - 2} to-dos</Link>}
               </td>
             ))}</tr>
@@ -104,7 +111,7 @@ export default async function Events({ searchParams }: { searchParams: Promise<{
       </div>
 
       <div className="space-y-3">
-        <h2 className="font-semibold">Next 60 days</h2>
+        <h2 className="font-semibold">{t("Next 60 days")}</h2>
         {upcoming.flatMap(([d, list]) => list.filter((r) => !r.e.cancelledAt).map((r) => {
           const counts = rsvpCounts(rsvps.filter((x) => x.eventId === r.e.id));
           const answer = mine.get(r.e.id);
@@ -114,53 +121,53 @@ export default async function Events({ searchParams }: { searchParams: Promise<{
                 <div>
                   <h3 className="font-semibold">{r.e.title}</h3>
                   <p className="text-sm text-stone-600">
-                    {new Date(`${d}T12:00:00+03:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Kampala" })}
-                    {r.e.allDay ? " · all day" : ` · ${kampalaTime(r.e.startsAt)}${r.e.endsAt ? ` to ${kampalaTime(r.e.endsAt)}` : ""}`}
+                    {new Date(`${d}T12:00:00+03:00`).toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Kampala" })}
+                    {r.e.allDay ? t(" · all day") : ` · ${kampalaTime(r.e.startsAt)}${r.e.endsAt ? ` to ${kampalaTime(r.e.endsAt)}` : ""}`}
                     {r.e.location && ` · ${r.e.location}`}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-1">
-                  <span className="badge">{r.e.audience === "stream" ? streamName.get(r.e.streamId ?? "") ?? "One class" : AUD[r.e.audience]}</span>
-                  {multi && <span className="badge">{r.e.campusId ? campusName.get(r.e.campusId) : "Every campus"}</span>}
-                  {r.e.repeat !== "none" && <span className="badge">{r.e.repeat === "weekly" ? "Every week" : "Every month"}</span>}
+                  <span className="badge">{r.e.audience === "stream" ? streamName.get(r.e.streamId ?? "") ?? t("One class") : AUD[r.e.audience]}</span>
+                  {multi && <span className="badge">{r.e.campusId ? campusName.get(r.e.campusId) : t("Every campus")}</span>}
+                  {r.e.repeat !== "none" && <span className="badge">{r.e.repeat === "weekly" ? t("Every week") : t("Every month")}</span>}
                 </div>
               </div>
               {r.e.details && <p className="mt-2 whitespace-pre-wrap text-sm">{r.e.details}</p>}
               {(todosFor.get(r.e.id) ?? []).length > 0 && (
-                <ul className="mt-2 text-sm text-amber-800">{todosFor.get(r.e.id)!.map((t) => <li key={t.id}><Link href="/todos">☐ {t.title}</Link></li>)}</ul>
+                <ul className="mt-2 text-sm text-amber-800">{todosFor.get(r.e.id)!.map((tv) => <li key={tv.id}><Link href="/todos">☐ {tv.title}</Link></li>)}</ul>
               )}
               <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
                 {r.e.askRsvp && (
                   <form action={rsvpEvent} className="flex flex-wrap items-center gap-2">
                     <input type="hidden" name="id" value={r.e.id} />
-                    <span className="text-stone-500">{answer ? `Your answer: ${ANSWER[answer]}.` : "Will you come?"}</span>
+                    <span className="text-stone-500">{answer ? fill(t("Your answer: %s."), t(ANSWER[answer])) : t("Will you come?")}</span>
                     {(["yes", "maybe", "no"] as const).map((v) => (
-                      <button key={v} name="response" value={v} className={answer === v ? "btn" : "btn-secondary"}>{ANSWER[v]}</button>
+                      <button key={v} name="response" value={v} className={answer === v ? "btn" : "btn-secondary"}>{t(ANSWER[v])}</button>
                     ))}
                   </form>
                 )}
-                {manage && r.e.askRsvp && <span className="text-xs text-stone-500">{counts.yes} coming, {counts.maybe} maybe, {counts.no} not coming</span>}
+                {manage && r.e.askRsvp && <span className="text-xs text-stone-500">{counts.yes}{" "}{t("coming,")}{" "}{counts.maybe}{" "}{t("maybe,")}{" "}{counts.no}{" "}{t("not coming")}</span>}
                 {manage && inCampus(r.e.campusId, limit) && (
                   <details className="ml-auto text-xs">
-                    <summary className="cursor-pointer text-stone-500">Cancel event</summary>
+                    <summary className="cursor-pointer text-stone-500">{t("Cancel event")}</summary>
                     <form action={cancelEvent} className="mt-2 flex items-center gap-2">
                       <input type="hidden" name="id" value={r.e.id} />
-                      <span>{r.e.repeat !== "none" ? "This cancels every date of this event." : "Everyone it is for will be told."}</span>
-                      <button className="btn-secondary">Cancel it</button>
+                      <span>{r.e.repeat !== "none" ? t("This cancels every date of this event.") : t("Everyone it is for will be told.")}</span>
+                      <button className="btn-secondary">{t("Cancel it")}</button>
                     </form>
                   </details>
                 )}
               </div>
-              {manage && <p className="mt-2 text-xs text-stone-500">Added by {r.by ?? "School"}</p>}
+              {manage && <p className="mt-2 text-xs text-stone-500">{t("Added by")}{" "}{r.by ?? t("School")}</p>}
             </article>
           );
         }))}
-        {!upcoming.some(([, l]) => l.some((r) => !r.e.cancelledAt)) && <div className="card muted">No events in the next 60 days.</div>}
+        {!upcoming.some(([, l]) => l.some((r) => !r.e.cancelledAt)) && <div className="card muted">{t("No events in the next 60 days.")}</div>}
       </div>
 
       {cancelled.length > 0 && (
         <div className="card text-sm">
-          <h2 className="mb-2 font-semibold">Cancelled in the last 30 days</h2>
+          <h2 className="mb-2 font-semibold">{t("Cancelled in the last 30 days")}</h2>
           <ul className="list-disc pl-5">{cancelled.map((r) => <li key={r.e.id}>{r.e.title} ({kampalaDay(r.e.startsAt)})</li>)}</ul>
         </div>
       )}

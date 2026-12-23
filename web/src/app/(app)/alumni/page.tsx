@@ -5,10 +5,15 @@ import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
 import { QuickForm, RowAction } from "@/components/quick-form";
 import { decideTranscript, requestTranscript, saveAlumnus } from "./actions";
+import { getT } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Alumni" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("Alumni") };
+}
 
 export default async function Alumni() {
+  const { t } = await getT();
   const ctx = await requirePage("alumni.manage");
   const grads = await db.select({ st: s.students, a: s.alumni }).from(s.students).leftJoin(s.alumni, eq(s.alumni.studentId, s.students.id))
     .where(and(eq(s.students.schoolId, ctx.school.id), eq(s.students.status, "graduated"))).orderBy(s.students.lastName);
@@ -17,18 +22,18 @@ export default async function Alumni() {
   const opts = grads.map(({ st }) => ({ value: st.id, label: `${st.lastName}, ${st.firstName} (${st.studentNo})` }));
   return (
     <div className="space-y-6">
-      <div><h1 className="h1">Alumni</h1><p className="muted">Students marked Graduated at promotion appear here automatically.</p></div>
+      <div><h1 className="h1">{t("Alumni")}</h1><p className="muted">{t("Students marked Graduated at promotion appear here automatically.")}</p></div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <QuickForm action={saveAlumnus} title="Update contact details" cols={2} fields={[{ name: "studentId", label: "Graduate", type: "select", required: true, wide: true, options: opts }, { name: "email", label: "Email", type: "email" }, { name: "phone", label: "Phone", type: "tel" }, { name: "occupation", label: "Occupation / university", wide: true }, { name: "contactOk", label: "Happy to be contacted about events", type: "checkbox", defaultValue: 1 }]} />
-        <QuickForm action={requestTranscript} title="Log a transcript request" cols={1} fields={[{ name: "studentId", label: "Graduate", type: "select", required: true, options: opts }, { name: "purpose", label: "Purpose", required: true, placeholder: "University admission, job application…" }]} />
+        <QuickForm action={saveAlumnus} title={t("Update contact details")} cols={2} fields={[{ name: "studentId", label: t("Graduate"), type: "select", required: true, wide: true, options: opts }, { name: "email", label: t("Email"), type: "email" }, { name: "phone", label: t("Phone"), type: "tel" }, { name: "occupation", label: t("Occupation / university"), wide: true }, { name: "contactOk", label: t("Happy to be contacted about events"), type: "checkbox", defaultValue: 1 }]} />
+        <QuickForm action={requestTranscript} title={t("Log a transcript request")} cols={1} fields={[{ name: "studentId", label: t("Graduate"), type: "select", required: true, options: opts }, { name: "purpose", label: t("Purpose"), required: true, placeholder: t("University admission, job application…") }]} />
       </div>
-      <div className="card overflow-x-auto"><table className="table"><thead><tr><th>Name</th><th>Year</th><th>Contact</th><th>Now</th><th>Events</th></tr></thead>
+      <div className="card overflow-x-auto"><table className="table"><thead><tr><th>{t("Name")}</th><th>{t("Year")}</th><th>{t("Contact")}</th><th>{t("Now")}</th><th>{t("Events")}</th></tr></thead>
         <tbody>{grads.map(({ st, a }) => <tr key={st.id}><td className="font-medium"><Link href={`/students/${st.id}`}>{st.firstName} {st.lastName}</Link></td><td>{a?.graduatedYear ?? "—"}</td>
-          <td className="text-xs">{[a?.email, a?.phone].filter(Boolean).join(" · ") || "—"}</td><td>{a?.occupation ?? "—"}</td><td>{a?.contactOk === false ? "No" : "Yes"}</td></tr>)}</tbody></table>
-        {!grads.length && <p className="muted">No graduates yet. They appear after the final class is promoted.</p>}</div>
-      {reqs.length > 0 && <div className="card"><h2 className="mb-2 font-semibold">Transcript requests</h2><table className="table"><tbody>{reqs.map(({ r, first, last }) => <tr key={r.id}>
+          <td className="text-xs">{[a?.email, a?.phone].filter(Boolean).join(" · ") || "—"}</td><td>{a?.occupation ?? "—"}</td><td>{a?.contactOk === false ? "No" : t("Yes")}</td></tr>)}</tbody></table>
+        {!grads.length && <p className="muted">{t("No graduates yet. They appear after the final class is promoted.")}</p>}</div>
+      {reqs.length > 0 && <div className="card"><h2 className="mb-2 font-semibold">{t("Transcript requests")}</h2><table className="table"><tbody>{reqs.map(({ r, first, last }) => <tr key={r.id}>
         <td>{first} {last}</td><td>{r.purpose}</td><td><span className="badge">{r.status}</span></td>
-        <td className="space-x-1">{r.status === "requested" && (<><Link className="btn-secondary btn-sm" href={`/reports/${r.studentId}`}>Open results</Link><RowAction action={decideTranscript} hidden={{ id: r.id, status: "issued" }} label="Mark issued" /><RowAction action={decideTranscript} hidden={{ id: r.id, status: "rejected" }} label="Reject" /></>)}</td></tr>)}</tbody></table></div>}
+        <td className="space-x-1">{r.status === "requested" && (<><Link className="btn-secondary btn-sm" href={`/reports/${r.studentId}`}>{t("Open results")}</Link><RowAction action={decideTranscript} hidden={{ id: r.id, status: "issued" }} label={t("Mark issued")} /><RowAction action={decideTranscript} hidden={{ id: r.id, status: "rejected" }} label={t("Reject")} /></>)}</td></tr>)}</tbody></table></div>}
     </div>
   );
 }

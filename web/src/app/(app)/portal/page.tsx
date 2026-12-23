@@ -12,7 +12,10 @@ import { formatUGX } from "@/lib/money";
 import { UpcomingOnlineClasses } from "../online-classes/upcoming-card";
 import { getT } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Portal" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("Portal") };
+}
 
 export default async function Portal() {
   const ctx = await requirePage("portal");

@@ -8,10 +8,16 @@ import { attendanceRate, pct, schoolDays, shortDate } from "@/lib/analytics";
 import { BarList, ChartCard, Columns, StatTile, TableView } from "@/components/charts";
 import { usageOf } from "@/lib/usage";
 import { ROLE_LABEL } from "@/lib/rbac";
+import { fill } from "@/lib/i18n-dict";
+import { getT } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Analytics" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("Analytics") };
+}
 
 export default async function Analytics() {
+  const { t } = await getT();
   const ctx = await requirePage("analytics.view");
   const sid = ctx.school.id;
   const money = ctx.perms.has("fees.view");
@@ -64,72 +70,72 @@ export default async function Analytics() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="h1">Analytics</h1>
-        <p className="muted">How {ctx.school.name} is doing{term ? `, ${term.name} ${term.year}` : ""}. Figures update as people use EDUCOM. Attendance covers the last 30 days.</p>
+        <h1 className="h1">{t("Analytics")}</h1>
+        <p className="muted">{t("How")}{" "}{ctx.school.name}{" "}{t("is doing")}{term ? `, ${term.name} ${term.year}` : ""}{t(". Figures update as people use EDUCOM. Attendance covers the last 30 days.")}</p>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <StatTile label="Students enrolled" value={totalEnrolled} note={year ? `${year.name}, ${enrol.length} classes` : "No active year"} />
-        <StatTile label="Attendance, 30 days" value={overall.rate === null ? "–" : `${overall.rate}%`} note={`${overall.marked} marks`} />
-        {money && <StatTile label="Fees collected this term" value={termFee ? `${pct(termFee.p, termFee.b)}%` : "–"} note={termFee ? `${formatUGX(termFee.p, ctx.school.currency)} of ${formatUGX(termFee.b, ctx.school.currency)}` : "No invoices yet"} />}
-        <StatTile label="Active in the last 7 days" value={`${active.length} of ${members.length}`} note={`${pct(active.length, members.length)}% of people signed in`} />
+        <StatTile label={t("Students enrolled")} value={totalEnrolled} note={year ? `${year.name}, ${enrol.length} classes` : t("No active year")} />
+        <StatTile label={t("Attendance, 30 days")} value={overall.rate === null ? "–" : `${overall.rate}%`} note={fill(t("%s marks"), overall.marked)} />
+        {money && <StatTile label={t("Fees collected this term")} value={termFee ? `${pct(termFee.p, termFee.b)}%` : "–"} note={termFee ? `${formatUGX(termFee.p, ctx.school.currency)} of ${formatUGX(termFee.b, ctx.school.currency)}` : t("No invoices yet")} />}
+        <StatTile label={t("Active in the last 7 days")} value={`${active.length} of ${members.length}`} note={fill(t("%s% of people signed in"), pct(active.length, members.length))} />
       </div>
 
-      <ChartCard title="Daily attendance" sub="Share of students present or late on each school day of the last three weeks.">
-        <Columns points={daily} empty="No attendance marked in the last three weeks." />
-        <TableView head={["Day", "Present or late", "Marks"]} rows={days14.map((d, i) => [shortDate(d), daily[i].value === null ? "–" : `${daily[i].value}%`, daily[i].note ?? "0"])} />
+      <ChartCard title={t("Daily attendance")} sub={t("Share of students present or late on each school day of the last three weeks.")}>
+        <Columns points={daily} empty={t("No attendance marked in the last three weeks.")} />
+        <TableView head={[t("Day"), t("Present or late"), t("Marks")]} rows={days14.map((d, i) => [shortDate(d), daily[i].value === null ? "–" : `${daily[i].value}%`, daily[i].note ?? "0"])} />
       </ChartCard>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <ChartCard title="Attendance by class" sub="Lowest first, so the classes that need attention are at the top.">
-          <BarList max={100} rows={byStream.map((r) => ({ label: streamLabel(r.x), value: r.rate ?? 0, display: `${r.rate}%`, note: `${r.marked} marks in 30 days` }))} empty="No attendance marked in the last 30 days." />
-          <TableView head={["Class", "Rate", "Marks"]} rows={byStream.map((r) => [streamLabel(r.x), `${r.rate}%`, r.marked])} />
+        <ChartCard title={t("Attendance by class")} sub={t("Lowest first, so the classes that need attention are at the top.")}>
+          <BarList max={100} rows={byStream.map((r) => ({ label: streamLabel(r.x), value: r.rate ?? 0, display: `${r.rate}%`, note: `${r.marked} marks in 30 days` }))} empty={t("No attendance marked in the last 30 days.")} />
+          <TableView head={[t("Class"), t("Rate"), t("Marks")]} rows={byStream.map((r) => [streamLabel(r.x), `${r.rate}%`, r.marked])} />
         </ChartCard>
 
-        <ChartCard title="Enrolment by class" sub="Students in each class against its capacity.">
-          <BarList rows={streams.filter((x) => enrolled.has(x.id)).map((x) => ({ label: streamLabel(x), value: enrolled.get(x.id) ?? 0, display: `${enrolled.get(x.id)} / ${x.capacity}`, note: `${pct(enrolled.get(x.id) ?? 0, x.capacity)}% full` }))} max={Math.max(1, ...streams.map((x) => x.capacity))} empty="Nobody is enrolled in the active year yet." />
-          <TableView head={["Class", "Students", "Capacity"]} rows={streams.filter((x) => enrolled.has(x.id)).map((x) => [streamLabel(x), enrolled.get(x.id) ?? 0, x.capacity])} />
+        <ChartCard title={t("Enrolment by class")} sub={t("Students in each class against its capacity.")}>
+          <BarList rows={streams.filter((x) => enrolled.has(x.id)).map((x) => ({ label: streamLabel(x), value: enrolled.get(x.id) ?? 0, display: `${enrolled.get(x.id)} / ${x.capacity}`, note: `${pct(enrolled.get(x.id) ?? 0, x.capacity)}% full` }))} max={Math.max(1, ...streams.map((x) => x.capacity))} empty={t("Nobody is enrolled in the active year yet.")} />
+          <TableView head={[t("Class"), t("Students"), t("Capacity")]} rows={streams.filter((x) => enrolled.has(x.id)).map((x) => [streamLabel(x), enrolled.get(x.id) ?? 0, x.capacity])} />
         </ChartCard>
 
-        <ChartCard title="Subject averages" sub={term ? `Average total mark out of 100, ${term.name}.` : "Average total mark out of 100."}>
-          <BarList max={100} rows={subjects.map((r) => ({ label: r.subject, value: r.avg, display: `${r.avg}`, note: `${r.n} students marked` }))} empty="No marks entered this term yet." />
-          <TableView head={["Subject", "Average", "Students"]} rows={subjects.map((r) => [r.subject, r.avg, r.n])} />
+        <ChartCard title={t("Subject averages")} sub={term ? fill(t("Average total mark out of 100, %s."), term.name) : t("Average total mark out of 100.")}>
+          <BarList max={100} rows={subjects.map((r) => ({ label: r.subject, value: r.avg, display: `${r.avg}`, note: `${r.n} students marked` }))} empty={t("No marks entered this term yet.")} />
+          <TableView head={[t("Subject"), t("Average"), t("Students")]} rows={subjects.map((r) => [r.subject, r.avg, r.n])} />
         </ChartCard>
 
-        <ChartCard title="Assignment hand-in" sub="Latest assignments: share of the class that handed in.">
-          <BarList max={100} rows={asg.map((a) => ({ label: `${a.title} · ${label.get(a.streamId) ?? ""}`, value: pct(a.subs, a.of), display: `${a.subs} / ${a.of}`, note: `${pct(a.subs, a.of)}% handed in` }))} empty="No assignments set yet." />
-          <TableView head={["Assignment", "Handed in", "Class size"]} rows={asg.map((a) => [`${a.title} (${label.get(a.streamId) ?? ""})`, a.subs, a.of])} />
+        <ChartCard title={t("Assignment hand-in")} sub={t("Latest assignments: share of the class that handed in.")}>
+          <BarList max={100} rows={asg.map((a) => ({ label: `${a.title} · ${label.get(a.streamId) ?? ""}`, value: pct(a.subs, a.of), display: `${a.subs} / ${a.of}`, note: `${pct(a.subs, a.of)}% handed in` }))} empty={t("No assignments set yet.")} />
+          <TableView head={[t("Assignment"), t("Handed in"), t("Class size")]} rows={asg.map((a) => [`${a.title} (${label.get(a.streamId) ?? ""})`, a.subs, a.of])} />
         </ChartCard>
 
         {money && (
-          <ChartCard title="Fee collection by term" sub={year ? `Collected against billed, ${year.name}.` : undefined}>
-            <BarList max={100} rows={feeRows.map((r) => ({ label: `${r.t.name}`, value: pct(r.p, r.b), display: `${pct(r.p, r.b)}%`, note: `${formatUGX(r.p, ctx.school.currency)} of ${formatUGX(r.b, ctx.school.currency)}` }))} empty="No invoices this year yet." />
-            <TableView head={["Term", "Billed", "Collected", "Share"]} rows={feeRows.map((r) => [r.t.name, formatUGX(r.b, ctx.school.currency), formatUGX(r.p, ctx.school.currency), `${pct(r.p, r.b)}%`])} />
+          <ChartCard title={t("Fee collection by term")} sub={year ? fill(t("Collected against billed, %s."), year.name) : undefined}>
+            <BarList max={100} rows={feeRows.map((r) => ({ label: `${r.t.name}`, value: pct(r.p, r.b), display: `${pct(r.p, r.b)}%`, note: `${formatUGX(r.p, ctx.school.currency)} of ${formatUGX(r.b, ctx.school.currency)}` }))} empty={t("No invoices this year yet.")} />
+            <TableView head={[t("Term"), t("Billed"), t("Collected"), t("Share")]} rows={feeRows.map((r) => [r.t.name, formatUGX(r.b, ctx.school.currency), formatUGX(r.p, ctx.school.currency), `${pct(r.p, r.b)}%`])} />
           </ChartCard>
         )}
 
-        <ChartCard title="Community, last 30 days" sub="Feed, marketplace, wallets and voting.">
+        <ChartCard title={t("Community, last 30 days")} sub={t("Feed, marketplace, wallets and voting.")}>
           <dl className="grid grid-cols-2 gap-4 text-sm">
-            <div><dt className="text-stone-500">Feed posts</dt><dd className="text-xl font-semibold tabular-nums">{posts.n}</dd></div>
-            <div><dt className="text-stone-500">Marketplace sales</dt><dd className="text-xl font-semibold tabular-nums">{sales.n}</dd><dd className="text-xs text-stone-500">{formatUGX(Number(sales.v ?? 0), ctx.school.currency)}</dd></div>
-            <div><dt className="text-stone-500">Orders disputed</dt><dd className="text-xl font-semibold tabular-nums">{disputes.n}</dd><dd className="text-xs text-stone-500">{pct(disputes.n, orders.n)}% of {orders.n} orders</dd></div>
-            <div><dt className="text-stone-500">Wallet top-ups</dt><dd className="text-xl font-semibold tabular-nums">{formatUGX(Number(topups.v ?? 0), ctx.school.currency)}</dd></div>
-            <div><dt className="text-stone-500">Polls and elections</dt><dd className="text-xl font-semibold tabular-nums">{pollsN.n}</dd></div>
+            <div><dt className="text-stone-500">{t("Feed posts")}</dt><dd className="text-xl font-semibold tabular-nums">{posts.n}</dd></div>
+            <div><dt className="text-stone-500">{t("Marketplace sales")}</dt><dd className="text-xl font-semibold tabular-nums">{sales.n}</dd><dd className="text-xs text-stone-500">{formatUGX(Number(sales.v ?? 0), ctx.school.currency)}</dd></div>
+            <div><dt className="text-stone-500">{t("Orders disputed")}</dt><dd className="text-xl font-semibold tabular-nums">{disputes.n}</dd><dd className="text-xs text-stone-500">{pct(disputes.n, orders.n)}{t("% of")}{" "}{orders.n} orders</dd></div>
+            <div><dt className="text-stone-500">{t("Wallet top-ups")}</dt><dd className="text-xl font-semibold tabular-nums">{formatUGX(Number(topups.v ?? 0), ctx.school.currency)}</dd></div>
+            <div><dt className="text-stone-500">{t("Polls and elections")}</dt><dd className="text-xl font-semibold tabular-nums">{pollsN.n}</dd></div>
           </dl>
         </ChartCard>
 
-        <ChartCard title="Who uses EDUCOM" sub="People who signed in, by role. Support sign-ins by EDUCOM staff aren't counted.">
-          <BarList max={100} rows={usage.roles.map((r) => ({ label: ROLE_LABEL[r.role] ?? r.role, value: pct(r.active30, r.people), display: `${r.active30} / ${r.people}`, note: `${r.active7} in the last 7 days, ${r.active30} in 30` }))} empty="Nobody has signed in yet." />
-          <TableView head={["Role", "People", "Last 7 days", "Last 30 days"]} rows={usage.roles.map((r) => [ROLE_LABEL[r.role] ?? r.role, r.people, r.active7, r.active30])} />
+        <ChartCard title={t("Who uses EDUCOM")} sub={t("People who signed in, by role. Support sign-ins by EDUCOM staff aren't counted.")}>
+          <BarList max={100} rows={usage.roles.map((r) => ({ label: ROLE_LABEL[r.role] ?? r.role, value: pct(r.active30, r.people), display: `${r.active30} / ${r.people}`, note: `${r.active7} in the last 7 days, ${r.active30} in 30` }))} empty={t("Nobody has signed in yet.")} />
+          <TableView head={[t("Role"), t("People"), t("Last 7 days"), t("Last 30 days")]} rows={usage.roles.map((r) => [ROLE_LABEL[r.role] ?? r.role, r.people, r.active7, r.active30])} />
         </ChartCard>
 
-        <ChartCard title="What people use, last 30 days" sub="Changes saved in each part of EDUCOM.">
-          <BarList rows={usage.areas.slice(0, 12).map((a) => ({ label: a.area, value: a.n, display: String(a.n) }))} empty="No changes saved in the last 30 days." />
-          <TableView head={["Part of EDUCOM", "Changes"]} rows={usage.areas.map((a) => [a.area, a.n])} />
+        <ChartCard title={t("What people use, last 30 days")} sub={t("Changes saved in each part of EDUCOM.")}>
+          <BarList rows={usage.areas.slice(0, 12).map((a) => ({ label: a.area, value: a.n, display: String(a.n) }))} empty={t("No changes saved in the last 30 days.")} />
+          <TableView head={[t("Part of EDUCOM"), t("Changes")]} rows={usage.areas.map((a) => [a.area, a.n])} />
         </ChartCard>
 
-        <ChartCard title="Busiest days, last 30 days" sub="Changes saved each day, Kampala time.">
-          <Columns max={busiest} unit="" points={usage.daily.map((d) => ({ label: shortDate(d.day), value: d.n }))} empty="No changes saved in the last 30 days." />
+        <ChartCard title={t("Busiest days, last 30 days")} sub={t("Changes saved each day, Kampala time.")}>
+          <Columns max={busiest} unit="" points={usage.daily.map((d) => ({ label: shortDate(d.day), value: d.n }))} empty={t("No changes saved in the last 30 days.")} />
         </ChartCard>
       </div>
     </div>

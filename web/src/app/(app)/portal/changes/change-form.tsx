@@ -1,11 +1,13 @@
 "use client";
 import { ActionForm, Submit } from "@/components/action-form";
 import { requestProfileChange } from "./actions";
+import { useT } from "@/lib/i18n-client";
 
 type Values = { name: string; phone: string; email: string; occupation: string; studentPhone: string; bloodGroup: string; allergies: string; conditions: string; doctorContact: string };
 
 /** Fields start with what the school has; the parent changes only what is wrong (C-EDU-038). */
 export function ChangeForm({ studentId, v }: { studentId: string; v: Values }) {
+  const t = useT();
   const f = (name: string, label: string, value: string, type = "text") => (
     <div><label className="label" htmlFor={`${studentId}-${name}`}>{label}</label><input id={`${studentId}-${name}`} name={name} type={type} defaultValue={value} className="input" /></div>
   );
@@ -19,8 +21,8 @@ export function ChangeForm({ studentId, v }: { studentId: string; v: Values }) {
         {f("allergies", "Allergies", v.allergies)}{f("conditions", "Medical conditions", v.conditions)}
         {f("doctorContact", "Doctor's contact", v.doctorContact)}
       </div>
-      <div><label className="label" htmlFor={`${studentId}-note`}>Note to the school (optional)</label><textarea id={`${studentId}-note`} name="note" rows={2} className="input" /></div>
-      <Submit>Send to the school</Submit>
+      <div><label className="label" htmlFor={`${studentId}-note`}>{t("Note to the school (optional)")}</label><textarea id={`${studentId}-note`} name="note" rows={2} className="input" /></div>
+      <Submit>{t("Send to the school")}</Submit>
     </ActionForm>
   );
 }
