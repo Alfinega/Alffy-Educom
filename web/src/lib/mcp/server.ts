@@ -1,6 +1,7 @@
 import "server-only";
 import { rpcHandlers } from "../rpc/router";
 import { findTool, listedTool, mcpTools } from "./tools";
+import { auth } from "../better-auth";
 
 /* EDUCOM's MCP server (C-EDU-106): Model Context Protocol over Streamable HTTP at /api/mcp, stateless (no sessions), answering
    each JSON-RPC request with one JSON reply. Tools are listed by ./tools; a call runs the matching API method in-process with
@@ -35,11 +36,29 @@ async function callTool(name: string, args: unknown, req: Request) {
   if (!res.ok) {
     const e = out as { code?: string; message?: string };
     const reason = res.headers.get("educom-error") ?? e.code ?? "server_error";
+    if (KEY_GONE.has(reason)) throw new SignInAgain(e.message ?? "Sign in again.");
     return { result: { content: [{ type: "text", text: `${reason}: ${e.message ?? "Something went wrong."}` }], isError: true } };
   }
   let body = JSON.stringify(out, null, 1);
   if (body.length > MAX_TEXT) body = `${body.slice(0, MAX_TEXT)}\n… (cut short; ask for a smaller page with page.limit)`;
   return { result: { content: [{ type: "text", text: body }], structuredContent: out } };
+}
+
+/* Sign-in (C-EDU-107): a request with no key gets 401 and a pointer to the OAuth metadata, so Claude's connector starts its sign-in.
+   A key that is wrong, expired or revoked gets 401 too, so Claude signs in again instead of showing the error. */
+const KEY_GONE = new Set(["missing_api_key", "invalid_api_key", "expired_api_key", "revoked_api_key"]);
+class SignInAgain extends Error {}
+const keyFrom = (req: Request) => req.headers.get("x-api-key") ?? req.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim() ?? "";
+const resourceMetadataUrl = (req: Request) => {
+  const base = (process.env.BETTER_AUTH_URL || new URL(req.url).origin).replace(/\/$/, "");
+  return `${base}/.well-known/oauth-protected-resource/api/mcp`;
+};
+function signIn(req: Request, why?: string) {
+  const extra = why ? `, error="invalid_token", error_description="${why.replace(/["\\]/g, "")}"` : "";
+  return new Response(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32001, message: why ?? "Sign in to EDUCOM, or send your API key as 'Authorization: Bearer <key>'." } }), {
+    status: 401,
+    headers: { ...CORS, "content-type": "application/json", "cache-control": "no-store", "www-authenticate": `Bearer resource_metadata="${resourceMetadataUrl(req)}"${extra}` },
+  });
 }
 
 async function handleOne(m: Rpc, req: Request): Promise<object | null> {
@@ -74,22 +93,36 @@ const CORS = {
   "access-control-allow-origin": "*",
   "access-control-allow-headers": "authorization, content-type, mcp-protocol-version, mcp-session-id, x-api-key, last-event-id",
   "access-control-allow-methods": "POST, GET, DELETE, OPTIONS",
-  "access-control-expose-headers": "mcp-session-id, mcp-protocol-version",
+  "access-control-expose-headers": "mcp-session-id, mcp-protocol-version, www-authenticate",
 };
 const reply = (status: number, body?: unknown) =>
   body === undefined ? new Response(null, { status, headers: { ...CORS, "cache-control": "no-store" } }) : Response.json(body, { status, headers: { ...CORS, "cache-control": "no-store" } });
 
-/** POST /api/mcp: one JSON-RPC message (or an older client's batch). Cookies are never read: only the API key counts. */
+/** POST /api/mcp: one JSON-RPC message (or an older client's batch). Cookies are never read: only the API key counts (an API key, or the key
+ *  Claude got from the OAuth sign-in). No key: 401 with the OAuth pointer. */
 export async function handleMcp(req: Request): Promise<Response> {
+  const key = keyFrom(req);
+  if (!key) return signIn(req);
   let body: unknown;
   try { body = await req.json(); } catch { return reply(400, err(null, -32700, "The body must be JSON.")); }
-  if (Array.isArray(body)) {
-    if (!body.length || body.length > 20) return reply(400, err(null, -32600, "Send between 1 and 20 messages."));
-    const out = (await Promise.all(body.map((m) => handleOne(m as Rpc, req)))).filter(Boolean);
-    return out.length ? reply(200, out) : reply(202);
+  const msgs = (Array.isArray(body) ? body : [body]) as Rpc[];
+  // Check the key once when a client connects; tool calls check it again with their scope.
+  if (msgs.some((m) => m?.method === "initialize")) {
+    const v = await auth.api.verifyApiKey({ body: { key } }).catch(() => null);
+    if (!v?.valid) return signIn(req, "That key isn't valid any more. Sign in again.");
   }
-  const out = await handleOne(body as Rpc, req);
-  return out ? reply(200, out) : reply(202);
+  try {
+    if (Array.isArray(body)) {
+      if (!body.length || body.length > 20) return reply(400, err(null, -32600, "Send between 1 and 20 messages."));
+      const out = (await Promise.all(msgs.map((m) => handleOne(m, req)))).filter(Boolean);
+      return out.length ? reply(200, out) : reply(202);
+    }
+    const out = await handleOne(body as Rpc, req);
+    return out ? reply(200, out) : reply(202);
+  } catch (e) {
+    if (e instanceof SignInAgain) return signIn(req, e.message);
+    throw e;
+  }
 }
 export const mcpOptions = () => reply(204);
 /** No server-to-client stream: this server is stateless. */

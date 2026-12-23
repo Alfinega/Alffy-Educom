@@ -19,6 +19,7 @@ const USES = [
 
 const MCP_URL = "https://educom.alfinega.com/api/mcp";
 const MCP_SETUP = [
+  { title: "Claude (claude.ai and the Claude apps)", text: "In Claude, open Settings, then Connectors, and choose Add custom connector. Name it EDUCOM and paste the address above. Claude opens EDUCOM's sign-in: sign in, tick what Claude may do, and press Allow. No key needed.", code: "" },
   { title: "Claude Code", text: "Run this once in a terminal.", code: `claude mcp add --transport http educom ${MCP_URL} \\\n  --header "Authorization: Bearer edu_your_key"` },
   { title: "Cursor", text: "Add this to .cursor/mcp.json in your project, or to the global one.", code: `{\n  "mcpServers": {\n    "educom": {\n      "url": "${MCP_URL}",\n      "headers": { "Authorization": "Bearer edu_your_key" }\n    }\n  }\n}` },
   { title: "Claude Desktop", text: "Add this to claude_desktop_config.json. It needs Node.js on the computer.", code: `{\n  "mcpServers": {\n    "educom": {\n      "command": "npx",\n      "args": ["-y", "mcp-remote", "${MCP_URL}",\n        "--header", "Authorization:\${EDUCOM_AUTH}"],\n      "env": { "EDUCOM_AUTH": "Bearer edu_your_key" }\n    }\n  }\n}` },
@@ -70,7 +71,7 @@ educom.v1.AttendanceService/MarkAttendance \\
 
       <section id="mcp" className="mt-20 scroll-mt-24">
         <h2 className="display text-3xl font-bold">{t("Connect AI agents (MCP)")}</h2>
-        <p className="s-muted mt-3 max-w-3xl leading-7">{fill(t("EDUCOM has an MCP server, so AI agents such as Claude, ChatGPT and Cursor can run school work for you: look up learners, mark registers, enter marks, post announcements and more. It has %s tools, one for every API action, and each can only do what its key's scopes allow."), mcpTools().length)}</p>
+        <p className="s-muted mt-3 max-w-3xl leading-7">{fill(t("EDUCOM has an MCP server, so AI agents such as Claude and Cursor can run school work for you: look up learners, mark registers, enter marks, post announcements and more. It has %s tools, one for every API action, and each can only do what its key's scopes allow."), mcpTools().length)}</p>
         <p className="mt-5 font-semibold">{t("Server address")}</p>
         <pre className="code mt-2 overflow-x-auto rounded-xl bg-[var(--s-code)] p-4 text-[#d7e4dc]"><code>{MCP_URL}</code></pre>
         <p className="s-muted mt-4 max-w-3xl leading-7">{t("Start with a key that only has read scopes, and add write scopes once you trust how your agent works. Tools that send messages, publish, delete or move money are marked so agents ask you first, and every call is logged against the key.")}</p>
@@ -83,7 +84,7 @@ educom.v1.AttendanceService/MarkAttendance \\
             </div>
           ))}
         </div>
-        <p className="s-muted mt-6 max-w-3xl text-sm leading-6">{t("Custom connectors on claude.ai and in ChatGPT need an OAuth sign-in, which EDUCOM doesn't offer yet, so use one of the apps above for now.")}</p>
+        <p className="s-muted mt-6 max-w-3xl text-sm leading-6">{t("The EDUCOM sign-in works only with Claude. Other AI apps connect with an API key, as above. Claude can only do what your own role allows, and your school's admins can revoke its access under Developer API.")}</p>
       </section>
 
       <section className="mt-20 grid gap-10 lg:grid-cols-[1fr_1.4fr]">
