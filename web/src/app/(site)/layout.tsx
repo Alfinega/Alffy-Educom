@@ -62,7 +62,8 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
               }} />
             : <Link key={n.href} href={n.href} className="whitespace-nowrap rounded-full px-3 py-2 hover:text-[var(--s-link)]">{n.label}</Link>)}
           lang={lang}
-          extras={<><ModeSwitch mode={mode} names={modeNames} />{!signedIn && <Link href="/login" className="whitespace-nowrap px-3 py-2 font-medium hover:text-[var(--s-link)]">{t("Sign in")}</Link>}</>}
+          theme={<ModeSwitch mode={mode} names={modeNames} />}
+          extras={<>{!signedIn && <Link href="/login" className="whitespace-nowrap px-3 py-2 font-medium hover:text-[var(--s-link)]">{t("Sign in")}</Link>}</>}
           cta={signedIn
             ? <Link href="/start" className="s-btn whitespace-nowrap max-[380px]:px-3.5 max-[380px]:text-sm">{t("Open EDUCOM")}</Link>
             : <Link href="/contact" className="s-btn whitespace-nowrap max-[380px]:px-3.5 max-[380px]:text-sm">{t("Book a demo")}</Link>}
@@ -95,6 +96,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         <div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-x-6 gap-y-1 px-5 pb-8 text-xs text-[#9fb8aa]">
           <p>© {new Date().getFullYear()} Alfinega.</p>
           <p>{t("Designed and built by Alffy (Alfinega)")}</p>
+          <div className="flex w-full items-center gap-3 pt-3"><span>{t("Theme")}</span><div className="rounded-full bg-[var(--s-paper)]"><ModeSwitch mode={mode} names={modeNames} /></div></div>
         </div>
       </footer>
     </div>
