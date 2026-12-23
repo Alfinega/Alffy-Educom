@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { tFor, userLanguage } from "@/lib/i18n";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { auth } from "@/lib/better-auth";
@@ -80,7 +81,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ path: st
     const ctx = await appCtx(req);
     if (!ctx) return fail(req, 401, "Please sign in again.", { signedOut: true });
     await syncWaiting(ctx);
-    return json(req, await feed(ctx.user.id));
+    return json(req, await feed(ctx.user.id, 30, (await tFor(await userLanguage(ctx.user.id))).t));
   }
   if (route === "snapshot") {
     const ctx = await appCtx(req);

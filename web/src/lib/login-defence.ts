@@ -1,4 +1,6 @@
 import "server-only";
+import { fill } from "./i18n-dict";
+import { tForUser } from "./i18n";
 import { createHash, randomBytes } from "node:crypto";
 import type { GenericEndpointContext } from "@better-auth/core";
 import { and, eq, gt, inArray, isNull, or } from "drizzle-orm";
@@ -77,9 +79,13 @@ export async function afterSignIn(userId: string, ctx: GenericEndpointContext | 
     await db.insert(s.auditLogs).values({ userId, action: "auth.impossible_travel", entity: "user", entityId: userId, meta: { from, to: where, ...travel, ip } });
     await notify(userId, { kind: "security", title: "Sign-in from a far-away place", body: `${where ?? "Somewhere new"}, ${travel.km} km from your sign-in in ${from} ${travel.hours} hours earlier. If this wasn't you, change your password and sign out everywhere.`, href: "/account" });
     for (const id of await staffIds()) await notify(id, { kind: "security", title: `Impossible travel: ${u.name}`, body: `${from} to ${where ?? "unknown"}: ${travel.km} km in ${travel.hours} h.`, href: "/platform/security" });
-    if (!isPlaceholderEmail(u.email)) await sendMail({ to: u.email, subject: "A sign-in to your EDUCOM account from far away",
-      text: `Someone signed in to your EDUCOM account from ${where ?? "a new place"}, ${travel.km} km from your previous sign-in ${travel.hours} hours earlier. If this wasn't you, change your password at https://educom.alfinega.com/account and sign out everywhere.`,
-      html: emailLayout("A sign-in from far away", [`Someone signed in to your EDUCOM account from <b>${escapeHtml(where ?? "a new place")}</b>, ${travel.km} km from your previous sign-in ${travel.hours} hours earlier.`, "If this wasn't you, change your password on your account page and sign out everywhere."]) }).catch(() => null);
+    if (!isPlaceholderEmail(u.email)) {
+      const { t, dir } = await tForUser(userId);
+      const place = where ?? t("a new place");
+      await sendMail({ to: u.email, subject: t("A sign-in to your EDUCOM account from far away"),
+        text: fill(t("Someone signed in to your EDUCOM account from %s, %s km from your previous sign-in %s hours earlier. If this wasn't you, change your password at %s and sign out everywhere."), place, travel.km, travel.hours, "https://educom.alfinega.com/account"),
+        html: emailLayout(escapeHtml(t("A sign-in from far away")), [fill(escapeHtml(t("Someone signed in to your EDUCOM account from %s, %s km from your previous sign-in %s hours earlier.")), `<b>${escapeHtml(place)}</b>`, travel.km, travel.hours), escapeHtml(t("If this wasn't you, change your password on your account page and sign out everywhere."))], undefined, { dir }) }).catch(() => null);
+    }
   } else if (isNewDevice || newCountry) {
     await notify(userId, { kind: "new_sign_in", title: `New sign-in: ${deviceName(ua)}`, body: `${[where, ip].filter(Boolean).join(" · ")}${where || ip ? " · " : ""}If this wasn't you, change your password and end that session.`, href: "/account" });
   }

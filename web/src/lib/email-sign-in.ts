@@ -1,4 +1,6 @@
 import "server-only";
+import { fill } from "./i18n-dict";
+import { tForUser } from "./i18n";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { emailLayout, escapeHtml, sendMail, teamInbox } from "./mail";
@@ -30,9 +32,10 @@ const base = () => (process.env.BETTER_AUTH_URL || "https://educom.alfinega.com"
 export async function sendSignInCode(email: string, otp: string) {
   const u = await findActiveUser(email);
   if (await emailSignInBlock(u)) return;
-  const lines = [`Your EDUCOM sign-in code is ${otp}.`, "It works once, for 10 minutes. If you didn't ask for it, ignore this email: no one can sign in without the code."];
-  await sendMail({ to: u!.email, subject: `${otp} is your EDUCOM sign-in code`, text: lines.join("\n\n"),
-    html: emailLayout("Your sign-in code", [`<span style="font-size:28px;letter-spacing:6px;font-weight:bold">${escapeHtml(otp)}</span>`, escapeHtml(lines[1])]), replyTo: teamInbox() || undefined });
+  const { t, dir } = await tForUser(u!.id);
+  const lines = [fill(t("Your EDUCOM sign-in code is %s."), otp), t("It works once, for 10 minutes. If you didn't ask for it, ignore this email: no one can sign in without the code.")];
+  await sendMail({ to: u!.email, subject: fill(t("%s is your EDUCOM sign-in code"), otp), text: lines.join("\n\n"),
+    html: emailLayout(escapeHtml(t("Your sign-in code")), [`<span style="font-size:28px;letter-spacing:6px;font-weight:bold">${escapeHtml(otp)}</span>`, escapeHtml(lines[1])], undefined, { dir }), replyTo: teamInbox() || undefined });
 }
 
 /** Sends the link. It opens an EDUCOM page with a Continue button rather than signing in straight away, so mail scanners that
@@ -41,9 +44,11 @@ export async function sendSignInLink(email: string, token: string) {
   const u = await findActiveUser(email);
   if (await emailSignInBlock(u)) return;
   const url = `${base()}/login/link?token=${encodeURIComponent(token)}`;
-  const text = [`Sign in to EDUCOM: ${url}`, "The link works once, for 10 minutes. If you didn't ask for it, ignore this email."].join("\n\n");
-  await sendMail({ to: u!.email, subject: "Your EDUCOM sign-in link", text,
-    html: emailLayout("Sign in to EDUCOM", [`<a href="${escapeHtml(url)}" style="display:inline-block;background:#0b1f3a;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none">Sign in to EDUCOM</a>`, "The link works once, for 10 minutes. If you didn't ask for it, ignore this email."]), replyTo: teamInbox() || undefined });
+  const { t, dir } = await tForUser(u!.id);
+  const once = t("The link works once, for 10 minutes. If you didn't ask for it, ignore this email.");
+  const text = [`${t("Sign in to EDUCOM")}: ${url}`, once].join("\n\n");
+  await sendMail({ to: u!.email, subject: t("Your EDUCOM sign-in link"), text,
+    html: emailLayout(escapeHtml(t("Sign in to EDUCOM")), [`<a href="${escapeHtml(url)}" style="display:inline-block;background:#0b1f3a;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none">${escapeHtml(t("Sign in to EDUCOM"))}</a>`, escapeHtml(once)], undefined, { dir }), replyTo: teamInbox() || undefined });
 }
 
 /** A simple fixed-window limit kept in rate_limits (server actions call Better Auth directly, so its HTTP limits don't apply).

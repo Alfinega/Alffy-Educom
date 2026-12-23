@@ -20,7 +20,7 @@ async function readAll() {
 export default async function NotificationsPage() {
   const { t } = await getT();
   const ctx = await requireCtx();
-  const f = await feed(ctx.user.id, 100);
+  const f = await feed(ctx.user.id, 100, t);
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">

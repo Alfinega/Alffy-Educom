@@ -1,4 +1,7 @@
 import "server-only";
+import { dateLocale } from "./i18n-format";
+import { fill } from "./i18n-dict";
+import { tFor } from "./i18n";
 import { and, eq, inArray, lte, or } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { send } from "./messaging";
@@ -18,10 +21,11 @@ async function notify(r: Imp) {
   if (r.silentReason || r.userNotifiedAt) return;
   const u = await db.query.users.findFirst({ where: eq(s.users.id, r.targetUserId) });
   if (!u) return;
-  const fmt = (d: Date | null) => d?.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" }) ?? "";
-  const body = `Hello ${u.name}. EDUCOM support was signed in to your account from ${fmt(r.startedAt)} to ${fmt(r.endedAt ?? new Date())} (Kampala time), approved by two EDUCOM staff. Reason: ${r.reason}. You can see this under My account. If you didn't expect it, reply to this email or contact your school.`;
+  const { t, locale } = await tFor(u.language);
+  const fmt = (d: Date | null) => d?.toLocaleString(dateLocale(locale), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" }) ?? "";
+  const body = fill(t("Hello %s. EDUCOM support was signed in to your account from %s to %s (Kampala time), approved by two EDUCOM staff. Reason: %s. You can see this under My account. If you didn't expect it, reply to this email or contact your school."), u.name, fmt(r.startedAt), fmt(r.endedAt ?? new Date()), r.reason);
   try {
-    await send(r.schoolId, [{ channel: "email", to: u.email, subject: "EDUCOM support signed in to your account", body, kind: "system" }]);
+    await send(r.schoolId, [{ channel: "email", to: u.email, subject: t("EDUCOM support signed in to your account"), body, kind: "system" }]);
   } catch {
     // Email switched off: the notice still shows on their account page.
   }

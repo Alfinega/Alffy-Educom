@@ -2,6 +2,7 @@ import "server-only";
 import { and, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { queuePush } from "./push";
+import { tNotice } from "./i18n-dict";
 
 /**
  * In-app notifications: the bell on the website and the Notifications screen in the apps.
@@ -36,7 +37,8 @@ export function deviceName(ua: string | null | undefined) {
   return browser && os ? `${browser} on ${os}` : browser ?? os ?? "Unknown device";
 }
 
-export async function feed(userId: string, limit = 30): Promise<NotificationFeed> {
+/** The person's notifications; with t, titles and texts are shown in their language (C-EDU-105). */
+export async function feed(userId: string, limit = 30, t?: (en: string) => string): Promise<NotificationFeed> {
   const [rows, [{ unread }], prompt] = await Promise.all([
     db.select().from(s.notifications).where(eq(s.notifications.userId, userId)).orderBy(desc(s.notifications.createdAt)).limit(limit),
     db.select({ unread: sql<number>`count(*)::int` }).from(s.notifications).where(and(eq(s.notifications.userId, userId), isNull(s.notifications.readAt))),
@@ -48,7 +50,7 @@ export async function feed(userId: string, limit = 30): Promise<NotificationFeed
   // Old ones are cleared now and then, on the way past.
   if (Math.random() < 0.02) await db.delete(s.notifications).where(lt(s.notifications.createdAt, new Date(Date.now() - KEEP_DAYS * 86_400_000)));
   return {
-    items: rows.map((r) => ({ id: r.id, kind: r.kind as NotificationKind, title: r.title, body: r.body, href: r.href, read: !!r.readAt, createdAt: r.createdAt.toISOString() })),
+    items: rows.map((r) => ({ id: r.id, kind: r.kind as NotificationKind, title: t ? tNotice(t, r.title) : r.title, body: t ? tNotice(t, r.body) : r.body, href: r.href, read: !!r.readAt, createdAt: r.createdAt.toISOString() })),
     unread,
     prompt: prompt ? { id: prompt.id, choices: prompt.choices, device: prompt.device ?? "Unknown device", ip: prompt.ip, createdAt: prompt.createdAt.toISOString(), expiresAt: prompt.expiresAt.toISOString() } : null,
   };

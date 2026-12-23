@@ -101,11 +101,12 @@ export async function roster(streamId: string, yearId: string) {
 
 /** Primary fee payer contact for each student (decision: reminders and alerts go to the primary payer). */
 export async function primaryContacts(studentIds: string[]) {
-  if (!studentIds.length) return new Map<string, { name: string; phone: string; email: string | null }>();
+  if (!studentIds.length) return new Map<string, { name: string; phone: string; email: string | null; language: string | null }>();
   const rows = await db
-    .select({ studentId: s.studentGuardians.studentId, name: s.guardians.name, phone: s.guardians.phone, email: s.guardians.email })
+    .select({ studentId: s.studentGuardians.studentId, name: s.guardians.name, phone: s.guardians.phone, email: s.guardians.email, language: s.users.language })
     .from(s.studentGuardians)
     .innerJoin(s.guardians, eq(s.guardians.id, s.studentGuardians.guardianId))
+    .leftJoin(s.users, eq(s.users.id, s.guardians.userId))
     .where(and(inArray(s.studentGuardians.studentId, studentIds), eq(s.studentGuardians.isPrimaryFeePayer, true)));
   return new Map(rows.map((r) => [r.studentId, r]));
 }

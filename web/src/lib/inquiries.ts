@@ -1,9 +1,11 @@
 import "server-only";
+import { fill } from "./i18n-dict";
+import { getT } from "./i18n";
 import { and, eq, gt } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { UserError } from "./errors";
-import { emailLayout, fieldsTable, sendMail, teamInbox } from "./mail";
+import { emailLayout, escapeHtml, fieldsTable, sendMail, teamInbox } from "./mail";
 import { INQUIRY_TOPICS, inquiryAutoReply } from "./site-replies";
 
 export const inquirySchema = z.object({
@@ -24,7 +26,8 @@ export async function handleInquiry(input: Record<string, unknown>, ip: string |
   if (recent >= 3) throw new UserError("We already have your messages. We'll reply soon.");
   await db.insert(s.inquiries).values({ name: v.name, email: v.email, phone: v.phone || null, organisation: v.organisation || null, topic: v.topic, message: v.message, ip });
 
-  const reply = inquiryAutoReply(v);
+  const { t, dir } = await getT();
+  const reply = inquiryAutoReply(v, t);
   const team = teamInbox();
   await Promise.all([
     team
@@ -39,7 +42,7 @@ export async function handleInquiry(input: Record<string, unknown>, ip: string |
           ]),
         })
       : null,
-    sendMail({ to: v.email, replyTo: team || undefined, subject: reply.subject, text: reply.text, html: emailLayout(reply.subject, reply.htmlLines) }),
+    sendMail({ to: v.email, replyTo: team || undefined, subject: reply.subject, text: reply.text, html: emailLayout(escapeHtml(reply.subject), reply.htmlLines, undefined, { dir }) }),
   ]);
-  return `Thanks, ${v.name.split(" ")[0]}. Your message is with our team, and a confirmation is on its way to ${v.email}.`;
+  return fill(t("Thanks, %s. Your message is with our team, and a confirmation is on its way to %s."), v.name.split(" ")[0], v.email);
 }

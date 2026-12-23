@@ -1,5 +1,9 @@
 import "server-only";
 import { escapeHtml } from "./mail";
+import { fill } from "./i18n-dict";
+
+type T = (en: string) => string;
+const same: T = (en) => en;
 
 /**
  * Builds the automatic reply to a demo request from what the sender actually wrote:
@@ -33,29 +37,31 @@ const TOPICS: { test: RegExp; line: string }[] = [
   { test: /\b(price|pricing|cost|how much|budget|afford)\b/i, line: "On price, we bill per term in UGX, in step with when fees come in, and we'll go through the numbers for your school on the call." },
 ];
 
-function sizeLine(n: number | null | undefined) {
+function sizeLine(n: number | null | undefined, t: T) {
   if (!n) return null;
-  if (n < 300) return `With about ${n.toLocaleString("en-UG")} students getting started is quick, and we'll help your team set up classes and fees.`;
-  if (n < 1500) return `For a school of about ${n.toLocaleString("en-UG")} students, we'll plan the move class by class so nothing gets lost during term.`;
-  return `With around ${n.toLocaleString("en-UG")} students, we'll plan a staged roll-out with your team and help bring your existing records across.`;
+  const v = n.toLocaleString("en-UG");
+  if (n < 300) return fill(t("With about %s students getting started is quick, and we'll help your team set up classes and fees."), v);
+  if (n < 1500) return fill(t("For a school of about %s students, we'll plan the move class by class so nothing gets lost during term."), v);
+  return fill(t("With around %s students, we'll plan a staged roll-out with your team and help bring your existing records across."), v);
 }
 
-export function demoAutoReply(r: DemoRequest) {
+/** The automatic reply, in the sender's language when the site was in one (C-EDU-105). */
+export function demoAutoReply(r: DemoRequest, t: T = same) {
   const first = r.name.trim().split(/\s+/)[0] || r.name;
   const lines: string[] = [];
-  lines.push(`Thank you for asking about a demo of EDUCOM for ${r.school}. We've received your request and someone from our team will email you within two working days to agree a time.`);
-  if (r.role && ROLE_LINES[r.role]) lines.push(ROLE_LINES[r.role]);
-  const size = sizeLine(r.students);
+  lines.push(fill(t("Thank you for asking about a demo of EDUCOM for %s. We've received your request and someone from our team will email you within two working days to agree a time."), r.school));
+  if (r.role && ROLE_LINES[r.role]) lines.push(t(ROLE_LINES[r.role]));
+  const size = sizeLine(r.students, t);
   if (size) lines.push(size);
-  const topics = topicLines(r.message, 4, r.role === "Bursar" ? /fees/ : undefined); // the bursar line already covers fees
+  const topics = topicLines(r.message, 4, r.role === "Bursar" ? /fees/ : undefined).map(t); // the bursar line already covers fees
   if (topics.length) lines.push(...topics);
-  else if (!r.message) lines.push("If there's anything particular you'd like to see, just reply to this email and we'll build the demo around it.");
-  if (r.message) lines.push("We'll make sure the demo covers what you told us.");
-  lines.push(r.phone ? `We may also call you on ${r.phone} if that's quicker.` : "If a phone call suits you better, reply with your number.");
+  else if (!r.message) lines.push(t("If there's anything particular you'd like to see, just reply to this email and we'll build the demo around it."));
+  if (r.message) lines.push(t("We'll make sure the demo covers what you told us."));
+  lines.push(r.phone ? fill(t("We may also call you on %s if that's quicker."), r.phone) : t("If a phone call suits you better, reply with your number."));
 
-  const subject = `Your EDUCOM demo for ${r.school}`;
-  const text = [`Hello ${first},`, "", ...lines.flatMap((l) => [l, ""]), "Warm regards,", "The EDUCOM team", "educom.alfinega.com"].join("\n");
-  const htmlLines = [`Hello ${escapeHtml(first)},`, ...lines.map(escapeHtml), "Warm regards,<br>The EDUCOM team"];
+  const subject = fill(t("Your EDUCOM demo for %s"), r.school);
+  const text = [fill(t("Hello %s,"), first), "", ...lines.flatMap((l) => [l, ""]), t("Warm regards,"), t("The EDUCOM team"), "educom.alfinega.com"].join("\n");
+  const htmlLines = [fill(t("Hello %s,"), escapeHtml(first)), ...lines.map(escapeHtml), `${escapeHtml(t("Warm regards,"))}<br>${escapeHtml(t("The EDUCOM team"))}`];
   return { subject, text, htmlLines };
 }
 
@@ -77,23 +83,23 @@ export const INQUIRY_TOPICS: Record<string, string> = {
 
 export type Inquiry = { name: string; topic: string; message: string; organisation?: string | null; phone?: string | null };
 
-export function inquiryAutoReply(r: Inquiry) {
+export function inquiryAutoReply(r: Inquiry, t: T = same) {
   const first = r.name.trim().split(/\s+/)[0] || r.name;
-  const lines: string[] = [INQUIRY_TOPICS[r.topic] ?? INQUIRY_TOPICS["Something else"]];
+  const lines: string[] = [t(INQUIRY_TOPICS[r.topic] ?? INQUIRY_TOPICS["Something else"])];
   // Existing schools want help, not a sales pitch; everyone else hears what EDUCOM can do for them.
-  const benefits = r.topic === "Help for my school" ? [] : topicLines(r.message, 3, r.topic === "Pricing and plans" ? /price/ : undefined);
-  if (benefits.length) lines.push("While you wait, a word on what you mentioned:", ...benefits);
-  if (r.topic !== "Help for my school") lines.push("If you'd like to see EDUCOM with your own school's classes and fees, you can book a free demo at educom.alfinega.com/contact.");
-  if (r.phone) lines.push(`If it's easier, we can also call you on ${r.phone}.`);
-  lines.push("For your records, this is what you sent us:");
+  const benefits = r.topic === "Help for my school" ? [] : topicLines(r.message, 3, r.topic === "Pricing and plans" ? /price/ : undefined).map(t);
+  if (benefits.length) lines.push(t("While you wait, a word on what you mentioned:"), ...benefits);
+  if (r.topic !== "Help for my school") lines.push(t("If you'd like to see EDUCOM with your own school's classes and fees, you can book a free demo at educom.alfinega.com/contact."));
+  if (r.phone) lines.push(fill(t("If it's easier, we can also call you on %s."), r.phone));
+  lines.push(t("For your records, this is what you sent us:"));
   const quoted = r.message.length > 600 ? `${r.message.slice(0, 600)}…` : r.message;
-  const subject = r.organisation ? `We've received your message (${r.organisation})` : "We've received your message";
-  const text = [`Hello ${first},`, "", ...lines.flatMap((l) => [l, ""]), quoted.split("\n").map((l) => `> ${l}`).join("\n"), "", "Warm regards,", "The EDUCOM team", "educom.alfinega.com"].join("\n");
+  const subject = r.organisation ? fill(t("We've received your message (%s)"), r.organisation) : t("We've received your message");
+  const text = [fill(t("Hello %s,"), first), "", ...lines.flatMap((l) => [l, ""]), quoted.split("\n").map((l) => `> ${l}`).join("\n"), "", t("Warm regards,"), t("The EDUCOM team"), "educom.alfinega.com"].join("\n");
   const htmlLines = [
-    `Hello ${escapeHtml(first)},`,
+    fill(t("Hello %s,"), escapeHtml(first)),
     ...lines.map(escapeHtml),
     `<span style="display:block;border-left:3px solid #d1d5db;padding-left:12px;color:#4b5563;white-space:pre-wrap">${escapeHtml(quoted)}</span>`,
-    "Warm regards,<br>The EDUCOM team",
+    `${escapeHtml(t("Warm regards,"))}<br>${escapeHtml(t("The EDUCOM team"))}`,
   ];
   return { subject, text, htmlLines };
 }
