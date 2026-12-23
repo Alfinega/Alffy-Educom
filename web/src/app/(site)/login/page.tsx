@@ -6,7 +6,6 @@ import { getCtx } from "@/lib/auth";
 import { login } from "@/app/login/actions";
 import { PasskeySignIn } from "@/components/passkey-sign-in";
 import { getT } from "@/lib/i18n";
-import { LanguagePicker } from "@/components/language-picker";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -98,7 +97,7 @@ function Showcase() {
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ ended?: string }> }) {
   if (await getCtx()) redirect("/start");
   const ended = (await searchParams).ended === "1";
-  const { t, locale } = await getT();
+  const { t } = await getT();
   return (
     <div className="mx-auto grid max-w-6xl gap-0 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] lg:gap-12 lg:px-5 lg:pt-10">
       {/* Sign-in comes first in the page order, so phones and screen readers reach it first. */}
@@ -106,7 +105,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <div className="mx-auto w-full max-w-sm">
           <h1 id="signin-title" className="display text-[2rem] font-extrabold leading-tight">{t("Welcome back")}</h1>
           <p className="s-muted mt-1.5">{t("Sign in to EDUCOM. One account for every school you belong to.")}</p>
-          <div className="mt-3"><LanguagePicker locale={locale} saved={null} hasCookie label={t("Language")} /></div>
           {ended && (
             <div className="mt-6 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="status" data-educom-error="session-ended">
               <b>{t("Your session ended.")}</b> For your safety you&apos;ve been signed out. Sign in again to carry on; anything saved on this device is still there.

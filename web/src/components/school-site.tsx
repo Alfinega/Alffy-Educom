@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { markdownToHtml } from "@/lib/workspace-rules";
 import { HOME, type Block } from "@/lib/site-rules";
+import { LanguagePicker } from "@/components/language-picker";
+import type { Locale } from "@/lib/i18n-dict";
 
 /* A school's public website (C-EDU-086). base is "/sites/<code>" on EDUCOM's address, or "" on the school's own domain. */
 
@@ -9,7 +11,7 @@ type Site = { school: { name: string; motto: string | null; address: string | nu
 const href = (base: string, link: string) => (/^(https:|mailto:|tel:)/i.test(link) ? link : link === HOME ? base || "/" : `${base}/${link}`);
 const external = (link: string) => /^https:/i.test(link);
 
-function BlockView({ b, base, school }: { b: Block; base: string; school: Site["school"] }) {
+function BlockView({ b, base, school, t }: { b: Block; base: string; school: Site["school"]; t: (s: string) => string }) {
   if (b.type === "hero") return (
     <section className="rounded-2xl bg-stone-900 px-6 py-16 text-center text-white">
       <h1 className="text-4xl font-bold">{b.title}</h1>
@@ -21,14 +23,14 @@ function BlockView({ b, base, school }: { b: Block; base: string; school: Site["
   if (b.type === "cards") return <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{b.cards.map((c, i) => <div key={i} className="rounded-xl border p-5"><h3 className="text-lg font-semibold">{c.title}</h3><p className="mt-1 whitespace-pre-line text-stone-600 dark:text-stone-300">{c.text}</p></div>)}</section>;
   if (b.type === "button") return <p><a href={href(base, b.link)} {...(external(b.link) ? { rel: "noopener noreferrer nofollow", target: "_blank" } : {})} className="inline-block rounded-lg bg-stone-900 px-5 py-2 font-semibold text-white dark:bg-white dark:text-stone-900">{b.label}</a></p>;
   if (b.type === "contact") return (
-    <section className="rounded-xl border p-5" data-block="contact"><h2 className="text-xl font-semibold">Contact us</h2>
+    <section className="rounded-xl border p-5" data-block="contact"><h2 className="text-xl font-semibold">{t("Contact us")}</h2>
       <ul className="mt-2 space-y-1">{school.address && <li>{school.address}</li>}{school.phone && <li><a className="underline" href={`tel:${school.phone.replace(/[^+0-9]/g, "")}`}>{school.phone}</a></li>}{school.email && <li><a className="underline" href={`mailto:${school.email}`}>{school.email}</a></li>}</ul>
     </section>
   );
   return <hr className="border-stone-200 dark:border-stone-700" />;
 }
 
-export function SchoolSite({ site, slug, base }: { site: Site; slug: string; base: string }) {
+export function SchoolSite({ site, slug, base, locale, t }: { site: Site; slug: string; base: string; locale: Locale; t: (s: string) => string }) {
   const page = site.pages.find((p) => p.slug === slug);
   if (!page) return null;
   const menu = site.pages.filter((p) => p.inMenu);
@@ -36,10 +38,11 @@ export function SchoolSite({ site, slug, base }: { site: Site; slug: string; bas
     <div className="min-h-screen bg-white text-stone-900 dark:bg-stone-950 dark:text-stone-100" data-school-site>
       <header className="border-b dark:border-stone-800"><div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-4">
         <Link href={base || "/"} className="text-lg font-bold">{site.school.name}</Link>
-        <nav className="flex flex-wrap gap-4 text-sm">{menu.map((p) => <Link key={p.slug} href={href(base, p.slug)} aria-current={p.slug === slug ? "page" : undefined} className={p.slug === slug ? "font-semibold underline" : ""}>{p.title}</Link>)}</nav>
+        <div className="flex flex-wrap items-center gap-4"><nav className="flex flex-wrap gap-4 text-sm">{menu.map((p) => <Link key={p.slug} href={href(base, p.slug)} aria-current={p.slug === slug ? "page" : undefined} className={p.slug === slug ? "font-semibold underline" : ""}>{p.title}</Link>)}</nav>
+          <LanguagePicker locale={locale} label={t("Language")} /></div>
       </div></header>
-      <main className="mx-auto max-w-5xl space-y-8 px-4 py-8">{page.blocks.map((b, i) => <BlockView key={i} b={b} base={base} school={site.school} />)}</main>
-      <footer className="border-t py-6 text-center text-xs text-stone-500 dark:border-stone-800">{site.school.motto && <p className="mb-1 italic">{site.school.motto}</p>}<p>{site.school.name} · Website by EDUCOM</p></footer>
+      <main className="mx-auto max-w-5xl space-y-8 px-4 py-8">{page.blocks.map((b, i) => <BlockView key={i} b={b} base={base} school={site.school} t={t} />)}</main>
+      <footer className="border-t py-6 text-center text-xs text-stone-500 dark:border-stone-800">{site.school.motto && <p className="mb-1 italic">{site.school.motto}</p>}<p>{site.school.name} · {t("Website by EDUCOM")}</p></footer>
     </div>
   );
 }

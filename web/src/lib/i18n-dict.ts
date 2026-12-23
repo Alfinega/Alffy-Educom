@@ -13,9 +13,11 @@ export const LANG_COOKIE = "educom-lang";
 export const isLocale = (v: unknown): v is Locale => LOCALES.some((l) => l.code === v);
 export const dirOf = (l: Locale) => LOCALES.find((x) => x.code === l)!.dir;
 
+import { SITE_ROWS } from "./i18n-site";
+
 type Row = [sw: string, fr: string, lg: string, ar: string];
 /* Navigation and the app's frame. */
-const ROWS: Record<string, Row> = {
+const APP_ROWS: Record<string, Row> = {
   // Navigation groups
   "Overview": ["Muhtasari", "Vue d'ensemble", "Okulaba okutwaliza awamu", "نظرة عامة"],
   "Students": ["Wanafunzi", "Élèves", "Abayizi", "الطلاب"],
@@ -165,6 +167,9 @@ const ROWS: Record<string, Row> = {
   "Device": ["Kifaa", "Appareil", "Ekyuma", "الجهاز"],
   "Some words are still in English while EDUCOM finishes the translation.": ["Baadhi ya maneno bado yako kwa Kiingereza wakati EDUCOM inakamilisha tafsiri.", "Certains mots sont encore en anglais pendant qu'EDUCOM termine la traduction.", "Ebigambo ebimu bikyali mu Lungereza nga EDUCOM emaliriza okuvvuunula.", "بعض الكلمات ما زالت بالإنجليزية ريثما تُكمل EDUCOM الترجمة."],
 };
+
+/* The public website and school websites (C-EDU-093) share the same table; the app's own lines win where both have one. */
+const ROWS: Record<string, Row> = { ...SITE_ROWS, ...APP_ROWS };
 
 const INDEX: Record<Exclude<Locale, "en">, number> = { sw: 0, fr: 1, lg: 2, ar: 3 };
 

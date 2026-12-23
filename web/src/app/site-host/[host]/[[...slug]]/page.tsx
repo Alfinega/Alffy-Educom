@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { publicSiteByDomain } from "@/lib/site";
 import { HOME } from "@/lib/site-rules";
 import { SchoolSite } from "@/components/school-site";
+import { getT } from "@/lib/i18n";
 
 /* A school's public website on its own domain (C-EDU-086). src/proxy.ts sends requests for any host that isn't EDUCOM's here. */
 type P = { params: Promise<{ host: string; slug?: string[] }> };
@@ -23,5 +24,6 @@ export async function generateMetadata(p: P): Promise<Metadata> {
 export default async function HostPage(p: P) {
   const x = await load(p);
   if (!x) notFound();
-  return <SchoolSite site={x.site} slug={x.page} base="" />;
+  const { t, locale } = await getT();
+  return <SchoolSite site={x.site} slug={x.page} base="" locale={locale} t={t} />;
 }

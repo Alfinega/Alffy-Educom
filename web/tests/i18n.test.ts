@@ -39,9 +39,19 @@ test("browser language and corrections", () => {
 
 test("every line a translated page asks for has drafts", async () => {
   const fs = await import("node:fs");
-  for (const f of ["src/app/(app)/portal/page.tsx", "src/app/(site)/login/page.tsx", "src/app/(app)/layout.tsx"]) {
+  for (const f of ["src/app/(app)/portal/page.tsx", "src/app/(site)/login/page.tsx", "src/app/(app)/layout.tsx", "src/app/(site)/layout.tsx", "src/app/(site)/page.tsx", "src/components/school-site.tsx", "src/app/account/page.tsx"]) {
     const src = fs.readFileSync(f, "utf8");
     for (const m of src.matchAll(/\bt\("((?:[^"\\]|\\.)+)"\)/g)) assert.ok(KEYS.includes(m[1].replace(/\\'/g, "'")), `${f}: ${m[1]}`);
   }
   for (const v of ["present", "late", "absent", "excused", "unpaid", "partial", "paid", "void"]) assert.ok(KEYS.includes(v), v);
+});
+
+test("every line of the home page and site menus has drafts (C-EDU-093)", async () => {
+  const { TERM, PEOPLE, OPS, SAFETY, FEES } = await import("../src/app/(site)/home-content");
+  const lines = [...TERM.flatMap((x) => [x.title, x.text]), ...PEOPLE.flatMap((p) => [p.who, ...p.does]), ...OPS, ...SAFETY.flatMap((x) => [x.title, x.text]), ...FEES.flat()];
+  for (const l of lines) assert.ok(KEYS.includes(l), l);
+  const fs = await import("node:fs");
+  const layout = fs.readFileSync("src/app/(site)/layout.tsx", "utf8");
+  for (const m of layout.matchAll(/(?:label|hint): t\("((?:[^"\\]|\\.)+)"\)/g)) assert.ok(KEYS.includes(m[1]), m[1]);
+  for (const k of ["Contact us", "Website by EDUCOM", "Open menu", "Close menu", "Language"]) assert.ok(KEYS.includes(k), k);
 });

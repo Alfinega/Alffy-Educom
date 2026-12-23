@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { publicSiteByCode } from "@/lib/site";
 import { HOME } from "@/lib/site-rules";
 import { SchoolSite } from "@/components/school-site";
+import { getT } from "@/lib/i18n";
 
 /* A school's public website on EDUCOM's address: /sites/<school code>/<page> (C-EDU-086). */
 type P = { params: Promise<{ code: string; slug?: string[] }> };
@@ -23,5 +24,6 @@ export async function generateMetadata(p: P): Promise<Metadata> {
 export default async function SitePage(p: P) {
   const x = await load(p);
   if (!x) notFound();
-  return <SchoolSite site={x.site} slug={x.page} base={`/sites/${x.code}`} />;
+  const { t, locale } = await getT();
+  return <SchoolSite site={x.site} slug={x.page} base={`/sites/${x.code}`} locale={locale} t={t} />;
 }

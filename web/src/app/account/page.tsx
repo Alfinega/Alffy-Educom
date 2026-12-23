@@ -23,6 +23,10 @@ import { saveChatPrivacy, testPush } from "./presence-actions";
 import { PushToggle } from "./push-toggle";
 import { presenceOf } from "@/lib/presence";
 import { vapidPublicKey } from "@/lib/push";
+import { cookies } from "next/headers";
+import { LanguagePicker } from "@/components/language-picker";
+import { getT, userLanguage } from "@/lib/i18n";
+import { LANG_COOKIE } from "@/lib/i18n-dict";
 
 export const metadata: Metadata = { title: "My account" };
 
@@ -58,12 +62,15 @@ export default async function Account() {
     .where(and(eq(s.impersonations.targetUserId, ctx.user.id), isNotNull(s.impersonations.userNotifiedAt), isNull(s.impersonations.silentReason)))
     .orderBy(desc(s.impersonations.startedAt)).limit(20);
 
+  const { t, locale } = await getT();
+  const savedLang = await userLanguage(ctx.user.id), hasLangCookie = !!(await cookies()).get(LANG_COOKIE)?.value;
   return (
     <>{ctx.impersonation && <SupportBanner imp={ctx.impersonation} userName={ctx.user.name} />}
     <main className="mx-auto max-w-3xl space-y-6 p-6">
       <div className="flex items-center justify-between">
         <div><h1 className="h1">My account</h1><p className="muted">{ctx.user.name} · {u ? signInName(u) : ctx.user.email}</p></div>
-        {forced ? <form action={logout}><button className="btn-secondary btn-sm">Sign out</button></form> : <Link href="/start" className="btn-secondary btn-sm">Back to EDUCOM</Link>}
+        <div className="flex items-center gap-2"><LanguagePicker locale={locale} saved={savedLang} hasCookie={hasLangCookie} signedIn label={t("Language")} />
+        {forced ? <form action={logout}><button className="btn-secondary btn-sm">Sign out</button></form> : <Link href="/start" className="btn-secondary btn-sm">Back to EDUCOM</Link>}</div>
       </div>
 
       {forced && (
