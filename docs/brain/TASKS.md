@@ -166,3 +166,4 @@
 - [x] 2026-12-23: translation batch 7a (C-EDU-103): report card PDFs and report-card emails in the reader's language, Arabic right to left. Next: 7b Excel/CSV downloads, 7c emails, SMS and notifications.
 - [x] 2026-12-23: translation batch 7b (C-EDU-104): finance report, statements and audit log downloads in the reader's language; official and machine-read files kept English. Next: 7c emails, SMS and notifications.
 - [x] 2026-12-23: translation batch 7c (C-EDU-105): notifications, push, sign-in and security emails, website replies and parent SMS in each person's language; SMS credits counted as billed. Open: native-speaker check of all four languages (his); a school default language setting, if he wants one.
+- [x] 2026-12-23: MCP server for AI agents (C-EDU-106): /api/mcp, 251 tools = every API method, Developers page setup, Features page lists everything live. Open: OAuth sign-in for claude.ai/ChatGPT connectors (his call); per-group write tests.

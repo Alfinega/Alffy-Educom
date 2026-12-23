@@ -490,3 +490,7 @@
 - School data (names, subjects, remarks a school typed, class and term names) stays as typed in every language.
 ## D-EDU-141 · 2026-12-23 · Which downloads are translated (C-EDU-104)
 - Translated: downloads meant for people at the school to read (finance report, statements and debtors, audit log). Kept English: files in a format another body or program expects (UNEB, URA, VAT, bank payment files, government releases), files EDUCOM reads back (import templates, curriculum sheet), and the whole-school records copy, whose headings act as column names for other systems.
+## D-EDU-142 · 2026-12-23 · MCP server shape (C-EDU-106)
+- Remote MCP inside the web app at /api/mcp, stateless Streamable HTTP, authenticated with the existing EDUCOM API keys as a Bearer token. No new permission system: every tool is an API method and runs through the API's own key check, scopes, limits and audit, so MCP can never do more than the API (and everything kept off the API stays off MCP).
+- Tools are generated from the .proto, one per method, so parity with the API is automatic and a test fails if it ever drifts. tools/list is public like the OpenAPI file; every call needs a key.
+- No OAuth sign-in yet, so claude.ai and ChatGPT custom connectors can't connect; Claude Code, Cursor, Claude Desktop (via mcp-remote) and other header-capable clients can. Adding OAuth is a later step if he wants those.

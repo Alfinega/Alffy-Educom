@@ -1,6 +1,6 @@
 import image from "@educom/brain/gen/educom.image.json";
 import type { ApiScope } from "../api-scopes";
-import { METHOD_SCOPES } from "./auth";
+import { METHOD_SCOPES } from "./scopes";
 
 // Reads the API reference from the compiled .proto (descriptors with their comments), so the docs can't drift from the code.
 
