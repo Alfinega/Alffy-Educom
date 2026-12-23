@@ -448,3 +448,8 @@
 - attendanceLine(tally, t) translates "x of y days present (z late), n absent"; used on the report card page too.
 - New lscLabel(t, label) and LSC_LABELS in i18n-format.ts: Lower Secondary achievement levels and UNEB grade names are translated under their own keys ("Achievement level: Outstanding"), because "Outstanding" is also the money-owed word. Used on the report card page, gradebook sheet, projects and UNEB pages (they showed the money word or English before).
 - 30 new dictionary lines (tr/b7a). Decision D-EDU-140. Verification V-EDU-183.
+
+## C-EDU-104 (2026-12-23): Excel and CSV downloads people read, in their language (translation batch 7b)
+- The finance report (Excel), income statement and debtors (Excel) and the audit log (CSV) download with sheet names, headings and row labels in the downloader's language; payment methods, expense categories and debt age bands translated; the audit CSV gains a "What happened" column with the readable action next to the action code.
+- Kept in English on purpose (D-EDU-141): files read by other systems or offices, or read back by EDUCOM: UNEB registration pack, URA withholding tax and EDUCOM VAT files, payroll bank payment files, government release files, the whole-school records copy, import templates and the curriculum sheet.
+- 10 new dictionary lines (tr/b7b). Verification V-EDU-184.

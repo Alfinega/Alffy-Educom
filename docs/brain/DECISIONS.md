@@ -488,3 +488,5 @@
 - A download (PDF, later Excel/CSV) follows the language of the person downloading it. Anything sent to someone (email, SMS, notification) follows the recipient's saved language on their EDUCOM account, else English; schools have no default language setting yet.
 - Arabic PDFs get a bundled open-licence font and the Unicode bidirectional algorithm (bidi-js) rather than hand-made word placement, because report cards mix Arabic labels with Latin names, codes and numbers.
 - School data (names, subjects, remarks a school typed, class and term names) stays as typed in every language.
+## D-EDU-141 · 2026-12-23 · Which downloads are translated (C-EDU-104)
+- Translated: downloads meant for people at the school to read (finance report, statements and debtors, audit log). Kept English: files in a format another body or program expects (UNEB, URA, VAT, bank payment files, government releases), files EDUCOM reads back (import templates, curriculum sheet), and the whole-school records copy, whose headings act as column names for other systems.
