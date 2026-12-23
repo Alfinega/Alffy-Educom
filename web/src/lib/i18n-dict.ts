@@ -15,6 +15,7 @@ export const dirOf = (l: Locale) => LOCALES.find((x) => x.code === l)!.dir;
 
 import { SITE_ROWS } from "./i18n-site";
 import { PAGE_ROWS } from "./i18n-pages";
+import { APP2_ROWS } from "./i18n-app";
 
 type Row = [sw: string, fr: string, lg: string, ar: string];
 /* Navigation and the app's frame. */
@@ -170,7 +171,7 @@ const APP_ROWS: Record<string, Row> = {
 };
 
 /* The public website and school websites (C-EDU-093) share the same table; the app's own lines win where both have one. */
-const ROWS: Record<string, Row> = { ...PAGE_ROWS, ...SITE_ROWS, ...APP_ROWS };
+const ROWS: Record<string, Row> = { ...APP2_ROWS, ...PAGE_ROWS, ...SITE_ROWS, ...APP_ROWS };
 
 const INDEX: Record<Exclude<Locale, "en">, number> = { sw: 0, fr: 1, lg: 2, ar: 3 };
 
@@ -213,3 +214,6 @@ export function cleanOverrides(input: unknown): { ok: true; value: Overrides } |
   }
   return { ok: true, value: out };
 }
+
+/** Puts values into a translated line in place of each %s, in order (C-EDU-096). */
+export const fill = (line: string, ...v: (string | number | null | undefined)[]) => v.reduce<string>((acc, x) => acc.replace("%s", String(x ?? "")), line);

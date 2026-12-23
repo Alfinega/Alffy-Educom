@@ -1,17 +1,19 @@
 import Link from "next/link";
 import type { Waiting } from "@/lib/approvals";
+import { getT } from "@/lib/i18n";
 
 /** "Waiting for you": the approval-chain steps only this person (or their level) can move on. */
-export function WaitingCard({ items }: { items: Waiting[] }) {
+export async function WaitingCard({ items }: { items: Waiting[] }) {
+  const { t } = await getT();
   return (
     <section className="card">
-      <h2 className="h2 mb-3">Waiting for you</h2>
-      {!items.length && <p className="muted text-sm">Nothing needs your approval right now.</p>}
+      <h2 className="h2 mb-3">{t("Waiting for you")}</h2>
+      {!items.length && <p className="muted text-sm">{t("Nothing needs your approval right now.")}</p>}
       <ul className="divide-y divide-stone-100">
         {items.map((w) => (
           <li key={w.label}>
             <Link href={w.href} className="flex items-center justify-between gap-3 py-2 text-sm hover:text-brand-700">
-              <span>{w.label}{w.note && <span className="muted block text-xs">{w.note}</span>}</span>
+              <span>{t(w.label)}{w.note && <span className="muted block text-xs">{t(w.note)}</span>}</span>
               <span className="badge tabular-nums">{w.count}</span>
             </Link>
           </li>

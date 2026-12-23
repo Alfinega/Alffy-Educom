@@ -14,7 +14,7 @@ export function lastMonths(today: string, n = 12): string[] {
   });
 }
 
-export const monthLabel = (k: string) => new Date(`${k}-15T12:00:00+03:00`).toLocaleDateString("en-GB", { month: "short", year: "2-digit", timeZone: "Africa/Kampala" });
+export const monthLabel = (k: string, loc = "en-GB") => new Date(`${k}-15T12:00:00+03:00`).toLocaleDateString(loc, { month: "short", year: "2-digit", timeZone: "Africa/Kampala" });
 
 /** Share of what was due that came in, as a whole percent; null when nothing was due. */
 export const collectionRate = (collected: number, due: number) => (due > 0 ? Math.round((Math.min(collected, due) / due) * 100) : null);
