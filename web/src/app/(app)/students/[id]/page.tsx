@@ -221,7 +221,7 @@ async function Finance({ studentId, logistics, cur }: { studentId: string; logis
         <table className="table"><thead><tr><th>{t("Invoice")}</th><th>{t("Term")}</th><th>{t("Due")}</th><th>{t("Paid")}</th><th>{t("Balance")}</th><th>{t("Status")}</th></tr></thead>
           <tbody>{inv.map(({ i, term }) => {
             const due = i.amount - i.discount; const p = paid.get(i.id) ?? 0;
-            return <tr key={i.id}><td className="font-mono text-xs">{i.number}</td><td>{term}</td><td>{formatUGX(due, cur)}</td><td>{formatUGX(p, cur)}</td><td className="font-medium">{formatUGX(due - p, cur)}</td><td><span className="badge">{i.status}</span><PartsLine parts={parts.get(i.id)} paid={p} today={today} /></td></tr>;
+            return <tr key={i.id}><td className="font-mono text-xs">{i.number}</td><td>{term}</td><td>{formatUGX(due, cur)}</td><td>{formatUGX(p, cur)}</td><td className="font-medium">{formatUGX(due - p, cur)}</td><td><span className="badge">{t(valueLabel(i.status))}</span><PartsLine parts={parts.get(i.id)} paid={p} today={today} /></td></tr>;
           })}</tbody>
         </table>
       </div>

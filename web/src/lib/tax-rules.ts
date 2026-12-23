@@ -28,9 +28,9 @@ export function withholding(amount: number, st: WhtSettings, exempt: boolean): {
 export const monthOf = (isoDate: string) => isoDate.slice(0, 7);
 
 /** "December 2026" for "2026-12". */
-export function longMonth(ym: string) {
+export function longMonth(ym: string, loc = "en-GB") {
   const [y, m] = ym.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(loc, { month: "long", year: "numeric", timeZone: "UTC" });
 }
 
 /** First and last day of a month, for a date range in SQL. */

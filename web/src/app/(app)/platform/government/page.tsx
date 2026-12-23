@@ -11,6 +11,7 @@ import { ActionForm, Submit } from "@/components/action-form";
 import { decideRequest, logRequest } from "./actions";
 import { fill } from "@/lib/i18n-dict";
 import { getT } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n-format";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -36,7 +37,7 @@ export default async function Government() {
         <p className="muted">{t("Log every request from a ministry, regulator, police or court. A second staff member decides; records about named students need a System Master. Counts never show groups under 5. The school is told unless a court order forbids it. Approved files can be downloaded for 7 days, and every download is logged.")}</p></div>
       {list.map((r) => (
         <div key={r.id} className="card space-y-2 text-sm" data-testid="gov">
-          <div className="flex flex-wrap justify-between gap-2"><b>{r.agency}{" "}{t("· ref.")}{" "}{r.reference}</b><span className="badge">{r.status}</span></div>
+          <div className="flex flex-wrap justify-between gap-2"><b>{r.agency}{" "}{t("· ref.")}{" "}{r.reference}</b><span className="badge">{t(valueLabel(r.status))}</span></div>
           <p>{r.kind === "statistics" ? t("Counts of students by school, class and gender") : fill(t("Records at %s: %s"), sname.get(r.schoolId!) ?? "a school", r.fields.map((f) => GOV_FIELDS[f as GovField] ?? f).join(", "))}</p>
           <p className="text-xs">{t("Officer")}{" "}{r.officer} ({r.officerEmail}{t(") · legal basis:")}{" "}{r.legalBasis}{r.tellSchool ? "" : fill(t(" · school not told: %s"), r.gagReason)}</p>
           <p className="text-xs text-stone-500">{t("Logged by")}{" "}{people.get(r.receivedBy) ?? "staff"} {when(r.createdAt)}{r.decidedBy ? ` · ${r.status === "refused" ? "refused" : "approved"} by ${people.get(r.decidedBy) ?? "staff"} ${when(r.decidedAt)}: ${r.decisionNote}` : ""}{r.releasedAt ? fill(t(" · first downloaded %s"), when(r.releasedAt)) : ""}</p>

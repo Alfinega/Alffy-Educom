@@ -8,6 +8,7 @@ import { QuickForm, RowAction } from "@/components/quick-form";
 import { checkSiteDomain, newPage, publishSitePage, removeSiteDomain, saveDomain } from "./actions";
 import { fill } from "@/lib/i18n-dict";
 import { getT } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n-format";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -45,7 +46,7 @@ export default async function Website() {
         {domain && <>
           <p className="text-sm"><b>{domain.domain}</b>: {STATUS[domain.status]}{domain.lastCheckAt ? fill(t(" · checked %s"), when(domain.lastCheckAt)) : ""}</p>
           {domain.lastResult && <p className="text-sm" data-testid="domain-result">{domain.lastResult}</p>}
-          <div className="overflow-x-auto"><table className="table text-sm" data-testid="dns-records"><thead><tr><th>{t("Type")}</th><th>{t("Name")}</th><th>{t("Value")}</th></tr></thead><tbody>{domain.records.map((r) => <tr key={r.type}><td>{r.type}</td><td className="font-mono">{r.name}</td><td className="break-all font-mono">{r.value}</td></tr>)}</tbody></table></div>
+          <div className="overflow-x-auto"><table className="table text-sm" data-testid="dns-records"><thead><tr><th>{t("Type")}</th><th>{t("Name")}</th><th>{t("Value")}</th></tr></thead><tbody>{domain.records.map((r) => <tr key={r.type}><td>{t(valueLabel(r.type))}</td><td className="font-mono">{r.name}</td><td className="break-all font-mono">{r.value}</td></tr>)}</tbody></table></div>
           <div className="flex gap-2"><RowAction action={checkSiteDomain} hidden={{}} label={t("Check")} className="btn" /><RowAction action={removeSiteDomain} hidden={{}} label={t("Remove domain")} /></div>
         </>}
       </section>

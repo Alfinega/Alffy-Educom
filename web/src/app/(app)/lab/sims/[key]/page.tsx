@@ -20,7 +20,7 @@ export default async function SimPage({ params }: { params: Promise<{ key: strin
   const picks = ctx.perms.has("learning.teach") ? (await teachOptions(ctx)).pairs.map((p) => ({ value: p.value, label: p.label })) : [];
   return (
     <div className="space-y-4">
-      <div><Link href="/lab/sims" className="text-sm text-stone-500">{t("← Simulations")}</Link><h1 className="h1">{sim.title}</h1><p className="muted">{sim.summary}</p></div>
+      <div><Link href="/lab/sims" className="text-sm text-stone-500">{t("← Simulations")}</Link><h1 className="h1">{t(sim.title)}</h1><p className="muted">{t(sim.summary)}</p></div>
       <SimWithActivity sim={sim} picks={picks} />
     </div>
   );

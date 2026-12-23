@@ -8,6 +8,7 @@ import { ActionForm, Submit } from "@/components/action-form";
 import { bulkModerate, decide } from "./actions";
 import { fill } from "@/lib/i18n-dict";
 import { getT } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n-format";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -28,12 +29,12 @@ export default async function Moderation() {
   // One row per reported item, newest report first.
   const groups = new Map<string, { kind: ModKind; id: string; reasons: { reason: string; by: string; at: Date }[] }>();
   for (const r of reports) {
-    const k = `${r.kind}:${r.targetId}`;
+    const k = `${t(valueLabel(r.kind))}:${r.targetId}`;
     if (!groups.has(k)) groups.set(k, { kind: r.kind as ModKind, id: r.targetId, reasons: [] });
     groups.get(k)!.reasons.push({ reason: r.reason, by: r.reporterId, at: r.createdAt });
   }
   const items = new Map<string, Awaited<ReturnType<typeof loadItem>>>((await Promise.all([...groups.values(), ...appeals.map((a) => ({ kind: a.kind as ModKind, id: a.targetId }))]
-    .map(async (g) => [`${g.kind}:${g.id}`, await loadItem(ctx.school.id, g.kind, g.id)] as const))));
+    .map(async (g) => [`${t(valueLabel(g.kind))}:${g.id}`, await loadItem(ctx.school.id, g.kind, g.id)] as const))));
   const people = await members(ctx.school.id, [...new Set([...reports.map((r) => r.reporterId), ...appeals.map((a) => a.authorId), ...[...items.values()].flatMap((i) => (i ? [i.authorId] : []))])]);
   const nm = (id: string) => people.get(id)?.name ?? "Former member";
 
@@ -44,7 +45,7 @@ export default async function Moderation() {
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">{t("Appeals (")}{appeals.length})</h2>
         {appeals.map((a) => {
-          const it = items.get(`${a.kind}:${a.targetId}`);
+          const it = items.get(`${t(valueLabel(a.kind))}:${a.targetId}`);
           return (
             <div key={a.id} className="card space-y-2 text-sm" data-testid="appeal">
               <p className="text-xs text-stone-500">{NOUN[a.kind]} by {nm(a.authorId)}{" "}{t("· appealed")}{" "}{when(a.createdAt)}{a.authorId === ctx.user.id ? t(" · your own, so someone else decides") : ""}</p>

@@ -8,6 +8,7 @@ import { ROLE_LABEL } from "@/lib/rbac";
 import { QuickForm, RowAction } from "@/components/quick-form";
 import { addCampus, addDepartment, makeMainCampus, removeCampus, removeDepartment, renameDepartment, setMemberCampus, setStreamCampus, updateCampus } from "./actions";
 import { getT } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n-format";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -96,7 +97,7 @@ export default async function Campuses() {
         <table className="table text-sm"><thead><tr><th>{t("Department")}</th><th>{t("Kind")}</th><th>{t("Campus")}</th><th>{t("Staff")}</th><th /></tr></thead>
           <tbody>{departments.filter((d) => shown(d.campusId)).map((d) => (
             <tr key={d.id}>
-              <td className="font-medium">{d.name}</td><td className="capitalize">{d.kind}</td><td>{d.campusId ? nameOf.get(d.campusId) : t("Every campus")}</td>
+              <td className="font-medium">{d.name}</td><td className="capitalize">{t(valueLabel(d.kind))}</td><td>{d.campusId ? nameOf.get(d.campusId) : t("Every campus")}</td>
               <td className="tabular-nums">{staff.filter((x) => x.m.department === d.name).length}</td>
               <td className="text-right"><RowAction action={removeDepartment} hidden={{ id: d.id }} label={t("Remove")} className="btn-secondary btn-sm text-red-600" /></td>
             </tr>))}</tbody></table>

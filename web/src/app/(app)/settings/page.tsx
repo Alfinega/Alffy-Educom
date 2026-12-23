@@ -106,7 +106,7 @@ export default async function Settings() {
 
       <ActionForm action={saveSchoolCountry} className="card grid gap-4 sm:grid-cols-3" data-testid="country-form">
         <div className="sm:col-span-3"><h2 className="h2">{t("Country and currency")}</h2><p className="muted text-sm">{t("The school is in")}{" "}{countryOf(ctx.school.country)?.name ?? ctx.school.country}{" "}{t("and keeps its money in")}{" "}{ctx.school.currency}. {moneyRecords ? t("Money has already been recorded in this currency, so it can no longer change.") : t("This can change until the first fee item, invoice, payment, top-up, expense, payroll run or price is recorded.")}{" "}{t("Curriculum, national exams and payroll tax are Uganda's for now; outside Uganda, PAYE and NSSF are left off payslips and the school adds its own deductions.")}</p></div>
-        <div><label className="label" htmlFor="s-country">{t("Country")}</label><select id="s-country" name="country" defaultValue={ctx.school.country} className="input" disabled={moneyRecords > 0}>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name} ({c.currency})</option>)}</select></div>
+        <div><label className="label" htmlFor="s-country">{t("Country")}</label><select id="s-country" name="country" defaultValue={ctx.school.country} className="input" disabled={moneyRecords > 0}>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{t(c.name)} ({c.currency})</option>)}</select></div>
         {moneyRecords === 0 && <div className="flex items-end"><Submit className="btn-secondary">{t("Change country")}</Submit></div>}
       </ActionForm>
 

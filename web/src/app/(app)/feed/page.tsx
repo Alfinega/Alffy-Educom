@@ -16,6 +16,7 @@ import { myAppeals, viewerAge } from "@/lib/moderation-queue";
 import { ratingsFor } from "@/lib/moderation-rules";
 import { fill } from "@/lib/i18n-dict";
 import { getT } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n-format";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -67,7 +68,7 @@ export default async function Feed({ searchParams }: { searchParams: Promise<{ v
       {manage && reports.length > 0 && (
         <section className="card space-y-1 border-amber-300 text-sm">
           <h2 className="font-semibold">{t("Reports to review (")}{reports.length})</h2>
-          {reports.slice(0, 5).map((r) => <p key={r.id}>{r.kind} · “{r.reason}{t("” · by")}{" "}{who(r.reporterId)}</p>)}
+          {reports.slice(0, 5).map((r) => <p key={r.id}>{t(valueLabel(r.kind))} · “{r.reason}{t("” · by")}{" "}{who(r.reporterId)}</p>)}
           <Link href="/moderation" className="text-brand-700 underline">{t("Open the moderation queue")}</Link>
         </section>
       )}
@@ -108,7 +109,7 @@ export default async function Feed({ searchParams }: { searchParams: Promise<{ v
             {p.tags.length > 0 && <p className="flex flex-wrap gap-2 text-xs">{p.tags.map((tv) => <Link key={tv} href={`/feed?tag=${tv}`} className="text-brand-700 underline">#{tv}</Link>)}</p>}
             <div className="flex flex-wrap items-center gap-3">
               {can && !p.hiddenAt && <RowAction action={toggleLike} hidden={{ postId: p.id }} label={`${liked ? "♥" : "♡"} ${n}`} className="btn-secondary btn-sm" />}
-              {!p.sharedPostId && shares > 0 && <span className="text-xs text-stone-500">{shares} {shares === 1 ? "share" : "shares"}</span>}
+              {!p.sharedPostId && shares > 0 && <span className="text-xs text-stone-500">{shares === 1 ? t("1 share") : fill(t("%s shares"), shares)}</span>}
               {can && !p.hiddenAt && (orig ?? (!p.sharedPostId ? p : null)) && (orig ?? p).authorId !== ctx.user.id && (
                 <details className="inline-block text-xs"><summary className="cursor-pointer text-stone-500">{t("Share")}</summary>
                   <ActionForm action={sharePost} className="mt-1 flex flex-wrap gap-1"><input type="hidden" name="postId" value={p.id} />

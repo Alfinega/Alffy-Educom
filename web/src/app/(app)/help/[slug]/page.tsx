@@ -20,9 +20,9 @@ export default async function HelpArticlePage({ params }: PageProps<"/help/[slug
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <Link href="/help" className="text-sm text-stone-500">{t("← Help centre")}</Link>
-      <div><p className="muted text-xs uppercase tracking-wide">{a.section}</p><h1 className="h1">{a.title}</h1><p className="text-stone-700">{a.summary}</p></div>
-      <ol className="card list-decimal space-y-2 pl-8 text-sm">{a.steps.map((x, i) => <li key={i}>{x}</li>)}</ol>
-      <div className="flex flex-wrap gap-2">{a.links.map((l) => <Link key={l.href} href={l.href} className="btn-secondary btn-sm">{l.label}</Link>)}</div>
+      <div><p className="muted text-xs uppercase tracking-wide">{t(a.section)}</p><h1 className="h1">{t(a.title)}</h1><p className="text-stone-700">{t(a.summary)}</p></div>
+      <ol className="card list-decimal space-y-2 pl-8 text-sm">{a.steps.map((x, i) => <li key={i}>{t(x)}</li>)}</ol>
+      <div className="flex flex-wrap gap-2">{a.links.map((l) => <Link key={l.href} href={l.href} className="btn-secondary btn-sm">{t(l.label)}</Link>)}</div>
     </div>
   );
 }

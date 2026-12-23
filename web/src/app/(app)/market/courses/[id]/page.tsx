@@ -14,6 +14,7 @@ import { MODE_LABEL, type Mode } from "@/lib/course-rules";
 import { addLesson, enrolClass, joinCourse, setCourseStatus } from "../actions";
 import { fill } from "@/lib/i18n-dict";
 import { getT } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n-format";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -33,7 +34,7 @@ export default async function Course({ params }: PageProps<"/market/courses/[id]
   return (
     <div className="space-y-6">
       <Link href="/market/courses" className="text-sm text-stone-500">{t("← Courses")}</Link>
-      <div><h1 className="h1">{c.title}</h1><p className="muted">{v.creatorName} · {c.price ? formatUGX(c.price, ctx.school.currency) : t("Free")} · {t(MODE_LABEL[c.mode as Mode])}{c.mode !== "self_paced" ? fill(t(" (every %s days)"), c.dripDays) : ""}{c.cohortStart ? fill(t(" · starts %s"), when(c.cohortStart)) : ""} · <span className="badge" data-testid="course-status">{c.status}</span></p>
+      <div><h1 className="h1">{c.title}</h1><p className="muted">{v.creatorName} · {c.price ? formatUGX(c.price, ctx.school.currency) : t("Free")} · {t(MODE_LABEL[c.mode as Mode])}{c.mode !== "self_paced" ? fill(t(" (every %s days)"), c.dripDays) : ""}{c.cohortStart ? fill(t(" · starts %s"), when(c.cohortStart)) : ""} · <span className="badge" data-testid="course-status">{t(valueLabel(c.status))}</span></p>
         <p className="mt-2 whitespace-pre-wrap text-sm">{c.description}</p></div>
 
       {enrolment && <p className="card text-sm" data-testid="joined">{t("You joined on")}{" "}{when(enrolment.enrolledAt)}.</p>}

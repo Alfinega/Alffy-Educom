@@ -44,10 +44,10 @@ export function SimPlayer({ sim, initial, onParams }: Props) {
       <div className="card space-y-3">
         {sim.params.map((p) => (
           <div key={p.key}>
-            <label className="label" htmlFor={`p-${p.key}`}>{p.label}{p.options ? "" : `: ${fmt(params[p.key], p.unit)}`}</label>
+            <label className="label" htmlFor={`p-${p.key}`}>{t(p.label)}{p.options ? "" : `: ${fmt(params[p.key], p.unit)}`}</label>
             {p.options ? (
               <select id={`p-${p.key}`} className="input" value={params[p.key]} onChange={(e) => setParams({ ...params, [p.key]: Number(e.target.value) })}>
-                {p.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {p.options.map((o) => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
               </select>
             ) : (
               <input id={`p-${p.key}`} type="range" className="w-full" min={p.min} max={p.max} step={p.step} value={params[p.key]} onChange={(e) => setParams({ ...params, [p.key]: Number(e.target.value) })} />
@@ -57,11 +57,11 @@ export function SimPlayer({ sim, initial, onParams }: Props) {
         <button type="button" className="btn-secondary text-sm" onClick={() => setParams(Object.fromEntries(sim.params.map((p) => [p.key, initial?.[p.key] ?? p.value])))}>{t("Reset")}</button>
       </div>
       <div className="space-y-3">
-        <canvas ref={canvas} width={640} height={320} className="card w-full p-0 text-stone-900 dark:text-stone-100" aria-label={fill(t("%s drawing"), sim.title)} />
+        <canvas ref={canvas} width={640} height={320} className="card w-full p-0 text-stone-900 dark:text-stone-100" aria-label={fill(t("%s drawing"), t(sim.title))} />
         <dl className="grid gap-2 sm:grid-cols-3" data-testid="sim-results">
-          {result?.outputs.map((o) => <div key={o.key + o.unit} className="card"><dt className="muted text-xs">{o.label}</dt><dd className="text-lg font-semibold">{o.text ?? fmt(o.value, o.unit)}</dd></div>)}
+          {result?.outputs.map((o) => <div key={o.key + o.unit} className="card"><dt className="muted text-xs">{t(o.label)}</dt><dd className="text-lg font-semibold">{o.text ? (t(o.text) !== o.text ? t(o.text) : o.text.split(", ").map(t).join(", ")) : fmt(o.value, o.unit)}</dd></div>)}
         </dl>
-        <p className="muted text-xs">{t("Model:")}{" "}{sim.model}</p>
+        <p className="muted text-xs">{t("Model:")}{" "}{t(sim.model)}</p>
       </div>
     </div>
   );

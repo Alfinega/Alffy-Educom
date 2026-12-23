@@ -66,7 +66,7 @@ export default async function Students({ searchParams }: PageProps<"/students">)
                 <td>{streamId ? label.get(streamId) : "–"}</td>
                 <td>{t(valueLabel(st.studentType))}</td>
                 <td>{st.house ?? "–"}</td>
-                <td><span className="badge capitalize">{st.status.replace("_", " ")}</span></td>
+                <td><span className="badge capitalize">{t(valueLabel(st.status))}</span></td>
               </tr>
             ))}
             {!rows.length && <tr><td colSpan={6} className="py-8 text-center text-stone-500">{t("No students found.")}</td></tr>}

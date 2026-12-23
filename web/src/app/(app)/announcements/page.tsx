@@ -6,6 +6,7 @@ import { requirePage, requireModule } from "@/lib/auth";
 import { activeYear, streamsOf, streamLabel } from "@/lib/queries";
 import { AnnouncementForm } from "./forms";
 import { getT } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n-format";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -79,8 +80,8 @@ export default async function Announcements() {
           <table className="table">
             <thead><tr><th>{t("When")}</th><th>{t("Type")}</th><th>{t("To")}</th><th>{t("Status")}</th><th>{t("Credits")}</th></tr></thead>
             <tbody>{outbox.map((m) => (
-              <tr key={m.id}><td className="text-xs">{m.createdAt.toLocaleString("en-GB", { timeZone: "Africa/Kampala" })}</td><td>{m.channel} · {m.kind.replace("_", " ")}</td><td>{m.to}</td>
-                <td><span className="badge">{m.status}</span>{m.error && <span className="ml-1 text-xs text-red-600">{m.error}</span>}</td><td>{m.credits}</td></tr>
+              <tr key={m.id}><td className="text-xs">{m.createdAt.toLocaleString("en-GB", { timeZone: "Africa/Kampala" })}</td><td>{t(valueLabel(m.channel))} · {t(valueLabel(m.kind))}</td><td>{m.to}</td>
+                <td><span className="badge">{t(valueLabel(m.status))}</span>{m.error && <span className="ml-1 text-xs text-red-600">{m.error}</span>}</td><td>{m.credits}</td></tr>
             ))}</tbody>
           </table>
         </div>

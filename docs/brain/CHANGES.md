@@ -431,3 +431,12 @@
 - Fix: three online-class room hooks gained `t` in their dependency lists (t is stable per language).
 - Left in English on purpose in this batch: the online-class whiteboard toolbar (its wrap broke imports; reverted), action messages that show a one-time secret (break-glass password, provider key, webhook secret, new API key), school data and examples written by people.
 - Decisions: none new. Verification: V-EDU-181.
+
+## C-EDU-102 (2026-12-23): whole-app translation, batch 6, and the "still in English" note removed
+- Help centre: all 25 guides (titles, summaries, steps, link labels, section names) are shown in the reader's language; search matches the reader's language and English.
+- Science simulations (titles, summaries, models, settings, results), 3D molecule names and shapes, the online-class whiteboard toolbar and shape names are translated. Client components now also ship the translated label lists they import from src/lib (clientkeys script reads one level of lib imports).
+- The one-time secret messages (emergency account, provider key, webhook secret, new API key) are translated; the secret stays in place.
+- Sweep of all 100 app pages in Arabic: access-denied, offline and error screens wrapped; raw stored words shown through `t(valueLabel(...))` across pages (status, kind, type, channel, contract type, relation, top-up method), VALUE_LABELS gained readable names for role, plan, wallet and refund words; 83 audit-log action names added; country names, plural messages (shares, saved pages, to-dos) and the tax page's month names follow the language.
+- The "Some words are still in English while EDUCOM finishes the translation." note in app/(app)/layout.tsx is removed (decision D-EDU-139).
+- Still English on purpose: anything people type (names, notices, subjects, class, campus and term names), notification text stored before a language was chosen, emails and SMS EDUCOM sends, printed report cards and other PDF and Excel downloads, the developer API reference, provider names.
+- Verification: V-EDU-182.
