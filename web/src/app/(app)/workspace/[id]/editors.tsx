@@ -74,13 +74,13 @@ export function SheetEditor(p: Common & { cells: string[][] }) {
       {p.canEdit && sel && <div className="flex items-center gap-2 text-sm"><span className="font-mono">{colName(sel.c)}{sel.r + 1}</span><input aria-label={t("Cell contents")} className="input font-mono" value={cells[sel.r]?.[sel.c] ?? ""} onChange={(e) => set(sel.r, sel.c, e.target.value)} /></div>}
       <div className="card overflow-auto p-0" data-testid="sheet">
         <table className="text-sm">
-          <thead><tr><th className="w-10 border bg-stone-50 dark:bg-stone-800" />{Array.from({ length: cols }, (_, c) => <th key={c} className="min-w-24 border bg-stone-50 px-1 font-mono text-xs dark:bg-stone-800">{colName(c)}</th>)}</tr></thead>
+          <thead><tr><th className="w-10 border bg-stone-50" />{Array.from({ length: cols }, (_, c) => <th key={c} className="min-w-24 border bg-stone-50 px-1 font-mono text-xs">{colName(c)}</th>)}</tr></thead>
           <tbody>{cells.map((row, r) => (
-            <tr key={r}><td className="border bg-stone-50 px-1 text-right font-mono text-xs dark:bg-stone-800">{r + 1}</td>
+            <tr key={r}><td className="border bg-stone-50 px-1 text-right font-mono text-xs">{r + 1}</td>
               {Array.from({ length: cols }, (_, c) => {
                 const raw = row[c] ?? "", v = values[r]?.[c] ?? "", focused = sel?.r === r && sel?.c === c;
                 return <td key={c} className={`border p-0 ${typeof v === "number" ? "text-right" : ""}`}>
-                  {p.canEdit ? <input aria-label={`${colName(c)}${r + 1}`} className="w-full bg-transparent px-1 py-0.5 outline-none focus:bg-amber-50 dark:focus:bg-stone-700" value={focused ? raw : display(v)} onFocus={() => setSel({ r, c })} onChange={(e) => set(r, c, e.target.value)} data-cell={`${colName(c)}${r + 1}`} />
+                  {p.canEdit ? <input aria-label={`${colName(c)}${r + 1}`} className="w-full bg-transparent px-1 py-0.5 outline-none focus:bg-amber-50" value={focused ? raw : display(v)} onFocus={() => setSel({ r, c })} onChange={(e) => set(r, c, e.target.value)} data-cell={`${colName(c)}${r + 1}`} />
                     : <span className="block px-1 py-0.5" data-cell={`${colName(c)}${r + 1}`}>{display(v)}</span>}
                 </td>;
               })}
@@ -107,7 +107,7 @@ export function SlidesEditor(p: Common & { slides: Slide[] }) {
     <div className="space-y-3">
       {p.canEdit ? <Bar s={s} onSave={() => s.save({ slides })} extra={<Link className="btn-secondary" href={`/workspace/${p.id}/present`}>{t("Present")}</Link>} /> : <Link className="btn-secondary" href={`/workspace/${p.id}/present`}>{t("Present")}</Link>}
       <div className="grid gap-3 lg:grid-cols-[12rem_1fr]">
-        <ol className="space-y-1" data-testid="slide-list">{slides.map((x, i) => <li key={i}><button type="button" onClick={() => setAt(i)} className={`w-full truncate rounded border px-2 py-1 text-left text-sm ${i === at ? "border-stone-900 dark:border-stone-100" : ""}`}>{i + 1}. {x.title || t("Untitled")}</button></li>)}</ol>
+        <ol className="space-y-1" data-testid="slide-list">{slides.map((x, i) => <li key={i}><button type="button" onClick={() => setAt(i)} className={`w-full truncate rounded border px-2 py-1 text-left text-sm ${i === at ? "border-stone-900" : ""}`}>{i + 1}. {x.title || t("Untitled")}</button></li>)}</ol>
         <div className="space-y-2">
           <div className="card aspect-video space-y-3 p-8">
             <h2 className={cur.layout === "title" ? "pt-16 text-center text-4xl font-bold" : "text-3xl font-bold"}>{cur.title}</h2>
@@ -134,7 +134,7 @@ export function Presenter({ title, slides }: { title: string; slides: Slide[] })
   const cur = slides[at];
   const go = (d: number) => setAt((i) => Math.min(slides.length - 1, Math.max(0, i + d)));
   return (
-    <div tabIndex={0} autoFocus onKeyDown={(e) => { if (["ArrowRight", "PageDown", " "].includes(e.key)) go(1); if (["ArrowLeft", "PageUp"].includes(e.key)) go(-1); }} className="fixed inset-0 z-50 flex flex-col bg-white p-12 text-stone-900 outline-none dark:bg-stone-950 dark:text-stone-100" onClick={() => go(1)} data-testid="presenter">
+    <div tabIndex={0} autoFocus onKeyDown={(e) => { if (["ArrowRight", "PageDown", " "].includes(e.key)) go(1); if (["ArrowLeft", "PageUp"].includes(e.key)) go(-1); }} className="fixed inset-0 z-50 flex flex-col bg-white p-12 text-stone-900 outline-none" onClick={() => go(1)} data-testid="presenter">
       <div className={cur.layout === "title" ? "m-auto text-center" : ""}>
         <h1 className={cur.layout === "title" ? "text-6xl font-bold" : "text-5xl font-bold"}>{cur.title}</h1>
         {cur.layout === "points" && <ul className="mt-8 list-disc space-y-3 pl-10 text-3xl">{cur.points.map((p, i) => <li key={i}>{p}</li>)}</ul>}

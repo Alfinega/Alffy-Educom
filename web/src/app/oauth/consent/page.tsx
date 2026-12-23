@@ -19,7 +19,7 @@ export default async function Consent({ searchParams }: { searchParams: Promise<
   const { t } = await getT();
   const sp = await searchParams;
   const shell = (body: React.ReactNode) => (
-    <main className="grid min-h-screen place-items-center bg-gradient-to-br from-brand-50 to-stone-100 p-6 dark:from-stone-950 dark:to-stone-900">
+    <main className="grid min-h-screen place-items-center bg-gradient-to-br from-brand-50 to-stone-100 p-6">
       <div className="w-full max-w-lg space-y-4">{body}</div>
     </main>
   );
@@ -53,7 +53,7 @@ export default async function Consent({ searchParams }: { searchParams: Promise<
       <p className="muted mt-1">{t("Claude will act as you at {school}, only within what your role allows. Every change it makes is logged under your name.").replace("{school}", ctx.school.name)}</p>
     </div>
     <p className="text-sm">{t("Signed in as")} <strong>{ctx.user.name}</strong> · {t("Returns to")} <strong>{host}</strong></p>
-    {sp.none && <p className="rounded border border-amber-300 bg-amber-50 p-2 text-sm dark:border-amber-700 dark:bg-amber-950">{t("Tick at least one thing Claude may do.")}</p>}
+    {sp.none && <p className="rounded border border-amber-300 bg-amber-50 p-2 text-sm">{t("Tick at least one thing Claude may do.")}</p>}
     <fieldset><legend className="label">{t("Claude may read")}</legend>{reads.map(box)}</fieldset>
     {writes.length > 0 && <fieldset><legend className="label">{t("Claude may change (only tick what you need)")}</legend>{writes.map(box)}</fieldset>}
     <p className="muted text-xs">{t("Claude gets a key that lasts 90 days. Your school's admins can see and revoke it under Developer API.")}</p>

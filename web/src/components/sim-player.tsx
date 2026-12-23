@@ -57,7 +57,7 @@ export function SimPlayer({ sim, initial, onParams }: Props) {
         <button type="button" className="btn-secondary text-sm" onClick={() => setParams(Object.fromEntries(sim.params.map((p) => [p.key, initial?.[p.key] ?? p.value])))}>{t("Reset")}</button>
       </div>
       <div className="space-y-3">
-        <canvas ref={canvas} width={640} height={320} className="card w-full p-0 text-stone-900 dark:text-stone-100" aria-label={fill(t("%s drawing"), t(sim.title))} />
+        <canvas ref={canvas} width={640} height={320} className="card w-full p-0 text-stone-900" aria-label={fill(t("%s drawing"), t(sim.title))} />
         <dl className="grid gap-2 sm:grid-cols-3" data-testid="sim-results">
           {result?.outputs.map((o) => <div key={o.key + o.unit} className="card"><dt className="muted text-xs">{t(o.label)}</dt><dd className="text-lg font-semibold">{o.text ? (t(o.text) !== o.text ? t(o.text) : o.text.split(", ").map(t).join(", ")) : fmt(o.value, o.unit)}</dd></div>)}
         </dl>

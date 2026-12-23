@@ -28,7 +28,7 @@ export default async function AiConversation({ params }: { params: Promise<{ id:
       <p><Link href="/ai" className="text-sm underline">{t("AI workspace")}</Link></p>
       <div className="flex flex-wrap items-baseline justify-between gap-2"><h1 className="h1">{c.title}</h1><span className="muted text-sm">{AI_MODE_LABEL[c.mode]}</span></div>
       <ol className="space-y-3" data-testid="ai-thread">{c.messages.map((m) => (
-        <li key={m.id} className={m.role === "user" ? "ms-8 rounded-lg bg-brand-50 p-3 dark:bg-stone-800" : "me-8 rounded-lg border border-stone-200 p-3 dark:border-stone-700"}>
+        <li key={m.id} className={m.role === "user" ? "ms-8 rounded-lg bg-brand-50 p-3" : "me-8 rounded-lg border border-stone-200 p-3"}>
           <p className="muted mb-1 text-xs">{m.role === "user" ? t("You") : "AI"}</p><p className="whitespace-pre-wrap" data-testid={`ai-${m.role}`}>{m.text}</p></li>))}</ol>
       {st.refusal ? <p className="muted text-sm">{st.refusal}</p> : <AskBox conversationId={c.id} mode={c.mode} />}
       <p className="muted text-xs">{t("AI answers can be wrong. Check anything important with your teacher or a trusted source.")}</p>

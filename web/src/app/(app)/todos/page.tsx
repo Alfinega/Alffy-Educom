@@ -69,7 +69,7 @@ export default async function Todos() {
         {groups.map(([name, list]) => list.length > 0 && (
           <section key={name} className="mb-3">
             <h2 className={`font-semibold ${name === "Overdue" ? "text-red-700" : ""}`}>{name} ({list.length})</h2>
-            <ul className="divide-y divide-stone-200 dark:divide-stone-800">{list.map((tv) => <Item key={tv.id} tv={tv} />)}</ul>
+            <ul className="divide-y divide-stone-200">{list.map((tv) => <Item key={tv.id} tv={tv} />)}</ul>
           </section>
         ))}
         {open.length === 0 && <p className="muted">{t("Nothing to do. Add something above.")}</p>}
@@ -83,7 +83,7 @@ export default async function Todos() {
               <tr key={p}><td className="text-stone-500">{p}<br />{periodTime(p, cfg)}</td>
                 {DAYS.map((_, di) => (
                   <td key={di} className="align-top">{lessons.filter((l) => l.day === di + 1 && l.period === p).map((l) => (
-                    <div key={l.id} className="mb-1 rounded-md bg-brand-50 px-2 py-1 dark:bg-brand-950">
+                    <div key={l.id} className="mb-1 rounded-md bg-brand-50 px-2 py-1">
                       <div className="font-medium">{l.code}</div><div className="text-stone-500">{l.where}{l.room ? ` · ${l.room}` : ""}</div>
                       {(onSlot.get(l.id) ?? []).map((tv) => <div key={tv.id} className="mt-1 truncate text-amber-800" title={tv.title}>☐ {tv.title}</div>)}
                     </div>
@@ -96,7 +96,7 @@ export default async function Todos() {
       )}
       {done.length > 0 && (
         <details className="card"><summary className="cursor-pointer font-semibold">{t("Done (")}{done.length})</summary>
-          <ul className="divide-y divide-stone-200 dark:divide-stone-800">{done.map((tv) => <Item key={tv.id} tv={tv} />)}</ul>
+          <ul className="divide-y divide-stone-200">{done.map((tv) => <Item key={tv.id} tv={tv} />)}</ul>
           <p className="mt-2 text-xs text-stone-500">{t("Ticked-off to-dos are cleared after 30 days.")}</p>
         </details>
       )}

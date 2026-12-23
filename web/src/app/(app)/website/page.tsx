@@ -28,7 +28,7 @@ export default async function Website() {
     <div className="space-y-6">
       <div><h1 className="h1">{t("School website")}</h1>
         <p className="muted">{t("Build your school's public pages. Published pages show at")}{" "}<Link className="underline" href={`/sites/${code}`}>/sites/{code}</Link>{domain?.status === "connected" ? <>{" "}{t("and at")}{" "}<a className="underline" href={`https://${domain.domain}`} rel="noopener noreferrer" target="_blank">{domain.domain}</a></> : null}{t(". Only the school's name, motto, address, phone and email are shown, never anything about students or staff.")}</p></div>
-      {!pages.some((p) => p.slug === HOME) && <p className="rounded border border-amber-300 bg-amber-50 p-2 text-sm dark:border-amber-700 dark:bg-amber-950">{t("Start with a home page: use the address")}{" "}<b>home</b>.</p>}
+      {!pages.some((p) => p.slug === HOME) && <p className="rounded border border-amber-300 bg-amber-50 p-2 text-sm">{t("Start with a home page: use the address")}{" "}<b>home</b>.</p>}
       <QuickForm action={newPage} title={t("New page")} cols={3} submit={t("Create")} fields={[
         { name: "title", label: t("Title"), required: true, placeholder: t("Admissions") },
         { name: "slug", label: t("Address"), required: true, placeholder: pages.length ? "admissions" : "home" },
