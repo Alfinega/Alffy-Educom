@@ -390,3 +390,7 @@
 ## C-EDU-094 · 2026-12-23 · Public page bodies translated
 - Files: `web/src/lib/i18n-pages.ts` (new: about 220 page lines in four languages), `web/src/lib/i18n-dict.ts` (page lines joined to the table; site and app lines win where both exist), `web/src/app/(site)/features/page.tsx`, `pricing/page.tsx`, `download/page.tsx`, `developers/page.tsx`, `contact/page.tsx`, `enquiry/page.tsx` (every line through t(); page details now from generateMetadata; select options keep English values), `web/tests/i18n.test.ts` (these six pages added to the check that every line has drafts).
 - Decisions: D-EDU-134. Verification: V-EDU-174.
+
+## C-EDU-095 · 2026-12-23 · Navbar fits in every language
+- Files: new `web/src/app/(site)/fit-header.tsx`; `web/src/app/(site)/layout.tsx` (full-width header through FitHeader; theme switch also in the footer), `mobile-menu.tsx` and `mode-switch.tsx` (translated theme names; visibility set by the header), `web/src/components/language-picker.tsx` (compact), `web/src/components/school-site.tsx` (full-width header, labels on one line), `web/src/app/(app)/layout.tsx` (picker never shrinks), `web/src/app/(site)/download/page.tsx` + `web/src/lib/i18n-pages.ts` (file labels translated). PRs 157, 158 and a fix for a sideways scrollbar on phones.
+- Decisions: D-EDU-135. Verification: V-EDU-175.
