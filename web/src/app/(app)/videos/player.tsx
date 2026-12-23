@@ -1,10 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { watchAction } from "./actions";
+import { fill } from "@/lib/i18n-dict";
+import { useT } from "@/lib/i18n-client";
 
 /** Plays a video lesson and reports how far the viewer got (C-EDU-090).
     Files report through the video element; YouTube and Vimeo through their players' postMessage events, so no outside script is loaded. */
 export function Player({ id, provider, src, initial, initialState }: { id: string; provider: string; src: string; initial: number; initialState: string }) {
+  const t = useT();
   const [pct, setPct] = useState(initial), [state, setState] = useState(initialState);
   const sent = useRef(initial), frame = useRef<HTMLIFrameElement>(null);
   const report = (p: number, done = false) => {
@@ -36,11 +39,11 @@ export function Player({ id, provider, src, initial, initialState }: { id: strin
       <div className="aspect-video w-full overflow-hidden rounded-lg bg-black">
         {provider === "file"
           ? <video src={url} controls preload="metadata" className="h-full w-full" data-testid="video-file" onTimeUpdate={(e) => { const v = e.currentTarget; if (v.duration) report((v.currentTime / v.duration) * 100); }} onEnded={() => report(100, true)} />
-          : <iframe ref={frame} src={url} title="Video lesson" className="h-full w-full" data-testid="video-frame" allow="encrypted-media; picture-in-picture; fullscreen" referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups" onLoad={listen} />}
+          : <iframe ref={frame} src={url} title={t("Video lesson")} className="h-full w-full" data-testid="video-frame" allow="encrypted-media; picture-in-picture; fullscreen" referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups" onLoad={listen} />}
       </div>
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span data-testid="watch-state">{state === "watched" ? "Watched" : state === "started" ? `Started · ${pct}%` : "Not started"}</span>
-        {state !== "watched" && <button type="button" className="btn-secondary" onClick={() => report(100, true)}>I&apos;ve watched it</button>}
+        <span data-testid="watch-state">{state === "watched" ? t("Watched") : state === "started" ? fill(t("Started · %s%"), pct) : t("Not started")}</span>
+        {state !== "watched" && <button type="button" className="btn-secondary" onClick={() => report(100, true)}>{t("I've watched it")}</button>}
       </div>
     </div>
   );

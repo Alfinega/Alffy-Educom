@@ -86,7 +86,7 @@ export async function seatFor(ctx: Ctx, c: OnlineClass): Promise<Seat> {
 }
 
 /** Names for a lesson's audience and subject, for lists and headers. */
-export async function audienceLabels(schoolId: string, classIds: string[]) {
+export async function audienceLabels(schoolId: string, classIds: string[], t: (en: string) => string = (x) => x) {
   const [streams, links, subjects] = await Promise.all([
     db.select({ id: s.streams.id, name: s.streams.name, level: s.levels.name, levelId: s.levels.id, sort: s.levels.sortOrder }).from(s.streams)
       .innerJoin(s.levels, eq(s.levels.id, s.streams.levelId)).where(eq(s.streams.schoolId, schoolId)),
@@ -94,18 +94,18 @@ export async function audienceLabels(schoolId: string, classIds: string[]) {
     db.select({ id: s.subjects.id, name: s.subjects.name }).from(s.subjects).where(eq(s.subjects.schoolId, schoolId)),
   ]);
   const audience = (c: Pick<OnlineClass, "id" | "audience">) => {
-    if (c.audience === "school") return "Whole school";
-    if (c.audience === "staff") return "Staff meeting";
+    if (c.audience === "school") return t("Whole school");
+    if (c.audience === "staff") return t("Staff meeting");
     const mine = streams.filter((st) => links.some((l) => l.classId === c.id && l.streamId === st.id)).sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
     // A whole level reads as "S4 (all streams)"; otherwise each stream is listed.
     const parts: string[] = [];
     for (const levelId of [...new Set(mine.map((m) => m.levelId))]) {
       const inLevel = mine.filter((m) => m.levelId === levelId), all = streams.filter((x) => x.levelId === levelId);
-      parts.push(inLevel.length === all.length && all.length > 1 ? `${inLevel[0].level} (all streams)` : inLevel.map((m) => `${m.level} ${m.name}`).join(", "));
+      parts.push(inLevel.length === all.length && all.length > 1 ? t("%s (all streams)").replace("%s", inLevel[0].level) : inLevel.map((m) => `${m.level} ${m.name}`).join(", "));
     }
-    return parts.join(", ") || "No class";
+    return parts.join(", ") || t("No class");
   };
-  const subject = (id: string | null) => (id ? subjects.find((x) => x.id === id)?.name ?? "?" : "General");
+  const subject = (id: string | null) => (id ? subjects.find((x) => x.id === id)?.name ?? "?" : t("General"));
   return { audience, subject };
 }
 
@@ -146,7 +146,7 @@ export const DATA_MODES = {
   normal: { label: "Normal video", perHour: "about 250 MB an hour" },
 } as const;
 
-export const kampalaTime = (d: Date) => d.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" });
+export const kampalaTime = (d: Date, loc = "en-GB") => d.toLocaleString(loc, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" });
 
 /**
  * Live lessons and those coming up in the next 7 days that this person can join: for teachers, the ones they

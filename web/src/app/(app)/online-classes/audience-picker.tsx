@@ -1,5 +1,7 @@
 "use client";
 import { useState } from "react";
+import { fill } from "@/lib/i18n-dict";
+import { useT } from "@/lib/i18n-client";
 
 type Level = { id: string; name: string; label: string; streams: { id: string; name: string }[] };
 
@@ -8,6 +10,7 @@ type Level = { id: string; name: string; label: string; streams: { id: string; n
  * Plain checkboxes; a ticked class sends each of its streams, so a teacher who has only some streams of a class gets just those.
  */
 export function AudiencePicker({ levels, canSchool }: { levels: Level[]; canSchool: boolean }) {
+  const t = useT();
   const [audience, setAudience] = useState<"streams" | "school" | "staff">("streams");
   const [levelsOn, setLevelsOn] = useState<Set<string>>(new Set());
   const [streamsOn, setStreamsOn] = useState<Set<string>>(new Set());
@@ -16,12 +19,12 @@ export function AudiencePicker({ levels, canSchool }: { levels: Level[]; canScho
 
   return (
     <fieldset className="space-y-2">
-      <legend className="label">Who is it for?</legend>
+      <legend className="label">{t("Who is it for?")}</legend>
       {canSchool && (
         <div className="flex flex-wrap gap-4 text-sm">
-          <label className="flex items-center gap-2"><input type="radio" name="audience" value="streams" checked={audience === "streams"} onChange={() => setAudience("streams")} /> Choose classes and streams</label>
-          <label className="flex items-center gap-2"><input type="radio" name="audience" value="school" checked={audience === "school"} onChange={() => setAudience("school")} /> The whole school (students, parents and staff)</label>
-          <label className="flex items-center gap-2"><input type="radio" name="audience" value="staff" checked={audience === "staff"} onChange={() => setAudience("staff")} /> A staff meeting (staff only)</label>
+          <label className="flex items-center gap-2"><input type="radio" name="audience" value="streams" checked={audience === "streams"} onChange={() => setAudience("streams")} />{" "}{t("Choose classes and streams")}</label>
+          <label className="flex items-center gap-2"><input type="radio" name="audience" value="school" checked={audience === "school"} onChange={() => setAudience("school")} />{" "}{t("The whole school (students, parents and staff)")}</label>
+          <label className="flex items-center gap-2"><input type="radio" name="audience" value="staff" checked={audience === "staff"} onChange={() => setAudience("staff")} />{" "}{t("A staff meeting (staff only)")}</label>
         </div>
       )}
       {!canSchool && <input type="hidden" name="audience" value="streams" />}
@@ -45,10 +48,10 @@ export function AudiencePicker({ levels, canSchool }: { levels: Level[]; canScho
               </div>
             );
           })}
-          {!levels.length && <p className="muted text-sm">You have no classes assigned to teach.</p>}
+          {!levels.length && <p className="muted text-sm">{t("You have no classes assigned to teach.")}</p>}
         </div>
       )}
-      {audience === "streams" && <p className="text-xs text-stone-500">{count ? `${count} stream${count === 1 ? "" : "s"} chosen.` : "Tick a class to include all its streams, or tick single streams."}</p>}
+      {audience === "streams" && <p className="text-xs text-stone-500">{count ? (count === 1 ? t("1 stream chosen.") : fill(t("%s streams chosen."), count)) : t("Tick a class to include all its streams, or tick single streams.")}</p>}
     </fieldset>
   );
 }

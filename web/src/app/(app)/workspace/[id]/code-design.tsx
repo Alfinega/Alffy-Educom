@@ -4,6 +4,8 @@ import { runToken, sandboxDoc } from "@/lib/code-run";
 import { designSvg } from "@/lib/design-svg";
 import { DESIGN_PRESETS, DESIGN_SHAPES, type CodeContent, type DesignContent, type Shape, type ShapeType } from "@/lib/workspace-rules";
 import { saveWorkspace } from "../actions";
+import { fill } from "@/lib/i18n-dict";
+import { useT } from "@/lib/i18n-client";
 
 /* Code environment and design tool (C-EDU-085). Both save through the same version-checked save as the other Office files. */
 
@@ -24,12 +26,13 @@ function useSaver(p: Common) {
 }
 
 function Bar({ s, onSave, extra }: { s: ReturnType<typeof useSaver>; onSave: () => void; extra?: React.ReactNode }) {
+  const t = useT();
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <input aria-label="Name" className="input max-w-md text-lg font-semibold" value={s.title} onChange={(e) => { s.setTitle(e.target.value); s.setDirty(true); }} />
-      <button type="button" className="btn" disabled={s.pending} onClick={onSave} data-testid="save">{s.pending ? "Saving…" : s.dirty ? "Save" : "Saved"}</button>
+      <input aria-label={t("Name")} className="input max-w-md text-lg font-semibold" value={s.title} onChange={(e) => { s.setTitle(e.target.value); s.setDirty(true); }} />
+      <button type="button" className="btn" disabled={s.pending} onClick={onSave} data-testid="save">{s.pending ? t("Saving…") : s.dirty ? t("Save") : t("Saved")}</button>
       {extra}
-      <span className="muted text-sm" role="status">{s.msg ?? `Version ${s.version}`}</span>
+      <span className="muted text-sm" role="status">{s.msg ?? fill(t("Version %s"), s.version)}</span>
     </div>
   );
 }
@@ -42,6 +45,7 @@ function download(name: string, type: string, body: BlobPart) {
 type Line = { level: string; text: string };
 
 export function CodeEditor(p: Common & { code: CodeContent }) {
+  const t = useT();
   const s = useSaver(p);
   const [code, setCode] = useState<CodeContent>(p.code);
   const [tab, setTab] = useState<"html" | "css" | "js">(p.code.lang === "js" ? "js" : "html");
@@ -72,10 +76,10 @@ export function CodeEditor(p: Common & { code: CodeContent }) {
   return (
     <div className="space-y-3">
       {p.canEdit && <Bar s={s} onSave={() => s.save(code)} extra={
-        <select aria-label="Language" className="input w-auto" value={code.lang} onChange={(e) => { const lang = e.target.value === "js" ? "js" : "web"; setCode((c) => ({ ...c, lang })); if (lang === "js") setTab("js"); s.setDirty(true); }}>
-          <option value="web">Web page (HTML, CSS, JavaScript)</option><option value="js">JavaScript only</option>
+        <select aria-label={t("Language")} className="input w-auto" value={code.lang} onChange={(e) => { const lang = e.target.value === "js" ? "js" : "web"; setCode((c) => ({ ...c, lang })); if (lang === "js") setTab("js"); s.setDirty(true); }}>
+          <option value="web">{t("Web page (HTML, CSS, JavaScript)")}</option><option value="js">{t("JavaScript only")}</option>
         </select>} />}
-      {!p.mine && <p className="rounded border border-amber-300 bg-amber-50 p-2 text-sm dark:border-amber-700 dark:bg-amber-950">Written by {p.ownerName}. It only runs when you press Run, in a closed box that can&apos;t reach EDUCOM, your account or the internet.</p>}
+      {!p.mine && <p className="rounded border border-amber-300 bg-amber-50 p-2 text-sm dark:border-amber-700 dark:bg-amber-950">{t("Written by")}{" "}{p.ownerName}{t(". It only runs when you press Run, in a closed box that can't reach EDUCOM, your account or the internet.")}</p>}
       <div className="grid gap-3 lg:grid-cols-2">
         <div className="space-y-2">
           <div role="tablist" className="flex gap-1">{tabs.map((t) => <button key={t} role="tab" type="button" aria-selected={tab === t} className={tab === t ? "btn" : "btn-secondary"} onClick={() => setTab(t)}>{label[t]}</button>)}</div>
@@ -83,16 +87,16 @@ export function CodeEditor(p: Common & { code: CodeContent }) {
         </div>
         <div className="space-y-2">
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn" onClick={start} data-testid="run">Run</button>
-            {run && <button type="button" className="btn-secondary" onClick={() => setRun(null)}>Stop</button>}
-            <button type="button" className="btn-secondary" onClick={() => download(`${s.title || "code"}.html`, "text/html", sandboxDoc(code, "download"))}>Download</button>
+            <button type="button" className="btn" onClick={start} data-testid="run">{t("Run")}</button>
+            {run && <button type="button" className="btn-secondary" onClick={() => setRun(null)}>{t("Stop")}</button>}
+            <button type="button" className="btn-secondary" onClick={() => download(`${s.title || "code"}.html`, "text/html", sandboxDoc(code, "download"))}>{t("Download")}</button>
           </div>
-          {code.lang === "web" && <div className="card h-64 overflow-hidden p-0">{run ? <iframe ref={frame} title="Result" className="h-full w-full bg-white" sandbox="allow-scripts" srcDoc={run.doc} /> : <p className="muted p-3 text-sm">Press Run to see the page.</p>}</div>}
-          {code.lang === "js" && run && <iframe ref={frame} title="JavaScript runner" className="hidden" sandbox="allow-scripts" srcDoc={run.doc} />}
+          {code.lang === "web" && <div className="card h-64 overflow-hidden p-0">{run ? <iframe ref={frame} title={t("Result")} className="h-full w-full bg-white" sandbox="allow-scripts" srcDoc={run.doc} /> : <p className="muted p-3 text-sm">{t("Press Run to see the page.")}</p>}</div>}
+          {code.lang === "js" && run && <iframe ref={frame} title={t("JavaScript runner")} className="hidden" sandbox="allow-scripts" srcDoc={run.doc} />}
           <div className="card h-48 overflow-auto bg-stone-950 p-2 font-mono text-xs text-stone-100" aria-live="polite" data-testid="console">
-            {out.length ? out.map((l, i) => <div key={i} className={l.level === "error" ? "text-red-400" : l.level === "warn" ? "text-amber-300" : ""}>{l.text}</div>) : <span className="text-stone-400">Console output shows here (console.log).</span>}
+            {out.length ? out.map((l, i) => <div key={i} className={l.level === "error" ? "text-red-400" : l.level === "warn" ? "text-amber-300" : ""}>{l.text}</div>) : <span className="text-stone-400">{t("Console output shows here (console.log).")}</span>}
           </div>
-          <p className="muted text-xs">Code runs only in your browser, in a sandbox with no network. If it gets stuck in a loop, press Stop or reload the page.</p>
+          <p className="muted text-xs">{t("Code runs only in your browser, in a sandbox with no network. If it gets stuck in a loop, press Stop or reload the page.")}</p>
         </div>
       </div>
     </div>
@@ -122,6 +126,7 @@ function ShapeEl({ x, selected, onDown }: { x: Shape; selected: boolean; onDown:
 }
 
 export function DesignEditor(p: Common & { design: DesignContent }) {
+  const t = useT();
   const s = useSaver(p);
   const [d, setD] = useState<DesignContent>(p.design);
   const [sel, setSel] = useState<string | null>(null);
@@ -149,12 +154,12 @@ export function DesignEditor(p: Common & { design: DesignContent }) {
   const colour = (k: "fill" | "stroke", label: string) => cur && <label className="text-xs">{label}<span className="flex items-center gap-1"><input type="color" className="h-9 w-10" value={cur[k] === "none" ? "#ffffff" : cur[k].length === 4 ? `#${[...cur[k].slice(1)].map((c) => c + c).join("")}` : cur[k]} onChange={(e) => patch(cur.id, { [k]: e.target.value })} /><button type="button" className="text-xs underline" onClick={() => patch(cur.id, { [k]: "none" })}>none</button></span></label>;
   return (
     <div className="space-y-3">
-      {p.canEdit ? <Bar s={s} onSave={() => s.save(d)} extra={<><button type="button" className="btn-secondary" onClick={() => download(`${s.title || "design"}.svg`, "image/svg+xml", designSvg(d))}>Download SVG</button><button type="button" className="btn-secondary" onClick={png}>Download PNG</button></>} />
-        : <div className="flex gap-2"><button type="button" className="btn-secondary" onClick={() => download(`${s.title || "design"}.svg`, "image/svg+xml", designSvg(d))}>Download SVG</button><button type="button" className="btn-secondary" onClick={png}>Download PNG</button></div>}
+      {p.canEdit ? <Bar s={s} onSave={() => s.save(d)} extra={<><button type="button" className="btn-secondary" onClick={() => download(`${s.title || "design"}.svg`, "image/svg+xml", designSvg(d))}>{t("Download SVG")}</button><button type="button" className="btn-secondary" onClick={png}>{t("Download PNG")}</button></>} />
+        : <div className="flex gap-2"><button type="button" className="btn-secondary" onClick={() => download(`${s.title || "design"}.svg`, "image/svg+xml", designSvg(d))}>{t("Download SVG")}</button><button type="button" className="btn-secondary" onClick={png}>{t("Download PNG")}</button></div>}
       {p.canEdit && <div className="flex flex-wrap items-end gap-2">
         {(["rect", "ellipse", "line", "text"] as const).map((t) => <button key={t} type="button" className="btn-secondary" onClick={() => add(t)} data-testid={`add-${t}`}>{{ rect: "Rectangle", ellipse: "Circle", line: "Line", text: "Text" }[t]}</button>)}
-        <label className="text-xs">Canvas<select className="input" value={DESIGN_PRESETS.find((x) => x.width === d.width && x.height === d.height)?.key ?? ""} onChange={(e) => { const x = DESIGN_PRESETS.find((y) => y.key === e.target.value); if (x) change((dd) => ({ ...dd, width: x.width, height: x.height })); }}><option value="">{d.width} × {d.height}</option>{DESIGN_PRESETS.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</select></label>
-        <label className="text-xs">Background<input type="color" className="h-9 w-12" value={d.background.length === 7 ? d.background : "#ffffff"} onChange={(e) => change((dd) => ({ ...dd, background: e.target.value }))} /></label>
+        <label className="text-xs">{t("Canvas")}<select className="input" value={DESIGN_PRESETS.find((x) => x.width === d.width && x.height === d.height)?.key ?? ""} onChange={(e) => { const x = DESIGN_PRESETS.find((y) => y.key === e.target.value); if (x) change((dd) => ({ ...dd, width: x.width, height: x.height })); }}><option value="">{d.width} × {d.height}</option>{DESIGN_PRESETS.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</select></label>
+        <label className="text-xs">{t("Background")}<input type="color" className="h-9 w-12" value={d.background.length === 7 ? d.background : "#ffffff"} onChange={(e) => change((dd) => ({ ...dd, background: e.target.value }))} /></label>
       </div>}
       <div className="grid gap-3 lg:grid-cols-[1fr_16rem]">
         <div className="card overflow-auto bg-stone-100 p-2 dark:bg-stone-900" tabIndex={0} onKeyDown={(e) => {
@@ -174,11 +179,11 @@ export function DesignEditor(p: Common & { design: DesignContent }) {
         {p.canEdit && <div className="card space-y-2 text-sm">
           {cur ? <>
             <p className="font-semibold">{{ rect: "Rectangle", ellipse: "Circle", line: "Line", text: "Text" }[cur.type]}</p>
-            {cur.type === "text" && <><label className="text-xs">Words<textarea className="input" rows={3} value={cur.text} onChange={(e) => patch(cur.id, { text: e.target.value })} /></label><div className="grid grid-cols-2 gap-2">{num("fontSize", "Size")}<label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={cur.bold} onChange={(e) => patch(cur.id, { bold: e.target.checked })} />Bold</label></div></>}
+            {cur.type === "text" && <><label className="text-xs">{t("Words")}<textarea className="input" rows={3} value={cur.text} onChange={(e) => patch(cur.id, { text: e.target.value })} /></label><div className="grid grid-cols-2 gap-2">{num("fontSize", "Size")}<label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={cur.bold} onChange={(e) => patch(cur.id, { bold: e.target.checked })} />{t("Bold")}</label></div></>}
             <div className="grid grid-cols-2 gap-2">{num("x", "Left")}{num("y", "Top")}{num("w", "Width")}{num("h", "Height")}{num("rotation", "Turn (°)")}{num("strokeWidth", "Outline width")}</div>
             <div className="grid grid-cols-2 gap-2">{colour("fill", cur.type === "text" ? "Colour" : "Fill")}{colour("stroke", "Outline")}</div>
-            <div className="flex flex-wrap gap-1"><button type="button" className="btn-secondary" onClick={() => order(1)}>Bring forward</button><button type="button" className="btn-secondary" onClick={() => order(-1)}>Send back</button><button type="button" className="btn-secondary" onClick={copy}>Copy</button><button type="button" className="btn-secondary" onClick={remove}>Delete</button></div>
-          </> : <p className="muted">Pick a shape to change it, or add one above. Drag to move; arrow keys nudge (hold Shift for 10).</p>}
+            <div className="flex flex-wrap gap-1"><button type="button" className="btn-secondary" onClick={() => order(1)}>{t("Bring forward")}</button><button type="button" className="btn-secondary" onClick={() => order(-1)}>{t("Send back")}</button><button type="button" className="btn-secondary" onClick={copy}>{t("Copy")}</button><button type="button" className="btn-secondary" onClick={remove}>{t("Delete")}</button></div>
+          </> : <p className="muted">{t("Pick a shape to change it, or add one above. Drag to move; arrow keys nudge (hold Shift for 10).")}</p>}
           <p className="muted text-xs">{d.shapes.length} of {DESIGN_SHAPES} shapes</p>
         </div>}
       </div>
