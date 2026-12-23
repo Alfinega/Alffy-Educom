@@ -14,6 +14,7 @@ export const isLocale = (v: unknown): v is Locale => LOCALES.some((l) => l.code 
 export const dirOf = (l: Locale) => LOCALES.find((x) => x.code === l)!.dir;
 
 import { SITE_ROWS } from "./i18n-site";
+import { PAGE_ROWS } from "./i18n-pages";
 
 type Row = [sw: string, fr: string, lg: string, ar: string];
 /* Navigation and the app's frame. */
@@ -169,7 +170,7 @@ const APP_ROWS: Record<string, Row> = {
 };
 
 /* The public website and school websites (C-EDU-093) share the same table; the app's own lines win where both have one. */
-const ROWS: Record<string, Row> = { ...SITE_ROWS, ...APP_ROWS };
+const ROWS: Record<string, Row> = { ...PAGE_ROWS, ...SITE_ROWS, ...APP_ROWS };
 
 const INDEX: Record<Exclude<Locale, "en">, number> = { sw: 0, fr: 1, lg: 2, ar: 3 };
 

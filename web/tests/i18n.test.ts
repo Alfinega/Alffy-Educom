@@ -39,7 +39,7 @@ test("browser language and corrections", () => {
 
 test("every line a translated page asks for has drafts", async () => {
   const fs = await import("node:fs");
-  for (const f of ["src/app/(app)/portal/page.tsx", "src/app/(site)/login/page.tsx", "src/app/(app)/layout.tsx", "src/app/(site)/layout.tsx", "src/app/(site)/page.tsx", "src/components/school-site.tsx", "src/app/account/page.tsx"]) {
+  for (const f of ["src/app/(app)/portal/page.tsx", "src/app/(site)/login/page.tsx", "src/app/(app)/layout.tsx", "src/app/(site)/layout.tsx", "src/app/(site)/page.tsx", "src/components/school-site.tsx", "src/app/account/page.tsx", "src/app/(site)/features/page.tsx", "src/app/(site)/pricing/page.tsx", "src/app/(site)/download/page.tsx", "src/app/(site)/developers/page.tsx", "src/app/(site)/contact/page.tsx", "src/app/(site)/enquiry/page.tsx"]) {
     const src = fs.readFileSync(f, "utf8");
     for (const m of src.matchAll(/\bt\("((?:[^"\\]|\\.)+)"\)/g)) assert.ok(KEYS.includes(m[1].replace(/\\'/g, "'")), `${f}: ${m[1]}`);
   }
