@@ -1,4 +1,6 @@
 import { getCtx } from "@/lib/auth";
+import { actionText } from "@/lib/i18n-format";
+import { getT } from "@/lib/i18n";
 import { audit } from "@/lib/audit";
 import { parseAuditFilter } from "@/lib/audit-filter";
 import { searchAudit } from "@/lib/audit-search";
@@ -16,10 +18,11 @@ export async function GET(req: Request) {
   const capped = await exportCapRefusal(ctx, "audit.export");
   if (capped) return capped;
   const { rows, total } = await searchAudit(ctx.school.id, f, MAX_ROWS);
+  const { t } = await getT();
   const csv = toCsv([
-    ["When (Kampala)", "Who", "Email", "Action", "Record type", "Record id", "Details", "IP"],
+    [t("When (Kampala)"), t("Who"), t("Email"), t("Action"), t("What happened"), t("Record type"), t("Record id"), t("Details"), "IP"],
     ...rows.map(({ a, name, email }) => [
-      a.createdAt.toLocaleString("sv-SE", { timeZone: "Africa/Kampala" }), a.userId ? name ?? "Removed user" : "System", email ?? "", a.action, a.entity, a.entityId ?? "", JSON.stringify(a.meta), a.ip ?? "",
+      a.createdAt.toLocaleString("sv-SE", { timeZone: "Africa/Kampala" }), a.userId ? name ?? t("Removed user") : t("System"), email ?? "", a.action, actionText(t, a.action), a.entity, a.entityId ?? "", JSON.stringify(a.meta), a.ip ?? "",
     ]),
   ]);
   await audit(ctx, "audit.export", "school", ctx.school.id, { rows: rows.length, total, filter: { user: f.user, action: f.action, entity: f.entity, q: f.q, from: f.from?.toISOString(), to: f.to?.toISOString() } });

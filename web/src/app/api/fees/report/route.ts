@@ -1,4 +1,7 @@
 import writeExcelFile from "write-excel-file/node";
+import { valueLabel } from "@/lib/i18n-format";
+import { fill } from "@/lib/i18n-dict";
+import { getT } from "@/lib/i18n";
 import { getCtx } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { termsOf } from "@/lib/queries";
@@ -17,14 +20,15 @@ export async function GET(req: Request) {
   const termId = new URL(req.url).searchParams.get("term");
   const term = (await termsOf(ctx.school.id)).find((t) => t.id === termId);
   if (!term) return new Response("Choose a term.", { status: 400 });
+  const { t } = await getT();
   const [r, trend] = await Promise.all([financeReport(ctx.school.id, term), monthlyTrend(ctx.school.id)]);
   const buf = await writeExcelFile([
-    sheet("Summary", [["Item", "UGX"], ["Billed", r.billed], ["Discounts", r.discounts], ["Due", r.due], ["Collected", r.collected], ["Still owed", r.outstanding], ["Collection rate %", r.rate],
-      [`Money in, ${term.startsOn} to ${term.endsOn}`, r.moneyIn], ["Money out (expenses)", r.moneyOut], ["Net", r.net]]),
-    sheet("By class", [["Class", "Invoices", "Due", "Collected", "Still owed", "Rate %"], ...r.byClass.map((c) => [c.name, c.invoices, c.due, c.collected, c.outstanding, c.rate])]),
-    sheet("Money in by method", [["Method", "UGX"], ...r.byMethod.map((m) => [m.name, m.total])]),
-    sheet("Money out by category", [["Category", "UGX"], ...r.byCategory.map((m) => [m.name, m.total])]),
-    sheet("Last 12 months", [["Month", "Money in", "Money out", "Net"], ...trend.map((t) => [t.month, t.moneyIn, t.moneyOut, t.moneyIn - t.moneyOut])]),
+    sheet(t("Summary"), [[t("Item"), "UGX"], [t("Billed"), r.billed], [t("Discounts"), r.discounts], [t("Due"), r.due], [t("Collected"), r.collected], [t("Still owed"), r.outstanding], [t("Collection rate %"), r.rate],
+      [fill(t("Money in, %s to %s"), term.startsOn, term.endsOn), r.moneyIn], [t("Money out (expenses)"), r.moneyOut], [t("Net"), r.net]]),
+    sheet(t("By class"), [[t("Class"), t("Invoices"), t("Due"), t("Collected"), t("Still owed"), t("Rate %")], ...r.byClass.map((c) => [c.name, c.invoices, c.due, c.collected, c.outstanding, c.rate])]),
+    sheet(t("Money in by method"), [[t("Method"), "UGX"], ...r.byMethod.map((m) => [t(m.name), m.total])]),
+    sheet(t("Money out by category"), [[t("Category"), "UGX"], ...r.byCategory.map((m) => [t(valueLabel(m.name)), m.total])]),
+    sheet(t("Last 12 months"), [[t("Month"), t("Money in"), t("Money out"), t("Net")], ...trend.map((x) => [x.month, x.moneyIn, x.moneyOut, x.moneyIn - x.moneyOut])]),
   ]).toBuffer();
   await audit(ctx, "fees.report.export", "term", term.id, { term: `${term.name} ${term.year}` });
   const name = `finance-${term.name}-${term.year}`.toLowerCase().replace(/[^a-z0-9-]+/g, "-");
