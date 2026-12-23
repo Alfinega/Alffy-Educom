@@ -1,6 +1,8 @@
 "use client";
 import { startTransition, useActionState, useState } from "react";
 import { importCsv, type ImportState } from "./actions";
+import { fill } from "@/lib/i18n-dict";
+import { useT } from "@/lib/i18n-client";
 
 type Kind = "students" | "staff" | "applications";
 const LABEL: Record<Kind, string> = { students: "Students with their guardians", staff: "Staff", applications: "Admissions applications" };
@@ -17,6 +19,7 @@ async function xlsxToCsv(file: File): Promise<string> {
 }
 
 export function ImportTool({ templates, kinds }: { templates: Record<Kind, string>; kinds: Kind[] }) {
+  const t = useT();
   const [state, action, pending] = useActionState<ImportState, FormData>(importCsv, null);
   const [kind, setKind] = useState<Kind>("students");
   const [fileNote, setFileNote] = useState<string | null>(null);
@@ -32,27 +35,27 @@ export function ImportTool({ templates, kinds }: { templates: Record<Kind, strin
       <div className="card space-y-3">
         <div className="flex flex-wrap gap-4 text-sm">
           {kinds.map((k) => (
-            <label key={k} className="flex items-center gap-2"><input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} /> {LABEL[k]}</label>
+            <label key={k} className="flex items-center gap-2"><input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} /> {t(LABEL[k])}</label>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-3 text-sm">
-          <label className="btn-secondary btn-sm cursor-pointer">Choose Excel or CSV file
+          <label className="btn-secondary btn-sm cursor-pointer">{t("Choose Excel or CSV file")}
             <input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" onChange={async (e) => {
               const f = e.target.files?.[0];
               if (!f) return;
               setFileNote(null);
-              try { setCsv(/\.xlsx$/i.test(f.name) ? await xlsxToCsv(f) : await f.text()); setFileNote(`Read ${f.name}.`); }
-              catch { setFileNote(`${f.name} couldn't be read. Save it as .xlsx or .csv and try again.`); }
+              try { setCsv(/\.xlsx$/i.test(f.name) ? await xlsxToCsv(f) : await f.text()); setFileNote(fill(t("Read %s."), f.name)); }
+              catch { setFileNote(fill(t("%s couldn't be read. Save it as .xlsx or .csv and try again."), f.name)); }
               e.target.value = "";
             }} />
           </label>
-          <a className="text-brand-700 underline" href={`/api/import/template?kind=${kind}`}>Excel template</a>
-          <a className="text-brand-700 underline" download={`educom-${kind}-template.csv`} href={`data:text/csv;charset=utf-8,${encodeURIComponent(templates[kind])}`}>CSV template</a>
-          <span className="muted">Up to 1,000 rows. Only the first sheet of an Excel file is read.</span>
+          <a className="text-brand-700 underline" href={`/api/import/template?kind=${kind}`}>{t("Excel template")}</a>
+          <a className="text-brand-700 underline" download={`educom-${kind}-template.csv`} href={`data:text/csv;charset=utf-8,${encodeURIComponent(templates[kind])}`}>{t("CSV template")}</a>
+          <span className="muted">{t("Up to 1,000 rows. Only the first sheet of an Excel file is read.")}</span>
           {fileNote && <span className="text-xs text-stone-600">{fileNote}</span>}
         </div>
-        <textarea name="csv" value={csv} onChange={(e) => setCsv(e.target.value)} className="input min-h-40 font-mono text-xs" placeholder={templates[kind]} aria-label="Rows to import" />
-        <button className="btn" disabled={pending || !csv.trim()}>{pending ? "Checking…" : "Check the file"}</button>
+        <textarea name="csv" value={csv} onChange={(e) => setCsv(e.target.value)} className="input min-h-40 font-mono text-xs" placeholder={templates[kind]} aria-label={t("Rows to import")} />
+        <button className="btn" disabled={pending || !csv.trim()}>{pending ? t("Checking…") : t("Check the file")}</button>
       </div>
 
       {state?.error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>}
@@ -63,7 +66,7 @@ export function ImportTool({ templates, kinds }: { templates: Record<Kind, strin
           <h2 className="font-semibold">{p.count} row{p.count === 1 ? "" : "s"} ready{p.errors.length ? `, ${p.errors.length} with problems` : ""}</h2>
           {p.errors.length > 0 && (
             <ul className="max-h-60 overflow-y-auto rounded-lg bg-red-50 p-3 text-sm text-red-800">
-              {p.errors.map((e) => <li key={e.line + e.message}>Line {e.line}: {e.message}</li>)}
+              {p.errors.map((e) => <li key={e.line + e.message}>{t("Line")}{" "}{e.line}: {e.message}</li>)}
             </ul>
           )}
           {p.sample.length > 0 && (
@@ -72,18 +75,18 @@ export function ImportTool({ templates, kinds }: { templates: Record<Kind, strin
           {p.errors.length === 0 && p.count > 0 && (<>
             {p.kind === "students" && (
               <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="consent" className="mt-1" />
-                The school holds signed enrolment and data-privacy consent from a parent or guardian for every student in this file.</label>
+                {t("The school holds signed enrolment and data-privacy consent from a parent or guardian for every student in this file.")}</label>
             )}
-            <button type="button" className="btn" disabled={pending} onClick={(e) => go("import", e.currentTarget.form!)}>{pending ? "Importing…" : `Import ${p.count} ${p.kind}`}</button>
-            <p className="muted text-xs">All rows go in together, or none do.</p>
+            <button type="button" className="btn" disabled={pending} onClick={(e) => go("import", e.currentTarget.form!)}>{pending ? t("Importing…") : fill(t("Import %s %s"), p.count, p.kind)}</button>
+            <p className="muted text-xs">{t("All rows go in together, or none do.")}</p>
           </>)}
         </div>
       )}
 
       {state?.created && (
         <div className="card overflow-x-auto">
-          <table className="table"><thead><tr><th>Name</th><th>Email</th><th>Temporary password</th></tr></thead>
-            <tbody>{state.created.map((c) => <tr key={c.email}><td>{c.name}</td><td>{c.email}</td><td className="font-mono">{c.password ?? "Existing account, own password"}</td></tr>)}</tbody></table>
+          <table className="table"><thead><tr><th>{t("Name")}</th><th>{t("Email")}</th><th>{t("Temporary password")}</th></tr></thead>
+            <tbody>{state.created.map((c) => <tr key={c.email}><td>{c.name}</td><td>{c.email}</td><td className="font-mono">{c.password ?? t("Existing account, own password")}</td></tr>)}</tbody></table>
         </div>
       )}
     </form>

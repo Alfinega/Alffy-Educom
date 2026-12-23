@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { audit } from "./audit";
 import { UserError } from "./errors";
+import { dateLocale } from "./i18n-format";
 import { LANG_COOKIE, cleanOverrides, dirOf, isLocale, translator, type Locale, type Overrides } from "./i18n-dict";
 
 /* Languages (C-EDU-087): which language a page is shown in, and EDUCOM staff's corrections. */
@@ -50,3 +51,6 @@ export async function saveOverrides(ctx: { user: { id: string; systemRole: strin
   await audit({ user: ctx.user, school: null }, "platform.i18n.update", "platform_settings", "i18n", { languages: Object.keys(c.value) });
   return merged;
 }
+
+/** The date and number locale for the reader's language (for toLocaleString). */
+export async function getLoc() { return dateLocale((await getT()).locale); }

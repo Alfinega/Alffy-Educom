@@ -9,11 +9,17 @@ import { signInName } from "@/lib/student-login-rules";
 import { PrintButton } from "@/components/print-button";
 import { QuickForm } from "@/components/quick-form";
 import { makeMissingLogins } from "../[id]/biodata/login-actions";
+import { fill } from "@/lib/i18n-dict";
+import { getT } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Student logins" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("Student logins") };
+}
 
 /** A class list of usernames and starting passwords to print and hand out (C-EDU-052). */
 export default async function StudentLogins({ searchParams }: { searchParams: Promise<{ stream?: string }> }) {
+  const { t } = await getT();
   const ctx = await requirePage("students.manage");
   const sp = await searchParams;
   const [year, all, visible] = await Promise.all([activeYear(ctx.school.id), streamsOf(ctx.school.id), visibleStreamIds(ctx)]);
@@ -28,37 +34,37 @@ export default async function StudentLogins({ searchParams }: { searchParams: Pr
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <div><h1 className="h1">Student logins</h1><p className="muted">Every student gets a login when they are added. Print a class list of usernames and starting passwords to hand out; each student chooses their own password at first sign-in, and theirs then stops showing here.</p></div>
-        <Link href="/students" className="btn-secondary btn-sm">Back to students</Link>
+        <div><h1 className="h1">{t("Student logins")}</h1><p className="muted">{t("Every student gets a login when they are added. Print a class list of usernames and starting passwords to hand out; each student chooses their own password at first sign-in, and theirs then stops showing here.")}</p></div>
+        <Link href="/students" className="btn-secondary btn-sm">{t("Back to students")}</Link>
       </div>
       {missing > 0 && !visible && (
         <div className="card flex flex-wrap items-center justify-between gap-3 print:hidden">
-          <p className="text-sm"><b>{missing} student{missing === 1 ? "" : "s"}</b> added before this change {missing === 1 ? "has" : "have"} no login yet.</p>
-          <QuickForm action={makeMissingLogins} fields={[]} submit={`Make ${missing === 1 ? "the login" : `${missing} logins`}`} />
+          <p className="text-sm"><b>{missing} student{missing === 1 ? "" : "s"}</b>{" "}{t("added before this change")}{" "}{missing === 1 ? "has" : "have"}{" "}{t("no login yet.")}</p>
+          <QuickForm action={makeMissingLogins} fields={[]} submit={fill(t("Make %s"), missing === 1 ? "the login" : `${missing} logins`)} />
         </div>
       )}
       <form className="flex flex-wrap items-end gap-2 print:hidden">
-        <div><label className="label" htmlFor="stream">Class</label>
+        <div><label className="label" htmlFor="stream">{t("Class")}</label>
           <select id="stream" name="stream" defaultValue={stream?.id ?? ""} className="input w-auto">
-            <option value="">Choose a class…</option>
+            <option value="">{t("Choose a class…")}</option>
             {streams.map((x) => <option key={x.id} value={x.id}>{streamLabel(x)}</option>)}
           </select></div>
-        <button className="btn-secondary">Show</button>
+        <button className="btn-secondary">{t("Show")}</button>
         {stream && <PrintButton />}
       </form>
       {stream && (
         <div className="card p-0">
-          <h2 className="h2 px-4 pt-4">{ctx.school.name} · {streamLabel(stream)} · sign in at educom.alfinega.com</h2>
-          <table className="table mt-2"><thead><tr><th>Student</th><th>Admission no.</th><th>Username</th><th>Starting password</th></tr></thead>
+          <h2 className="h2 px-4 pt-4">{ctx.school.name} · {streamLabel(stream)}{" "}{t("· sign in at educom.alfinega.com")}</h2>
+          <table className="table mt-2"><thead><tr><th>{t("Student")}</th><th>{t("Admission no.")}</th><th>{t("Username")}</th><th>{t("Starting password")}</th></tr></thead>
             <tbody>{rows.map(({ st, u }) => {
               const pw = u?.mustChangePassword ? openStarting(u.startingPassword) : null;
               return (
                 <tr key={st.id}><td>{st.lastName} {st.firstName}</td><td className="font-mono text-xs">{st.admissionNo}</td>
-                  <td className="font-mono">{u ? signInName(u) : "No login yet"}</td>
-                  <td className="font-mono">{pw ?? (u ? (u.mustChangePassword ? "Ask the office for a new one" : "Already chosen by the student") : "")}</td></tr>
+                  <td className="font-mono">{u ? signInName(u) : t("No login yet")}</td>
+                  <td className="font-mono">{pw ?? (u ? (u.mustChangePassword ? t("Ask the office for a new one") : t("Already chosen by the student")) : "")}</td></tr>
               );
             })}</tbody></table>
-          {!rows.length && <p className="muted p-4">No students in this class this year.</p>}
+          {!rows.length && <p className="muted p-4">{t("No students in this class this year.")}</p>}
         </div>
       )}
     </div>

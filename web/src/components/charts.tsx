@@ -4,10 +4,11 @@ import { getT } from "@/lib/i18n";
 /* Small, dependency-free charts that render on the server. One hue (the school's accent),
    values in text colours, a hover tooltip on every mark, and a table view for each chart. */
 
-export function StatTile({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) {
+export async function StatTile({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) {
+  const { t } = await getT();
   return (
     <div className="card" data-testid="stat">
-      <div className="text-xs font-medium uppercase tracking-wide text-stone-500">{label}</div>
+      <div className="text-xs font-medium uppercase tracking-wide text-stone-500">{t(label)}</div>
       <div className="mt-2 text-2xl font-semibold tabular-nums">{value}</div>
       {note && <div className="mt-1 text-xs text-stone-500">{note}</div>}
     </div>

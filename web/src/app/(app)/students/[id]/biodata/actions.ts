@@ -75,6 +75,6 @@ export async function saveBiodata(_: FormState, fd: FormData): Promise<FormState
     await db.update(s.students).set(set).where(eq(s.students.id, id));
     await audit(ctx, "students.biodata_updated", "student", id, { fields: all });
     revalidatePath(`/students/${id}`);
-    return `Saved ${all.length} change${all.length === 1 ? "" : "s"}.`;
+    return all.length === 1 ? "Saved 1 change." : `Saved ${all.length} changes.`;
   });
 }

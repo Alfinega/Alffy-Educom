@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/lib/i18n-client";
 import { ActionForm, FieldError, Submit, type FormState } from "./action-form";
 
 export type Field = {
@@ -25,6 +26,7 @@ export function QuickForm({
   cols?: 1 | 2 | 3 | 4 | 6;
   button?: string;
 }) {
+  const t = useT();
   const grid = { 1: "", 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "sm:grid-cols-2 lg:grid-cols-4", 6: "sm:grid-cols-3 lg:grid-cols-6" }[cols];
   return (
     <ActionForm action={action} resetOnSuccess={reset} className={title ? "card space-y-3" : "space-y-2"}>
@@ -54,7 +56,7 @@ export function QuickForm({
             </div>
           ))}
         </div>
-        <Submit className={button}>{submit}</Submit>
+        <Submit className={button}>{t(submit)}</Submit>
       </>)}
     </ActionForm>
   );

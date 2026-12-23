@@ -4,10 +4,16 @@ import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
 import { streamsOf, streamLabel } from "@/lib/queries";
 import { EnrolmentWizard, type WizardData } from "./wizard";
+import { fill } from "@/lib/i18n-dict";
+import { getT } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Enrol a student" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("Enrol a student") };
+}
 
 export default async function NewStudent({ searchParams }: PageProps<"/students/new">) {
+  const { t } = await getT();
   const ctx = await requirePage("students.manage", "admissions.manage");
   const { application } = await searchParams;
   const streams = await streamsOf(ctx.school.id);
@@ -40,8 +46,8 @@ export default async function NewStudent({ searchParams }: PageProps<"/students/
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="h1">Enrol a student</h1>
-        <p className="muted">{app ? `From application ${app.ref}.` : "Six steps. Student and admission numbers are generated when you finish."}</p>
+        <h1 className="h1">{t("Enrol a student")}</h1>
+        <p className="muted">{app ? fill(t("From application %s."), app.ref) : t("Six steps. Student and admission numbers are generated when you finish.")}</p>
       </div>
       <EnrolmentWizard
         initial={initial}

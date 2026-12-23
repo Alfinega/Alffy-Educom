@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ACCENT_COOKIE, MODE_COOKIE, parseAccent, parseMode } from "@/lib/theme";
 import { getT } from "@/lib/i18n";
+import { dateLocale } from "@/lib/i18n-format";
 import { I18nProvider } from "@/lib/i18n-client";
 import { CLIENT_KEYS } from "@/lib/i18n-client-keys";
 import { dirOf } from "@/lib/i18n-dict";
@@ -30,7 +31,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html lang={locale} dir={dirOf(locale)} data-mode={mode} data-theme={mode === "system" ? "light" : mode} data-accent={accent} suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <head><script dangerouslySetInnerHTML={{ __html: SYSTEM_THEME }} /></head>
-      <body className="min-h-full"><I18nProvider dict={dict}>{children}</I18nProvider></body>
+      <body className="min-h-full"><I18nProvider dict={dict} loc={dateLocale(locale)}>{children}</I18nProvider></body>
     </html>
   );
 }

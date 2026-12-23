@@ -303,3 +303,15 @@ export const AREA_LABELS: Record<string, string> = {
   webhook: "Webhooks", website: "Website", workspace: "Workspaces", years: "School years",
 };
 export const areaLabel = (area: string) => AREA_LABELS[area] ?? area.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+/** Plain names for stored status and type words (the stored value stays as it is). */
+export const VALUE_LABELS: Record<string, string> = {
+  active: "Active", suspended: "Suspended", withdrawn: "Withdrawn", draft: "Draft", graduated: "Graduated", transferred: "Transferred", erased: "Erased",
+  day: "Day", boarding: "Boarding", male: "Male", female: "Female",
+  applied: "Applied", under_review: "Under review", docs_missing: "Docs missing", interview_set: "Interview set", interview_done: "Interview done",
+  payment_pending: "Payment pending", enrolled: "Enrolled", rejected: "Rejected",
+  present: "Present", late: "Late", absent: "Absent", excused: "Excused",
+  pending: "Pending", approved: "Approved", declined: "Declined", cancelled: "Cancelled", paid: "Paid", unpaid: "Unpaid", partial: "Partly paid", void: "Void",
+  open: "Open", closed: "Closed", published: "Published", provisional: "Provisional",
+};
+export const valueLabel = (v: string) => VALUE_LABELS[v] ?? v.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());

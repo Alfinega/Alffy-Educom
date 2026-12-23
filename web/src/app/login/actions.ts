@@ -12,10 +12,11 @@ import type { FormState } from "@/components/action-form";
 import { formId, text, tryReadForm } from "@/lib/form";
 import { underLimit } from "@/lib/email-sign-in";
 import { looksLikeEmail } from "@/lib/student-login-rules";
+import { tMessage } from "@/lib/i18n-dict";
 import { getT } from "@/lib/i18n";
 
 /** Shows a message in the person's language where a translation exists (C-EDU-096). */
-async function tx(message: string) { return (await getT()).t(message); }
+async function tx(message: string) { return tMessage((await getT()).t, message); }
 
 /** Better Auth's messages for the cases people actually hit, in EDUCOM's words. */
 function message(e: unknown, fallback: string) {
