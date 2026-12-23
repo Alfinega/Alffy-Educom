@@ -1,4 +1,5 @@
 "use client";
+import { lscLabel } from "@/lib/i18n-format";
 import { useState } from "react";
 import { ActionForm, Submit } from "@/components/action-form";
 import { descriptorFor, parseScore } from "@/lib/lsc-scores";
@@ -18,7 +19,7 @@ function Cell({ name, value, label, onChange, disabled }: { name: string; value:
       <input name={name} value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} aria-label={label} inputMode="decimal"
         className={`input py-1 tabular-nums ${p.error ? "border-red-500" : ""}`} placeholder="–" />
       <div className={`mt-0.5 text-[11px] ${p.error ? "text-red-600" : "text-stone-500"}`} title={p.error}>
-        {p.error ? t("Not a score") : p.score != null ? `${p.score.toFixed(1)} ${d?.label ?? ""}` : "\u00a0"}
+        {p.error ? t("Not a score") : p.score != null ? `${p.score.toFixed(1)} ${lscLabel(t, d?.label)}` : "\u00a0"}
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 /* Report card, transcript and UNEB results for the Lower Secondary Curriculum (curriculum step 4, C-EDU-024).
    Pure, so it is unit-tested without a database. Scores are NCDC's 0 to 3 scale from the competency gradebook (C-EDU-023). */
 import { average, descriptorFor, yearLevel, type Descriptor } from "./lsc-scores";
+import { fill } from "./i18n-dict";
 
 export type TopicIn = { id: string; subjectId: string; title: string; competency: string; sortOrder: number };
 export type SubjectIn = { id: string; name: string; code: string };
@@ -62,10 +63,10 @@ export function yearSummary(
 
 export type AttendanceTally = { present: number; late: number; absent: number; excused: number };
 /** Days present (on time or late) out of days marked; null when nothing was marked. */
-export function attendanceLine(t: AttendanceTally): string | null {
-  const marked = t.present + t.late + t.absent + t.excused;
+export function attendanceLine(a: AttendanceTally, t: (en: string) => string = (en) => en): string | null {
+  const marked = a.present + a.late + a.absent + a.excused;
   if (!marked) return null;
-  return `${t.present + t.late} of ${marked} days present${t.late ? ` (${t.late} late)` : ""}${t.absent ? `, ${t.absent} absent` : ""}${t.excused ? `, ${t.excused} excused` : ""}`;
+  return `${fill(t("%s of %s days present"), a.present + a.late, marked)}${a.late ? ` ${fill(t("(%s late)"), a.late)}` : ""}${a.absent ? `, ${fill(t("%s absent"), a.absent)}` : ""}${a.excused ? `, ${fill(t("%s excused"), a.excused)}` : ""}`;
 }
 
 /* ───────── UNEB results (gap item 14). EDUCOM only records what UNEB awards; it never works grades out. ───────── */

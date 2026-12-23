@@ -484,3 +484,7 @@
 - Messages that changed with a plural ending ("%s day%s left") are written as two messages, one for one item and one for several, because the "s" trick does not work in the other four languages.
 - Grade remarks are shown translated only when they match EDUCOM's default scale words; a school's own remark text is school data and is shown as typed.
 - D-EDU-139 (2026-12-23): the signed-in app's "some words are still in English" note is removed because every screen's own text now has Swahili, French, Luganda and Arabic (untranslated-keys check at 0, Arabic sweep of 100 pages shows only school data in English). Downloads (PDF, Excel), emails and SMS stay English for now and are named as such in reports, not on every page. Translations are drafts until native speakers check them; corrections go through Platform > Translations.
+## D-EDU-140 · 2026-12-23 · How printed and sent things pick a language (C-EDU-103)
+- A download (PDF, later Excel/CSV) follows the language of the person downloading it. Anything sent to someone (email, SMS, notification) follows the recipient's saved language on their EDUCOM account, else English; schools have no default language setting yet.
+- Arabic PDFs get a bundled open-licence font and the Unicode bidirectional algorithm (bidi-js) rather than hand-made word placement, because report cards mix Arabic labels with Latin names, codes and numbers.
+- School data (names, subjects, remarks a school typed, class and term names) stays as typed in every language.

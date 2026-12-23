@@ -45,3 +45,19 @@ test("a new-curriculum card prints topics, projects and the year summary", async
   const pdf = await renderReportCards(school, "S1 West", term, [{ learner: learner(5), marks: null, lsc }]);
   assert.equal(pages(pdf), 1);
 });
+
+test("report cards follow the reader's language, Arabic right to left (C-EDU-103)", async () => {
+  const { translator } = await import("../src/lib/i18n-dict");
+  const d = { label: "Outstanding" };
+  const lsc = {
+    attendance: { present: 50, absent: 2, late: 1, excused: 0, total: 53 },
+    blocks: [{ name: "Mathematics", code: "456", average: 2.7, descriptor: d, topics: [{ title: "Numbers", competency: "Uses numbers in daily life", score: 2.7, descriptor: d }], genericSkills: "Teamwork", remark: "Good effort", initials: "JK" }],
+    projects: [], isLastTerm: false, year: [],
+  } as unknown as ReportCardData["lsc"];
+  for (const [lang, rtl] of [["ar", true], ["lg", false], ["sw", false], ["fr", false]] as const) {
+    const pdf = await renderReportCards(school, "S1 West", term, [marks(1), { learner: learner(2), marks: null, lsc }], { t: translator(lang), rtl });
+    assert.equal(pages(pdf), 2, lang);
+    if (rtl) assert.match(pdf.toString("latin1"), /NotoSansArabic/);
+    if (process.env.PDF_OUT) (await import("node:fs")).writeFileSync(`${process.env.PDF_OUT}/report-${lang}.pdf`, pdf);
+  }
+});

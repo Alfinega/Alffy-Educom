@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { lscLabel } from "@/lib/i18n-format";
 import Link from "next/link";
 import { asc, eq } from "drizzle-orm";
 import { db, schema as s } from "@/db";
@@ -93,7 +94,7 @@ export default async function UnebResults({ searchParams }: PageProps<"/gradeboo
             </table>
           </fieldset>
           <div className="text-xs text-stone-500 space-y-0.5">
-            <p>{t("Grades:")}{" "}{UNEB_GRADES.map((g) => `${g.grade} ${g.label}`).join(", ")}{t(". A dot means the learner doesn't sit that subject (S3 and S4 electives come from their registration).")}</p>
+            <p>{t("Grades:")}{" "}{UNEB_GRADES.map((g) => `${g.grade} ${lscLabel(t, g.label)}`).join(", ")}{t(". A dot means the learner doesn't sit that subject (S3 and S4 electives come from their registration).")}</p>
             {Object.values(UNEB_RESULTS).map((t) => <p key={t}>{t}.</p>)}
           </div>
           {canEdit && data.candidates.length > 0 && <Submit>{t("Save UNEB results")}</Submit>}

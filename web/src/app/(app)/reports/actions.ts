@@ -12,6 +12,8 @@ import { brandColour, emailPrefs } from "@/lib/school-prefs";
 import { roster, streamLabel, streamsOf, termsOf, visibleStreamIds } from "@/lib/queries";
 import { guardianEmails, reportCards } from "@/lib/report-pdf";
 import { renderReportCards } from "@/lib/report-pdf-render";
+import { getT, tFor } from "@/lib/i18n";
+import { fill } from "@/lib/i18n-dict";
 
 /** Emails each learner's report card as a PDF to their guardians who have an email address (C-EDU-036). One email per learner,
     sent to that learner's guardians only. Needs grades.publish and a class the sender can see. */
@@ -37,20 +39,24 @@ export async function emailReportCards(_: FormState, fd: FormData): Promise<Form
     let sent = 0;
     let failed = 0;
     for (const c of cards) {
-      const pdf = await renderReportCards(ctx.school, streamLabel(stream), term, [c]);
       const name = `${c.learner.firstName} ${c.learner.lastName}`;
       const file = `report-${name}-${term.name}-${term.year}`.toLowerCase().replace(/[^a-z0-9-]+/g, "-") + ".pdf";
-      for (const to of emails.get(c.learner.id) ?? []) {
+      const pdfs = new Map<string, Buffer>();
+      for (const { email: to, lang } of emails.get(c.learner.id) ?? []) {
+        const { t, dir } = await tFor(lang);
+        const pdf = pdfs.get(lang) ?? await renderReportCards(ctx.school, streamLabel(stream), term, [c], { t, rtl: dir === "rtl" });
+        pdfs.set(lang, pdf);
+        const termLabel = `${term.name} ${term.year}`;
         const r = await sendMail({
           to, ...emailPrefs(ctx.school),
-          subject: `${name}'s report card, ${term.name} ${term.year}`,
-          text: `Dear parent or guardian,\n\n${name}'s report card for ${term.name} ${term.year} (${streamLabel(stream)}) is attached as a PDF.\n\n${ctx.school.name}`,
-          html: emailLayout(`${escapeHtml(name)}'s report card`, [
-            "Dear parent or guardian,",
-            `${escapeHtml(name)}'s report card for ${escapeHtml(`${term.name} ${term.year}`)} (${escapeHtml(streamLabel(stream))}) is attached as a PDF.`,
-            `You can also see it any time in the parent portal.`,
+          subject: fill(t("%s's report card, %s"), name, termLabel),
+          text: `${t("Dear parent or guardian,")}\n\n${fill(t("%s's report card for %s (%s) is attached as a PDF."), name, termLabel, streamLabel(stream))}\n\n${ctx.school.name}`,
+          html: emailLayout(fill(t("%s's report card"), escapeHtml(name)), [
+            escapeHtml(t("Dear parent or guardian,")),
+            fill(escapeHtml(t("%s's report card for %s (%s) is attached as a PDF.")), escapeHtml(name), escapeHtml(termLabel), escapeHtml(streamLabel(stream))),
+            escapeHtml(t("You can also see it any time in the parent portal.")),
             escapeHtml(ctx.school.name),
-          ], `${escapeHtml(ctx.school.name)} · sent with EDUCOM`, { colour: brandColour(ctx.school.settings), name: ctx.school.name }),
+          ], `${escapeHtml(ctx.school.name)} · ${escapeHtml(t("sent with EDUCOM"))}`, { colour: brandColour(ctx.school.settings), name: ctx.school.name, dir }),
           attachments: [{ filename: file, content: pdf, contentType: "application/pdf" }],
         });
         if (r.ok) sent++; else failed++;
@@ -58,6 +64,11 @@ export async function emailReportCards(_: FormState, fd: FormData): Promise<Form
     }
     await audit(ctx, "reports.email", "stream", stream.id, { term: `${term.name} ${term.year}`, learners: cards.length, sent, failed, withoutEmail: learners.length - withEmail.length });
     const missing = learners.length - withEmail.length;
-    return `Sent ${sent} email${sent === 1 ? "" : "s"} for ${cards.length} learner${cards.length === 1 ? "" : "s"}.${failed ? ` ${failed} didn't go; try again later.` : ""}${missing ? ` ${missing} learner${missing === 1 ? " has" : "s have"} no guardian email, so print theirs.` : ""}`;
+    const { t } = await getT();
+    return [
+      fill((sent === 1 ? t("Sent %s email") : t("Sent %s emails")), sent) + " " + fill((cards.length === 1 ? t("for %s learner.") : t("for %s learners.")), cards.length),
+      failed ? fill(t("%s didn't go; try again later."), failed) : "",
+      missing ? fill((missing === 1 ? t("%s learner has no guardian email, so print theirs.") : t("%s learners have no guardian email, so print theirs.")), missing) : "",
+    ].filter(Boolean).join(" ");
   });
 }

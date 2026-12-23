@@ -402,3 +402,20 @@ export const VALUE_LABELS: Record<string, string> = {
   open: "Open", closed: "Closed", published: "Published", provisional: "Provisional", released: "Released", cleared: "Cleared", urgent: "Urgent", high: "High", normal: "Normal", spent: "Spent", scheduled: "Scheduled", submitted: "Submitted", passed: "Passed", failed: "Failed", waived: "Waived",
 };
 export const valueLabel = (v: string) => VALUE_LABELS[v] ?? v.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+/** Achievement levels on the Lower Secondary Curriculum and UNEB grade names (C-EDU-103). "Outstanding" also means money still
+    owed elsewhere in EDUCOM, so these words are translated under their own keys and never through the plain word. */
+export const LSC_LABELS: Record<string, string> = {
+  Exceptional: "Achievement level: Exceptional",
+  Outstanding: "Achievement level: Outstanding",
+  Moderate: "Achievement level: Moderate",
+  Satisfactory: "Achievement level: Satisfactory",
+  Basic: "Achievement level: Basic",
+};
+export function lscLabel(t: (en: string) => string, label: string | null | undefined) {
+  if (!label) return "";
+  const k = LSC_LABELS[label];
+  if (!k) return t(label);
+  const v = t(k);
+  return v === k ? label : v;
+}

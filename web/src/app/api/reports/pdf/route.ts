@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { audit } from "@/lib/audit";
 import { getCtx } from "@/lib/auth";
+import { getT } from "@/lib/i18n";
 import { exportCapRefusal, recordCapRefusal } from "@/lib/export-guard";
 import { roster, streamsOf, termsOf, visibleStreamIds } from "@/lib/queries";
 import { reportCards } from "@/lib/report-pdf";
@@ -58,7 +59,8 @@ export async function GET(req: Request) {
   const stream = streams.find((x) => x.id === streamId);
   if (!stream) return new Response("Not found.", { status: 404 });
   const cards = await reportCards(ctx.school, stream, term, ids);
-  const pdf = await renderReportCards(ctx.school, streamLabel(stream), term, cards);
+  const { t, dir } = await getT();
+  const pdf = await renderReportCards(ctx.school, streamLabel(stream), term, cards, { t, rtl: dir === "rtl" });
   await audit(ctx, "reports.pdf", q.data.student ? "student" : "stream", q.data.student ?? streamId, { term: `${term.name} ${term.year}`, learners: cards.length });
   const who = q.data.student && cards[0] ? `${cards[0].learner.lastName}-${cards[0].learner.firstName}` : `${stream.level}-${stream.name}`;
   return new Response(new Uint8Array(pdf), {

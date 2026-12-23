@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { lscLabel } from "@/lib/i18n-format";
 import Link from "next/link";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { db, schema as s } from "@/db";
@@ -82,7 +83,7 @@ export default async function Projects({ searchParams }: PageProps<"/gradebook/p
                     <td className="font-medium">{i === 0 ? `${l.last}, ${l.first}` : ""}</td>
                     <td>{p.title}</td><td className="text-xs">{termName.get(p.termId)}</td><td className="text-xs">{p.subjectId ? subjectName.get(p.subjectId) : "–"}</td>
                     <td>{n(p.implementation)}</td><td>{n(p.reporting)}</td><td>{n(p.dissemination)}</td>
-                    <td className="font-medium">{n(p.score)} <span className="muted text-xs">{descriptorFor(p.score == null ? null : Number(p.score))?.label ?? ""}</span></td>
+                    <td className="font-medium">{n(p.score)} <span className="muted text-xs">{lscLabel(t, descriptorFor(p.score == null ? null : Number(p.score))?.label)}</span></td>
                     {isUpper && <td>{p.forUneb ? <span className="badge">UNEB</span> : ""}</td>}
                     <td>{canEdit && <RowAction action={removeProject} hidden={{ id: p.id }} label={t("Remove")} />}</td>
                   </tr>

@@ -28,6 +28,12 @@ export async function getT() {
   return { locale, dir: dirOf(locale), t: translator(locale, await overrides()) };
 }
 
+/** A translator for someone else's language, such as the recipient of an email or SMS (C-EDU-103). */
+export async function tFor(locale: Locale | null | undefined) {
+  const l: Locale = locale && isLocale(locale) ? locale : "en";
+  return { locale: l, dir: dirOf(l), t: translator(l, await overrides()) };
+}
+
 /** Saves a person's language on their account so it follows them to other devices and the API. */
 export async function saveUserLanguage(ctx: { user: { id: string }; school: { id: string } | null }, language: string) {
   if (!isLocale(language)) throw new UserError("Pick one of the languages EDUCOM offers.");
