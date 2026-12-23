@@ -9,8 +9,12 @@ import { gradableScope } from "@/lib/scope";
 import { examYearStreams, unebClass } from "@/lib/uneb";
 import { ActionForm, Submit } from "@/components/action-form";
 import { saveUnebResults } from "./actions";
+import { getT } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "UNEB results" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("UNEB results") };
+}
 
 const Grade = ({ name, value, label }: { name: string; value: string; label: string }) => (
   <select name={name} defaultValue={value} aria-label={label} className="input w-14 px-1 py-1 text-center text-sm">
@@ -21,6 +25,7 @@ const Grade = ({ name, value, label }: { name: string; value: string; label: str
 
 /** UNEB's UCE results for S4 classes on the Lower Secondary Curriculum, typed from UNEB's release (C-EDU-024, gap item 14). */
 export default async function UnebResults({ searchParams }: PageProps<"/gradebook/uneb">) {
+  const { t } = await getT();
   const ctx = await requirePage("grades.publish");
   const sp = await searchParams;
   const schoolWide = (await gradableScope(ctx)) === null;
@@ -39,26 +44,26 @@ export default async function UnebResults({ searchParams }: PageProps<"/gradeboo
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="h1">UNEB results</h1>
-        <p className="muted">Type each S4 candidate&apos;s UCE results from UNEB&apos;s release: the grade A to E for each subject they sat, the project grade and the result. EDUCOM doesn&apos;t work these out, because UNEB doesn&apos;t publish its cut-offs. They show on the learner&apos;s transcript. <Link className="text-brand-700 underline" href="/gradebook">Competency scores</Link></p>
+        <h1 className="h1">{t("UNEB results")}</h1>
+        <p className="muted">{t("Type each S4 candidate's UCE results from UNEB's release: the grade A to E for each subject they sat, the project grade and the result. EDUCOM doesn't work these out, because UNEB doesn't publish its cut-offs. They show on the learner's transcript.")}{" "}<Link className="text-brand-700 underline" href="/gradebook">{t("Competency scores")}</Link></p>
       </div>
       <form className="card flex flex-wrap items-end gap-3">
-        <div><label className="label" htmlFor="u-year">Year sat</label>
+        <div><label className="label" htmlFor="u-year">{t("Year sat")}</label>
           <select id="u-year" name="year" defaultValue={yearId} className="input w-auto">{years.map((y) => <option key={y.id} value={y.id}>{y.name}</option>)}</select></div>
-        <div><label className="label" htmlFor="u-stream">S4 class</label>
+        <div><label className="label" htmlFor="u-stream">{t("S4 class")}</label>
           <select id="u-stream" name="stream" defaultValue={streamId} className="input w-auto">{streams.map((x) => <option key={x.id} value={x.id}>{streamLabel(x)}</option>)}</select></div>
-        <button className="btn-secondary">Show</button>
+        <button className="btn-secondary">{t("Show")}</button>
       </form>
-      {!streams.length && <div className="card muted">No S4 class follows the Lower Secondary Curriculum yet.</div>}
-      {!schoolWide && <div className="card text-sm text-stone-600">Only a school admin can record UNEB results. You can view them here.</div>}
+      {!streams.length && <div className="card muted">{t("No S4 class follows the Lower Secondary Curriculum yet.")}</div>}
+      {!schoolWide && <div className="card text-sm text-stone-600">{t("Only a school admin can record UNEB results. You can view them here.")}</div>}
       {data && year && stream && (
         <ActionForm action={saveUnebResults} className="card space-y-3 overflow-x-auto">
           <input type="hidden" name="yearId" value={year.id} />
           <input type="hidden" name="streamId" value={stream.id} />
-          <h2 className="font-semibold">{streamLabel(stream)} · UCE {year.name}</h2>
+          <h2 className="font-semibold">{streamLabel(stream)}{" "}{t("· UCE")}{" "}{year.name}</h2>
           <fieldset disabled={!canEdit} className="contents">
             <table className="table text-sm">
-              <thead><tr><th>Candidate</th><th>Index no.</th>{data.columns.map((c) => <th key={c.id} title={c.name} className="text-center">{c.code || c.name}</th>)}<th className="text-center">Project</th><th>Result</th></tr></thead>
+              <thead><tr><th>{t("Candidate")}</th><th>{t("Index no.")}</th>{data.columns.map((c) => <th key={c.id} title={c.name} className="text-center">{c.code || c.name}</th>)}<th className="text-center">{t("Project")}</th><th>{t("Result")}</th></tr></thead>
               <tbody>
                 {data.candidates.map((c) => {
                   const r = data.existing.get(c.id);
@@ -77,21 +82,21 @@ export default async function UnebResults({ searchParams }: PageProps<"/gradeboo
                       <td>
                         <select name={`r:${c.id}`} defaultValue={r?.result ? String(r.result) : ""} aria-label={`${c.name}, result`} className="input w-auto py-1 text-sm">
                           <option value="">–</option>
-                          <option value="1">Result 1</option><option value="2">Result 2</option><option value="3">Result 3</option>
+                          <option value="1">{t("Result 1")}</option><option value="2">{t("Result 2")}</option><option value="3">{t("Result 3")}</option>
                         </select>
                       </td>
                     </tr>
                   );
                 })}
-                {!data.candidates.length && <tr><td colSpan={data.columns.length + 4} className="py-6 text-center text-stone-500">No learners in this class that year.</td></tr>}
+                {!data.candidates.length && <tr><td colSpan={data.columns.length + 4} className="py-6 text-center text-stone-500">{t("No learners in this class that year.")}</td></tr>}
               </tbody>
             </table>
           </fieldset>
           <div className="text-xs text-stone-500 space-y-0.5">
-            <p>Grades: {UNEB_GRADES.map((g) => `${g.grade} ${g.label}`).join(", ")}. A dot means the learner doesn&apos;t sit that subject (S3 and S4 electives come from their registration).</p>
+            <p>{t("Grades:")}{" "}{UNEB_GRADES.map((g) => `${g.grade} ${g.label}`).join(", ")}{t(". A dot means the learner doesn't sit that subject (S3 and S4 electives come from their registration).")}</p>
             {Object.values(UNEB_RESULTS).map((t) => <p key={t}>{t}.</p>)}
           </div>
-          {canEdit && data.candidates.length > 0 && <Submit>Save UNEB results</Submit>}
+          {canEdit && data.candidates.length > 0 && <Submit>{t("Save UNEB results")}</Submit>}
         </ActionForm>
       )}
     </div>

@@ -10,10 +10,16 @@ import { activeYear, streamLabel, streamsOf, termsOf } from "@/lib/queries";
 import { gradableScope } from "@/lib/scope";
 import { QuickForm, RowAction, type Field } from "@/components/quick-form";
 import { removeProject, saveProject } from "../actions";
+import { fill } from "@/lib/i18n-dict";
+import { getT } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Project work" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("Project work") };
+}
 
 export default async function Projects({ searchParams }: PageProps<"/gradebook/projects">) {
+  const { t } = await getT();
   const ctx = await requirePage("grades.enter");
   const sp = await searchParams;
   const [allStreams, scope, year, allTerms, subjects, upper] = await Promise.all([
@@ -49,28 +55,28 @@ export default async function Projects({ searchParams }: PageProps<"/gradebook/p
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-sm"><Link href="/gradebook" className="text-brand-700 underline">Competency scores</Link></p>
-        <h1 className="h1">Project work</h1>
-        <p className="muted">Every learner on the Lower Secondary Curriculum does projects. Score implementation, reporting and dissemination from 0 to 3; the project&apos;s score is their average. In S3 or S4 mark one project per learner as the one sent to UNEB: UNEB does not grade a candidate without a project score.</p>
+        <p className="text-sm"><Link href="/gradebook" className="text-brand-700 underline">{t("Competency scores")}</Link></p>
+        <h1 className="h1">{t("Project work")}</h1>
+        <p className="muted">{t("Every learner on the Lower Secondary Curriculum does projects. Score implementation, reporting and dissemination from 0 to 3; the project's score is their average. In S3 or S4 mark one project per learner as the one sent to UNEB: UNEB does not grade a candidate without a project score.")}</p>
       </div>
       <form className="card flex flex-wrap items-end gap-3">
-        <div><label className="label" htmlFor="p-stream">Class</label>
+        <div><label className="label" htmlFor="p-stream">{t("Class")}</label>
           <select id="p-stream" name="stream" defaultValue={stream?.id ?? ""} className="input w-auto">
-            <option value="">Choose…</option>
+            <option value="">{t("Choose…")}</option>
             {streams.map((x) => <option key={x.id} value={x.id}>{streamLabel(x)}</option>)}
           </select></div>
-        <button className="btn">Show learners</button>
+        <button className="btn">{t("Show learners")}</button>
       </form>
-      {!year && <p className="muted">Set the current academic year first.</p>}
+      {!year && <p className="muted">{t("Set the current academic year first.")}</p>}
       {stream && (
         <section className="card space-y-4">
           <h2 className="h2">{streamLabel(stream)}</h2>
           <div className="overflow-x-auto">
             <table className="table text-sm">
-              <thead><tr><th>Learner</th><th>Project</th><th>Term</th><th>Subject</th><th>Impl.</th><th>Rep.</th><th>Diss.</th><th>Score</th>{isUpper && <th>UNEB</th>}<th /></tr></thead>
+              <thead><tr><th>{t("Learner")}</th><th>{t("Project")}</th><th>{t("Term")}</th><th>{t("Subject")}</th><th>{t("Impl.")}</th><th>{t("Rep.")}</th><th>{t("Diss.")}</th><th>{t("Score")}</th>{isUpper && <th>UNEB</th>}<th /></tr></thead>
               <tbody>{learners.flatMap((l) => {
                 const mine = byLearner.get(l.id) ?? [];
-                if (!mine.length) return [<tr key={l.id}><td className="font-medium">{l.last}, {l.first}</td><td colSpan={isUpper ? 9 : 8} className="muted">No project yet{isUpper ? " (UNEB needs one)" : ""}</td></tr>];
+                if (!mine.length) return [<tr key={l.id}><td className="font-medium">{l.last}, {l.first}</td><td colSpan={isUpper ? 9 : 8} className="muted">{t("No project yet")}{isUpper ? t(" (UNEB needs one)") : ""}</td></tr>];
                 return mine.map((p, i) => (
                   <tr key={p.id} data-testid="project-row">
                     <td className="font-medium">{i === 0 ? `${l.last}, ${l.first}` : ""}</td>
@@ -78,20 +84,20 @@ export default async function Projects({ searchParams }: PageProps<"/gradebook/p
                     <td>{n(p.implementation)}</td><td>{n(p.reporting)}</td><td>{n(p.dissemination)}</td>
                     <td className="font-medium">{n(p.score)} <span className="muted text-xs">{descriptorFor(p.score == null ? null : Number(p.score))?.label ?? ""}</span></td>
                     {isUpper && <td>{p.forUneb ? <span className="badge">UNEB</span> : ""}</td>}
-                    <td>{canEdit && <RowAction action={removeProject} hidden={{ id: p.id }} label="Remove" />}</td>
+                    <td>{canEdit && <RowAction action={removeProject} hidden={{ id: p.id }} label={t("Remove")} />}</td>
                   </tr>
                 ));
               })}
-              {!learners.length && <tr><td colSpan={10} className="py-6 text-center text-stone-500">No learners in this class.</td></tr>}</tbody>
+              {!learners.length && <tr><td colSpan={10} className="py-6 text-center text-stone-500">{t("No learners in this class.")}</td></tr>}</tbody>
             </table>
           </div>
           {canEdit && learners.map((l) => (
-            <details key={l.id} className="text-sm"><summary className="cursor-pointer">Projects for {l.first} {l.last}</summary>
+            <details key={l.id} className="text-sm"><summary className="cursor-pointer">{t("Projects for")}{" "}{l.first} {l.last}</summary>
               <div className="space-y-4 pt-2">
                 {(byLearner.get(l.id) ?? []).map((p) => (
-                  <QuickForm key={p.id} action={saveProject} reset={false} hidden={{ id: p.id, studentId: l.id }} cols={3} submit={`Save "${p.title}"`} fields={fields(p)} />
+                  <QuickForm key={p.id} action={saveProject} reset={false} hidden={{ id: p.id, studentId: l.id }} cols={3} submit={fill(t("Save \"%s\""), p.title)} fields={fields(p)} />
                 ))}
-                <QuickForm action={saveProject} hidden={{ studentId: l.id }} cols={3} submit="Add project" fields={fields()} />
+                <QuickForm action={saveProject} hidden={{ studentId: l.id }} cols={3} submit={t("Add project")} fields={fields()} />
               </div>
             </details>
           ))}

@@ -8,10 +8,15 @@ import { subjectOffered } from "@/lib/onboarding-plan";
 import { currentTerm, streamLabel, streamsOf, termsOf } from "@/lib/queries";
 import { canApproveGrades, canEnterGrades, gradableScope } from "@/lib/scope";
 import { LscSheet } from "./sheet";
+import { getT } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Competency scores" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("Competency scores") };
+}
 
 export default async function Gradebook({ searchParams }: PageProps<"/gradebook">) {
+  const { t } = await getT();
   const ctx = await requirePage("grades.enter");
   requireModule(ctx, "grading");
   const sp = await searchParams;
@@ -24,16 +29,16 @@ export default async function Gradebook({ searchParams }: PageProps<"/gradebook"
   const termId = typeof sp.term === "string" ? sp.term : cur?.id ?? "";
   const streamId = typeof sp.stream === "string" ? sp.stream : "";
   const subjectId = typeof sp.subject === "string" ? sp.subject : "";
-  const term = terms.find((t) => t.id === termId);
+  const term = terms.find((tv) => tv.id === termId);
   const stream = streams.find((x) => x.id === streamId);
   const subject = subjects.find((x) => x.id === subjectId);
   const mySubjects = subjects.filter((x) => subjectOffered(x.stages) && (!stream || x.stages.length === 0 || x.stages.includes(stream.stage))
     && (!scope || scope.departments.includes(x.department) || scope.pairs.some((p) => p.subjectId === x.id && (!stream || p.streamId === stream.id))));
 
-  let body: React.ReactNode = <div className="card muted">Choose a term, class and subject.</div>;
+  let body: React.ReactNode = <div className="card muted">{t("Choose a term, class and subject.")}</div>;
   if (term && stream && subject) {
     if (!(await canEnterGrades(ctx, stream.id, subject.id))) {
-      body = <div className="card text-sm text-red-700">You can only enter scores for your own classes and subjects.</div>;
+      body = <div className="card text-sm text-red-700">{t("You can only enter scores for your own classes and subjects.")}</div>;
     } else {
       const [topics, learners, loaded, approver, [{ last }]] = await Promise.all([
         db.select().from(s.curriculumTopics).where(and(eq(s.curriculumTopics.subjectId, subject.id), eq(s.curriculumTopics.levelId, stream.levelId), eq(s.curriculumTopics.term, term.number)))
@@ -46,18 +51,18 @@ export default async function Gradebook({ searchParams }: PageProps<"/gradebook"
       const score = new Map(loaded.scores.map((x) => [`${x.studentId}|${x.topicId}`, Number(x.score).toFixed(1)]));
       const note = new Map(loaded.notes.map((n) => [n.studentId, n]));
       body = !topics.length ? (
-        <div className="card text-sm">No topics for {subject.name}, {stream.level}, term {term.number} yet. Add them on <Link className="text-brand-700 underline" href={`/curriculum/topics?subject=${subject.id}&level=${stream.levelId}`}>Topics and competencies</Link> first.</div>
+        <div className="card text-sm">{t("No topics for")}{" "}{subject.name}, {stream.level}{t(", term")}{" "}{term.number}{" "}{t("yet. Add them on")}{" "}<Link className="text-brand-700 underline" href={`/curriculum/topics?subject=${subject.id}&level=${stream.levelId}`}>{t("Topics and competencies")}</Link> first.</div>
       ) : (
         <LscSheet
           key={`${term.id}${stream.id}${subject.id}`}
           ids={{ termId: term.id, streamId: stream.id, subjectId: subject.id }}
           title={`${subject.name} · ${streamLabel(stream)} · ${term.name} ${term.year}`}
-          topics={topics.map((t) => ({ id: t.id, title: t.title, competency: t.competency }))}
+          topics={topics.map((tv) => ({ id: tv.id, title: tv.title, competency: tv.competency }))}
           rows={learners.map((l) => {
             const n = note.get(l.id);
             return {
               studentId: l.id, name: `${l.last}, ${l.first}`, no: l.no,
-              scores: Object.fromEntries(topics.map((t) => [t.id, score.get(`${l.id}|${t.id}`) ?? ""])),
+              scores: Object.fromEntries(topics.map((tv) => [tv.id, score.get(`${l.id}|${tv.id}`) ?? ""])),
               genericSkills: n?.genericSkills ?? "", remark: n?.remark ?? "", endOfYear: n?.endOfYear == null ? "" : Number(n.endOfYear).toFixed(1),
             };
           })}
@@ -75,27 +80,27 @@ export default async function Gradebook({ searchParams }: PageProps<"/gradebook"
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="h1">Competency scores</h1>
-        <p className="muted">For classes on the Lower Secondary Curriculum: each learner&apos;s score for each topic of the term, on the 0 to 3 scale, with a generic skills comment and remark per subject. In the last term, add the end-of-year assessment; the year&apos;s level is {ctx.school.settings.lsc?.courseworkWeight ?? 20}% coursework and {100 - (ctx.school.settings.lsc?.courseworkWeight ?? 20)}% end of year. Learners are not ranked. <Link className="text-brand-700 underline" href="/gradebook/projects">Project work</Link></p>
+        <h1 className="h1">{t("Competency scores")}</h1>
+        <p className="muted">{t("For classes on the Lower Secondary Curriculum: each learner's score for each topic of the term, on the 0 to 3 scale, with a generic skills comment and remark per subject. In the last term, add the end-of-year assessment; the year's level is")}{" "}{ctx.school.settings.lsc?.courseworkWeight ?? 20}{t("% coursework and")}{" "}{100 - (ctx.school.settings.lsc?.courseworkWeight ?? 20)}{t("% end of year. Learners are not ranked.")}{" "}<Link className="text-brand-700 underline" href="/gradebook/projects">{t("Project work")}</Link></p>
       </div>
       <form className="card flex flex-wrap items-end gap-3">
-        <div><label className="label" htmlFor="g-term">Term</label>
+        <div><label className="label" htmlFor="g-term">{t("Term")}</label>
           <select id="g-term" name="term" defaultValue={termId} className="input w-auto">
-            {terms.map((t) => <option key={t.id} value={t.id}>{t.name} {t.year}{t.isActive ? "" : " (closed)"}</option>)}
+            {terms.map((tv) => <option key={tv.id} value={tv.id}>{tv.name} {tv.year}{tv.isActive ? "" : t(" (closed)")}</option>)}
           </select></div>
-        <div><label className="label" htmlFor="g-stream">Class</label>
+        <div><label className="label" htmlFor="g-stream">{t("Class")}</label>
           <select id="g-stream" name="stream" defaultValue={streamId} className="input w-auto">
-            <option value="">Choose…</option>
+            <option value="">{t("Choose…")}</option>
             {streams.map((x) => <option key={x.id} value={x.id}>{streamLabel(x)}</option>)}
           </select></div>
-        <div><label className="label" htmlFor="g-subject">Subject</label>
+        <div><label className="label" htmlFor="g-subject">{t("Subject")}</label>
           <select id="g-subject" name="subject" defaultValue={subjectId} className="input w-auto">
-            <option value="">Choose…</option>
+            <option value="">{t("Choose…")}</option>
             {mySubjects.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
           </select></div>
-        <button className="btn">Open sheet</button>
+        <button className="btn">{t("Open sheet")}</button>
       </form>
-      {!streams.length && <p className="muted">No class follows the Lower Secondary Curriculum yet{ctx.perms.has("settings.manage") ? <>. Switch S1 to S4 on <Link className="text-brand-700 underline" href="/curriculum">Curriculum and subjects</Link>.</> : "."}</p>}
+      {!streams.length && <p className="muted">{t("No class follows the Lower Secondary Curriculum yet")}{ctx.perms.has("settings.manage") ? <>{t(". Switch S1 to S4 on")}{" "}<Link className="text-brand-700 underline" href="/curriculum">{t("Curriculum and subjects")}</Link>.</> : "."}</p>}
       {body}
     </div>
   );
