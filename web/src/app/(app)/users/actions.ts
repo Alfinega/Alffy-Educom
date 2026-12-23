@@ -1,4 +1,6 @@
 "use server";
+import { fill } from "@/lib/i18n-dict";
+import { tFor } from "@/lib/i18n";
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -51,7 +53,8 @@ export async function applySanction(_: FormState, fd: FormData): Promise<FormSta
       const c = kid && (await primaryContacts([kid.id])).get(kid.id);
       if (c) {
         try {
-          await send(ctx.school.id, [{ channel: "sms", to: c.phone, kind: "sanction", body: `${ctx.school.name}: ${kid!.firstName}'s EDUCOM account has been ${v.level === 3 ? "suspended (read-only)" : "locked"}. Reason: ${v.reason}. Please contact the school.` }]);
+          const { t } = await tFor(c.language);
+          await send(ctx.school.id, [{ channel: "sms", to: c.phone, kind: "sanction", body: `${ctx.school.name}: ${fill(v.level === 3 ? t("%s's EDUCOM account has been suspended (read-only). Reason: %s. Please contact the school.") : t("%s's EDUCOM account has been locked. Reason: %s. Please contact the school."), kid!.firstName, v.reason)}` }]);
           note = " The parent has been told by SMS.";
         } catch (e) { note = ` The parent could not be told by SMS: ${(e as Error).message}`; }
       }

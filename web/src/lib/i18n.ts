@@ -29,9 +29,16 @@ export async function getT() {
 }
 
 /** A translator for someone else's language, such as the recipient of an email or SMS (C-EDU-103). */
-export async function tFor(locale: Locale | null | undefined) {
-  const l: Locale = locale && isLocale(locale) ? locale : "en";
+export async function tFor(locale: string | null | undefined) {
+  const l: Locale = isLocale(locale) ? locale : "en";
   return { locale: l, dir: dirOf(l), t: translator(l, await overrides()) };
+}
+
+/** A translator for one person: the language saved on their account, else the language of this request when there is one. */
+export async function tForUser(userId: string | null | undefined) {
+  let lang: string | null = userId ? await userLanguage(userId) : null;
+  if (!lang) { try { lang = await currentLocale(); } catch { lang = null; } }
+  return tFor(lang);
 }
 
 /** Saves a person's language on their account so it follows them to other devices and the API. */

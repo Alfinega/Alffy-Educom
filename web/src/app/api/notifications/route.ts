@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getT } from "@/lib/i18n";
 import { getCtx } from "@/lib/auth";
 import { feed, markRead } from "@/lib/notifications";
 import { decidePrompt } from "@/lib/sign-in-prompt";
@@ -15,7 +16,7 @@ export async function GET() {
   await syncWaiting(ctx);
   // The bell polls on every page, so it also marks the person as online for chat (C-EDU-058); never in a support sign-in.
   if (!ctx.impersonation) await touchSeen(ctx.user.id);
-  return Response.json(await feed(ctx.user.id), { headers: { "cache-control": "no-store" } });
+  return Response.json(await feed(ctx.user.id, 30, (await getT()).t), { headers: { "cache-control": "no-store" } });
 }
 
 const body = z.union([

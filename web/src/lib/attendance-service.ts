@@ -1,4 +1,6 @@
 import "server-only";
+import { fill } from "./i18n-dict";
+import { tFor } from "./i18n";
 import { and, eq, inArray } from "drizzle-orm";
 import type { z } from "zod";
 import { db, schema as s } from "@/db";
@@ -7,7 +9,7 @@ import { audit } from "./audit";
 import { attendanceSchema } from "./validation";
 import { activeYear, primaryContacts, roster, todayUG, visibleStreamIds } from "./queries";
 import { schoolDay } from "./timetable";
-import { send } from "./messaging";
+import { send, type OutMsg } from "./messaging";
 import { UserError } from "./errors";
 import { onAttendanceAlerts } from "./notify-events";
 
@@ -38,10 +40,14 @@ export async function recordAttendance(ctx: Ctx, v: z.infer<typeof attendanceSch
     if (alertable.length && v.date === todayUG()) {
       const names = new Map((await db.select({ id: s.students.id, n: s.students.firstName }).from(s.students).where(inArray(s.students.id, alertable.map((r) => r.studentId)))).map((x) => [x.id, x.n]));
       const contacts = await primaryContacts(alertable.map((r) => r.studentId));
-      const msgs = alertable.flatMap((r) => {
+      const msgs: OutMsg[] = [];
+      for (const r of alertable) {
         const c = contacts.get(r.studentId);
-        return c ? [{ channel: "sms" as const, to: c.phone, kind: "absence_alert", body: `${ctx.school.name}: ${names.get(r.studentId)} was marked ${r.status} today (${v.date}). Please contact the school if this is unexpected.` }] : [];
-      });
+        if (!c) continue;
+        // In the parent's own language when they chose one on their EDUCOM account (C-EDU-105).
+        const { t } = await tFor(c.language);
+        msgs.push({ channel: "sms" as const, to: c.phone, kind: "absence_alert", body: `${ctx.school.name}: ${fill(r.status === "late" ? t("%s was marked late today (%s). Please contact the school if this is unexpected.") : t("%s was marked absent today (%s). Please contact the school if this is unexpected."), names.get(r.studentId), v.date)}` });
+      }
       try {
         const res = await send(ctx.school.id, msgs);
         alertNote = ` ${res.sent} parent alert${res.sent === 1 ? "" : "s"} sent.`;

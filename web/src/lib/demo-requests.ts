@@ -1,9 +1,11 @@
 import "server-only";
+import { fill } from "./i18n-dict";
+import { getT } from "./i18n";
 import { and, eq, gt } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { UserError } from "./errors";
-import { emailLayout, fieldsTable, sendMail, teamInbox } from "./mail";
+import { emailLayout, escapeHtml, fieldsTable, sendMail, teamInbox } from "./mail";
 import { demoAutoReply } from "./site-replies";
 
 export const leadSchema = z.object({
@@ -29,12 +31,14 @@ export async function handleDemoRequest(input: Record<string, unknown>, ip: stri
     students, message: [v.message, ip ? `(from ${ip})` : ""].filter(Boolean).join(" ") || null,
   });
   await emailDemoRequest({ ...v, students, ip });
-  return `Thanks, ${v.name.split(" ")[0]}. We'll email ${v.email} within two working days to set up your demo. A confirmation is on its way to your inbox.`;
+  const { t } = await getT();
+  return fill(t("Thanks, %s. We'll email %s within two working days to set up your demo. A confirmation is on its way to your inbox."), v.name.split(" ")[0], v.email);
 }
 
 /** Tells the team about the request and sends the sender a reply shaped by what they wrote. Mail failures never fail the form. */
 async function emailDemoRequest(v: Omit<z.infer<typeof leadSchema>, "students"> & { students: number | null; ip: string | null }) {
-  const reply = demoAutoReply(v);
+  const { t, dir } = await getT();
+  const reply = demoAutoReply(v, t);
   const team = teamInbox();
   await Promise.all([
     team
@@ -49,6 +53,6 @@ async function emailDemoRequest(v: Omit<z.infer<typeof leadSchema>, "students"> 
           ]),
         })
       : null,
-    sendMail({ to: v.email, replyTo: team || undefined, subject: reply.subject, text: reply.text, html: emailLayout(reply.subject, reply.htmlLines) }),
+    sendMail({ to: v.email, replyTo: team || undefined, subject: reply.subject, text: reply.text, html: emailLayout(escapeHtml(reply.subject), reply.htmlLines, undefined, { dir }) }),
   ]);
 }

@@ -219,14 +219,28 @@ export function cleanOverrides(input: unknown): { ok: true; value: Overrides } |
 export const fill = (line: string, ...v: (string | number | null | undefined)[]) => v.reduce<string>((acc, x) => acc.replace("%s", String(x ?? "")), line);
 
 let PATTERNS: [RegExp, string][] | null = null;
-/** A message in the reader's language: an exact line, or a line with values ("%s") whose English shape matches. */
-export function tMessage(t: (en: string) => string, msg: string) {
+let NOTICE_PATTERNS: [RegExp, string][] | null = null;
+const toPattern = (k: string) => [new RegExp("^" + k.split("%s").map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("([\\s\\S]+?)") + "$"), k] as [RegExp, string];
+const matchLine = (t: (en: string) => string, msg: string, patterns: [RegExp, string][], value: (v: string) => string = (v) => v) => {
   const exact = t(msg);
   if (exact !== msg) return exact;
-  PATTERNS ??= KEYS.filter((k) => k.includes("%s") && k.replace(/%s/g, "").trim().length >= 12).map((k) => [new RegExp("^" + k.split("%s").map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("([\\s\\S]+?)") + "$"), k] as [RegExp, string]);
-  for (const [re, k] of PATTERNS) {
+  for (const [re, k] of patterns) {
     const m = msg.match(re);
-    if (m) { const line = t(k); return line === k ? msg : fill(line, ...m.slice(1)); }
+    if (m) { const line = t(k); return line === k ? msg : fill(line, ...m.slice(1).map(value)); }
   }
   return msg;
+};
+/** An action's message in the reader's language: an exact line, or a line with values put in. */
+export function tMessage(t: (en: string) => string, msg: string) {
+  PATTERNS ??= KEYS.filter((k) => k.includes("%s") && k.replace(/%s/g, "").trim().length >= 12).map(toPattern);
+  return matchLine(t, msg, PATTERNS);
+}
+/** A stored notification line (title or body) in the reader's language (C-EDU-105). Notifications are saved in English and
+    translated when shown, so old ones translate too. Shorter patterns are allowed than for messages, the most specific line wins,
+    and a value that is itself a known line (such as an approval's name) is translated as well. */
+export function tNotice(t: (en: string) => string, msg: string) {
+  if (!msg) return msg;
+  NOTICE_PATTERNS ??= KEYS.filter((k) => k.includes("%s") && k.replace(/%s/g, "").trim().length >= 8)
+    .sort((a, b) => b.replace(/%s/g, "").length - a.replace(/%s/g, "").length).map(toPattern);
+  return matchLine(t, msg, NOTICE_PATTERNS, (v) => t(v));
 }

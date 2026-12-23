@@ -48,7 +48,8 @@ async function deliver(msg: { channel: string; to: string; subject?: string; bod
 
 const escapeHtml = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-export const smsCredits = (body: string) => Math.max(1, Math.ceil(body.length / 160));
+export { smsCredits } from "./messaging-credits";
+import { smsCredits } from "./messaging-credits";
 
 export type OutMsg = { channel: "sms" | "email"; to: string; subject?: string; body: string; kind?: string; announcementId?: string };
 

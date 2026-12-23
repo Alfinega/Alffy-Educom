@@ -453,3 +453,12 @@
 - The finance report (Excel), income statement and debtors (Excel) and the audit log (CSV) download with sheet names, headings and row labels in the downloader's language; payment methods, expense categories and debt age bands translated; the audit CSV gains a "What happened" column with the readable action next to the action code.
 - Kept in English on purpose (D-EDU-141): files read by other systems or offices, or read back by EDUCOM: UNEB registration pack, URA withholding tax and EDUCOM VAT files, payroll bank payment files, government release files, the whole-school records copy, import templates and the curriculum sheet.
 - 10 new dictionary lines (tr/b7b). Verification V-EDU-184.
+
+## C-EDU-105 (2026-12-23): notifications, push, emails and SMS in each person's language (translation batch 7c)
+- In-app notifications stay stored in English and are translated when shown (bell, Notifications page, app API) by new tNotice() in i18n-dict.ts, which matches the stored line against dictionary lines with %s values (most specific wins) and translates values that are known lines (such as an approval's name). Old notifications translate too. 90 notification lines added (tr/b7c1).
+- Web push: each person's push is built in the language saved on their account (push.ts).
+- Emails: sign-in code and sign-in link, the far-away sign-in warning and the EDUCOM support sign-in notice go in the recipient's saved language (new tForUser: account language, else this request's language); the website's contact and demo auto-replies and their thank-you lines follow the language the site was in; emailLayout gets dir for Arabic. Report-card emails were done in C-EDU-103.
+- SMS to parents: absence and lateness alerts and the account sanction notice go in the primary fee payer's saved language (primaryContacts returns it; English when the parent has no account or language).
+- SMS credits now count the way providers bill: 160 characters per SMS (153 when split) for plain text, 70 (67) when the text has letters outside the GSM alphabet (Arabic, some accents). New pure messaging-credits.ts with tests. Before, every SMS counted 160 characters per credit.
+- Kept in English on purpose: emails and alerts to EDUCOM staff (break-glass, payout requests, team copies of contact forms), the welcome email to a new school's first admin (no language chosen yet), anything a school or person typed (announcements, mail, slips), safeguarding alerts to school leads.
+- Verification V-EDU-185.
