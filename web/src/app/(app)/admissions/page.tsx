@@ -4,13 +4,21 @@ import { desc, eq } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePage, requireModule } from "@/lib/auth";
 import { StatusForm } from "./status-form";
+import { getT } from "@/lib/i18n";
+import { getLoc } from "@/lib/i18n";
+import { valueLabel } from "@/lib/i18n-format";
 
-export const metadata: Metadata = { title: "Admissions" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("Admissions") };
+}
 
 const STATUSES = ["applied", "under_review", "docs_missing", "interview_set", "interview_done", "payment_pending", "enrolled", "rejected"] as const;
-const statusLabel = (x: string) => x.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+const statusLabel = valueLabel;
 
 export default async function Admissions({ searchParams }: PageProps<"/admissions">) {
+  const { t } = await getT();
+  const loc = await getLoc();
   const ctx = await requirePage("admissions.manage");
   requireModule(ctx, "admissions");
   const { status } = await searchParams;
@@ -36,30 +44,30 @@ export default async function Admissions({ searchParams }: PageProps<"/admission
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="h1">Admissions</h1>
-          <p className="muted">Application → Review → Interview → Decision → Enrolment</p>
+          <h1 className="h1">{t("Admissions")}</h1>
+          <p className="muted">{t("Application → Review → Interview → Decision → Enrolment")}</p>
         </div>
-        <Link href="/admissions/new" className="btn">New application</Link>
+        <Link href="/admissions/new" className="btn">{t("New application")}</Link>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        {tiles.map((t) => (
-          <div key={t.label} className="card py-4">
-            <div className="text-xs uppercase tracking-wide text-stone-500">{t.label}</div>
-            <div className="mt-1 text-xl font-semibold">{t.value}</div>
+        {tiles.map((tile) => (
+          <div key={tile.label} className="card py-4">
+            <div className="text-xs uppercase tracking-wide text-stone-500">{t(tile.label)}</div>
+            <div className="mt-1 text-xl font-semibold">{tile.value}</div>
           </div>
         ))}
       </div>
       <div className="flex flex-wrap gap-2 text-sm">
-        <Link href="/admissions" className={`badge ${!filter ? "bg-brand-100 text-brand-700" : ""}`}>All ({all.length})</Link>
+        <Link href="/admissions" className={`badge ${!filter ? "bg-brand-100 text-brand-700" : ""}`}>{t("All (")}{all.length})</Link>
         {STATUSES.map((x) => (
           <Link key={x} href={`/admissions?status=${x}`} className={`badge ${filter === x ? "bg-brand-100 text-brand-700" : ""}`}>
-            {statusLabel(x)} ({counts[x]})
+            {t(statusLabel(x))} ({counts[x]})
           </Link>
         ))}
       </div>
       <div className="card overflow-x-auto p-0">
         <table className="table">
-          <thead><tr><th>Ref</th><th>Applicant</th><th>Class</th><th>Guardian</th><th>Status</th><th>Next step</th></tr></thead>
+          <thead><tr><th>{t("Ref")}</th><th>{t("Applicant")}</th><th>{t("Class")}</th><th>{t("Guardian")}</th><th>{t("Status")}</th><th>{t("Next step")}</th></tr></thead>
           <tbody>
             {rows.map(({ app, level }) => (
               <tr key={app.id}>
@@ -68,26 +76,26 @@ export default async function Admissions({ searchParams }: PageProps<"/admission
                 <td>{level}</td>
                 <td className="text-xs">{app.data.guardian?.name}<br /><span className="text-stone-500">{app.data.guardian?.phone}</span></td>
                 <td>
-                  <span className="badge">{statusLabel(app.status)}</span>
+                  <span className="badge">{t(statusLabel(app.status))}</span>
                   {app.interviewAt && app.status === "interview_set" && (
-                    <div className="mt-1 text-xs text-stone-500">{app.interviewAt.toLocaleString("en-UG", { timeZone: "Africa/Kampala", dateStyle: "medium", timeStyle: "short" })}</div>
+                    <div className="mt-1 text-xs text-stone-500">{app.interviewAt.toLocaleString(loc, { timeZone: "Africa/Kampala", dateStyle: "medium", timeStyle: "short" })}</div>
                   )}
                 </td>
                 <td>
                   {app.status === "enrolled" ? (
-                    app.studentId && <Link className="text-sm text-brand-700 underline" href={`/students/${app.studentId}`}>View student</Link>
+                    app.studentId && <Link className="text-sm text-brand-700 underline" href={`/students/${app.studentId}`}>{t("View student")}</Link>
                   ) : (
                     <div className="flex flex-col gap-2">
                       <StatusForm id={app.id} status={app.status} />
                       {(app.status === "payment_pending" || app.status === "interview_done") && (
-                        <Link href={`/students/new?application=${app.id}`} className="btn btn-sm w-fit">Enrol student</Link>
+                        <Link href={`/students/new?application=${app.id}`} className="btn btn-sm w-fit">{t("Enrol student")}</Link>
                       )}
                     </div>
                   )}
                 </td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={6} className="py-8 text-center text-stone-500">No applications here yet.</td></tr>}
+            {!rows.length && <tr><td colSpan={6} className="py-8 text-center text-stone-500">{t("No applications here yet.")}</td></tr>}
           </tbody>
         </table>
       </div>

@@ -6,11 +6,19 @@ import { requirePage } from "@/lib/auth";
 import { openHealth } from "@/lib/pii";
 import { CHANGE_LABEL, describeChanges } from "@/lib/parent-requests";
 import { DecideForm } from "./decide-form";
+import { getT } from "@/lib/i18n";
+import { getLoc } from "@/lib/i18n";
+import { fill } from "@/lib/i18n-dict";
 
-export const metadata: Metadata = { title: "Details change requests" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("Details change requests") };
+}
 
 /** Parents' requests to correct details, for the office to check and apply (C-EDU-038). */
 export default async function ChangeRequests() {
+  const { t } = await getT();
+  const loc = await getLoc();
   const ctx = await requirePage("students.manage");
   const [pending, recent] = await Promise.all([
     db.select({ r: s.profileChangeRequests, st: s.students, g: s.guardians }).from(s.profileChangeRequests)
@@ -26,10 +34,10 @@ export default async function ChangeRequests() {
   };
   return (
     <div className="space-y-6">
-      <div><Link href="/students" className="text-sm text-stone-500">← Students</Link>
-        <h1 className="h1">Details change requests</h1>
-        <p className="muted">Parents asking to correct their contact details or their child&apos;s. Approving makes the change; turning down tells the parent why.</p></div>
-      {!pending.length && <div className="card muted">Nothing is waiting.</div>}
+      <div><Link href="/students" className="text-sm text-stone-500">{t("← Students")}</Link>
+        <h1 className="h1">{t("Details change requests")}</h1>
+        <p className="muted">{t("Parents asking to correct their contact details or their child's. Approving makes the change; turning down tells the parent why.")}</p></div>
+      {!pending.length && <div className="card muted">{t("Nothing is waiting.")}</div>}
       {pending.map(({ r, st, g }) => {
         const h = openHealth(st.health);
         const asked = openHealth(r.changes.health);
@@ -37,16 +45,16 @@ export default async function ChangeRequests() {
         const now = (k: string) => { const [p, f] = k.split("."); return String(p === "health" ? asked[f] : ((r.changes as Record<string, Record<string, string>>)[p] ?? {})[f]); };
         return (
           <section key={r.id} className="card space-y-3">
-            <h2 className="font-semibold"><Link className="underline" href={`/students/${st.id}`}>{st.firstName} {st.lastName}</Link> <span className="text-sm font-normal text-stone-500">asked by {r.requestedByName} ({g.relationship}) on {r.createdAt.toLocaleDateString("en-GB", { timeZone: "Africa/Kampala" })}</span></h2>
-            <table className="table text-sm"><thead><tr><th>What</th><th>School has</th><th>Parent says</th></tr></thead>
+            <h2 className="font-semibold"><Link className="underline" href={`/students/${st.id}`}>{st.firstName} {st.lastName}</Link> <span className="text-sm font-normal text-stone-500">{fill(t("asked by %s (%s) on %s"), r.requestedByName, g.relationship, r.createdAt.toLocaleDateString(loc, { timeZone: "Africa/Kampala" }))}</span></h2>
+            <table className="table text-sm"><thead><tr><th>{t("What")}</th><th>{t("School has")}</th><th>{t("Parent says")}</th></tr></thead>
               <tbody>{keys.map((k) => <tr key={k}><td>{(CHANGE_LABEL[k] ?? k).replace(/^Your /, "Parent's ")}</td><td className="text-stone-500">{was(k, g, st, h)}</td><td className="font-medium">{now(k)}</td></tr>)}</tbody></table>
-            {r.note && <p className="text-sm"><span className="text-stone-500">Note:</span> {r.note}</p>}
+            {r.note && <p className="text-sm"><span className="text-stone-500">{t("Note:")}</span> {r.note}</p>}
             <DecideForm id={r.id} />
           </section>
         );
       })}
       {recent.length > 0 && (
-        <details className="card"><summary className="cursor-pointer font-medium">Answered lately</summary>
+        <details className="card"><summary className="cursor-pointer font-medium">{t("Answered lately")}</summary>
           <ul className="mt-3 space-y-2 text-sm">{recent.map(({ r, st }) => (
             <li key={r.id}>{st.firstName} {st.lastName}: {r.status === "approved" ? "changed" : `turned down (${r.reason})`} · {describeChanges(r.changes, openHealth(r.changes.health)).map((c) => c.label).join(", ")}</li>
           ))}</ul>

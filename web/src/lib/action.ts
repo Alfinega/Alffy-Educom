@@ -4,6 +4,7 @@ import { fieldErrors } from "./validation";
 import { UserError } from "./errors";
 import type { FormState } from "@/components/action-form";
 import { getT } from "./i18n";
+import { tMessage } from "./i18n-dict";
 
 /** Wraps a server action body so validation, permission and business errors come back as form state. */
 export async function attempt(fn: () => Promise<string | void>): Promise<FormState> {
@@ -11,7 +12,7 @@ export async function attempt(fn: () => Promise<string | void>): Promise<FormSta
   if (!r) return r;
   // Messages are written in English; those with a translation are shown in the person's language (C-EDU-096).
   const { t } = await getT().catch(() => ({ t: (x: string) => x }));
-  return { ...r, ...(r.ok ? { ok: t(r.ok) } : {}), ...(r.error ? { error: t(r.error) } : {}) };
+  return { ...r, ...(r.ok ? { ok: tMessage(t, r.ok) } : {}), ...(r.error ? { error: tMessage(t, r.error) } : {}) };
 }
 
 async function attemptRaw(fn: () => Promise<string | void>): Promise<FormState> {

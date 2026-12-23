@@ -83,3 +83,12 @@ test("the client translation list is current (C-EDU-096)", async () => {
   const missing = [...used].filter((k) => !CLIENT_KEYS.includes(k));
   assert.deepEqual(missing, [], "run the client-keys script to refresh src/lib/i18n-client-keys.ts");
 });
+
+test("messages with values are translated by their English shape (C-EDU-097)", async () => {
+  const { tMessage } = await import("../src/lib/i18n-dict");
+  const fr = translator("fr", {});
+  assert.equal(tMessage(fr, "That stream is full (40). Pick another stream or raise its capacity."), "Cette section est pleine (40). Choisissez-en une autre ou augmentez sa capacité.");
+  assert.equal(tMessage(fr, "Student not found."), "Élève introuvable.");
+  assert.equal(tMessage(fr, "Something nobody wrote down."), "Something nobody wrote down.");
+  assert.equal(tMessage(translator("en", {}), "Student not found."), "Student not found.");
+});

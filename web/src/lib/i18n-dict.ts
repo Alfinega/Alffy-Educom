@@ -217,3 +217,16 @@ export function cleanOverrides(input: unknown): { ok: true; value: Overrides } |
 
 /** Puts values into a translated line in place of each %s, in order (C-EDU-096). */
 export const fill = (line: string, ...v: (string | number | null | undefined)[]) => v.reduce<string>((acc, x) => acc.replace("%s", String(x ?? "")), line);
+
+let PATTERNS: [RegExp, string][] | null = null;
+/** A message in the reader's language: an exact line, or a line with values ("%s") whose English shape matches. */
+export function tMessage(t: (en: string) => string, msg: string) {
+  const exact = t(msg);
+  if (exact !== msg) return exact;
+  PATTERNS ??= KEYS.filter((k) => k.includes("%s") && k.replace(/%s/g, "").trim().length >= 12).map((k) => [new RegExp("^" + k.split("%s").map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("([\\s\\S]+?)") + "$"), k] as [RegExp, string]);
+  for (const [re, k] of PATTERNS) {
+    const m = msg.match(re);
+    if (m) { const line = t(k); return line === k ? msg : fill(line, ...m.slice(1)); }
+  }
+  return msg;
+}
