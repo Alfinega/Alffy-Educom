@@ -440,3 +440,11 @@
 - The "Some words are still in English while EDUCOM finishes the translation." note in app/(app)/layout.tsx is removed (decision D-EDU-139).
 - Still English on purpose: anything people type (names, notices, subjects, class, campus and term names), notification text stored before a language was chosen, emails and SMS EDUCOM sends, printed report cards and other PDF and Excel downloads, the developer API reference, provider names.
 - Verification: V-EDU-182.
+
+## C-EDU-103 (2026-12-23): printed report cards and their emails in the reader's language (translation batch 7a)
+- Report card PDFs (/api/reports/pdf) are drawn in the downloader's language. Arabic PDFs use Noto Sans Arabic (src/assets/fonts, SIL Open Font License, OFL.txt beside it) and run right to left: new src/lib/pdf-text.ts wraps lines itself and orders each line with the Unicode bidirectional algorithm (bidi-js 1.1.0, MIT), mirroring brackets and keeping names, numbers and codes in their own order; table columns and signature lines are mirrored. Other languages keep pdfkit's Helvetica.
+- next.config.ts: outputFileTracingIncludes ships the two font files with /api/reports/pdf and the /reports pages.
+- Report-card emails to guardians: each guardian gets the email and the PDF in the language saved on their EDUCOM account (English if they have none). guardianEmails now returns { email, lang }; new tFor(locale) in lib/i18n.ts; emailLayout takes dir for right-to-left mail. The send summary is translated and split into singular and plural messages.
+- attendanceLine(tally, t) translates "x of y days present (z late), n absent"; used on the report card page too.
+- New lscLabel(t, label) and LSC_LABELS in i18n-format.ts: Lower Secondary achievement levels and UNEB grade names are translated under their own keys ("Achievement level: Outstanding"), because "Outstanding" is also the money-owed word. Used on the report card page, gradebook sheet, projects and UNEB pages (they showed the money word or English before).
+- 30 new dictionary lines (tr/b7a). Decision D-EDU-140. Verification V-EDU-183.

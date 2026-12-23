@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@educom/brain"],
   // pdfkit reads its built-in font files from its own folder at run time, so it must stay a plain Node package (report card PDFs).
   serverExternalPackages: ["pdfkit"],
+  // Arabic report cards use Noto Sans Arabic from src/assets/fonts (src/lib/pdf-text.ts), read at run time by the routes that draw PDFs.
+  outputFileTracingIncludes: { "/api/reports/pdf": ["./src/assets/fonts/**"], "/reports": ["./src/assets/fonts/**"], "/reports/**": ["./src/assets/fonts/**"] },
   // Every screen is per-user and per-school, so pages render on request rather than through Cache Components.
   cacheComponents: false,
   // App installers are stored in Cloudflare R2 (or the old Blob store) but always downloaded from this domain (src/lib/files-host.ts).

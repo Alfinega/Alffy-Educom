@@ -60,9 +60,9 @@ export const escapeHtml = (v: string) =>
   v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /** Wraps paragraphs in a plain, branded email layout that renders in every mail app. */
-export function emailLayout(title: string, paragraphs: string[], footer = "EDUCOM by Alfinega · educom.alfinega.com", brand: { colour?: string; name?: string } = {}) {
+export function emailLayout(title: string, paragraphs: string[], footer = "EDUCOM by Alfinega · educom.alfinega.com", brand: { colour?: string; name?: string; dir?: "ltr" | "rtl" } = {}) {
   const body = paragraphs.map((p) => `<p style="margin:0 0 14px;line-height:1.6">${p}</p>`).join("");
-  return `<!doctype html><html><body style="margin:0;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1d2433">
+  return `<!doctype html><html dir="${brand.dir === "rtl" ? "rtl" : "ltr"}"><body style="margin:0;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1d2433">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden">
 <tr><td style="background:${/^#[0-9a-f]{6}$/i.test(brand.colour ?? "") ? brand.colour : "#0b1f3a"};color:#ffffff;padding:20px 28px;font-size:20px;font-weight:700">${escapeHtml(brand.name ?? "EDUCOM")}</td></tr>

@@ -5,10 +5,10 @@ import { classResults } from "./results";
 import { usesMarks } from "./curriculum";
 import { lscReportCard } from "./lsc-report-data";
 import type { SchoolSettings } from "@/db/schema";
+import { isLocale, type Locale } from "./i18n-dict";
 
 /* Report cards as PDF files (C-EDU-035b / C-EDU-036): the same content as the printable report card page, for one learner or a
-   whole class (one page or more per learner), for download, bulk printing and email to guardians. Built with pdfkit's standard
-   fonts, so no font files are needed. */
+   whole class (one page or more per learner), for download, bulk printing and email to guardians. Drawn by report-pdf-render.ts. */
 
 type School = { name: string; motto: string | null; address: string | null; phone: string | null; settings: SchoolSettings };
 type Stream = { id: string; level: string; name: string; levelId: string; curriculum: "marks" | "lsc"; campus?: string | null };
@@ -39,12 +39,20 @@ export async function reportCards(school: School & { id: string }, stream: Strea
   return out;
 }
 
-/** Guardians' emails per learner, for sending report cards. */
+/** Guardians' emails per learner, with the language each guardian chose on their EDUCOM account (English when they have none),
+    for sending report cards (C-EDU-103: each guardian gets the email and the PDF in their own language). */
 export async function guardianEmails(studentIds: string[]) {
-  if (!studentIds.length) return new Map<string, string[]>();
-  const rows = await db.select({ studentId: s.studentGuardians.studentId, email: s.guardians.email }).from(s.studentGuardians)
-    .innerJoin(s.guardians, eq(s.guardians.id, s.studentGuardians.guardianId)).where(inArray(s.studentGuardians.studentId, studentIds));
-  const m = new Map<string, string[]>();
-  for (const r of rows) if (r.email) m.set(r.studentId, [...new Set([...(m.get(r.studentId) ?? []), r.email.toLowerCase()])]);
+  const m = new Map<string, { email: string; lang: Locale }[]>();
+  if (!studentIds.length) return m;
+  const rows = await db.select({ studentId: s.studentGuardians.studentId, email: s.guardians.email, language: s.users.language }).from(s.studentGuardians)
+    .innerJoin(s.guardians, eq(s.guardians.id, s.studentGuardians.guardianId)).leftJoin(s.users, eq(s.users.id, s.guardians.userId))
+    .where(inArray(s.studentGuardians.studentId, studentIds));
+  for (const r of rows) {
+    if (!r.email) continue;
+    const email = r.email.toLowerCase();
+    const list = m.get(r.studentId) ?? [];
+    if (!list.some((x) => x.email === email)) list.push({ email, lang: isLocale(r.language) ? r.language : "en" });
+    m.set(r.studentId, list);
+  }
   return m;
 }
