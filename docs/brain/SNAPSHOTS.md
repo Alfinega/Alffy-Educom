@@ -49,3 +49,6 @@
 
 ## S-EDU-PWD-002 · 2026-12-22 08:09 UTC · Live backup before the second password reset and two-step reset
 - Neon backup branch br-square-bird-bbq15ijn (`backup-before-password-mfa-reset-2026-12-22`) from main at LSN 0/38F5C60, no compute. Holds the previous password hashes and the one two-step (TOTP) record.
+
+## S-EDU-CLASS-001 · 2026-12-25 · Before C-EDU-109
+- `alffy` at 1f797ca (#173), deployment dpl_EoWC9Lo3XHazSZYmkHKbjqPNm8N6. No schema change, so no backup branch was made.
