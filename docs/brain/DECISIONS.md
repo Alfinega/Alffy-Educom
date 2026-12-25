@@ -501,3 +501,7 @@
 - Supersedes the "No OAuth sign-in yet" line of D-EDU-142.
 ## D-EDU-144 · 2026-12-23 · No `dark:` classes; themes come from CSS variables (C-EDU-108)
 - EDUCOM's themes swap colour variables under [data-theme]; Tailwind's `dark:` variant follows the OS instead, so it must not be used in the app. Write the light colour only (bg-amber-50, bg-stone-100) and let the theme flip it. School websites stay light.
+## D-EDU-145 · 2026-12-25 · How the chat filter reads marks, and what was left alone (C-EDU-109)
+- Read a word every likely way rather than drop marks: dropping them would let "sh!t" through, and reading them only as letters let "shit!" through.
+- Run-together phrases count only from 6 letters up, so names and initials ("Godie", "K.Y.S.") don't trip it. A phrase or word split by a space ("fu ck"), starred by its writer ("f*ck") or written with look-alike letters from another alphabet is still not caught: catching those would stop ordinary messages.
+- Class link: only the receiving side was changed. Closing a sent microphone or screen works against Cloudflare as it is. If EDUCOM ever closes the camera's place too, end it with stop() and not "inactive": the Innovation Club found that a browser refuses the answer for a camera sent in two sizes.
