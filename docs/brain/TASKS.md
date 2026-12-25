@@ -169,3 +169,4 @@
 - [x] 2026-12-23: MCP server for AI agents (C-EDU-106): /api/mcp, 251 tools = every API method, Developers page setup, Features page lists everything live. Open: OAuth sign-in for claude.ai/ChatGPT connectors (his call); per-group write tests.
 - [x] 2026-12-23: Claude sign-in for the MCP server (C-EDU-107): OAuth limited to claude.ai, consent page, keys revocable under Developer API; AI workspace "Use EDUCOM from Claude" card. Open: confirm with a real claude.ai connector on production.
 - [x] 2026-12-23: unreadable warning and address boxes in Light mode fixed app-wide (C-EDU-108); no dark: classes, school sites always light.
+- [x] 2026-12-25: chat filter endings and lost class picture (C-EDU-109). Open: one real class with real phones on mobile data; the owner's choice on the camera light and the screen-share slip (R-EDU-072); the "Live lesson check" workflow can't sign in, its saved demo password no longer matches (seen 14 Dec).
