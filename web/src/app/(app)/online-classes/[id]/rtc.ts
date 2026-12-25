@@ -142,6 +142,9 @@ export class LessonLink {
         });
         if (r.offer) {
           await this.pc.setRemoteDescription(r.offer);
+          // The video service puts a new picture or voice in the place that an earlier one left. That place was closed
+          // on this side, and the offer alone doesn't open it: the answer would say "send nothing" and it would never come.
+          for (const place of this.pc.getTransceivers()) if (r.tracks.some((x) => x.mid && x.mid === place.mid && !x.errorCode)) place.direction = "recvonly";
           const answer = await this.pc.createAnswer();
           await this.pc.setLocalDescription(answer);
           await this.post({ op: "renegotiate", answer: { type: "answer", sdp: answer.sdp } });

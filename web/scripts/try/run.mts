@@ -92,7 +92,7 @@ const browser = await pw.launch({ executablePath: exe, headless: true, env: { ..
 async function lesson(v, meeting = false) {
   const c = `${v}-${meeting ? "meeting" : "lesson"}`, room = roomOf(c), out = (results[c] = []);
   const note = (t, good, x = "") => { out.push([t, good]); log(`${c} ${good ? "pass" : "FAIL"} ${t} ${x}`); };
-  const until = async (t, f, ms = 20000) => { const from = Date.now(); let v, why = ""; while (Date.now() - from < ms) { v = await f().catch((e) => { why = String(e).split("\n")[0].slice(0, 200); return false; }); if (v) { note(t, true, `${((Date.now() - from) / 1000).toFixed(1)} s`); return true; } await wait(300); } note(t, false, why); return false; };
+  const until = async (t, f, ms = 14000) => { const from = Date.now(); let v, why = ""; while (Date.now() - from < ms) { v = await f().catch((e) => { why = String(e).split("\n")[0].slice(0, 200); return false; }); if (v) { note(t, true, `${((Date.now() - from) / 1000).toFixed(1)} s`); return true; } await wait(300); } note(t, false, why); return false; };
   const person = async (u) => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, permissions: ["camera", "microphone"] });
     await ctx.addCookies([{ name: "u", value: u, url: "http://localhost:3111" }]);
@@ -109,7 +109,7 @@ async function lesson(v, meeting = false) {
   const lines = (p) => p.evaluate(`Promise.all(window.all.filter((x) => x.connectionState !== "closed").map(async (pc) => [pc.connectionState, pc.signalingState, ...pc.getTransceivers().map((t) => [t.mid, t.receiver.track.kind, t.direction, t.currentDirection].join("/"))].join(" ")))`);
   const loud = (p) => p.evaluate(`(async () => { const t = [...document.querySelectorAll("audio")].map((a) => a.srcObject && a.srcObject.getAudioTracks()[0]).filter(Boolean); if (!t.length) return false; const c = new AudioContext(); let m = 0; const as = t.map((x) => { const a = c.createAnalyser(); c.createMediaStreamSource(new MediaStream([x])).connect(a); return a; }); for (let i = 0; i < 50; i++) { for (const a of as) { const d = new Float32Array(a.fftSize); a.getFloatTimeDomainData(d); m = Math.max(m, ...d.map(Math.abs)); } await new Promise((r) => setTimeout(r, 40)); } await c.close(); return m > 0.01; })()`);
   const press = (p, name) => p.getByRole("button", { name }).first().click();
-  const see = async (t, p, what, ms) => { if (!(await until(t, async () => (await sees(p)) === what, ms))) { log("  last seen:", await sees(p).catch(String), "| teacher", JSON.stringify(await lines(teacher)), "| student", JSON.stringify(await lines(p)), "| says", await p.locator("[role=status]").innerText().catch(() => "-")); return false; } return true; };
+  const see = async (t, p, what, ms) => { if (!(await until(t, async () => (await sees(p)) === what, ms))) { log("  last seen:", await sees(p).catch(String), "| teacher", JSON.stringify(await lines(teacher)), "| student", JSON.stringify(await lines(p)), "| says", await p.locator("[role=status]").innerText({ timeout: 500 }).catch(() => "-")); return false; } return true; };
 
   const teacher = await person("teacher"); await until("teacher's camera is on", () => teacher.getByRole("button", { name: "Camera on" }).isVisible());
   if (meeting) {
@@ -133,12 +133,12 @@ async function lesson(v, meeting = false) {
   await ask(teacher, { op: "breakout-open" }); await wait(7000); await ask(teacher, { op: "breakout-close" }); await see("back from breakout rooms: Ann sees the teacher", a, "camera"); await see("back from breakout rooms: Ben sees the teacher", b, "camera"); await until("and Ben hears the teacher", () => loud(b));
   // The video service drops the teacher's session (a lost network): the teacher's screen builds a new connection by itself.
   room.gone.add("teacher"); await press(teacher, "Share screen"); await wait(6000); await until("the teacher's connection is rebuilt", async () => { const p = room.people.get("teacher"); return p.tracks.some((t) => t.kind === "video"); }); if (await teacher.getByRole("button", { name: "Stop sharing" }).isVisible()) await press(teacher, "Stop sharing");
-  await see("after the teacher reconnects: Ann sees the teacher", a, "camera", 40000); await see("after the teacher reconnects: Ben sees the teacher", b, "camera", 40000);
+  await see("after the teacher reconnects: Ann sees the teacher", a, "camera", 25000); await see("after the teacher reconnects: Ben sees the teacher", b, "camera", 25000);
   await press(a, "Leave"); await a.click("[data-testid=join-lesson]"); await see("Ann leaves and comes back", a, "camera");
   for (const p of [teacher, a, b]) await p.context().close();
 }
 const only = (process.env.TRY ?? "before,after").split(",");
 const late = setTimeout(() => { log("out of time"); process.exit(0); }, 20 * 60_000);
-for (const v of only) for (const m of [false, true]) await lesson(v, m).catch((e) => log(v, "stopped:", String(e).slice(0, 400)));
+await Promise.all(only.map((v) => wait(v === "after" ? 1500 : 0).then(() => v))); for (const v of only) for (const m of [false, true]) await lesson(v, m).catch((e) => log(v, "stopped:", String(e).slice(0, 400)));
 for (const [k, r] of Object.entries(results)) log("TOTAL", k, r.filter((x) => x[1]).length, "pass,", r.filter((x) => !x[1]).length, "fail:", r.filter((x) => !x[1]).map((x) => x[0]).join(" | "));
 clearTimeout(late); await browser.close(); server.close(); process.exit(0);
