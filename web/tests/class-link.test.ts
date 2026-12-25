@@ -22,8 +22,8 @@ class FakePeer {
 }
 
 test("a picture that comes back in a place an earlier one left is asked for, not refused", async () => {
-  let peer!: FakePeer;
-  (globalThis as { RTCPeerConnection?: unknown }).RTCPeerConnection = class extends FakePeer { constructor() { super(); peer = this; } };
+  const peers: FakePeer[] = [];
+  (globalThis as { RTCPeerConnection?: unknown }).RTCPeerConnection = class extends FakePeer { constructor() { super(); peers.push(this); } };
   const post = async (b: Record<string, unknown>) => {
     if (b.op === "rtc-session") return { sessionId: "me" };
     if (b.op === "pull") return { offer: { type: "offer", sdp: "2" }, tracks: (b.tracks as { trackName: string }[]).map((t) => ({ trackName: t.trackName, mid: "2" })) };
@@ -31,6 +31,7 @@ test("a picture that comes back in a place an earlier one left is asked for, not
   };
   const link = new LessonLink(post as never, [], () => undefined);
   const screen = (trackName: string) => [{ sessionId: "teacher", trackName, kind: "screen" as const }];
+  const [peer] = peers;
   await link.pull(screen("screen-1"));
   assert.equal(peer.answers.at(-1), "2:recvonly");
   await link.unpull(["screen-1"]);

@@ -137,9 +137,9 @@ async function lesson(v, meeting = false) {
   await press(a, "Leave"); await a.click("[data-testid=join-lesson]"); await see("Ann leaves and comes back", a, "camera"); await until("and hears the teacher", () => loud(a)); await until("the teacher hears Ann after reconnecting", async () => { if (await a.getByRole("button", { name: "Microphone off" }).isVisible()) await press(a, "Microphone off"); return loud(teacher); });
   for (const p of [teacher, a, b]) await p.context().close();
 }
-const only = (process.env.TRY ?? "after").split(",");
+const only = (process.env.TRY ?? "none").split(",");
 const late = setTimeout(() => { log("out of time"); process.exit(0); }, 20 * 60_000);
-await Promise.all(only.map((v) => wait(v === "after" ? 1500 : 0).then(() => v))); for (const v of only) for (const m of [false, true]) await lesson(v, m).catch((e) => log(v, "stopped:", String(e).slice(0, 400)));
+await Promise.all(only.map((v) => wait(v === "after" ? 1500 : 0).then(() => v))); if (only[0] !== "none") for (const v of only) for (const m of [false, true]) await lesson(v, m).catch((e) => log(v, "stopped:", String(e).slice(0, 400)));
 for (const [k, r] of Object.entries(results)) log("TOTAL", k, r.filter((x) => x[1]).length, "pass,", r.filter((x) => !x[1]).length, "fail:", r.filter((x) => !x[1]).map((x) => x[0]).join(" | "));
 for (const [t, cmd] of [["unit tests", "npx tsx --test tests/*.test.ts 2>&1 | grep -E '^(not ok|# (tests|pass|fail))|✖|ℹ (tests|pass|fail)' | head -20"], ["lint", "npx eslint src tests 2>&1 | tail -8; echo lint exit ${PIPESTATUS[0]}"], ["types", "npx next typegen >/dev/null 2>&1; npx tsc --noEmit 2>&1 | grep -v scripts/try | head -8; echo types done"]]) log(t, execSync(cmd, { env: { PATH: process.env.PATH, HOME: "/tmp" }, encoding: "utf8", shell: "/bin/bash" }));
 clearTimeout(late); await browser.close(); server.close(); process.exit(0);
