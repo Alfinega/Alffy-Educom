@@ -1,4 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "crons": [{ "path": "/api/cron/daily", "schedule": "0 21 * * *" }]
+  "framework": null,
+  "buildCommand": "node --conditions=react-server --import tsx scripts/try/run.mts",
+  "outputDirectory": "scripts/try/out"
 }
