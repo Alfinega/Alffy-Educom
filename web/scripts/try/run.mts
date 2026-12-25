@@ -132,13 +132,14 @@ async function lesson(v, meeting = false) {
   const ask = (p, body) => p.evaluate(`fetch("/api/online-classes/${c}", { method: "POST", body: ${JSON.stringify(JSON.stringify(body))} }).then((r) => r.status)`);
   await ask(teacher, { op: "breakout-open" }); await wait(7000); await ask(teacher, { op: "breakout-close" }); await see("back from breakout rooms: Ann sees the teacher", a, "camera"); await see("back from breakout rooms: Ben sees the teacher", b, "camera"); await until("and Ben hears the teacher", () => loud(b));
   // The video service drops the teacher's session (a lost network): the teacher's screen builds a new connection by itself.
-  room.gone.add("teacher"); await press(teacher, "Share screen"); await wait(6000); await until("the teacher's connection is rebuilt", async () => { const p = room.people.get("teacher"); return p.tracks.some((t) => t.kind === "video"); }); if (await teacher.getByRole("button", { name: "Stop sharing" }).isVisible()) await press(teacher, "Stop sharing");
+  const was = room.people.get("teacher").session; if (await a.getByRole("button", { name: "Microphone on" }).isVisible()) { await press(a, "Microphone on"); await wait(4000); } room.gone.add("teacher"); await press(a, "Microphone off"); await until("the teacher's connection is rebuilt", async () => { const p = room.people.get("teacher"); return p.session !== was && p.tracks.some((t) => t.kind === "video"); });
   await see("after the teacher reconnects: Ann sees the teacher", a, "camera", 25000); await see("after the teacher reconnects: Ben sees the teacher", b, "camera", 25000);
-  await press(a, "Leave"); await a.click("[data-testid=join-lesson]"); await see("Ann leaves and comes back", a, "camera");
+  await press(a, "Leave"); await a.click("[data-testid=join-lesson]"); await see("Ann leaves and comes back", a, "camera"); await until("and hears the teacher", () => loud(a)); await until("the teacher hears Ann after reconnecting", async () => { if (await a.getByRole("button", { name: "Microphone off" }).isVisible()) await press(a, "Microphone off"); return loud(teacher); });
   for (const p of [teacher, a, b]) await p.context().close();
 }
-const only = (process.env.TRY ?? "before,after").split(",");
+const only = (process.env.TRY ?? "after").split(",");
 const late = setTimeout(() => { log("out of time"); process.exit(0); }, 20 * 60_000);
 await Promise.all(only.map((v) => wait(v === "after" ? 1500 : 0).then(() => v))); for (const v of only) for (const m of [false, true]) await lesson(v, m).catch((e) => log(v, "stopped:", String(e).slice(0, 400)));
 for (const [k, r] of Object.entries(results)) log("TOTAL", k, r.filter((x) => x[1]).length, "pass,", r.filter((x) => !x[1]).length, "fail:", r.filter((x) => !x[1]).map((x) => x[0]).join(" | "));
+for (const [t, cmd] of [["unit tests", "npx tsx --test tests/*.test.ts 2>&1 | grep -E '^(not ok|# (tests|pass|fail))|✖|ℹ (tests|pass|fail)' | head -20"], ["lint", "npx eslint src tests 2>&1 | tail -8; echo lint exit ${PIPESTATUS[0]}"], ["types", "npx next typegen >/dev/null 2>&1; npx tsc --noEmit 2>&1 | grep -v scripts/try | head -8; echo types done"]]) log(t, execSync(cmd, { env: { PATH: process.env.PATH, HOME: "/tmp" }, encoding: "utf8", shell: "/bin/bash" }));
 clearTimeout(late); await browser.close(); server.close(); process.exit(0);
