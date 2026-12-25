@@ -85,7 +85,9 @@ const server = createServer(async (q, s) => {
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = {};
-const browser = await pw.launch({ executablePath: await chromium.executablePath(), headless: true, env: clean, args: ["--no-sandbox", "--headless=new", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"] });
+process.on("uncaughtException", (e) => { log("stopped:", String(e).slice(0, 900)); process.exit(0); });
+const exe = await chromium.executablePath();
+const browser = await pw.launch({ executablePath: exe, headless: true, env: { ...clean, LD_LIBRARY_PATH: process.env.LD_LIBRARY_PATH ?? "/tmp/al2023/lib" }, args: ["--no-sandbox", "--headless=new", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"] });
 
 async function lesson(v, meeting = false) {
   const c = `${v}-${meeting ? "meeting" : "lesson"}`, room = roomOf(c), out = (results[c] = []);
