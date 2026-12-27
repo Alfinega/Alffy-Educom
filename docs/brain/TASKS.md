@@ -176,3 +176,8 @@
 - [ ] Add a tested Content-Security-Policy and a Permissions-Policy (camera/mic/location only where used) — their own change, after launch (R-EDU-073).
 - [ ] Owner, before 1 Jan: make the repository private and turn on GitHub secret-scanning + Dependabot; replace the shared test passwords and remove test accounts; set EDUCOM_OWNER_EMAILS (carried from earlier).
 - [ ] Owner's call: whether to fix the live-class camera light and screen-share-on-reconnect faults (R-EDU-072) before launch, with a real-phone test, or after.
+
+## 2026-12-27 · CSP (C-EDU-111)
+- [x] CSP added: safe core enforced, full policy report-only with /api/csp-report, Permissions-Policy set. V-EDU-191.
+- [ ] Owner/next session: after a day of real use, read the runtime logs for [educom] csp_report lines; once only expected entries remain, move the report-only directives into the enforced Content-Security-Policy (one change in web/next.config.ts).
+- [ ] Then harden script-src with nonces + 'strict-dynamic' to drop 'unsafe-inline' (R-EDU-073).

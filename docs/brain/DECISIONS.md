@@ -511,3 +511,9 @@
 - X-Frame-Options is SAMEORIGIN, not DENY, so the app can still frame its own pages (school-site preview, the code sandbox). /oauth stays DENY.
 - Held back a full Content-Security-Policy on purpose: with inline scripts, Babylon, live-class media and embeds, a wrong CSP would break the live site, so it is its own tested task after launch.
 - No Permissions-Policy yet either: online classes need camera and microphone and QR attendance needs location, so a wrong policy would break them. Same follow-up.
+
+## D-EDU-147 · 2026-12-27 · How the CSP was rolled out (C-EDU-111)
+- Enforce only what's provably safe without a browser; report-only the rest. A live site five days from launch must not get an untested enforcing CSP, and no browser could be run here to test one.
+- No default-src in the enforced header on purpose: it must restrict nothing beyond the four safe directives.
+- connect-src in the report-only policy stays 'self' https: wss: so that, when it is later enforced, live-class WebRTC, Cloudflare and the API still work; tighten it only after watching the reports.
+- Permissions-Policy disables only clearly-unused features, never the media/location ones the classroom needs.
