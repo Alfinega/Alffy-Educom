@@ -506,3 +506,15 @@
 - Files: web/next.config.ts only. No database change, no new package, no API change.
 - Decision D-EDU-146. Risk R-EDU-073. Verification V-EDU-190.
 - Everything else checked held up (see VERIFICATION V-EDU-190): no cross-school access (blocked and alerted), no account enumeration, server-side content filter, CSRF-safe server actions, SSRF-guarded webhooks, HMAC-checked payments and receipts, sandboxed code files, validated video embeds, no committed secrets, no un-awaited permission checks. Owner-only items left open in TASKS.
+
+## C-EDU-111 (2026-12-27): Content-Security-Policy, rolled out safely (report-only + a safe enforced core)
+- Owner asked (27 Dec) to add the CSP after the security sweep (C-EDU-110).
+- This session has no browser and can't download one, and the live site can't be reached from here, so a full CSP couldn't be watched rendering. Shipped it the safe way instead:
+  - ENFORCED now (web/next.config.ts): base-uri 'none', object-src 'none', frame-ancestors 'self' (/'none' on /oauth), form-action 'self'. These were confirmed safe with no browser: the app has no <base>, no <object>/<embed>, and no cross-origin forms, and framing was already limited by X-Frame-Options. No default-src in the enforced policy, so it can't block any script, style, connection or frame the app uses.
+  - REPORT-ONLY: the full policy (default-src 'self' plus script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:, style-src, img-src data:/blob:/https:, connect-src 'self' https: wss: blob:, media-src, frame-src with YouTube/Vimeo, worker-src, font-src) with report-uri /api/csp-report. Report-only never blocks, so it can't break live classes, the 3D campus, the code sandbox or video embeds; browsers just report what would have been blocked.
+  - New route web/src/app/api/csp-report/route.ts logs each violation as one [educom] csp_report line (rate-capped, size-capped, no database), always answers 204.
+  - Also added a Permissions-Policy that switches off unused features only: payment, usb, serial, bluetooth, hid, midi. Camera, microphone, geolocation, display-capture, fullscreen and picture-in-picture are left alone, because online classes, screen share and QR attendance need them.
+- script-src keeps 'unsafe-inline'/'unsafe-eval' because there are no script nonces yet (Next hydration, the theme script, Babylon, spreadsheet formulas). Nonce + 'strict-dynamic' is the next step (R-EDU-073).
+- Files: web/next.config.ts, web/src/app/api/csp-report/route.ts. No database, API-shape or app-logic change.
+- Decision D-EDU-147. Risk R-EDU-073 (updated). Verification V-EDU-191.
+- NEXT, owner's call before launch: watch the runtime logs for [educom] csp_report lines for a day of real use; once only expected entries remain, move script-src/connect-src/frame-src and the rest from report-only into the enforced policy (one line in next.config: send CSP_REPORT's directives through Content-Security-Policy).
