@@ -181,3 +181,6 @@
 - [x] CSP added: safe core enforced, full policy report-only with /api/csp-report, Permissions-Policy set. V-EDU-191.
 - [ ] Owner/next session: after a day of real use, read the runtime logs for [educom] csp_report lines; once only expected entries remain, move the report-only directives into the enforced Content-Security-Policy (one change in web/next.config.ts).
 - [ ] Then harden script-src with nonces + 'strict-dynamic' to drop 'unsafe-inline' (R-EDU-073).
+
+## 2026-12-27 · CSP decision (owner)
+- Owner's word (2026-12-27): "Leave it in watch mode". The full CSP stays in report-only; do NOT move it to enforcing. Leave the enforced safe core as it is. Revisit only if the owner asks.
