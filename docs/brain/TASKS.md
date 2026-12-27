@@ -170,3 +170,9 @@
 - [x] 2026-12-23: Claude sign-in for the MCP server (C-EDU-107): OAuth limited to claude.ai, consent page, keys revocable under Developer API; AI workspace "Use EDUCOM from Claude" card. Open: confirm with a real claude.ai connector on production.
 - [x] 2026-12-23: unreadable warning and address boxes in Light mode fixed app-wide (C-EDU-108); no dark: classes, school sites always light.
 - [x] 2026-12-25: chat filter endings and lost class picture (C-EDU-109). Open: one real class with real phones on mobile data; the owner's choice on the camera light and the screen-share slip (R-EDU-072); the "Live lesson check" workflow can't sign in, its saved demo password no longer matches (seen 14 Dec).
+
+## 2026-12-27 · Security sweep (C-EDU-110)
+- [x] Baseline security headers added and live (nosniff, Referrer-Policy, HSTS, X-Frame-Options). V-EDU-190.
+- [ ] Add a tested Content-Security-Policy and a Permissions-Policy (camera/mic/location only where used) — their own change, after launch (R-EDU-073).
+- [ ] Owner, before 1 Jan: make the repository private and turn on GitHub secret-scanning + Dependabot; replace the shared test passwords and remove test accounts; set EDUCOM_OWNER_EMAILS (carried from earlier).
+- [ ] Owner's call: whether to fix the live-class camera light and screen-share-on-reconnect faults (R-EDU-072) before launch, with a real-phone test, or after.

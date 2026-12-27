@@ -31,6 +31,16 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      // Baseline security headers on every response: stop MIME sniffing, trim the referrer, and force HTTPS.
+      // No content Content-Security-Policy yet: the app has inline theme scripts, 3D (Babylon), live-class media
+      // and embeds, so a CSP needs its own tested change (see docs/brain RISKS R-EDU-073).
+      { source: "/:path*", headers: [
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+      ] },
+      // Clickjacking: nothing but EDUCOM itself may frame an EDUCOM page. /oauth is stricter below (DENY), so it's left out here.
+      { source: "/:path((?!oauth/).*)", headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }] },
       // Tells the offline worker to show saved copies instead of the maintenance screen where it has them.
       ...(MAINTENANCE ? [{ source: "/:path*", headers: [{ key: "x-educom-maintenance", value: "1" }, { key: "Retry-After", value: "600" }] }] : []),
       { source: "/download/files/:version/:name", headers: [{ key: "Content-Disposition", value: "attachment; filename=\":name\"" }] },

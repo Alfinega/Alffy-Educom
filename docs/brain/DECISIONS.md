@@ -505,3 +505,9 @@
 - Read a word every likely way rather than drop marks: dropping them would let "sh!t" through, and reading them only as letters let "shit!" through.
 - Run-together phrases count only from 6 letters up, so names and initials ("Godie", "K.Y.S.") don't trip it. A phrase or word split by a space ("fu ck"), starred by its writer ("f*ck") or written with look-alike letters from another alphabet is still not caught: catching those would stop ordinary messages.
 - Class link: only the receiving side was changed. Closing a sent microphone or screen works against Cloudflare as it is. If EDUCOM ever closes the camera's place too, end it with stop() and not "inactive": the Innovation Club found that a browser refuses the answer for a camera sent in two sizes.
+
+## D-EDU-146 · 2026-12-27 · Baseline security headers, but no content-CSP yet (C-EDU-110)
+- Set the four low-risk headers (nosniff, Referrer-Policy, HSTS, X-Frame-Options) globally in next.config, because they can't break the app and they close clickjacking and downgrade/sniffing gaps.
+- X-Frame-Options is SAMEORIGIN, not DENY, so the app can still frame its own pages (school-site preview, the code sandbox). /oauth stays DENY.
+- Held back a full Content-Security-Policy on purpose: with inline scripts, Babylon, live-class media and embeds, a wrong CSP would break the live site, so it is its own tested task after launch.
+- No Permissions-Policy yet either: online classes need camera and microphone and QR attendance needs location, so a wrong policy would break them. Same follow-up.
