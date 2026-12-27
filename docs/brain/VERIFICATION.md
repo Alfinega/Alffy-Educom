@@ -439,3 +439,6 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
   - No permission/feature guard (requirePerm, requireCtx, assertFeature, authorityOver, moderate) is left un-awaited.
   - Content filter runs server-side on announcements, feed, chat, market, assignments, voting, mail, online-class chat and the API/RPC.
 - NOT VERIFIED: a real browser render with the new headers on production (localhost isn't reachable from this session's browser); to confirm after release. Owner-only items in TASKS unchanged.
+
+## V-EDU-190 release · 2026-12-27 · security headers live
+- PR #177 squash-merged to alffy as e4156a9. Production deploy dpl_F1dimi6yHCYQkdGbwpWZektt9ya4 READY (educom.alfinega.com). Vercel build check success; no app-e2e (no mobile/desktop/brain/src change). No database change, so no backup branch. Roll back by redeploying dpl_6VoEnXJJTDiTE9kPDL3riNNk9Hd8 (b6c9226). Runtime errors after release: only the known pg SSL-mode warning. Live header check from this session's network was blocked (educom.alfinega.com not reachable here); headers were verified on the identical build locally.
