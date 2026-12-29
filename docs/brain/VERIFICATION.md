@@ -467,6 +467,20 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 
 - V-EDU-195 (addition, 29 Dec 06:11 UTC): the competition form, the team table, the learner picker and the question forms were looked at with made-up data on a preview build in a real browser, on a wide window and one 500 pixels wide: all fit and read well. The Android app test on the coding practice pull request failed with the known test-phone fault (V-EDU-054: the app's process removed with no crash logged); Windows and Linux passed. NOT VERIFIED: anything live, and phones over mobile data.
 
+## 2026-12-29 · Go-live of C-EDU-112 to C-EDU-115 (owner's yes at 08:22 UTC to putting the four features live, with the new tables named in the question)
+- V-EDU-196 VERIFIED live, one release at a time. Before the first: the backup branch from 05:54 UTC was still there, `alffy` had not moved since the branches were cut, and production held 72 migration rows and none of the new tables. Each migration was applied in one transaction together with its migration row, then its pull request was squash-merged and the production deployment checked before the next one started:
+  - C-EDU-112 coding practice: 0072, #181 as 497402b, deployment dpl_CchRw2ZaRjGXLT8DSpF7cqdci7Mn.
+  - C-EDU-113 competitions: 0073, #182 as 4d09e2f, deployment dpl_7ZigH8ySUxjCKZnyw7DspUx3tE4L.
+  - C-EDU-114 course progress: 0074, #183 as aa53324, deployment dpl_AUK3btRVyzbDfStHMXa3bfatVnwC.
+  - C-EDU-115 questions and feedback: 0075, #184 as b7bc634, deployment dpl_3NMMV1m2Jvdq8K3GQR4H3uGRv5eh.
+- Seen on educom.alfinega.com after each release: `/api/version` serves that deployment; the new REST address answers "missing_api_key" without a key (the not yet released ones answered "not_found" just before their own release); `/lab/practice`, `/competitions`, `/questions` and `/market/courses` lead to sign-in when signed out; the Python file list for practice is served; `/features` names Coding practice, Competitions, Courses and Questions and feedback. Production now holds 76 migration rows, the 8 new tables and the 2 new columns on `course_enrolments` (0 rows there). No new runtime errors in the half hour of the releases; only the known database SSL warning.
+- The "Publish app update" run passed for all four.
+- NOT VERIFIED: the new screens while signed in to the live site, Python practice on real phones over mobile data, a certificate printed on paper.
+- V-EDU-197 PARTIALLY VERIFIED, Android app end-to-end test: "the app stopped" about half a minute after sign-in on #181 (twice), #182 and #183, and also on `alffy` as it stood before this work (run 52463592502), so these changes did not cause it. The run on #184, which holds all four features, passed on Android, Windows, Linux and macOS. It is the fault of V-EDU-054, it comes and goes, and its cause is still NOT FOUND. App work is set aside by the owner, so nothing was changed.
+
+## How to undo this release
+- Revert the pull request of the feature (newest first: #184, #183, #182, #181), or roll production back to an earlier deployment in Vercel; dpl_27ujX3ymYZUjWw5pX6uvMLfkSxDa is the last one before this work. The new tables and columns can stay: nothing older reads them.
+
 ## 2026-12-29 · C-EDU-130 (Office menu and files)
 - V-EDU-220 VERIFIED locally: `npm test` 432 pass, tsc, eslint (0 errors) and `next build` pass after merging `alffy` at b7bc634; 110 checks over REST, MCP and signed-in pages (six Office pages for admin, teacher and student; parent and system operator kept out; opening, screening of threats, import and export for each role and scope; CSV refused; Swahili).
 - VERIFIED: files EDUCOM writes pass the ISO 29500 schemas (docx and pptx fully; xlsx flags only xml:space on text, which Excel writes too), open in python-docx, openpyxl and python-pptx, and look right in LibreOffice.

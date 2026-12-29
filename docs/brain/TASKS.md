@@ -202,6 +202,11 @@
 - [x] Ask a teacher, and feedback (C-EDU-115).
 - [ ] Put C-EDU-112 to C-EDU-115 live: apply migrations 0072 to 0075 to production, then merge in that order. A backup branch of the production database was made at 05:54 UTC (backup-before-0072-portal-features-2026-12-29). Applying the first migration was stopped by a safety check, so it waits for the owner's yes.
 
+## 2026-12-29 · Portal features, live
+- [x] C-EDU-112 to C-EDU-115 are live with migrations 0072 to 0075 (V-EDU-196).
+- [ ] Look at the four features while signed in to the live site, as a teacher and as a student.
+- [ ] When app work starts again: find why the Android app sometimes stops after sign-in (V-EDU-054, V-EDU-197).
+
 ## 2026-12-29 · Office
 - [x] Office's own menu, Word, Excel and PowerPoint files (C-EDU-130).
 - [ ] Linking Office to Google Drive and GitHub, off until the owner's keys are in (C-EDU-131).
