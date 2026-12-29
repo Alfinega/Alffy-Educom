@@ -698,3 +698,5 @@
 - Migration 0083 adds one empty table, consent_records. Apply it before this code goes live. Decision D-EDU-173. Risk R-EDU-096. Verification V-EDU-226.
 - Files: web/src/lib/{consent-rules,consents,enrol,importer,accounts,ai,online-classes,lesson-recordings,safety-net,school-export,nav,api-scopes,help-articles}.ts, web/src/lib/rpc/{services-consent,scopes}.ts, web/src/lib/mcp/tools.ts, web/src/components/consent-questions.tsx, the pages above, brain/src/schemas.ts, brain/proto and its generated files, translations, tests.
 - To undo: revert the pull request; the table can stay, older code does not read it. Older code reads an unanswered question as a no.
+## Amendment (2026-12-29): C-EDU-117, C-EDU-118 and C-EDU-119 are live
+- Merged to `alffy` as 68ce542, 1ba17b4 and 922980e between 10:54 and 11:00 UTC, on the owner's words "repurpose all features we picked from innovate and dont remove any of them". Checks: V-EDU-201. Backup: S-EDU-TOPICS-001.

@@ -270,3 +270,8 @@
 - [ ] Owner's lawyer: check the consent wording (R-EDU-096).
 - [ ] Owner: publish the privacy policy, then set PRIVACY_POLICY_PATH so the forms link to it.
 - [ ] Schools: ask parents to answer under Consents in their portal.
+## 2026-12-29 · Topic progress, Subject practice and School competitions, live
+- [x] All three are live (V-EDU-201).
+- [x] Amendment to "Owner: say which old Neon backups may be deleted": the owner said yes to the six of 21 December, and they are deleted (S-EDU-PRUNE-001).
+- [ ] Each school: load its subjects' topics (Topic progress shows nothing until then) and add questions to the question bank (Subject practice shows nothing until then). Both are empty on the live database.
+- [ ] Try the three signed in on the live site, and on real phones.
