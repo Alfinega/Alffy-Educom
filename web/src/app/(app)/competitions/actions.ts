@@ -9,7 +9,7 @@ import { addEntries, createCompetition, removeEntries, setCompetitionClosed, upd
 import { MAX_STAGES, parseCategories } from "@/lib/competition-rules";
 import type { FormState } from "@/components/action-form";
 
-/* Competitions (C-EDU-113). The rules are in lib/competitions.ts, which the API uses too. */
+/* School competitions (C-EDU-113). The rules are in lib/competitions.ts, which the API uses too. */
 
 const text = (fd: FormData, k: string) => String(fd.get(k) ?? "").replace(/\r\n/g, "\n").trim();
 
@@ -22,7 +22,7 @@ export async function saveCompetition(_: FormState, fd: FormData): Promise<FormS
       if (x.name || x.startsOn || x.endsOn) stages.push({ ...x, endsOn: x.endsOn || x.startsOn });
     }
     const fee = text(fd, "fee").replace(/[,\s]/g, "");
-    const v = { name: text(fd, "name"), organiser: text(fd, "organiser"), details: text(fd, "details"), stages, categories: parseCategories(text(fd, "categories")), fee: fee ? Number(fee) : 0 };
+    const v = { kind: text(fd, "kind"), name: text(fd, "name"), organiser: text(fd, "organiser"), details: text(fd, "details"), stages, categories: parseCategories(text(fd, "categories")), fee: fee ? Number(fee) : 0 };
     let id = text(fd, "id");
     if (id) await updateCompetition(ctx, id, v); else id = await createCompetition(ctx, v);
     revalidatePath("/competitions");

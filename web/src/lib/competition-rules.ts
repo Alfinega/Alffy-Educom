@@ -1,4 +1,18 @@
-/* Competitions (C-EDU-113). Pure rules, shared by the server, the forms and the tests; no database here. */
+/* School competitions (C-EDU-113, any kind of contest since C-EDU-119). Pure rules, shared by the server, the forms and the
+   tests; no database here. */
+
+export const KINDS = ["sports", "debate", "arts", "science", "quiz", "other"] as const;
+export type Kind = (typeof KINDS)[number];
+export const KIND_LABEL: Record<Kind, string> = { sports: "Sports", debate: "Debate", arts: "Music, dance and drama", science: "Science fair", quiz: "Quiz", other: "Another contest" };
+/** What the form fills in when a teacher picks a kind for a new competition. Only a start: every line can be changed. */
+export const KIND_START: Record<Kind, { stages: string[]; categories: string[] }> = {
+  sports: { stages: ["House matches", "Between schools", "Finals"], categories: ["Football", "Netball", "Volleyball", "Athletics"] },
+  debate: { stages: ["School round", "District round", "Finals"], categories: ["Junior", "Senior"] },
+  arts: { stages: ["School round", "District round", "Finals"], categories: ["Singing", "Instruments", "Traditional dance", "Drama", "Poetry"] },
+  science: { stages: ["School fair", "District fair", "National fair"], categories: ["Biology", "Chemistry", "Physics", "Agriculture", "Environment"] },
+  quiz: { stages: ["First round", "Semi-finals", "Finals"], categories: [] },
+  other: { stages: [""], categories: [] },
+};
 
 export type Stage = { name: string; startsOn: string; endsOn: string };
 export const MAX_STAGES = 8;
@@ -10,17 +24,18 @@ export const STATUS_LABEL: Record<EntryStatus, string> = { in: "Taking part", ou
 
 const isDay = (v: string) => { const d = new Date(`${v}T12:00:00Z`); return /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v; };
 
-/** "Robotics, Coding" or one a line, without blanks or repeats. */
+/** "Football, Netball" or one a line, without blanks or repeats. */
 export function parseCategories(text: string): string[] {
   const out: string[] = [];
   for (const c of text.split(/[\n,;]+/).map((x) => x.trim().replace(/\s+/g, " ")).filter(Boolean)) if (!out.some((x) => x.toLowerCase() === c.toLowerCase())) out.push(c);
   return out;
 }
 
-export type CompetitionInput = { name: string; organiser: string; details: string; stages: Stage[]; categories: string[]; fee: number };
+export type CompetitionInput = { kind: string; name: string; organiser: string; details: string; stages: Stage[]; categories: string[]; fee: number };
 
 /** Why this competition can't be saved, or null. */
 export function competitionRefusal(v: CompetitionInput): string | null {
+  if (!(KINDS as readonly string[]).includes(v.kind)) return "Choose what kind of competition it is.";
   if (v.name.trim().length < 3 || v.name.trim().length > 120) return "Give the competition a name of 3 to 120 characters.";
   if (v.organiser.length > 120) return "Keep the organiser's name under 120 characters.";
   if (v.details.length > 4000) return "Keep the details under 4,000 characters.";

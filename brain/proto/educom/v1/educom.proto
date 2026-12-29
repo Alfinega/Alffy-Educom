@@ -5564,7 +5564,7 @@ message SetPracticeBoardRequest {
 
 message SetPracticeBoardResponse {}
 
-// Competitions (C-EDU-113): contests with stages, and the school's team in each. No money moves here. Scopes: competitions:read, competitions:write.
+// School competitions (C-EDU-113, C-EDU-119): sports, debate, music, dance and drama, science fairs, quizzes and any other contest, with stages, and the school's team in each. No money moves here. Scopes: competitions:read, competitions:write.
 service CompetitionService {
   // The school's competitions, newest first.
   rpc ListCompetitions(ListCompetitionsRequest) returns (ListCompetitionsResponse) {
@@ -5609,6 +5609,8 @@ message Competition {
   bool manage = 9;
   // Learners in the team, for teachers.
   optional int32 team = 10;
+  // sports, debate, arts (music, dance and drama), science, quiz or other.
+  string kind = 11;
 }
 
 message ListCompetitionsRequest {}
@@ -5650,6 +5652,8 @@ message CreateCompetitionRequest {
   // Up to 10. Leave out when there are none.
   repeated string categories = 5;
   optional int64 fee = 6;
+  // sports, debate, arts, science, quiz or other. Leave out for other.
+  optional string kind = 7;
 }
 
 message CreateCompetitionResponse {
@@ -5664,6 +5668,8 @@ message UpdateCompetitionRequest {
   repeated CompetitionStage stages = 5;
   repeated string categories = 6;
   optional int64 fee = 7;
+  // Leave out to keep it as it is.
+  optional string kind = 8;
 }
 
 message UpdateCompetitionResponse {}

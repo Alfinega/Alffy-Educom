@@ -96,7 +96,7 @@ export const API_SCOPES = {
   "language:write": { label: "Set the key owner's language for EDUCOM's screens", perms: [] as Perm[] },
   "site:read": { label: "The school website's pages and its own domain's status", perms: ["settings.manage"] as Perm[] },
   "site:write": { label: "Create, edit, publish and delete school website pages; set and check the school's own domain", perms: ["settings.manage"] as Perm[] },
-  "competitions:read": { label: "Competitions, their stages and the entries the key's owner may see", perms: ["learning.teach", "learning.study", "portal"] as Perm[] },
+  "competitions:read": { label: "School competitions, their stages and the entries the key's owner may see", perms: ["learning.teach", "learning.study", "portal"] as Perm[] },
   "competitions:write": { label: "Add competitions, choose the team and write results", perms: ["learning.teach"] as Perm[] },
   "topics:read": { label: "Topics covered in class, for the classes and learners the key's owner may see", perms: ["grades.enter", "learning.study", "portal", "settings.manage"] as Perm[] },
   "topics:write": { label: "Record what a lesson covered, for classes and subjects the key's owner teaches", perms: ["grades.enter"] as Perm[] },

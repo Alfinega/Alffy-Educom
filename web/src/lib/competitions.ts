@@ -8,9 +8,9 @@ import { UserError } from "./errors";
 import { moderate } from "./moderation";
 import { activeYear, myStudents, visibleStreamIds } from "./queries";
 import { familyOf, notifyMany } from "./notify-events";
-import { categoryFor, competitionRefusal, type CompetitionInput, type EntryStatus } from "./competition-rules";
+import { categoryFor, competitionRefusal, type CompetitionInput, type EntryStatus, type Kind } from "./competition-rules";
 
-/* Competitions (C-EDU-113), shared by the pages, the Excel team list and the developer API. */
+/* School competitions (C-EDU-113, C-EDU-119), shared by the pages, the Excel team list and the developer API. */
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const isAdmin = (ctx: Ctx) => ctx.perms.has("settings.manage");
@@ -84,19 +84,19 @@ async function clean(ctx: Ctx, v: CompetitionInput) {
   const [name, organiser, details] = [await m(v.name), await m(v.organiser), await m(v.details)];
   // One pass over the short names, one a line, so a long form isn't ten checks.
   const short = (await m([...v.stages.map((x) => x.name.trim().replace(/\s+/g, " ")), ...v.categories].join("\n"))).split("\n");
-  return { name, organiser, details, stages: v.stages.map((x, i) => ({ name: short[i], startsOn: x.startsOn, endsOn: x.endsOn })), categories: short.slice(v.stages.length), fee: v.fee };
+  return { kind: v.kind as Kind, name, organiser, details, stages: v.stages.map((x, i) => ({ name: short[i], startsOn: x.startsOn, endsOn: x.endsOn })), categories: short.slice(v.stages.length), fee: v.fee };
 }
 
 export async function createCompetition(ctx: Ctx, v: CompetitionInput) {
   if (!teaches(ctx)) throw new Forbidden("Only teachers add competitions.");
   const [row] = await db.insert(s.competitions).values({ schoolId: ctx.school.id, createdBy: ctx.user.id, ...(await clean(ctx, v)) }).returning({ id: s.competitions.id });
-  await audit(ctx, "competition.create", "competition", row.id, { stages: v.stages.length, categories: v.categories.length });
+  await audit(ctx, "competition.create", "competition", row.id, { kind: v.kind, stages: v.stages.length, categories: v.categories.length });
   return row.id;
 }
 
-export async function updateCompetition(ctx: Ctx, id: string, v: CompetitionInput) {
+export async function updateCompetition(ctx: Ctx, id: string, v: Omit<CompetitionInput, "kind"> & { kind?: string }) {
   const c = await managed(ctx, id);
-  const next = await clean(ctx, v);
+  const next = await clean(ctx, { ...v, kind: v.kind || c.kind });
   const entries = await db.select({ stage: s.competitionEntries.stage, category: s.competitionEntries.category }).from(s.competitionEntries).where(eq(s.competitionEntries.competitionId, c.id));
   if (entries.some((e) => e.stage >= next.stages.length)) throw new UserError("Learners have already reached a stage you took out. Move them back first.");
   const lost = entries.find((e) => e.category && !next.categories.includes(e.category));
