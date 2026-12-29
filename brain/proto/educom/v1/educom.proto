@@ -622,6 +622,13 @@ service OnlineClassService {
   rpc ListOnlineClassAttendance(ListOnlineClassAttendanceRequest) returns (ListOnlineClassAttendanceResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // The recordings of a class, for the people it was for. Empty unless recording is switched
+  // on for the school; EDUCOM ships with it off.
+  rpc ListOnlineClassRecordings(ListOnlineClassRecordingsRequest) returns (ListOnlineClassRecordingsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Deletes a recording for good, before its last day. Hosts of the class only.
+  rpc DeleteOnlineClassRecording(DeleteOnlineClassRecordingRequest) returns (DeleteOnlineClassRecordingResponse);
 }
 
 message OnlineClass {
@@ -707,6 +714,36 @@ message ListOnlineClassAttendanceResponse {
   int32 held_minutes = 2;
   repeated OnlineClassVisit visits = 3;
 }
+
+message OnlineClassRecording {
+  string id = 1;
+  string online_class_id = 2;
+  // The teacher who recorded it, the only person in it.
+  string recorded_by = 3;
+  google.protobuf.Timestamp started_at = 4;
+  int32 seconds = 5;
+  int64 bytes = 6;
+  // It is deleted by itself after this.
+  google.protobuf.Timestamp keep_until = 7;
+  // recording, ready or deleted (hosts only).
+  string status = 8;
+  // The page where the class watches it, signed in.
+  string url = 9;
+}
+
+message ListOnlineClassRecordingsRequest {
+  string online_class_id = 1;
+}
+
+message ListOnlineClassRecordingsResponse {
+  repeated OnlineClassRecording recordings = 1;
+}
+
+message DeleteOnlineClassRecordingRequest {
+  string id = 1;
+}
+
+message DeleteOnlineClassRecordingResponse {}
 
 // ---------------------------------------------------------------------------
 // To-dos

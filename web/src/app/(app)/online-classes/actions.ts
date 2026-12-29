@@ -14,6 +14,7 @@ import { attendedEnough, audienceStudents, canStartNow, findClass, seatFor } fro
 import type { FormState } from "@/components/action-form";
 import { flag, formId, readField } from "@/lib/form";
 import { cancelOnlineClass, scheduleOnlineClass } from "@/lib/online-class-admin";
+import { deleteRecording } from "@/lib/lesson-recordings";
 
 const kampala = (local: string) => new Date(`${local}:00+03:00`); // the form gives Kampala wall-clock time
 
@@ -130,5 +131,15 @@ export async function markRegister(_: FormState, fd: FormData): Promise<FormStat
       fix.length ? `${fix.length} changed from absent to present because they were in the lesson` : "",
     ].filter(Boolean);
     return parts.length ? `Register for ${date}: ${parts.join("; ")}. Other marks were left as they were.` : "Everyone already had a mark for that day, so nothing changed.";
+  });
+}
+
+/** Deletes a recording before its last day (C-EDU-125). */
+export async function removeRecording(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requirePerm("learning.teach");
+    const c = await deleteRecording(ctx, readField(fd, "id", formId));
+    revalidatePath(`/online-classes/${c.id}`);
+    return "The recording has been deleted.";
   });
 }

@@ -246,3 +246,7 @@
 
 ## 2026-12-29 · Six additions, progress (5)
 - [x] EDUCOM's own video library (C-EDU-124). For the owner: videos to fill it with.
+
+## 2026-12-29 · Six additions, progress (6)
+- [x] Lesson recording built, left switched off (C-EDU-125).
+- [ ] Before it is ever switched on (owner): a private storage bucket and its cost, a written notice to parents and teachers, the number of days to keep, and one real lesson as a test.

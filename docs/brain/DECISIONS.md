@@ -592,3 +592,10 @@
 - Library links are followed, not copied, because a takedown request has to work everywhere at once.
 - A reason why EDUCOM may use each video is required before it can be saved.
 - Subjects and classes are plain words, not a school's own records, because every school names its subjects for itself. The add form picks the school's subject when the names match.
+
+## D-EDU-165 · 2026-12-29 · Lesson recording (C-EDU-125)
+- Only the recording teacher's own side is kept, because recording children needs far more care, and a lesson is still useful without them.
+- Storage must be a private bucket. The bucket for the app installers is public, so the code refuses to use it.
+- EDUCOM never creates the bucket: it costs money, so it is the owner's step.
+- No help article and no line on the public features page while it is off, so nobody is promised it.
+- A muted microphone or a camera shown as off is not recorded either: what the buttons say is what is kept.

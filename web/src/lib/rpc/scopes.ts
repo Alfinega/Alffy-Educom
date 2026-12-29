@@ -129,6 +129,8 @@ export const METHOD_SCOPES: Record<string, ApiScope> = {
   "educom.v1.OnlineClassService/ScheduleOnlineClass": "classes:write",
   "educom.v1.OnlineClassService/CancelOnlineClass": "classes:write",
   "educom.v1.OnlineClassService/ListOnlineClassAttendance": "classes:read",
+  "educom.v1.OnlineClassService/ListOnlineClassRecordings": "classes:read",
+  "educom.v1.OnlineClassService/DeleteOnlineClassRecording": "classes:write",
   "educom.v1.TodoService/ListTodos": "todos:read",
   "educom.v1.TodoService/CreateTodo": "todos:write",
   "educom.v1.TodoService/UpdateTodo": "todos:write",

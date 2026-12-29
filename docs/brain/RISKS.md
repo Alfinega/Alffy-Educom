@@ -194,3 +194,8 @@
 
 ## 2026-12-29 · C-EDU-124 (video library)
 - R-EDU-087 · A video on YouTube or Vimeo can be removed or changed by whoever owns it. EDUCOM's own uploads avoid this. Open, for the owner when filling the library.
+
+## 2026-12-29 · C-EDU-125 (lesson recording, off)
+- R-EDU-088 · A learner's voice can still reach the teacher's microphone through a loudspeaker. The teacher is told to use headphones. Before switching on: tell parents this in the notice.
+- R-EDU-089 · A teacher can show marks or names on a shared screen while recording. The teacher is told not to; the host can delete a recording at once.
+- R-EDU-090 · If a whole school is ever deleted from the database, its recordings' files would stay in storage. Delete the school's recordings first. Only matters once recording is on.
