@@ -226,3 +226,11 @@
 - [x] Release C-EDU-131, switched off (V-EDU-224).
 - [ ] Owner: create the Google and GitHub keys and put the six settings in Vercel, then redeploy. After that, one real link and one real save of each kind.
 - [ ] A public privacy policy page, which Google's review asks for.
+## 2026-12-29 · Six additions (C-EDU-120 onwards)
+- [x] Grade scales by class (C-EDU-120).
+- [ ] Marks from Excel (C-EDU-121).
+- [ ] Several weighted tests a term (C-EDU-122).
+- [ ] Shared screens, view only, with an end date (C-EDU-123).
+- [ ] EDUCOM's own video library (C-EDU-124).
+- [ ] Lesson recording, built and switched off (C-EDU-125).
+- [ ] Owner's choice: a fixed order for subjects on report cards (R-EDU-081).

@@ -6,7 +6,7 @@ import { getCtx } from "@/lib/auth";
 import { getT } from "@/lib/i18n";
 import { exportCapRefusal, recordCapRefusal } from "@/lib/export-guard";
 import { roster, streamsOf, termsOf, visibleStreamIds } from "@/lib/queries";
-import { reportCards } from "@/lib/report-pdf";
+import { reportCards, schoolForLevel } from "@/lib/report-pdf";
 import { renderReportCards } from "@/lib/report-pdf-render";
 import { streamLabel } from "@/lib/queries";
 
@@ -60,7 +60,7 @@ export async function GET(req: Request) {
   if (!stream) return new Response("Not found.", { status: 404 });
   const cards = await reportCards(ctx.school, stream, term, ids);
   const { t, dir } = await getT();
-  const pdf = await renderReportCards(ctx.school, streamLabel(stream), term, cards, { t, rtl: dir === "rtl" });
+  const pdf = await renderReportCards(schoolForLevel(ctx.school, stream.levelId), streamLabel(stream), term, cards, { t, rtl: dir === "rtl" });
   await audit(ctx, "reports.pdf", q.data.student ? "student" : "stream", q.data.student ?? streamId, { term: `${term.name} ${term.year}`, learners: cards.length });
   const who = q.data.student && cards[0] ? `${cards[0].learner.lastName}-${cards[0].learner.firstName}` : `${stream.level}-${stream.name}`;
   return new Response(new Uint8Array(pdf), {

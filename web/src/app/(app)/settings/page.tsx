@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { asc, desc, eq } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
@@ -66,6 +67,7 @@ export default async function Settings() {
           <div className="sm:col-span-3">
             <label className="label">{t("Grade scale: one band per line as grade, minimum mark, points, remark")}</label>
             <textarea name="scale" rows={7} className="input font-mono text-xs" defaultValue={st.grading.scale.map((b) => `${b.grade}, ${b.min}, ${b.points}, ${b.remark}`).join("\n")} />
+            <p className="mt-1 text-sm"><Link href="/settings/grade-scales" className="link">{t("Grade scales by class")}</Link>{" "}<span className="text-stone-500">{st.grading.scales?.length ? st.grading.scales.map((x) => x.name).join(", ") : t("for O-Level, A-Level or Cambridge classes")}</span></p>
           </div>
         </section>
         <section className="card grid gap-4 sm:grid-cols-3">

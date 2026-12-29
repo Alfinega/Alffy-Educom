@@ -10,6 +10,7 @@ import { gradeFor } from "@/lib/grading";
 import { transcriptSummary, type TermLine } from "@/lib/transcript";
 import { PrintButton } from "@/components/print-button";
 import { idParam } from "@/lib/ids";
+import { gradingFor, scaleKey } from "@/lib/grade-scales";
 import { usesMarks } from "@/lib/curriculum";
 import { lscTranscriptYear, unebResultsOf } from "@/lib/lsc-report-data";
 import { UNEB_RESULTS, unebGradeLabel, type LscYear } from "@/lib/lsc-report";
@@ -56,7 +57,6 @@ export default async function Transcript({ params }: PageProps<"/reports/[studen
   const [terms, streams, uneb] = await Promise.all([termsOf(ctx.school.id), streamsOf(ctx.school.id), unebResultsOf(st.id)]);
   const streamOf = new Map(streams.map((x) => [x.id, x]));
   const streamName = new Map(streams.map((x) => [x.id, streamLabel(x)]));
-  const { scale } = ctx.school.settings.grading;
   const courseworkWeight = ctx.school.settings.lsc?.courseworkWeight ?? 20;
   const today = new Date().toISOString().slice(0, 10);
   const lines: TermLine[] = [];
@@ -74,12 +74,15 @@ export default async function Transcript({ params }: PageProps<"/reports/[studen
       }
       continue;
     }
+    const { grading } = ctx.school.settings;
+    const levelId = streamOf.get(e.streamId)?.levelId;
+    const { scale } = gradingFor(grading, levelId);
     const results = await classResults(ctx.school.id, e.streamId, [t.id], t.yearId, scale);
     const me = results.find((r) => r.student.id === st.id);
     if (!me) continue;
     lines.push({
       yearId: t.yearId, year: t.year, termName: t.name, termNumber: t.number, className: streamName.get(e.streamId) ?? "",
-      average: me.average, gpa: me.gpa, position: me.position, classSize: results.filter((r) => r.position != null).length,
+      average: me.average, gpa: me.gpa, scale: scaleKey(grading, levelId), position: me.position, classSize: results.filter((r) => r.position != null).length,
       subjects: me.scores.map((x) => ({ name: x.subjectName, code: x.code, total: x.total, grade: gradeFor(x.total, scale)?.grade ?? null, counted: x.category !== "extra" })),
     });
   }
@@ -108,7 +111,7 @@ export default async function Transcript({ params }: PageProps<"/reports/[studen
           {st.lin && <div><dt className="label">LIN</dt><dd className="font-mono text-xs">{st.lin}</dd></div>}
           {st.unebIndexNo && <div><dt className="label">{t("UNEB index no.")}</dt><dd className="font-mono text-xs">{st.unebIndexNo}</dd></div>}
           {sum.years.length > 0 && <div><dt className="label">{t("Overall average")}</dt><dd>{sum.average ?? "–"}</dd></div>}
-          {sum.years.length > 0 && <div><dt className="label">{t("Overall GPA")}</dt><dd>{sum.gpa ?? "–"}</dd></div>}
+          {sum.years.length > 0 && !sum.mixedScales && <div><dt className="label">{t("Overall GPA")}</dt><dd>{sum.gpa ?? "–"}</dd></div>}
         </dl>
         {sum.years.map((y) => (
           <section key={y.yearId} className="space-y-2 break-inside-avoid">
@@ -169,7 +172,7 @@ export default async function Transcript({ params }: PageProps<"/reports/[studen
           </section>
         ))}
         {!sum.years.length && !lscOrdered.length && !uneb.length && <p className="text-center text-sm text-stone-500">{t("No published results on record yet.")}</p>}
-        <p className="text-xs text-stone-500">{t("Published results only.")}{" "}{sum.years.length > 0 && <>{t("Averages count each term with results once; subjects marked \"not counted\" are left out.")}{" "}</>}{lscOrdered.length > 0 && <>{t("Lower Secondary Curriculum years show each subject's level out of 3 (")}{courseworkWeight}{t("% coursework,")}{" "}{100 - courseworkWeight}{t("% end of year): 2.5 and above Outstanding, 1.5 to 2.4 Moderate, below 1.5 Basic; learners are not ranked.")}{" "}</>}{t("Issued")}{" "}{issued}.</p>
+        <p className="text-xs text-stone-500">{t("Published results only.")}{" "}{sum.years.length > 0 && <>{t("Averages count each term with results once; subjects marked \"not counted\" are left out.")}{" "}</>}{sum.mixedScales && <>{t("There is no overall GPA, because these years use different grade scales.")}{" "}</>}{lscOrdered.length > 0 && <>{t("Lower Secondary Curriculum years show each subject's level out of 3 (")}{courseworkWeight}{t("% coursework,")}{" "}{100 - courseworkWeight}{t("% end of year): 2.5 and above Outstanding, 1.5 to 2.4 Moderate, below 1.5 Basic; learners are not ranked.")}{" "}</>}{t("Issued")}{" "}{issued}.</p>
         <div className="grid grid-cols-2 gap-8 pt-6 text-sm">
           <div className="border-t border-stone-300 pt-1 text-stone-500">{t("Head teacher")}</div>
           <div className="border-t border-stone-300 pt-1 text-stone-500">{t("School stamp")}</div>

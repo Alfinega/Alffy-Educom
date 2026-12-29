@@ -4,6 +4,7 @@ import { db, schema as s } from "@/db";
 import type { Ctx } from "./auth";
 import { canEnterGrades, gradableScope } from "./scope";
 import { activeYear, currentTerm, roster, termsOf } from "./queries";
+import { gradingFor } from "./grade-scales";
 import { change, pct, predictNext, riskOf, type Prediction, type Risk } from "./predict-rules";
 
 /* Predicted scores and teacher insights (C-EDU-069). Predictions use published totals only; a teacher's own view of
@@ -31,7 +32,8 @@ export async function classPredictions(ctx: Ctx, streamId: string, subjectId?: s
     const k = `${r.a.studentId}|${r.a.subjectId}`;
     groups.set(k, [...(groups.get(k) ?? []), r]);
   }
-  const { passMark } = ctx.school.settings.grading;
+  const [cls] = await db.select({ levelId: s.streams.levelId }).from(s.streams).where(eq(s.streams.id, streamId));
+  const { passMark } = gradingFor(ctx.school.settings.grading, cls?.levelId);
   const out: PredictionRow[] = [];
   for (const [k, g] of groups) {
     const [studentId] = k.split("|");

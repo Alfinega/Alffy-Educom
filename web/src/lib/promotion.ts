@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, eq, gt, inArray, isNotNull } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { classResults } from "./results";
+import { gradingFor } from "./grade-scales";
 import { promotionDecision } from "./grading";
 import { activeYear, streamsOf } from "./queries";
 import { lscTranscriptYear } from "./lsc-report-data";
@@ -41,8 +42,9 @@ export async function proposePromotion(schoolId: string, streamId: string, setti
       return lscPromotionDecision({ studentId: st.id, name: `${st.firstName} ${st.lastName}` }, y.subjects.map((x) => ({ name: x.name, level: x.level })), withProject.has(st.id), rule, isFinal);
     }));
   } else {
-    const results = await classResults(schoolId, streamId, terms.map((t) => t.id), year.id, settings.grading.scale);
-    decisions = results.map((r) => promotionDecision({ studentId: r.student.id, name: r.name }, r.scores, settings, isFinal));
+    const grading = gradingFor(settings.grading, stream.levelId);
+    const results = await classResults(schoolId, streamId, terms.map((t) => t.id), year.id, grading.scale);
+    decisions = results.map((r) => promotionDecision({ studentId: r.student.id, name: r.name }, r.scores, { ...settings, grading }, isFinal));
   }
   return { year, nextYear, stream, target, lsc, decisions };
 }

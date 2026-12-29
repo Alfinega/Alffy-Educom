@@ -1886,6 +1886,66 @@ service GradingService {
   rpc PublishMarks(PublishMarksRequest) returns (PublishMarksResponse);
   // Corrects a published mark, with a reason; the student and parents are told.
   rpc CorrectMark(CorrectMarkRequest) returns (CorrectMarkResponse);
+  // The school's own grade scale, and the scales some class levels use instead of it.
+  rpc ListGradeScales(ListGradeScalesRequest) returns (ListGradeScalesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Adds a grade scale, or changes one (give its id). Marks never change; letter grades follow the new bands.
+  rpc SaveGradeScale(SaveGradeScaleRequest) returns (SaveGradeScaleResponse);
+  // Takes a grade scale away. Its class levels go back to the school's own scale.
+  rpc DeleteGradeScale(DeleteGradeScaleRequest) returns (DeleteGradeScaleResponse);
+}
+
+message GradeBand {
+  // For example "A" or "A*".
+  string grade = 1;
+  // The lowest mark out of 100 that gets this grade. One band must start at 0.
+  double min = 2;
+  double points = 3;
+  string remark = 4;
+}
+
+message GradeScale {
+  // Empty for the school's own scale.
+  string id = 1;
+  string name = 2;
+  double pass_mark = 3;
+  // Highest band first.
+  repeated GradeBand bands = 4;
+  // The class levels that use it (a Class's level_id).
+  repeated string level_ids = 5;
+}
+
+message ListGradeScalesRequest {}
+
+message ListGradeScalesResponse {
+  // Used by every marks-based class level that has no scale of its own.
+  GradeScale school_scale = 1;
+  repeated GradeScale scales = 2;
+}
+
+message SaveGradeScaleRequest {
+  // Leave out to add a scale.
+  optional string scale_id = 1;
+  string name = 2;
+  double pass_mark = 3;
+  repeated GradeBand bands = 4;
+  // A level uses one scale at a time, so listing it here takes it off any other.
+  repeated string level_ids = 5;
+}
+
+message SaveGradeScaleResponse {
+  GradeScale scale = 1;
+  // How many saved marks now show a different letter grade.
+  int32 regraded = 2;
+}
+
+message DeleteGradeScaleRequest {
+  string scale_id = 1;
+}
+
+message DeleteGradeScaleResponse {
+  int32 regraded = 1;
 }
 
 message MarkRow {

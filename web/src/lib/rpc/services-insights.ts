@@ -5,6 +5,7 @@ import { InsightsService } from "@educom/brain/api";
 import { db, schema as s } from "@/db";
 import { callOf, invalid, notFound, uuid } from "./auth";
 import { classPredictions, teacherInsights } from "../insights";
+import { gradingFor } from "../grade-scales";
 import { resultsCube } from "../chart3d";
 
 type HC = Parameters<typeof callOf>[0];
@@ -28,9 +29,10 @@ export function insightsRoutes(r: ConnectRouter) {
       const ctx = teacher(hc);
       const classId = uuid(req.classId, "class_id", true)!;
       await myClass(ctx.school.id, classId);
+      const [cls] = await db.select({ levelId: s.streams.levelId }).from(s.streams).where(eq(s.streams.id, classId));
       const rows = await classPredictions(ctx, classId, uuid(req.subjectId, "subject_id"));
       return {
-        passMark: ctx.school.settings.grading.passMark,
+        passMark: gradingFor(ctx.school.settings.grading, cls?.levelId).passMark,
         predictions: rows.map((x) => ({ studentId: x.studentId, name: x.name, subjectId: x.subjectId, subject: x.subject, history: x.history.map((h) => h.total), predicted: x.prediction.predicted, trend: x.prediction.trend, confidence: x.prediction.confidence, risk: x.risk })),
       };
     },

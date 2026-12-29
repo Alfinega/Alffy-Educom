@@ -904,12 +904,16 @@ export const auditLogs = pgTable("audit_logs", {
 /* ───────────── JSON types ───────────── */
 
 export type GradeBand = { grade: string; min: number; points: number; remark: string };
+/** A grade scale for some class levels (C-EDU-120), used there instead of the school's own scale and pass mark. */
+export type LevelScale = { id: string; name: string; passMark: number; scale: GradeBand[]; levelIds: string[] };
 
 export type SchoolSettings = {
   grading: {
     courseworkWeight: number; // percent, exam = 100 - coursework
     passMark: number;
     scale: GradeBand[];
+    /** Grade scales by class level (C-EDU-120). Missing or empty = every marks-based class uses the scale above. */
+    scales?: LevelScale[];
     publishing: "admin_approval" | "auto";
     lockAfterSubmit: boolean;
   };

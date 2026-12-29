@@ -10,7 +10,7 @@ import { recordCapRefusal } from "@/lib/export-guard";
 import { emailLayout, escapeHtml, mailConfigured, sendMail } from "@/lib/mail";
 import { brandColour, emailPrefs } from "@/lib/school-prefs";
 import { roster, streamLabel, streamsOf, termsOf, visibleStreamIds } from "@/lib/queries";
-import { guardianEmails, reportCards } from "@/lib/report-pdf";
+import { guardianEmails, reportCards, schoolForLevel } from "@/lib/report-pdf";
 import { renderReportCards } from "@/lib/report-pdf-render";
 import { getT, tFor } from "@/lib/i18n";
 import { fill } from "@/lib/i18n-dict";
@@ -44,7 +44,7 @@ export async function emailReportCards(_: FormState, fd: FormData): Promise<Form
       const pdfs = new Map<string, Buffer>();
       for (const { email: to, lang } of emails.get(c.learner.id) ?? []) {
         const { t, dir } = await tFor(lang);
-        const pdf = pdfs.get(lang) ?? await renderReportCards(ctx.school, streamLabel(stream), term, [c], { t, rtl: dir === "rtl" });
+        const pdf = pdfs.get(lang) ?? await renderReportCards(schoolForLevel(ctx.school, stream.levelId), streamLabel(stream), term, [c], { t, rtl: dir === "rtl" });
         pdfs.set(lang, pdf);
         const termLabel = `${term.name} ${term.year}`;
         const r = await sendMail({

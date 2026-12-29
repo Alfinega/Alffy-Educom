@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { termsOf, streamsOf, streamLabel, visibleStreamIds } from "@/lib/queries";
 import { classResults } from "@/lib/results";
 import { gradeFor } from "@/lib/grading";
+import { gradingFor } from "@/lib/grade-scales";
 import { usesMarks } from "@/lib/curriculum";
 import Link from "next/link";
 import { PrintButton } from "@/components/print-button";
@@ -49,7 +50,7 @@ export default async function ReportCard({ params, searchParams }: PageProps<"/r
   }
   const stream = (await streamsOf(ctx.school.id)).find((x) => x.id === enrol.streamId);
   if (!stream) notFound();
-  const { scale, passMark } = ctx.school.settings.grading;
+  const { scale, passMark } = gradingFor(ctx.school.settings.grading, stream.levelId);
   // Lower Secondary Curriculum: no position, GPA, pass mark or A to F grade; topic scores 0 to 3 from the competency gradebook.
   const marks = usesMarks(stream.curriculum);
   const courseworkWeight = ctx.school.settings.lsc?.courseworkWeight ?? 20;

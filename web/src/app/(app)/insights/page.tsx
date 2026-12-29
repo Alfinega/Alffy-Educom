@@ -50,12 +50,12 @@ export default async function Insights({ searchParams }: PageProps<"/insights">)
     const en = await db.select({ studentId: s.enrolments.studentId, streamId: s.enrolments.streamId }).from(s.enrolments).where(and(inArray(s.enrolments.studentId, watch.map((w) => w.studentId)), inArray(s.enrolments.streamId, watchStreams)));
     for (const e of en) streamOf.set(e.studentId, e.streamId);
   }
-  const { passMark } = ctx.school.settings.grading;
+  const { passMark, scales } = ctx.school.settings.grading;
 
   return (
     <div className="space-y-6">
       <div><h1 className="h1">{t("Teaching insights")}</h1>
-        <p className="muted">{t("How each of your classes is doing this term, what is waiting to be marked, and which learners may fall below the pass mark of")}{" "}{passMark}{" "}{t("next term. Predictions come from each learner's published results in earlier terms, so they are a guide, not a verdict.")}</p></div>
+        <p className="muted">{t("How each of your classes is doing this term, what is waiting to be marked, and which learners may fall below the pass mark of")}{" "}{scales?.length ? t("their class") : passMark}{" "}{t("next term. Predictions come from each learner's published results in earlier terms, so they are a guide, not a verdict.")}</p></div>
 
       {(!scope || scope.departments.length > 0) && (
         <form method="get" className="card flex flex-wrap items-end gap-3">
