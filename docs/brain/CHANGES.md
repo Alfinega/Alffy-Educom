@@ -668,3 +668,11 @@
 - Files: web/src/lib/{practice,practice-rules,practice-record,games}.ts, web/src/lib/rpc/services-practice.ts, web/src/app/(app)/lab/**, brain/proto and its generated files, package.json, turbo.json, menu, help, features page, audit labels, translations.
 - Decision D-EDU-153 and D-EDU-172. Verification V-EDU-199.
 - To undo: revert the pull request. Points earned with it would stay in the tables.
+
+## C-EDU-119 (2026-12-29): school competitions, any contest
+- The owner's words: "repurpose all features we picked from innovate and dont remove any of them". Amends C-EDU-113.
+- Competitions is now School competitions. A teacher picks a kind (sports, debate, music, dance and drama, science fair, quiz, or another contest), which fills in stages and categories to start from; every line can be changed, and picking a kind never writes over what was typed. The kind shows on the list and the competition's page. Stages, team, results, the fee note and the Excel team list work as before.
+- API: competitions carry kind; it can be left out, which means "other" for a new one and "unchanged" for a change.
+- Files: web/src/lib/{competitions,competition-rules}.ts, web/src/lib/rpc/services-competitions.ts, web/src/app/(app)/competitions/**, web/src/db/schema.ts, web/drizzle/0082_competition_kind.sql, brain/proto and its generated files, menu, help, features page, translations.
+- Migration 0082 only adds one column, competitions.kind, "other" unless chosen; the table held 0 rows on the live database. Apply it before this code goes live. Decision D-EDU-154. Verification V-EDU-200.
+- To undo: revert the pull request; the column can stay.

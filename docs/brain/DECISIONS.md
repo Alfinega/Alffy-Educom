@@ -615,3 +615,7 @@ Defaults chosen while the owner was away; any of them can be changed.
 - Questions come only from the school's own bank. EDUCOM ships none, so none can be wrong for a school's syllabus.
 - Fewer points after a miss, because the answer has been shown by then. Not zero, so going back over mistakes is worth doing.
 - The page stays at /lab/practice, so links from this morning still open.
+
+## D-EDU-154 · 2026-12-29 · Kinds of competition (C-EDU-119)
+- The kind is a label and a starting point, nothing more, so one set of pages serves every contest.
+- The stages and categories offered are common words (school round, district round, finals), not any organiser's own programme.

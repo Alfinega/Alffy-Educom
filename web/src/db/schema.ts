@@ -3026,6 +3026,8 @@ export const competitions = pgTable("competitions", {
   id: uuid().primaryKey().defaultRandom(),
   schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
   name: text().notNull(),
+  /** What sort of contest (C-EDU-119). Only a label and a starting point; every kind works the same way. */
+  kind: text().$type<"sports" | "debate" | "arts" | "science" | "quiz" | "other">().notNull().default("other"),
   organiser: text().notNull().default(""),
   details: text().notNull().default(""),
   stages: jsonb().$type<{ name: string; startsOn: string; endsOn: string }[]>().notNull(),

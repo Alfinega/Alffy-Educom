@@ -553,3 +553,7 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 ## 2026-12-29 · C-EDU-118 (subject practice), on a copy
 - V-EDU-199 VERIFIED locally: `npm test`, tsc, eslint and `next build` pass, and 55 checks over REST and signed-in pages: points first time, after a miss and never twice; missed questions come back first; streak and totals; the top ten shown and hidden; a teacher's class page and nobody else's; parents turned away; the old coding pages and API calls are not found; no coding words on the pages of a student, a teacher and an admin; five languages. The checks for topic progress, courses, questions and the lab still pass.
 - NOT VERIFIED: signed in on the live site, real phones.
+
+## 2026-12-29 · C-EDU-119 (school competitions), on a copy
+- V-EDU-200 VERIFIED locally: `npm test`, tsc, eslint and `next build` pass, migration 0082 applied to a local database at 0081, and 61 checks over REST and signed-in pages: everything competitions did before, each kind saved, changed, left out and refused when unknown, and five languages. Questions and feedback was read through in the same pass: its wording is for any subject and needed no change (43 checks pass).
+- NOT VERIFIED: the form filling itself in when a kind is picked, by eye while signed in; the live site signed in; real phones.

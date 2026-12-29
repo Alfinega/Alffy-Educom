@@ -1,0 +1,1 @@
+ALTER TABLE "competitions" ADD COLUMN "kind" text DEFAULT 'other' NOT NULL;
