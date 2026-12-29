@@ -5,6 +5,8 @@ import { db, schema as s } from "@/db";
 import { requirePage, requireModule } from "@/lib/auth";
 import { currentTerm, streamsOf, streamLabel, termsOf } from "@/lib/queries";
 import { canApproveGrades, canEnterGrades, gradableScope } from "@/lib/scope";
+import { testMarksOf, testsOf } from "@/lib/class-tests-read";
+import { testsElsewhere } from "@/lib/class-tests-admin";
 import { gradingFor, scaleOf } from "@/lib/grade-scales";
 import { GradeSheet } from "./sheet";
 import { getT } from "@/lib/i18n";
@@ -50,17 +52,22 @@ export default async function Grading({ searchParams }: PageProps<"/grading">) {
         .leftJoin(s.assessments, and(eq(s.assessments.studentId, s.students.id), eq(s.assessments.termId, term.id), eq(s.assessments.subjectId, subject.id)))
         .where(and(eq(s.enrolments.streamId, stream.id), eq(s.enrolments.yearId, term.yearId)))
         .orderBy(asc(s.students.lastName));
-      const approver = await canApproveGrades(ctx, subject.id);
+      const ids = { termId: term.id, streamId: stream.id, subjectId: subject.id };
+      const [approver, tests] = await Promise.all([canApproveGrades(ctx, subject.id), testsOf(db, ctx.school.id, ids)]);
+      const testMarks = await testMarksOf(db, tests.map((x) => x.id));
+      const elsewhere = term.isActive && !tests.length ? await testsElsewhere(ctx, ids) : [];
       sheet = (
         <GradeSheet
-          key={`${term.id}${stream.id}${subject.id}`}
-          ids={{ termId: term.id, streamId: stream.id, subjectId: subject.id }}
+          key={`${term.id}${stream.id}${subject.id}${tests.map((x) => x.id).join()}`}
+          ids={ids}
+          tests={tests}
+          copyFrom={elsewhere.flatMap((x) => streams.filter((y) => y.id === x.streamId).map((y) => ({ id: y.id, label: streamLabel(y) })))}
           title={`${subject.name} · ${streamLabel(stream)} · ${term.name} ${term.year}`}
           readOnly={!term.isActive}
           approver={approver}
           settings={gradingFor(ctx.school.settings.grading, stream.levelId)}
           rows={rows.map(({ st, a }) => ({
-            studentId: st.id, name: `${st.lastName}, ${st.firstName}`, studentNo: st.studentNo,
+            studentId: st.id, tests: Object.fromEntries(Object.entries(testMarks.get(st.id) ?? {}).map(([k, v]) => [k, String(v)])), name: `${st.lastName}, ${st.firstName}`, studentNo: st.studentNo,
             assessmentId: a?.id ?? null, coursework: a?.coursework == null ? "" : String(Number(a.coursework)), exam: a?.exam == null ? "" : String(Number(a.exam)),
             total: a?.total == null ? null : String(Number(a.total)), grade: a?.grade ?? null, status: a?.status ?? null,
           }))}

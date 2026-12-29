@@ -100,18 +100,23 @@ export type EnrolmentInput = z.infer<typeof enrolmentSchema>;
 
 /* Grading */
 const score = z.union([z.literal(""), z.coerce.number().min(0, "Scores are 0–100").max(100, "Scores are 0–100")]);
+const testMarks = z.record(z.uuid(), z.union([z.literal(""), z.coerce.number().min(0, "A mark can't be below 0").max(1000)])).optional();
 export const scoresSchema = z.object({
   termId: z.uuid(),
   streamId: z.uuid(),
   subjectId: z.uuid(),
-  rows: z.array(z.object({ studentId: z.uuid(), coursework: score, exam: score })),
+  // On a sheet with tests (C-EDU-122) coursework comes from the tests, so the form sends those instead.
+  rows: z.array(z.object({ studentId: z.uuid(), coursework: score.optional(), exam: score, tests: testMarks })),
+  /** The tests the page was showing, so marks never land in a sheet that changed meanwhile. */
+  sheetTests: z.string().max(1000).optional(),
   intent: z.enum(["save", "submit"]),
 });
 
 export const correctionSchema = z.object({
   assessmentId: z.uuid(),
-  coursework: score,
+  coursework: score.optional(),
   exam: score,
+  tests: testMarks,
   reason: z.string().trim().min(10, "Give a reason of at least 10 characters"),
 });
 

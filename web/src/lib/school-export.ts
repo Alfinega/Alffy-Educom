@@ -81,5 +81,13 @@ export async function schoolExport(school: { id: string; name: string; code: str
       ...attendance.map((a) => [a.date, no.get(a.studentId) ?? null, stream.get(a.streamId) ?? null, a.status, a.note]),
     ] },
   ];
+  // Test marks behind the coursework figure (C-EDU-122), for schools that use tests. Published results only, like the Results sheet.
+  const published = new Set(results.map((r) => `${r.termId}:${r.subjectId}:${r.studentId}`));
+  const tests = (await db.select({ t: s.classTests, m: s.classTestMarks }).from(s.classTestMarks).innerJoin(s.classTests, eq(s.classTests.id, s.classTestMarks.testId))
+    .where(eq(s.classTests.schoolId, school.id)).orderBy(asc(s.classTests.termId), asc(s.classTests.sort))).filter(({ t, m }) => published.has(`${t.termId}:${t.subjectId}:${m.studentId}`));
+  if (tests.length) sheets.splice(sheets.length - 1, 0, { name: "Tests", rows: [
+    ["Year", "Term", "Student no", "Subject", "Test", "Mark", "Out of", "Weight", "Date"],
+    ...tests.map(({ t, m }) => [term.get(t.termId)?.year ?? null, term.get(t.termId)?.name ?? null, no.get(m.studentId) ?? null, subject.get(t.subjectId) ?? null, t.name, Number(m.mark), t.maxMark, t.weight, t.takenOn]),
+  ] });
   return { sheets, learners: students.length, people: students.length + guardians.length + staff.length };
 }

@@ -237,3 +237,6 @@
 
 ## 2026-12-29 · Six additions, progress (2)
 - [x] Marks from Excel (C-EDU-121).
+
+## 2026-12-29 · Six additions, progress (3)
+- [x] Several weighted tests a term (C-EDU-122).

@@ -8,6 +8,7 @@ import { Forbidden } from "./auth";
 import { audit } from "./audit";
 import { safeCell } from "./csv";
 import { UserError } from "./errors";
+import { testMarksOf, testsOf } from "./class-tests-read";
 import { recordCapRefusal } from "./export-guard";
 import { streamLabel, streamsOf, termsOf } from "./queries";
 import { canEnterGrades } from "./scope";
@@ -34,9 +35,15 @@ export async function marksContext(ctx: Ctx, ids: SheetIds) {
     .where(and(eq(s.enrolments.streamId, stream.id), eq(s.enrolments.yearId, term.yearId), eq(s.enrolments.schoolId, ctx.school.id))).orderBy(asc(s.students.lastName), asc(s.students.firstName));
   const saved = learners.length ? await db.select().from(s.assessments).where(and(eq(s.assessments.schoolId, ctx.school.id), eq(s.assessments.termId, term.id), eq(s.assessments.subjectId, subject.id), inArray(s.assessments.studentId, learners.map((l) => l.id)))) : [];
   const n = (v: string | null) => (v == null ? null : Number(v));
-  const columns: MarkColumn[] = [COURSEWORK, EXAM];
-  const marks = new Map(saved.map((a) => [a.studentId, { coursework: n(a.coursework), exam: n(a.exam) } as Record<string, number | null>]));
-  return { term, stream, subject, learners, columns, marks, published: new Set(saved.filter((a) => a.status === "published").map((a) => a.studentId)), title: `${subject.name} · ${streamLabel(stream)} · ${term.name} ${term.year}` };
+  // With tests on the sheet (C-EDU-122) each test has its own column and coursework is worked out from them.
+  const tests = await testsOf(db, ctx.school.id, { termId: term.id, streamId: stream.id, subjectId: subject.id });
+  const testMarks = await testMarksOf(db, tests.map((x) => x.id));
+  const columns: MarkColumn[] = [...(tests.length ? tests.map((x) => ({ key: x.id, label: x.name, max: x.maxMark })) : [COURSEWORK]), EXAM];
+  const marks = new Map(learners.map((l) => {
+    const a = saved.find((x) => x.studentId === l.id);
+    return [l.id, { coursework: n(a?.coursework ?? null), exam: n(a?.exam ?? null), ...testMarks.get(l.id) } as Record<string, number | null>];
+  }));
+  return { term, stream, subject, learners, tests, columns, marks, published: new Set(saved.filter((a) => a.status === "published").map((a) => a.studentId)), title: `${subject.name} · ${streamLabel(stream)} · ${term.name} ${term.year}` };
 }
 
 /** The class's sheet to fill in, with the marks EDUCOM has now. */

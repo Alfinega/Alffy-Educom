@@ -5,6 +5,9 @@ import { and, count, desc, eq, inArray, or, type SQL } from "drizzle-orm";
 import { ExamService, GradingService, ReportCardService } from "@educom/brain/api";
 import { db, schema as s } from "@/db";
 import type { LevelScale } from "@/db/schema";
+import { shares, type ClassTest } from "../class-tests";
+import { copyTests, deleteTest, saveTest } from "../class-tests-admin";
+import { testMarksOf, testsFor, testsOf } from "../class-tests-read";
 import { marksContext, readMarksWorkbook } from "../marks-import";
 import { ADMISSION, checkMarks, COURSEWORK, EXAM, NAME } from "../marks-sheet";
 import { deleteScale, saveScale, scalesView } from "../grade-scales-admin";
@@ -93,10 +96,28 @@ async function sheetRows(schoolId: string, termId: string, yearId: string, strea
   const learners = await roster(streamId, yearId);
   const marks = learners.length ? await db.select().from(s.assessments).where(and(eq(s.assessments.schoolId, schoolId), eq(s.assessments.termId, termId), eq(s.assessments.subjectId, subjectId), inArray(s.assessments.studentId, learners.map((l) => l.id)))) : [];
   const no = new Map((learners.length ? await db.select({ id: s.students.id, no: s.students.admissionNo }).from(s.students).where(inArray(s.students.id, learners.map((l) => l.id))) : []).map((x) => [x.id, x.no]));
+  const tm = await testMarksOf(db, (await testsOf(db, schoolId, { termId, streamId, subjectId })).map((x) => x.id));
   return learners.map((l) => {
     const a = marks.find((m) => m.studentId === l.id);
-    return { studentId: l.id, studentName: `${l.firstName} ${l.lastName}`, assessmentId: a?.id, coursework: num(a?.coursework), exam: num(a?.exam), total: num(a?.total), grade: opt(a?.grade), status: a?.status ?? "none", admissionNo: opt(no.get(l.id)) };
+    return { studentId: l.id, studentName: `${l.firstName} ${l.lastName}`, assessmentId: a?.id, coursework: num(a?.coursework), exam: num(a?.exam), total: num(a?.total), grade: opt(a?.grade), status: a?.status ?? "none", admissionNo: opt(no.get(l.id)), tests: Object.entries(tm.get(l.id) ?? {}).map(([testId, mark]) => ({ testId, mark })) };
   });
+}
+const testsOut = (tests: ClassTest[]) => { const share = shares(tests); return tests.map((x) => ({ ...x, takenOn: opt(x.takenOn), share: share.get(x.id) ?? 0 })); };
+/** Test marks from a request as form fields. An id that isn't on the sheet is refused by name of the field. */
+function testFields(given: { testId: string; mark?: number }[], tests: ClassTest[], at: string, prefix: string): Record<string, string | number> {
+  const out: Record<string, string | number> = {};
+  given.forEach((g, i) => {
+    const t = tests.find((x) => x.id === g.testId.toLowerCase());
+    if (!t) throw invalid(`${at}tests[${i}].test_id isn't a test on this mark sheet.`);
+    if (`${prefix}tests.${t.id}` in out) throw invalid(`${at}tests[${i}] gives ${t.name} twice.`);
+    if (g.mark != null && (!Number.isFinite(g.mark) || g.mark < 0 || g.mark > t.maxMark)) throw invalid(`${at}tests[${i}].mark must be 0 to ${t.maxMark}.`);
+    out[`${prefix}tests.${t.id}`] = g.mark ?? "";
+  });
+  return out;
+}
+/** On a sheet with tests, coursework is worked out. The same figure sent back is fine; another one is refused, not ignored. */
+function noTypedCoursework(v: number | undefined, now: number | null | undefined, what: string) {
+  if (v != null && v !== (now ?? null)) throw invalid(`${what}: this mark sheet has tests, so its coursework is worked out from them. Give tests instead.`);
 }
 const score = (v: number | undefined, what: string) => {
   if (v == null) return "";
@@ -188,21 +209,25 @@ export function batch3Routes(r: ConnectRouter) {
   r.service(GradingService, {
     async getMarkSheet(req, hc) {
       const { ctx, term, streamId, subjectId } = await sheetCtx(hc, req.termId, req.classId, req.subjectId);
-      return { rows: await sheetRows(ctx.school.id, term.id, term.yearId, streamId, subjectId), courseworkWeight: ctx.school.settings.grading.courseworkWeight };
+      return { rows: await sheetRows(ctx.school.id, term.id, term.yearId, streamId, subjectId), courseworkWeight: ctx.school.settings.grading.courseworkWeight, tests: testsOut(await testsOf(db, ctx.school.id, { termId: term.id, streamId, subjectId })) };
     },
     async saveMarks(req, hc) {
       const { ctx, term, streamId, subjectId } = await sheetCtx(hc, req.termId, req.classId, req.subjectId);
       if (!req.marks.length) throw invalid("Give at least one mark.");
       if (req.marks.length > 300) throw invalid("At most 300 rows at a time.");
-      const fields: Record<string, string | number> = { termId: term.id, streamId, subjectId, intent: req.submit ? "submit" : "save" };
+      const tests = await testsOf(db, ctx.school.id, { termId: term.id, streamId, subjectId });
+      const now = tests.length ? new Map((await sheetRows(ctx.school.id, term.id, term.yearId, streamId, subjectId)).map((x) => [x.studentId, x.coursework])) : null;
+      const fields: Record<string, string | number> = { termId: term.id, streamId, subjectId, sheetTests: tests.map((x) => x.id).join(), intent: req.submit ? "submit" : "save" };
       const seen = new Set<string>();
       req.marks.forEach((m, i) => {
         const id = uuid(m.studentId, `marks[${i}].student_id`, true)!;
         if (seen.has(id)) throw invalid(`A student appears twice (marks[${i}]).`);
         seen.add(id);
         fields[`rows.${i}.studentId`] = id;
-        fields[`rows.${i}.coursework`] = score(m.coursework, `marks[${i}].coursework`);
+        if (now) noTypedCoursework(m.coursework, now.get(id), `marks[${i}].coursework`);
+        else fields[`rows.${i}.coursework`] = score(m.coursework, `marks[${i}].coursework`);
         fields[`rows.${i}.exam`] = score(m.exam, `marks[${i}].exam`);
+        Object.assign(fields, testFields(m.tests, tests, `marks[${i}].`, `rows.${i}.`));
       });
       const note = await runAction(saveScores, fields);
       return { note, rows: await sheetRows(ctx.school.id, term.id, term.yearId, streamId, subjectId) };
@@ -213,17 +238,21 @@ export function batch3Routes(r: ConnectRouter) {
       if (!!req.workbook?.length === !!req.rows.length) throw invalid("Give either workbook or rows.");
       const m = await marksContext(ctx, ids);
       const v = req.workbook?.length ? await readMarksWorkbook(ctx, ids, Buffer.from(req.workbook))
-        : checkMarks([[ADMISSION, NAME, COURSEWORK.label, EXAM.label], ...req.rows.map((r) => [r.admissionNo, r.name, r.coursework, r.exam])], m.learners, m.columns);
+        : checkMarks([[ADMISSION, NAME, ...m.columns.map((c) => c.label)], ...req.rows.map((r, i) => {
+          if (m.tests.length) noTypedCoursework(r.coursework, null, `rows[${i}].coursework`);
+          const t = testFields(r.tests, m.tests, `rows[${i}].`, "");
+          return [r.admissionNo, r.name, ...m.columns.map((c) => (c.key === EXAM.key ? r.exam : c.key === COURSEWORK.key ? r.coursework : t[`tests.${c.key}`]))];
+        })], m.learners, m.columns);
       const head = req.workbook?.length ? 0 : 1;
       const base = { problems: v.problems.map((p) => ({ row: Math.max(0, p.line - head), message: p.message })), notInFile: v.notInSheet, matched: v.marks.length };
       const rows = () => sheetRows(ctx.school.id, term.id, term.yearId, streamId, subjectId);
       if (v.problems.length) return { ...base, saved: 0, note: "Nothing was saved. Fix the rows listed and send the file again.", rows: await rows() };
       if (req.checkOnly) return { ...base, saved: 0, note: "Checked only. Nothing was saved.", rows: await rows() };
-      const fields: Record<string, string | number> = { ...ids, intent: req.submit ? "submit" : "save" };
+      const fields: Record<string, string | number> = { ...ids, sheetTests: m.tests.map((x) => x.id).join(), intent: req.submit ? "submit" : "save" };
       v.marks.forEach((x, i) => {
         const old = m.marks.get(x.studentId);
         fields[`rows.${i}.studentId`] = x.studentId;
-        for (const c of m.columns) fields[`rows.${i}.${c.key}`] = x.marks[c.key] ?? old?.[c.key] ?? "";
+        for (const c of m.columns) fields[`rows.${i}.${m.tests.some((y) => y.id === c.key) ? "tests." : ""}${c.key}`] = x.marks[c.key] ?? old?.[c.key] ?? "";
       });
       const note = await runAction(saveScores, fields);
       return { ...base, saved: Number(note.match(/\d+/)?.[0] ?? 0), note, rows: await rows() };
@@ -237,10 +266,34 @@ export function batch3Routes(r: ConnectRouter) {
       const ctx = need(hc, "grades.correct", "Correcting marks");
       const id = uuid(req.assessmentId, "assessment_id", true)!;
       if (req.reason.trim().length < 10) throw invalid("Give a reason of at least 10 characters.");
-      const note = await runAction(correctGrade, { assessmentId: id, coursework: score(req.coursework, "coursework"), exam: score(req.exam, "exam"), reason: req.reason });
+      const a = await db.query.assessments.findFirst({ where: and(eq(s.assessments.id, id), eq(s.assessments.schoolId, ctx.school.id)) });
+      if (!a) throw notFound("No mark with that id.");
+      const tests = await db.transaction((tx) => testsFor(tx, ctx.school.id, a));
+      const made = tests.length > 0 && !!(await testMarksOf(db, tests.map((x) => x.id))).get(a.studentId);
+      if (made) noTypedCoursework(req.coursework, num(a.coursework), "coursework");
+      if (req.tests.length && !tests.length) throw invalid("This mark isn't made of tests. Give coursework instead.");
+      const note = await runAction(correctGrade, { assessmentId: id, ...(made ? {} : { coursework: score(req.coursework, "coursework") }), exam: score(req.exam, "exam"), reason: req.reason, ...testFields(req.tests, tests, "", "") });
       const [x] = await db.select({ a: s.assessments, f: s.students.firstName, l: s.students.lastName }).from(s.assessments).innerJoin(s.students, eq(s.students.id, s.assessments.studentId))
         .where(and(eq(s.assessments.id, id), eq(s.assessments.schoolId, ctx.school.id)));
-      return { note, row: { studentId: x.a.studentId, studentName: `${x.f} ${x.l}`, assessmentId: x.a.id, coursework: num(x.a.coursework), exam: num(x.a.exam), total: num(x.a.total), grade: opt(x.a.grade), status: x.a.status } };
+      return { note, row: { studentId: x.a.studentId, studentName: `${x.f} ${x.l}`, assessmentId: x.a.id, coursework: num(x.a.coursework), exam: num(x.a.exam), total: num(x.a.total), grade: opt(x.a.grade), status: x.a.status, tests: Object.entries((await testMarksOf(db, tests.map((y) => y.id))).get(x.a.studentId) ?? {}).map(([testId, mark]) => ({ testId, mark })) } };
+    },
+    async saveTest(req, hc) {
+      const { ctx, term, streamId, subjectId } = await sheetCtx(hc, req.termId, req.classId, req.subjectId);
+      const ids = { termId: term.id, streamId, subjectId };
+      const r = await saveTest(ctx, ids, { id: uuid(req.testId, "test_id") ?? null, name: req.name, maxMark: req.maxMark, weight: req.weight, takenOn: req.takenOn || null });
+      const tests = testsOut(await testsOf(db, ctx.school.id, ids));
+      return { test: tests.find((x) => x.id === r.id), tests };
+    },
+    async deleteTest(req, hc) {
+      const ctx = need(hc, "grades.enter", "Mark sheets");
+      const r = await deleteTest(ctx, uuid(req.testId, "test_id", true)!);
+      return { marksRemoved: r.marks, tests: testsOut(await testsOf(db, ctx.school.id, r.ids)) };
+    },
+    async copyTests(req, hc) {
+      const { ctx, term, streamId, subjectId } = await sheetCtx(hc, req.termId, req.classId, req.subjectId);
+      const ids = { termId: term.id, streamId, subjectId };
+      await copyTests(ctx, ids, uuid(req.fromClassId, "from_class_id", true)!);
+      return { tests: testsOut(await testsOf(db, ctx.school.id, ids)) };
     },
     async listGradeScales(_req, hc) {
       const v = await scalesView(need(hc, "grades.enter", "Grade scales"));

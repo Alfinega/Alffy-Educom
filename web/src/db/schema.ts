@@ -775,6 +775,31 @@ export const assessments = pgTable("assessments", {
   updatedAt: created(),
 }, (t) => [uniqueIndex().on(t.termId, t.studentId, t.subjectId), index().on(t.termId, t.streamId)]);
 
+/** Tests a class sits in a term, for one subject (C-EDU-122). Together, by weight, they make the coursework mark in assessments. */
+export const classTests = pgTable("class_tests", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  termId: uuid().notNull().references(() => terms.id, { onDelete: "cascade" }),
+  streamId: uuid().notNull().references(() => streams.id, { onDelete: "cascade" }),
+  subjectId: uuid().notNull().references(() => subjects.id, { onDelete: "cascade" }),
+  name: text().notNull(),
+  maxMark: integer().notNull(),
+  /** Set against the other tests: 20 counts twice as much as 10. */
+  weight: integer().notNull(),
+  takenOn: date(),
+  sort: integer().notNull().default(0),
+  createdBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  createdAt: created(),
+}, (t) => [uniqueIndex().on(t.termId, t.streamId, t.subjectId, t.name), index().on(t.schoolId)]);
+
+export const classTestMarks = pgTable("class_test_marks", {
+  testId: uuid().notNull().references(() => classTests.id, { onDelete: "cascade" }),
+  studentId: uuid().notNull().references(() => students.id, { onDelete: "cascade" }),
+  mark: numeric({ precision: 6, scale: 2 }).notNull(),
+  enteredBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  updatedAt: created(),
+}, (t) => [primaryKey({ columns: [t.testId, t.studentId] }), index().on(t.studentId)]);
+
 export const gradeCorrections = pgTable("grade_corrections", {
   id: uuid().primaryKey().defaultRandom(),
   assessmentId: uuid().notNull().references(() => assessments.id, { onDelete: "cascade" }),
