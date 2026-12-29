@@ -1700,7 +1700,17 @@ export const courseEnrolments = pgTable("course_enrolments", {
   amount: money().notNull().default(0),
   fee: money().notNull().default(0),
   enrolledAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  /** Set once, when the last lesson is marked done (C-EDU-114). A lesson added later doesn't take it back. */
+  completedAt: ts(),
+  certificateNo: text().unique(),
 }, (t) => [uniqueIndex().on(t.courseId, t.userId)]);
+
+/** Lessons a learner has marked as done (C-EDU-114). */
+export const courseLessonsDone = pgTable("course_lessons_done", {
+  enrolmentId: uuid().notNull().references(() => courseEnrolments.id, { onDelete: "cascade" }),
+  lessonId: uuid().notNull().references(() => courseLessons.id, { onDelete: "cascade" }),
+  doneAt: ts().notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.enrolmentId, t.lessonId] })]);
 
 /** Every state change, in order. Nothing changes without a row here. */
 export const purchaseEvents = pgTable("purchase_events", {

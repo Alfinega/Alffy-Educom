@@ -15,6 +15,7 @@ import { ageOfStudent, balanceOf, ensureWallet, lockWallet, post, spentToday, st
 import { myStudents } from "@/lib/queries";
 import type { FormState } from "@/components/action-form";
 import { readField, text } from "@/lib/form";
+import { markLesson } from "@/lib/courses";
 import { AGE_RATINGS, ratingAllows } from "@/lib/moderation-rules";
 import { LESSON_MAX, MAX_LESSONS, courseRefusal, joinRefusal } from "@/lib/course-rules";
 
@@ -188,5 +189,16 @@ export async function enrolClass(_: FormState, fd: FormData): Promise<FormState>
     await audit(ctx, "course.enrol_class", "course", courseId, { streamId, joined: r.joined, total: r.total });
     done(courseId);
     return `${r.joined} learners joined${r.total ? ` for ${formatUGX(r.total, ctx.school.currency)}` : ""}.`;
+  });
+}
+
+/** The learner ticks a lesson as done, or unticks it (C-EDU-114). */
+export async function tickLesson(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await courseCtx();
+    const v = z.object({ courseId: z.uuid(), lessonId: z.uuid(), done: z.enum(["1", "0"]) }).parse(Object.fromEntries(fd));
+    const r = await markLesson(ctx, v.courseId, v.lessonId, v.done === "1");
+    done(v.courseId);
+    return r.finished ? "You've finished the course. Your certificate is ready." : v.done === "1" ? "Marked as done." : "Marked as not done.";
   });
 }

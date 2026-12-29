@@ -30,3 +30,13 @@ export function joinRefusal(c: { status: string; mode: string; cohortStart: Date
   if (c.mode === "cohort" && c.cohortStart && now >= c.cohortStart) return "This cohort has already started.";
   return null;
 }
+
+/** How far a learner is, in whole per cent. 100 only when every lesson is done. */
+export const percentDone = (done: number, lessons: number) => (lessons <= 0 ? 0 : done >= lessons ? 100 : Math.min(99, Math.floor((done / lessons) * 100)));
+
+/** A certificate's number: easy to read out, no letters or digits that look alike. */
+export function certificateNo(bytes: Uint8Array): string {
+  const abc = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+  const c = [...bytes.slice(0, 10)].map((b) => abc[b % abc.length]).join("");
+  return `EC-${c.slice(0, 5)}-${c.slice(5)}`;
+}

@@ -3855,6 +3855,12 @@ service CourseService {
   rpc JoinCourse(JoinCourseRequest) returns (JoinCourseResponse);
   // A market manager joins a whole class, paying for every learner not already in it.
   rpc EnrolClass(EnrolClassRequest) returns (EnrolClassResponse);
+  // Marks one of the key owner's lessons as done, or not done. The last lesson finishes the course and gives its certificate.
+  rpc MarkLesson(MarkLessonRequest) returns (MarkLessonResponse);
+  // How far each learner is, for the course's creator and the school's market managers.
+  rpc GetCourseProgress(GetCourseProgressRequest) returns (GetCourseProgressResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 message Course {
@@ -3875,6 +3881,9 @@ message Course {
   int32 lessons = 12;
   int32 learners = 13;
   bool joined = 14;
+  // The key owner's own progress, when they joined.
+  int32 lessons_done = 15;
+  optional google.protobuf.Timestamp completed_at = 16;
 }
 
 message CourseLesson {
@@ -3884,6 +3893,8 @@ message CourseLesson {
   optional google.protobuf.Timestamp opens_at = 4;
   bool open = 5;
   optional string body = 6;
+  // The key owner marked it as done.
+  bool done = 7;
 }
 
 message ListCoursesRequest {
@@ -3903,6 +3914,8 @@ message GetCourseResponse {
   Course course = 1;
   repeated CourseLesson lessons = 2;
   optional google.protobuf.Timestamp joined_at = 3;
+  // Set when the key owner has finished the course.
+  optional string certificate_no = 4;
 }
 
 message CreateCourseRequest {
@@ -5401,4 +5414,38 @@ message RemoveCompetitionEntriesRequest {
 
 message RemoveCompetitionEntriesResponse {
   int32 removed = 1;
+}
+
+message MarkLessonRequest {
+  string course_id = 1;
+  string lesson_id = 2;
+  bool done = 3;
+}
+
+message MarkLessonResponse {
+  // True when this lesson finished the course.
+  bool finished = 1;
+  GetCourseResponse course = 2;
+}
+
+message GetCourseProgressRequest {
+  string course_id = 1;
+}
+
+message CourseLearnerProgress {
+  string user_id = 1;
+  // Full name for staff; first name and one initial for another creator.
+  string name = 2;
+  int32 lessons_done = 3;
+  // Whole per cent.
+  int32 percent = 4;
+  optional google.protobuf.Timestamp last_at = 5;
+  optional google.protobuf.Timestamp completed_at = 6;
+  optional string certificate_no = 7;
+}
+
+message GetCourseProgressResponse {
+  int32 lessons = 1;
+  int32 finished = 2;
+  repeated CourseLearnerProgress learners = 3;
 }

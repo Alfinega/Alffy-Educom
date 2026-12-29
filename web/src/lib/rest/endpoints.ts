@@ -215,6 +215,8 @@ export const REST_ENDPOINTS: RestEndpoint[] = [
   { verb: "POST", path: "/courses", rpc: "CourseService/CreateCourse", status: 201 },
   { verb: "GET", path: "/courses/{courseId}", rpc: "CourseService/GetCourse", status: 200, params: ["courseId"] },
   { verb: "POST", path: "/courses/{courseId}/lessons", rpc: "CourseService/AddLesson", status: 201, params: ["courseId"] },
+  { verb: "POST", path: "/courses/{courseId}/lessons/{lessonId}/done", rpc: "CourseService/MarkLesson", status: 200, params: ["courseId", "lessonId"] },
+  { verb: "GET", path: "/courses/{courseId}/progress", rpc: "CourseService/GetCourseProgress", status: 200, params: ["courseId"] },
   { verb: "POST", path: "/courses/{courseId}/status", rpc: "CourseService/SetCourseStatus", status: 200, params: ["courseId"] },
   { verb: "POST", path: "/courses/{courseId}/join", rpc: "CourseService/JoinCourse", status: 201, params: ["courseId"] },
   { verb: "POST", path: "/courses/{courseId}/enrol-class", rpc: "CourseService/EnrolClass", status: 201, params: ["courseId"] },

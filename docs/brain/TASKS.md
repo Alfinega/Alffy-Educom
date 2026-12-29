@@ -194,3 +194,6 @@
 
 ## 2026-12-29 · Portal features, progress
 - [x] Competitions with stages and teams (C-EDU-113).
+
+## 2026-12-29 · Portal features, progress (2)
+- [x] Course progress and certificates (C-EDU-114).

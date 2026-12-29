@@ -539,3 +539,11 @@
 - Files: web/src/lib/{competitions,competition-rules}.ts, web/src/lib/rpc/services-competitions.ts, web/src/app/(app)/competitions/**, web/src/app/api/competitions/team/route.ts, web/src/db/schema.ts, web/drizzle/0073_competitions.sql, brain/proto and its generated files, menu, help, features page, audit labels, translations.
 - Migration 0073 only adds two tables. Decision D-EDU-149. Verification V-EDU-193.
 - To undo: revert the pull request; the two tables can stay, nothing else reads them.
+
+## C-EDU-114 (2026-12-29): course progress and certificates
+- Part of the owner's ask of 29 Dec ("Add them to EDUCOM"). Extends Courses (C-EDU-078); nothing about joining or paying changed.
+- A learner marks each open lesson as done and sees a progress bar. The last lesson finishes the course and makes a certificate with a number, to print or save as PDF. Parents see their child's progress and certificate. The creator and the school's managers see every learner's progress.
+- API: CourseService gains MarkLesson and GetCourseProgress; GetCourse and ListCourses now carry lessons done, the finishing date and the certificate number. REST: POST /courses/{courseId}/lessons/{lessonId}/done, GET /courses/{courseId}/progress.
+- Files: web/src/lib/{courses,course-rules}.ts, web/src/lib/rpc/services-courses.ts, web/src/app/(app)/market/courses/**, web/src/db/schema.ts, web/drizzle/0074_course_progress.sql, brain/proto and its generated files, help, audit label, translations.
+- Migration 0074 adds one table and two empty columns on course_enrolments (completed_at, certificate_no). It has to be applied before this code goes live, because the courses pages read the new columns. Decision D-EDU-150. Verification V-EDU-194.
+- To undo: revert the pull request; the table and columns can stay.

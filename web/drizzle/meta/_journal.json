@@ -519,6 +519,13 @@
       "when": 1798523070949,
       "tag": "0073_competitions",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1798523783745,
+      "tag": "0074_course_progress",
+      "breakpoints": true
     }
   ]
 }

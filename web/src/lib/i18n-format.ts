@@ -20,6 +20,7 @@ export const AUDIT_LABELS: Record<string, string> = {
   "aml.settings.update": "Changed the money-laundering limits",
   "school.onboard": "Set up a school",
   "exam.outage_credit": "Gave exam time back after an outage",
+  "course.finish": "Finished a course",
   "competition.create": "Added a competition",
   "competition.update": "Changed a competition",
   "competition.close": "Closed a competition",
