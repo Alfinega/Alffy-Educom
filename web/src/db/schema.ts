@@ -2016,6 +2016,48 @@ export const pollVoters = pgTable("poll_voters", {
   votedAt: created(),
 }, (t) => [primaryKey({ columns: [t.pollId, t.userId] })]);
 
+/* ───────────── Shared screens (C-EDU-123) ───────────── */
+
+/** A view-only board for a class or a hall: a code opens it on a screen until its end date. Not an account: it has no user,
+    no role and no session, so it can reach nothing but its own page. Only the code's hash is kept. */
+export const sharedScreens = pgTable("shared_screens", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  name: text().notNull(),
+  /** The class whose timetable and notices it shows. Blank = the whole school. */
+  streamId: uuid().references(() => streams.id, { onDelete: "set null" }),
+  /** voting | timetable | announcements | events */
+  boards: text().array().notNull(),
+  /** Polls picked by hand. Empty = every poll open to everyone or to students. */
+  pollIds: uuid().array().notNull().default([]),
+  codeHash: text().notNull().unique(),
+  codeHint: text().notNull(),
+  expiresAt: ts().notNull(),
+  maxDevices: integer().notNull().default(5),
+  revokedAt: ts(),
+  createdBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId)]);
+
+/** One browser showing a shared screen, known by a random token in a cookie that only /screen receives. */
+export const sharedScreenDevices = pgTable("shared_screen_devices", {
+  id: uuid().primaryKey().defaultRandom(),
+  screenId: uuid().notNull().references(() => sharedScreens.id, { onDelete: "cascade" }),
+  tokenHash: text().notNull().unique(),
+  name: text().notNull().default(""),
+  lastSeenAt: created(),
+  createdAt: created(),
+}, (t) => [index().on(t.screenId)]);
+
+/** The totals a shared screen shows for a secret ballot that is still open. They move only when enough new ballots are in,
+    so nobody watching can tell how the last person to vote voted. */
+export const pollScreenTallies = pgTable("poll_screen_tallies", {
+  pollId: uuid().primaryKey().references(() => polls.id, { onDelete: "cascade" }),
+  total: integer().notNull(),
+  counts: jsonb().$type<Record<string, number>>().notNull(),
+  updatedAt: created(),
+});
+
 /* ───────────── Support sign-in (impersonation), decision 18 ───────────── */
 
 export const impersonationStatus = pgEnum("impersonation_status", ["pending", "approved", "rejected", "cancelled", "active", "ended", "expired"]);

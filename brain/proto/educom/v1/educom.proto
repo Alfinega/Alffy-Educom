@@ -5267,6 +5267,118 @@ message RemoveAttendanceDeviceRequest {
 }
 message RemoveAttendanceDeviceResponse {}
 
+// Shared screens (C-EDU-123): view-only boards for classrooms and halls, opened with a code until a last day. School admins only.
+// Adding a screen and making its code stay on the screens (a code is a credential, like an API key).
+service SharedScreenService {
+  rpc ListSharedScreens(ListSharedScreensRequest) returns (ListSharedScreensResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // What a screen shows right now: totals but never who voted, lessons, notices and events.
+  rpc GetSharedScreenBoard(GetSharedScreenBoardRequest) returns (GetSharedScreenBoardResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Changes a screen. Every field is set to what you send.
+  rpc UpdateSharedScreen(UpdateSharedScreenRequest) returns (UpdateSharedScreenResponse);
+  // Turns a screen off at once, everywhere it is showing. Only a new code brings it back.
+  rpc TurnOffSharedScreen(TurnOffSharedScreenRequest) returns (TurnOffSharedScreenResponse);
+  // Signs one browser out. The others go on showing.
+  rpc SignOutSharedScreenDevice(SignOutSharedScreenDeviceRequest) returns (SignOutSharedScreenDeviceResponse);
+}
+
+message SharedScreenDevice {
+  string id = 1;
+  string name = 2;
+  google.protobuf.Timestamp last_seen_at = 3;
+}
+message SharedScreen {
+  string id = 1;
+  string name = 2;
+  // The class whose timetable and notices it shows. Not set for the whole school.
+  optional string class_id = 3;
+  optional string class_name = 4;
+  // voting, timetable, announcements, events.
+  repeated string boards = 5;
+  // Votes picked by hand. Empty for every open vote for students or the whole school.
+  repeated string poll_ids = 6;
+  // on, ended or revoked.
+  string state = 7;
+  // The last day it works, YYYY-MM-DD.
+  string until = 8;
+  int32 max_devices = 9;
+  string code_ends_with = 10;
+  repeated SharedScreenDevice devices = 11;
+}
+message ListSharedScreensRequest {}
+message ListSharedScreensResponse {
+  repeated SharedScreen screens = 1;
+}
+message GetSharedScreenBoardRequest {
+  string id = 1;
+}
+message ScreenVoteTotal {
+  string label = 1;
+  int32 votes = 2;
+  double percent = 3;
+}
+message ScreenVote {
+  string poll_id = 1;
+  string title = 2;
+  // scheduled, open or closed.
+  string state = 3;
+  google.protobuf.Timestamp closes_at = 4;
+  // hidden (until it closes), few (too few secret ballots yet), held (moves in steps) or exact.
+  string totals_shown = 5;
+  int32 votes_counted = 6;
+  repeated ScreenVoteTotal totals = 7;
+}
+message ScreenLesson {
+  int32 period = 1;
+  string time = 2;
+  string subject = 3;
+  optional string room = 4;
+}
+message ScreenNotice {
+  string title = 1;
+  string body = 2;
+  google.protobuf.Timestamp at = 3;
+}
+message ScreenEvent {
+  string title = 1;
+  string place = 2;
+  string day = 3;
+  optional string time = 4;
+}
+message GetSharedScreenBoardResponse {
+  repeated ScreenVote votes = 1;
+  repeated ScreenLesson lessons = 2;
+  repeated ScreenNotice notices = 3;
+  repeated ScreenEvent events = 4;
+}
+message UpdateSharedScreenRequest {
+  string id = 1;
+  string name = 2;
+  optional string class_id = 3;
+  repeated string boards = 4;
+  repeated string poll_ids = 5;
+  string until = 6;
+  int32 max_devices = 7;
+}
+message UpdateSharedScreenResponse {
+  SharedScreen screen = 1;
+}
+message TurnOffSharedScreenRequest {
+  string id = 1;
+}
+message TurnOffSharedScreenResponse {
+  // Browsers that stopped showing it.
+  int32 signed_out = 1;
+}
+message SignOutSharedScreenDeviceRequest {
+  string id = 1;
+  string device_id = 2;
+}
+message SignOutSharedScreenDeviceResponse {}
+
 // Coding practice (C-EDU-112): Python and JavaScript challenges with points, a streak and a leaderboard. Scopes: lab:read, lab:write.
 service PracticeService {
   // EDUCOM's starter set and the school's own challenges, with the key owner's progress on each.

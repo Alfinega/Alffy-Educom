@@ -580,3 +580,9 @@
 - Weights are set against each other rather than adding up to 100, so adding a fourth test doesn't mean retyping the other three. The page shows the per cent each one comes to.
 - On the API, a coursework figure for a sheet with tests is refused unless it is the figure already there, so an older integration can't type over tests without knowing.
 - Not applied to new-curriculum classes, which score activities of integration on their own page.
+
+## D-EDU-163 · 2026-12-29 · A shared screen is not an account (C-EDU-123)
+- The idea came from a shared class login. A real login shared by a class would carry a user, a role and a session, and every new page would have to remember to keep it out. A separate table and a cookie for one address can't reach anything by mistake.
+- Totals of a secret ballot are held back in steps of five, because a class watching a live screen would otherwise see how the person who just voted voted. The held totals are stored once, so two screens can't be compared.
+- Wrong codes have their own limit (20 in 15 minutes from one network) and don't count towards the sign-in block, so a pupil guessing codes can't lock the school out of EDUCOM.
+- The feature is not gated by a school's plan, only by the safety control. The owner may want to sell it later.
