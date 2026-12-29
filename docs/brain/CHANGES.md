@@ -645,3 +645,15 @@
 - Files: web/src/lib/{lesson-recordings,recording-rules,recording-store,jobs}.ts, online-classes/[id]/{recorder.ts,recording-card.tsx,room.tsx,page.tsx}, api/online-classes/[id]/recording, api/recordings/[id], settings, public/tick.js, services-life.ts, endpoints.ts, scopes.ts, brain/proto and its generated files, translations.
 - Migration 0080_lesson_recordings: two new tables, both empty while it is off. Decision D-EDU-165. Risks R-EDU-088 to R-EDU-090. Verification V-EDU-215.
 - To undo: nothing to switch off; revert the pull request.
+
+## C-EDU-117 (2026-12-29): topic progress
+- The owner's words: "corse progress may stay but repurposed towards topics covered in the students lessons and so on not coding", then "repurpose all features we picked from innovate and dont remove any of them".
+- A new page, Topic progress (Teaching menu). A teacher picks a topic from the school's own syllabus (Topics and competencies), the day, a few words on what the lesson covered, and ticks when the class has finished the topic. Students see their class's topics subject by subject: covered, started and not started. Parents see their children's. Heads of department see their department, admins every class.
+- Links to it from a teacher's own timetable, from an ended online class, and from the parent and student portal.
+- One record per class, topic and day; the same day again changes it. A teacher can take a wrong one off. Progress belongs to a school year, so a new year starts with nothing covered.
+- A school with no topics loaded, a class with none, and a school with no current year each get a plain message with where to go next.
+- API: TopicProgressService lists, reads, records and takes off lessons (topics:read, topics:write). REST: GET /topic-progress, GET /topic-progress/{classId}/{subjectId}, POST /topic-progress/{classId}/lessons, POST /topic-lessons/{id}/remove.
+- Course progress and certificates in the marketplace (C-EDU-114) stay as they are.
+- Files: web/src/lib/{topic-progress,topic-progress-rules}.ts, web/src/lib/rpc/services-topics.ts, web/src/app/(app)/topics/**, web/src/components/progress-bar.tsx, timetable, portal and online class pages, web/src/db/schema.ts, web/drizzle/0081_topic_lessons.sql, brain/proto and its generated files, menu, help, features page, audit labels, translations.
+- Migration 0081 only adds one empty table, topic_lessons. Apply it before this code goes live. Decision D-EDU-152. Verification V-EDU-198.
+- To undo: revert the pull request; the table can stay, nothing else reads it.

@@ -54,6 +54,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { href: "/online-classes", label: "Online classes", perms: ["learning.teach", "learning.study", "portal"] },
     { href: "/assignments", label: "Assignments", perms: ["learning.teach", "learning.study"] },
     { href: "/exams", label: "Exams", perms: ["learning.teach", "learning.study"] },
+    { href: "/topics", label: "Topic progress", perms: ["grades.enter", "learning.study", "portal", "settings.manage"] },
     { href: "/lab", label: "Learning lab", perms: ["learning.teach", "learning.study"] },
     { href: "/lab/practice", label: "Coding practice", perms: ["learning.teach", "learning.study"] },
     { href: "/competitions", label: "Competitions", perms: ["learning.teach", "learning.study", "portal"] },

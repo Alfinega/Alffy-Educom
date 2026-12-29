@@ -21,6 +21,8 @@ export const AUDIT_LABELS: Record<string, string> = {
   "school.onboard": "Set up a school",
   "exam.outage_credit": "Gave exam time back after an outage",
   "course.finish": "Finished a course",
+  "topic.lesson": "Recorded what a lesson covered",
+  "topic.lesson.remove": "Took off a recorded lesson",
   "question.ask": "Asked a question or gave feedback",
   "question.read": "Read someone else's question to a teacher",
   "question.session": "Set a time for a session",

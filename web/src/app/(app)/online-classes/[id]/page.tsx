@@ -120,10 +120,13 @@ export default async function OnlineClass({ params }: PageProps<"/online-classes
   const came = students.filter((st) => attendedEnough(secsOf(st.id), c)).length;
   const date = (c.startedAt ?? c.startsAt).toLocaleDateString("en-CA", { timeZone: "Africa/Kampala" });
   const already = kids.length ? (await db.select({ id: s.attendance.studentId }).from(s.attendance).where(and(eq(s.attendance.date, date), inArray(s.attendance.studentId, kids)))).length : 0;
+  const taught = c.subjectId && ctx.perms.has("grades.enter") ? await db.select({ id: s.streams.id, name: s.streams.name, level: s.levels.name }).from(s.onlineClassStreams)
+    .innerJoin(s.streams, eq(s.streams.id, s.onlineClassStreams.streamId)).innerJoin(s.levels, eq(s.levels.id, s.streams.levelId)).where(eq(s.onlineClassStreams.classId, c.id)) : [];
   return (
     <div className="space-y-4">
       {header}
       {watch}
+      {taught.length > 0 && <p className="card text-sm">{t("Record what this lesson covered, so the class can see its topics:")}{" "}{taught.map((x) => <Link key={x.id} href={`/topics/${x.id}/${c.subjectId}`} className="me-3 font-medium text-brand-700 underline">{x.level} {x.name}</Link>)}</p>}
       <div className="card space-y-2">
         <h2 className="font-semibold">{t("Attendance:")}{" "}{came} of {students.length} attended</h2>
         <p className="text-xs text-stone-500">{t("Counted as attended after half of the time the lesson ran (")}{Math.round(heldMinutes(c))}{" "}{t("min), or 20 minutes, whichever is shorter. Time with a parent's account counts for the child.")}</p>

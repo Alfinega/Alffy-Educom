@@ -6131,3 +6131,108 @@ message LinkSettings {
   bool github_staff = 3;
   bool github_students = 4;
 }
+
+// Topic progress (C-EDU-117): which topics of a subject's syllabus a class has covered this school year, and what each lesson covered. Teachers record it; students see their own class and parents their children's. Scopes: topics:read, topics:write.
+service TopicProgressService {
+  // The classes and subjects the key owner may see, with how many topics are covered: those they teach or manage, and those of the learners they are or look after.
+  rpc ListTopicProgress(ListTopicProgressRequest) returns (ListTopicProgressResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // One class and subject, topic by topic, with the lessons recorded.
+  rpc GetTopicProgress(GetTopicProgressRequest) returns (GetTopicProgressResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Records what a lesson covered. One record per class, topic and day: sending the same day again changes it.
+  rpc RecordTopicLesson(RecordTopicLessonRequest) returns (RecordTopicLessonResponse);
+  // Takes a recorded lesson off, for one entered by mistake.
+  rpc RemoveTopicLesson(RemoveTopicLessonRequest) returns (RemoveTopicLessonResponse);
+}
+
+message SubjectTopicProgress {
+  string class_id = 1;
+  string class_name = 2;
+  string subject_id = 3;
+  string subject = 4;
+  // Topics in the class's syllabus for the whole year. 0 when the school hasn't loaded any.
+  int32 topics = 5;
+  int32 covered = 6;
+  // Begun but not finished.
+  int32 started = 7;
+  // Covered topics in whole per cent.
+  int32 percent = 8;
+}
+
+message LearnerTopicProgress {
+  string student_id = 1;
+  string name = 2;
+  string class_name = 3;
+  repeated SubjectTopicProgress subjects = 4;
+}
+
+message ListTopicProgressRequest {
+  // Only this class.
+  optional string class_id = 1;
+}
+
+message ListTopicProgressResponse {
+  // Classes and subjects the key owner teaches or manages.
+  repeated SubjectTopicProgress teaching = 1;
+  // The key owner's own class if they are a student, or their children's.
+  repeated LearnerTopicProgress learners = 2;
+}
+
+message GetTopicProgressRequest {
+  string class_id = 1;
+  string subject_id = 2;
+}
+
+message TopicLesson {
+  string id = 1;
+  // YYYY-MM-DD
+  string taught_on = 2;
+  string note = 3;
+  // This lesson finished the topic.
+  bool finished = 4;
+  // Who recorded it. Only for staff.
+  optional string recorded_by = 5;
+}
+
+message TopicState {
+  string topic_id = 1;
+  int32 term = 2;
+  optional string theme = 3;
+  string title = 4;
+  string competency = 5;
+  optional int32 periods = 6;
+  // not_started, started or covered.
+  string state = 7;
+  repeated TopicLesson lessons = 8;
+}
+
+message GetTopicProgressResponse {
+  SubjectTopicProgress progress = 1;
+  repeated TopicState topics = 2;
+  // The key owner may record lessons for this class and subject.
+  bool can_record = 3;
+}
+
+message RecordTopicLessonRequest {
+  string class_id = 1;
+  string topic_id = 2;
+  // YYYY-MM-DD, in this school year and not in the future.
+  string taught_on = 3;
+  // What the lesson covered, up to 500 characters. Students and parents can read it.
+  string note = 4;
+  // The class has finished the topic.
+  bool finished = 5;
+}
+
+message RecordTopicLessonResponse {
+  string id = 1;
+}
+
+message RemoveTopicLessonRequest {
+  string id = 1;
+}
+
+message RemoveTopicLessonResponse {}
