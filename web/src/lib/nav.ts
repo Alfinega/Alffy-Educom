@@ -23,6 +23,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { href: "/platform/ai", label: "AI workspace switch", perms: [], systemOnly: true },
     { href: "/platform/links", label: "Drive and GitHub keys", perms: [], systemOnly: true },
     { href: "/platform/translations", label: "Translations", perms: [], systemOnly: true },
+    { href: "/platform/videos", label: "Video library", perms: [], systemOnly: true },
     { href: "/dashboard", label: "Dashboard", perms: ["students.view", "fees.view", "settings.manage", "hr.self"] },
     { href: "/analytics", label: "Analytics", perms: ["analytics.view"] },
     { href: "/portal", label: "Portal", perms: ["portal"] },

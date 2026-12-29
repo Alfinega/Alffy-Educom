@@ -191,3 +191,6 @@
 ## 2026-12-29 · C-EDU-123 (shared screens)
 - R-EDU-085 · Anyone who sees the code can show the board on their own phone until the last day. It holds nothing private, the number of browsers is capped, each opening is logged, and a new code ends it. Open, accepted.
 - R-EDU-086 · What staff write in an announcement or event for students is shown as written, names included. Said in the help. Open, accepted.
+
+## 2026-12-29 · C-EDU-124 (video library)
+- R-EDU-087 · A video on YouTube or Vimeo can be removed or changed by whoever owns it. EDUCOM's own uploads avoid this. Open, for the owner when filling the library.

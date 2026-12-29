@@ -72,6 +72,7 @@ export const REST_ENDPOINTS: RestEndpoint[] = [
   { verb: "POST", path: "/mail/{id}/delete-draft", rpc: "MailService/DeleteMailDraft", status: 200, params: ["id"] },
   { verb: "GET", path: "/videos", rpc: "VideoService/ListVideos", status: 200, query: ["mine"] },
   { verb: "GET", path: "/videos/classes", rpc: "VideoService/ListVideoClasses", status: 200 },
+  { verb: "GET", path: "/videos/library", rpc: "VideoService/ListLibraryVideos", status: 200, query: ["search", "subject", "level", "limit", "offset"] },
   { verb: "POST", path: "/videos", rpc: "VideoService/AddVideo", status: 201 },
   { verb: "GET", path: "/videos/{id}", rpc: "VideoService/GetVideo", status: 200, params: ["id"] },
   { verb: "POST", path: "/videos/{id}", rpc: "VideoService/UpdateVideo", status: 200, params: ["id"] },

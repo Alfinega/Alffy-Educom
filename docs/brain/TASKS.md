@@ -243,3 +243,6 @@
 
 ## 2026-12-29 · Six additions, progress (4)
 - [x] Shared screens, view only, with a last day (C-EDU-123).
+
+## 2026-12-29 · Six additions, progress (5)
+- [x] EDUCOM's own video library (C-EDU-124). For the owner: videos to fill it with.
