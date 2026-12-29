@@ -6,9 +6,10 @@ import { CourseService } from "@educom/brain/api";
 import { db, schema as s } from "@/db";
 import { callOf, invalid, notFound, page, pageInfo, uuid } from "./auth";
 import { runAction } from "./bridge";
+import { assertFeature } from "../safety";
 import { ratingsFor } from "../moderation-rules";
 import { ageOfStudent, studentOf } from "../wallet";
-import { courseList, courseView } from "../courses";
+import { courseList, courseProgress, courseView, markLesson } from "../courses";
 import { addLesson, createCourse, enrolClass, joinCourse, setCourseStatus } from "@/app/(app)/market/courses/actions";
 
 const ts = (d: Date | null | undefined) => (d ? timestampFromDate(d) : undefined);
@@ -22,7 +23,7 @@ type Ctx = ReturnType<typeof market>;
 type Listed = Awaited<ReturnType<typeof courseList>>[number];
 const courseOut = (c: Listed) => ({
   id: c.id, creatorId: c.creatorId, creatorName: c.creatorName, title: c.title, description: c.description, price: BigInt(c.price), mode: c.mode, dripDays: c.dripDays,
-  cohortStart: ts(c.cohortStart), ageRating: c.ageRating, status: c.status, lessons: c.lessons, learners: c.learners, joined: c.joined,
+  cohortStart: ts(c.cohortStart), ageRating: c.ageRating, status: c.status, lessons: c.lessons, learners: c.learners, joined: c.joined, lessonsDone: c.done, completedAt: ts(c.completedAt),
 });
 const ratingsOf = async (ctx: Ctx) => ratingsFor(ageOfStudent(await studentOf(ctx.user.id, ctx.school.id)));
 async function oneCourse(ctx: Ctx, id: string) {
@@ -33,7 +34,7 @@ async function oneCourse(ctx: Ctx, id: string) {
 async function detail(ctx: Ctx, id: string) {
   const v = await courseView(ctx, id);
   if (!v) throw notFound("No course with that id that this key's owner can see.");
-  return { course: await oneCourse(ctx, id), lessons: v.lessons.map((l) => ({ id: l.id, position: l.position, title: l.title, opensAt: ts(l.opensAt), open: l.open, body: l.body ?? undefined })), joinedAt: ts(v.enrolment?.enrolledAt) };
+  return { course: await oneCourse(ctx, id), lessons: v.lessons.map((l) => ({ id: l.id, position: l.position, title: l.title, opensAt: ts(l.opensAt), open: l.open, done: l.done, body: l.body ?? undefined })), joinedAt: ts(v.enrolment?.enrolledAt), certificateNo: v.enrolment?.certificateNo ?? undefined };
 }
 
 /** Courses on the developer API (C-EDU-078, D-EDU-104). Each step runs the screen's own action. */
@@ -77,6 +78,16 @@ export function courseRoutes(r: ConnectRouter) {
       const forUserId = req.forUserId ? uuid(req.forUserId, "for_user_id", true)! : undefined;
       const note = await runAction(joinCourse, { courseId: id, ...(forUserId ? { forUserId } : {}) });
       return { course: await detail(ctx, id), note };
+    },
+    async markLesson(req, hc) {
+      const ctx = market(hc), id = uuid(req.courseId, "course_id", true)!;
+      await assertFeature(ctx.school.id, "marketplace");
+      const r = await markLesson(ctx, id, uuid(req.lessonId, "lesson_id", true)!, req.done);
+      return { finished: r.finished, course: await detail(ctx, id) };
+    },
+    async getCourseProgress(req, hc) {
+      const v = await courseProgress(market(hc, true), uuid(req.courseId, "course_id", true)!);
+      return { lessons: v.lessons, finished: v.finished, learners: v.rows.map((x) => ({ userId: x.userId, name: x.name, lessonsDone: x.done, percent: x.percent, lastAt: ts(x.lastAt), completedAt: ts(x.completedAt), certificateNo: x.certificateNo ?? undefined })) };
     },
     async enrolClass(req, hc) {
       const { ctx } = callOf(hc);

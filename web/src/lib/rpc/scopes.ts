@@ -192,6 +192,8 @@ export const METHOD_SCOPES: Record<string, ApiScope> = {
   "educom.v1.MarketService/GetLibrary": "market:read",
   "educom.v1.CourseService/ListCourses": "market:read",
   "educom.v1.CourseService/GetCourse": "market:read",
+  "educom.v1.CourseService/GetCourseProgress": "market:read",
+  "educom.v1.CourseService/MarkLesson": "market:write",
   "educom.v1.CourseService/CreateCourse": "market:write",
   "educom.v1.CourseService/AddLesson": "market:write",
   "educom.v1.CourseService/SetCourseStatus": "market:write",

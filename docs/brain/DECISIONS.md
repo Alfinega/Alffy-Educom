@@ -535,3 +535,9 @@
 - Not going through is shown on the page but never pushed to a phone; joining, going through and results are.
 - Taking a learner off the list is for mistakes; "withdrew" keeps the record.
 - Left out from the portals: registration and payment to an outside organiser, boards across schools, photo galleries.
+
+## D-EDU-150 · 2026-12-29 · Course certificates (C-EDU-114)
+- The learner says when a lesson is done; EDUCOM doesn't guess from scrolling or time on the page. The certificate therefore says "finished all lessons", never a grade, and states that it isn't a UNEB or other national certificate.
+- A course finishes once. Lessons added later don't take a certificate back, and a finished course can't be unticked.
+- A creator who isn't staff (a parent, for example) sees learners by first name and one initial, and can't open their certificates.
+- No public page to check a certificate by its number, because it would show a child's name to anyone. The school can look the number up on the course's page.
