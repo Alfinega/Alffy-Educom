@@ -162,7 +162,8 @@ export async function addStudent(ctx: AddCtx, v: QuickStudentInput) {
     if (v.email && stu.userId) await giveEmail(tx, stu.userId, v.email);
     await audit(ctx, "users.add", "user", stu.userId, { kind: "student", role: "student", email: v.email ?? null, username: stu.login?.username ?? null, studentId: stu.id, studentNo: stu.studentNo, login: true, newAccount: true, byRole: ctx.user.systemRole ?? ctx.memberships.map((x) => x.role) }, tx);
     const login = stu.login ? ` Username: ${stu.login.username}${v.email ? ` (or ${v.email})` : ""}. Starting password: ${stu.login.password}  They must choose a new one when they first sign in. You can print it again from the student's page until then.` : "";
-    return { studentId: stu.id, message: `Enrolled ${name} as ${stu.studentNo}.${login}` };
+    const young = under13Problem(v.dateOfBirth, enrolment.consent, todayUG()) ? " They are under 13, so they can't sign in until a parent agrees to the school keeping their records." : "";
+    return { studentId: stu.id, message: `Enrolled ${name} as ${stu.studentNo}.${login}${young}` };
   });
   await emit(ctx.school.id, "student.enrolled", { studentId: res.studentId, via: "add_user" });
   return res;

@@ -29,8 +29,8 @@ export default async function OnlineClass({ params }: PageProps<"/online-classes
   const c = await findClass(ctx, idParam((await params).id));
   if (!c) notFound();
   const seat = await seatFor(ctx, c);
-  if (seat.role === "none" && seat.why) return <div className="space-y-2"><Link href="/online-classes" className="text-sm text-stone-500">{t("← Online classes")}</Link><h1 className="h1">{c.title}</h1><p className="card text-sm">{t(seat.why)}</p></div>;
-  if (seat.role === "none") notFound();
+  const refused = seat.role === "none" ? seat.why : undefined; // a parent's no to live classes (C-EDU-133)
+  if (seat.role === "none" && !refused) notFound();
   const host = seat.role === "host";
   const meeting = c.audience === "staff";
   const noun = meeting ? "meeting" : "lesson";
@@ -48,6 +48,7 @@ export default async function OnlineClass({ params }: PageProps<"/online-classes
     </div>
   );
 
+  if (refused && c.status !== "ended") return <div className="space-y-4">{header}<p className="card text-sm">{t(refused)}</p></div>;
   if (c.status === "live") {
     const recording = await recordingOn(ctx.school);
     return (

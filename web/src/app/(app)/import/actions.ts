@@ -9,6 +9,8 @@ import { tempPassword } from "@/lib/authority";
 import { UserError } from "@/lib/errors";
 import { checkApplications, checkStaff, checkStudents, missingAnswers, rowAnswers, type RowError } from "@/lib/importer";
 import { under13Problem } from "@/lib/consent-rules";
+import { getT } from "@/lib/i18n";
+import { fill, tMessage } from "@/lib/i18n-dict";
 import { logSchoolAnswers } from "@/lib/consents";
 import { sealBio, sealHealth, sealId } from "@/lib/pii";
 import { freeNumbers } from "@/lib/enrol";
@@ -51,7 +53,9 @@ export async function importCsv(_: ImportState, fd: FormData): Promise<ImportSta
     const commit = form.data.step === "import";
 
     if (kind === "students") {
-      const { rows, errors } = checkStudents(text, await streamMap(ctx.school.id));
+      const { t } = await getT();
+      const { rows, errors: found } = checkStudents(text, await streamMap(ctx.school.id));
+      const errors = found.map((e) => ({ ...e, message: tMessage(t, e.message) }));
       const preview = { kind: "students" as const, count: rows.length, errors, sample: rows.slice(0, 8).map((r) => [String(r.line), `${r.first_name} ${r.last_name}`, r.gender, r.date_of_birth, r.class, r.guardian_name, r.guardian_phone]), missing: missingAnswers(rows), under13: rows.filter((r) => under13Problem(r.date_of_birth, { dataPrivacy: r.consent_privacy }, todayUG())).length };
       if (!commit || errors.length) return { preview, ...(commit ? { error: "Fix the rows with problems first. Nothing was imported." } : {}) };
       const year = await activeYear(ctx.school.id);
@@ -125,7 +129,7 @@ export async function importCsv(_: ImportState, fd: FormData): Promise<ImportSta
       });
       for (const id of enrolled) await emit(ctx.school.id, "student.enrolled", { studentId: id, via: "import" });
       revalidatePath("/students");
-      return { ok: `Imported ${n.n} students, each with a login (print their usernames and starting passwords from Students, then Student logins). ${preview.missing.length ? "Some consent answers weren't in the file: see Students, then Consents, for who to ask." : "Every consent question was answered; parents can confirm in their portal."}${n.privateSkipped ? ` Private biodata in ${n.privateSkipped} rows wasn't saved, because your role can't see private biodata.` : ""}` };
+      return { ok: `${fill(t("Imported %s students, each with a login (print their usernames and starting passwords from Students, then Student logins)."), n.n)} ${preview.missing.length ? t("Some consent answers weren't in the file: see Students, then Consents, for who to ask.") : t("Every consent question was answered; parents can confirm in their portal.")}${n.privateSkipped ? ` Private biodata in ${n.privateSkipped} rows wasn't saved, because your role can't see private biodata.` : ""}` };
     }
 
     if (kind === "applications") {

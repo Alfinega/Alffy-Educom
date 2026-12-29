@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { addableRoles, isHodOnly, ownerEmails, staffAddProblem, studentAddProblem, systemAddProblem, type Adder } from "../src/lib/add-user-rules";
-import { addStaffAccountSchema, addSystemAccountSchema, quickStudentSchema, enrolmentSchema, quickStudentToEnrolment, studentLoginSchema } from "../../brain/src/schemas";
+import { addStaffAccountSchema, addSystemAccountSchema, quickStudentSchema, quickStudentToEnrolment, studentLoginSchema } from "../../brain/src/schemas";
 
 const sys = (r: Adder["systemRole"]): Adder => ({ systemRole: r, memberships: [] });
 const member = (role: Adder["memberships"][number]["role"], department: string | null = null, campusId: string | null = null): Adder => ({ systemRole: null, memberships: [{ role, department, campusId }] });
@@ -116,10 +116,9 @@ test("Zod: quick student form keeps what the parent answered, never assumes a ye
   assert.equal(e.consent.crossBorderStorage, null);
   assert.equal(e.consent.chatClasses, null);
   assert.equal(e.logistics.feePlan, "standard");
-  const noPrivacy = quickStudentSchema.safeParse({ ...form, consentDataPrivacy: "no" });
-  assert.equal(noPrivacy.success && enrolmentSchema.safeParse(quickStudentToEnrolment(noPrivacy.data)).success, false, "a parent's no to records stops the enrolment");
+  assert.throws(() => quickStudentToEnrolment(quickStudentSchema.parse({ ...form, consentDataPrivacy: "no" })), /said no to the school keeping records/);
   const blank = quickStudentSchema.parse({ ...form, consentEnrolment: "", consentDataPrivacy: undefined, consentMedia: "", consentBy: "" });
-  assert.deepEqual(enrolmentSchema.parse(quickStudentToEnrolment(blank)).consent, { enrolment: null, dataPrivacy: null, media: null, crossBorderStorage: null, healthDetails: null, chatClasses: null, givenBy: "" });
+  assert.deepEqual(quickStudentToEnrolment(blank).consent, { enrolment: null, dataPrivacy: null, media: null, crossBorderStorage: null, healthDetails: null, chatClasses: null, givenBy: "" });
   assert.equal(quickStudentSchema.parse({ ...form, email: "Irene@School.UG" }).email, "irene@school.ug");
   assert.equal(studentLoginSchema.safeParse({ studentId: "x", email: "a@b.co" }).success, false);
 });
