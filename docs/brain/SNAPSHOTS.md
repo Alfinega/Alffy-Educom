@@ -58,3 +58,8 @@
 
 ## S-EDU-LINKS-001 · 2026-12-29 09:29 UTC · Live backup before migration 0076
 - Neon backup branch br-billowing-feather-bbpv5s85 (`backup-before-0076-office-links-2026-12-29`) from main at LSN 0/6D60688, no compute, ready. `alffy` was at 0d06794 (#185), deployment dpl_AchYG1vjk1inb3vHhRG7hcKYAvFR.
+
+## S-EDU-SIX-001 · 2026-12-29 10:17 UTC · Before migrations 0077 to 0080
+- No new backup branch could be made: the Neon project is at its limit of 10 branches, and its one snapshot place is taken. No old backup was deleted; clearing any is the owner's to approve.
+- Used instead: br-billowing-feather-bbpv5s85 (made 09:29:42 UTC the same day, S-EDU-LINKS-001). Checked before migrating: no row in any table with a created or updated time had changed since it was made, so it held the same data. It is at migration 0075. Also Neon's own 6-hour history, LSN 0/6E6F800 at 10:17:15 UTC.
+- `alffy` was at 192e997 (#188), deployment dpl_HEhcbwsDmWffiKhaMgSS7nQwYbRp. That deployment is the version to go back to; the new tables can stay, since the older code does not use them.

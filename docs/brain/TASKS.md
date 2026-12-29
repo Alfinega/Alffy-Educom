@@ -254,3 +254,8 @@
 ## 2026-12-29 · Six additions, progress (7)
 - [x] All six built, tested together on top of the Office release, and up as six draft pull requests, one for each, in order.
 - [ ] Owner: say which may go live. Safe before 1 January: grade scales and marks from Excel (no database change). Better after: weighted tests (0077), shared screens (0078), video library (0079), recording (0080, stays off). Migrations must be applied before the code that uses them, in order, after a backup.
+
+## 2026-12-29 · Six additions, live
+- [x] All six are live (V-EDU-218). Lesson recording is there and switched off.
+- [ ] Owner: say which old Neon backups may be deleted. All 10 branch places and the snapshot place are full, so the next migration can't have a fresh backup.
+- [ ] Try each addition signed in on the live site, and marks from Excel with a real Excel file.

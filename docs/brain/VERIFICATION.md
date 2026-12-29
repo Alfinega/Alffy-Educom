@@ -538,3 +538,11 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 - NOT VERIFIED: anything on the live site or live database, real phones, a real projector, Microsoft Excel itself.
 
 - V-EDU-217 VERIFIED locally: grade scales and marks from Excel on their own, without the other four and with no new migration: 448 unit tests, the build, 77 end-to-end checks, and the same 393 before-and-after comparison with 0 different. They can go live first.
+
+## 2026-12-29 · C-EDU-120 to C-EDU-125 are live
+- V-EDU-218 VERIFIED, database: migrations 0077 to 0080 applied to the live database at about 10:18 UTC, one transaction each. 193 tables before, 201 after: 8 new empty tables and one new empty column (video_lessons.library_video_id). Columns, indexes and constraints match the tested copy. Students 14 and assessments 96 before and after.
+- VERIFIED, releases, in order, each deployment ready before the next: #189 3da7a3e dpl_DYRwv9zxUdNLDqoKSvVNuyPnPize; #190 de83b22 dpl_ACbgDgUFhAv2EKWYCHLS81w1djEx; #191 532965c dpl_2Z9HXh7KgsVBM6qg6oVP9p4jADJU; #192 04157f1 dpl_8PEMRmwCRstA5tCgBTH1Z7kys9U7; #193 003d2bb dpl_DvqwYDnv4akZ7Nj6fbP5tJCFe6D8; #194 0c72223 dpl_CdGpL9bV4P6sjo2NGWZrr5QQMdA4. The live site answers with the last one.
+- VERIFIED, live pages without signing in: sign-in, /screen with its code box, the grade scale methods in the API reference, and the recording methods in educom.proto. No new runtime errors, only the older notice about the database connection's SSL mode.
+- VERIFIED, recording is off: LESSON_RECORDING and R2_RECORDINGS_BUCKET are not set on Vercel, no school has the recording setting, lesson_recordings is empty, and /api/recordings/{id} answers not found.
+- NOT VERIFIED on the live site: any signed-in page, so the missing Record button was seen on the tested copy only. Also real phones, a projector, Microsoft Excel itself, and a YouTube video playing in the library.
+- FAILED, not from this work: the Android check on #189, #190, #191 and #193 (the app closes or its menu does not open). It fails on alffy too. Web only for now, by the owner's rule.
