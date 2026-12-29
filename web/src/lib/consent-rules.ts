@@ -43,7 +43,7 @@ export const NOTICE_VERSION = "2026-12-29";
 export const PRIVACY_POLICY_PATH: string | null = null;
 export const NOTICE_TITLE = "How your child's records are kept";
 export const NOTICE_LINES = [
-  "What is kept: your child's name, date of birth, class, attendance, marks and fees, and your contact details.",
+  "What is kept: details such as your child's name, date of birth, class, attendance, marks and fees, and your contact details.",
   "Why: to run the school, which means teaching, reports, fees, safety and messages to you.",
   "Who sees it: you, your child, and school staff as their job needs. EDUCOM's own staff see it only to run the service or help the school.",
   "Where: on servers in the United States. Companies that work for EDUCOM, such as those that send email and carry live classes, may handle some of it in other countries.",
