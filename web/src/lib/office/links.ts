@@ -6,7 +6,7 @@ import { db, schema as s } from "@/db";
 import type { Ctx } from "../auth";
 import { Forbidden } from "../auth";
 import { audit } from "../audit";
-import { ageOn } from "../consent-rules";
+import { ageOn, refusesAbroad } from "../consent-rules";
 import { UserError } from "../errors";
 import { kampalaDay } from "../platform-pay-rules";
 import { activeSwitches, assertFeature } from "../safety";
@@ -39,7 +39,7 @@ async function refusals(ctx: Ctx): Promise<Record<Provider, string | null>> {
   if (audience === "student") {
     const st = await db.query.students.findFirst({ where: and(eq(s.students.userId, ctx.user.id), eq(s.students.schoolId, ctx.school.id)), columns: { consents: true, dateOfBirth: true } });
     age = st?.dateOfBirth ? ageOn(st.dateOfBirth, kampalaDay()) : null;
-    crossBorderRefused = st?.consents?.crossBorderStorage === false;
+    crossBorderRefused = refusesAbroad(st?.consents);
   }
   const settings = linkSettings(ctx);
   const one = (provider: Provider) => linkRefusal({ provider, configured: configured(provider), settings, audience, age, crossBorderRefused, support: !!ctx.impersonation });

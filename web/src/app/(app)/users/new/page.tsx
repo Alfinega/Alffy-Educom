@@ -11,6 +11,8 @@ import { adderOf, studentStreamsInReach } from "@/lib/accounts";
 import { OPERATOR_FUNCTIONS } from "@/lib/chain-rules";
 import { ActionForm, Submit } from "@/components/action-form";
 import { addStaffUser, addStudentSignIn, addStudentUser, addSystemUser } from "./actions";
+import { ConsentPicks, ConsentSummary } from "@/components/consent-questions";
+import { consentForm } from "@/lib/consents";
 import { getT } from "@/lib/i18n";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -27,6 +29,7 @@ export default async function AddUser() {
   const staffRoles = roles.filter((r) => r === "institution_admin" || r === "hod" || r === "staff");
   const systemRoles = roles.filter(isSystemNewRole);
   const canStudents = roles.includes("student");
+  const consent = consentForm(t, ctx.school);
   const hodOnly = isHodOnly(adder);
   const myDepts = hodDepartments(adder);
   const limit = campusLimit(ctx.memberships, ctx.user.systemRole);
@@ -99,14 +102,15 @@ export default async function AddUser() {
                 <div><label className="label">{t("Relationship")}</label><input name="guardianRelationship" className="input" placeholder={t("Mother, Father, Aunt…")} required /></div>
                 <div><label className="label">{t("Guardian phone")}</label><input name="guardianPhone" className="input" placeholder="0772 123456" required /></div>
                 <div><label className="label">{t("Guardian email (optional)")}</label><input name="guardianEmail" type="email" className="input" /></div>
-                <div><label className="label">{t("Consent given by")}</label><input name="consentBy" className="input" required /></div>
-                <div className="space-y-1 self-end text-sm">
-                  <label className="flex items-center gap-2"><input type="checkbox" name="consentEnrolment" required />{" "}{t("The guardian consents to enrolment")}</label>
-                  <label className="flex items-center gap-2"><input type="checkbox" name="consentPrivacy" required />{" "}{t("The guardian accepts the data privacy agreement (Uganda DPPA 2019)")}</label>
+                <div className="space-y-3 sm:col-span-3">
+                  <ConsentSummary form={consent} />
+                  <p className="text-sm">{t("Read the summary and the questions to the parent, or use the form they signed. Write down only what they answered, and leave the rest.")}</p>
+                  <ConsentPicks form={consent} idPrefix="add" blank />
+                  <div className="max-w-sm"><label className="label" htmlFor="consentBy">{t("Answered by (parent or guardian)")}</label><input id="consentBy" name="consentBy" className="input" maxLength={120} /></div>
                 </div>
                 <div className="sm:col-span-3"><Submit>{t("Enrol and add student")}</Submit></div>
               </ActionForm>
-              <p className="muted">{t("Media and cross-border consent start off, with standard fees. Use the full enrolment form on the Students page for health, transport and fee details.")}</p>
+              <p className="muted">{t("Fees start as standard. Use the full enrolment form on the Students page for health, transport and fee details.")}</p>
 
               <h3 className="font-medium">{t("Give an enrolled student a sign-in")}</h3>
               {studentsNoLogin.length ? (

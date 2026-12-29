@@ -1,6 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
+import { refusesAbroad } from "./consent-rules";
 import { db, schema as s } from "@/db";
 import type { Ctx } from "./auth";
 import { Forbidden } from "./auth";
@@ -67,7 +68,7 @@ export async function aiStatus(ctx: Ctx) {
   let crossBorderRefused = false;
   if (audience === "student") {
     const st = await db.query.students.findFirst({ where: and(eq(s.students.userId, ctx.user.id), eq(s.students.schoolId, ctx.school.id)), columns: { consents: true } });
-    crossBorderRefused = st?.consents?.crossBorderStorage === false;
+    crossBorderRefused = refusesAbroad(st?.consents);
   }
   const used = audience ? await usedToday(ctx) : 0;
   const refusal = aiRefusal({ configured: aiConfigured(), platform: await aiPlatform(), school, audience, crossBorderRefused, usedToday: used });

@@ -100,7 +100,7 @@ export async function addSystemAccount(ctx: AddCtx, v: { name: string; email: st
   });
 }
 
-async function giveLogin(tx: Tx, ctx: AddCtx, student: { id: string; firstName: string; lastName: string; dateOfBirth: string; consents: { dataPrivacy?: boolean } | null }, email: string) {
+async function giveLogin(tx: Tx, ctx: AddCtx, student: { id: string; firstName: string; lastName: string; dateOfBirth: string; consents: { dataPrivacy?: boolean | null } | null }, email: string) {
   const young = under13Problem(student.dateOfBirth, student.consents, todayUG());
   if (young) throw new UserError(young);
   await emailFree(email, tx);

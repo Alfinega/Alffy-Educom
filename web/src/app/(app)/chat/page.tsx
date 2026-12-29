@@ -8,6 +8,8 @@ import { streamsOf, streamLabel } from "@/lib/queries";
 import { ROLE_LABEL } from "@/lib/rbac";
 import { ActionForm, Submit } from "@/components/action-form";
 import { createClassGroup, startChat } from "./actions";
+import { CHAT_NO } from "@/lib/consent-rules";
+import { chatRefused } from "@/lib/consents";
 import { getT } from "@/lib/i18n";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -33,11 +35,13 @@ export default async function Chat() {
   const contacts = g ? [...g.people.values()].filter((p) => g.allowed(ctx.user.id, p.userId)).sort((a, b) => a.name.localeCompare(b.name)) : [];
   const groupStreams = g ? (ctx.roles.has("institution_admin") ? await streamsOf(ctx.school.id) : (await streamsOf(ctx.school.id)).filter((x) => g.staffStreams(ctx.user.id).has(x.id))) : [];
   const lead = ctx.perms.has("safeguarding.manage");
+  const refused = (await chatRefused(ctx.school.id, [ctx.user.id])).size > 0;
 
   return (
     <div className="space-y-6">
       <div><h1 className="h1">{t("Chat")}</h1><p className="muted">{t("Encrypted chat: messages are locked on the sender's device and checked by the content filter there. They are not strictly end-to-end encrypted: the school's safeguarding lead can open a chat only with an open safeguarding case, a second approver and a time limit, and every message opened is logged.")}</p></div>
-      {g && (
+      {refused && <p className="card border-amber-300 text-sm">{t(CHAT_NO)}</p>}
+      {g && !refused && (
         <div className="grid gap-4 sm:grid-cols-2">
           <ActionForm action={startChat} className="card flex items-end gap-2">
             <div className="flex-1"><label className="label" htmlFor="userId">{t("New chat with")}</label>

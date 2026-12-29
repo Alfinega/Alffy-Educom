@@ -64,6 +64,7 @@ export function consentChange(field: ConsentField, value: boolean): "set" | "req
 
 /** Health details may be added unless a parent said no. */
 export const mayKeepHealth = (c: Answers | null | undefined) => c?.healthDetails !== false;
+export const HEALTH_NO = "The parent said no to keeping health details in EDUCOM, so new ones can't be added. They can change this under Consents in their portal.";
 /** Chat and live classes are open to a learner unless a parent said no. */
 export const mayChat = (c: Answers | null | undefined) => c?.chatClasses !== false;
 export const CHAT_NO = "Your parent or guardian said no to chat and live classes. They can change this under Consents in their portal, or ask the school office.";

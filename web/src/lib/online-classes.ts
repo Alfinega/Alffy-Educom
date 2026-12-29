@@ -3,6 +3,7 @@ import { and, asc, eq, exists, gte, inArray, lte, or } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import type { Ctx } from "./auth";
 import { canTeach, myEnrolment, teachScope } from "./learning";
+import { CHAT_NO, mayChat } from "./consent-rules";
 import { activeYear } from "./queries";
 
 export type OnlineClass = typeof s.onlineClasses.$inferSelect;
@@ -16,7 +17,7 @@ export type OnlineClass = typeof s.onlineClasses.$inferSelect;
  *   students; at a staff meeting they may speak and use their camera freely (C-EDU-060).
  * - none: may not join.
  */
-export type Seat = { role: "host" } | { role: "student"; studentId: string; forChild: boolean } | { role: "staff" } | { role: "none" };
+export type Seat = { role: "host" } | { role: "student"; studentId: string; forChild: boolean } | { role: "staff" } | { role: "none"; /** Why, when it isn't simply another class's lesson. */ why?: string };
 
 export const isSchoolLeader = (ctx: Ctx) =>
   ctx.user.systemRole === "system_master" || ctx.user.systemRole === "system_admin" || ctx.roles.has("institution_admin") || ctx.roles.has("hod");
@@ -78,7 +79,7 @@ export async function seatFor(ctx: Ctx, c: OnlineClass): Promise<Seat> {
   const fam = await familyStreams(ctx);
   const inAudience = (streamId: string) => c.audience === "school" || streams.includes(streamId);
   const own = fam.rows.find((r) => r.own && inAudience(r.streamId));
-  if (own) return { role: "student", studentId: own.studentId, forChild: false };
+  if (own) return mayChat(fam.me?.student.consents) ? { role: "student", studentId: own.studentId, forChild: false } : { role: "none", why: CHAT_NO };
   const kid = fam.rows.find((r) => !r.own && inAudience(r.streamId));
   if (kid) return { role: "student", studentId: kid.studentId, forChild: true };
   if (c.audience === "school" && isStaff(ctx)) return { role: "staff" };

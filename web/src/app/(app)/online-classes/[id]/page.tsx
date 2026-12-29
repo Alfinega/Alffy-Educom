@@ -29,6 +29,7 @@ export default async function OnlineClass({ params }: PageProps<"/online-classes
   const c = await findClass(ctx, idParam((await params).id));
   if (!c) notFound();
   const seat = await seatFor(ctx, c);
+  if (seat.role === "none" && seat.why) return <div className="space-y-2"><Link href="/online-classes" className="text-sm text-stone-500">{t("← Online classes")}</Link><h1 className="h1">{c.title}</h1><p className="card text-sm">{t(seat.why)}</p></div>;
   if (seat.role === "none") notFound();
   const host = seat.role === "host";
   const meeting = c.audience === "staff";

@@ -10,10 +10,13 @@ import { streamsOf, streamLabel, visibleStreamIds, termsOf, todayUG } from "@/li
 import { paidByInvoice, partsByInvoice } from "@/lib/fees";
 import { PartsLine } from "@/components/parts-line";
 import { formatUGX } from "@/lib/money";
-import { setStudentIdentifiers, setStudentStatus } from "../actions";
+import { recordConsentAnswers, setStudentIdentifiers, setStudentStatus } from "../actions";
 import { QuickForm } from "@/components/quick-form";
 import { idParam } from "@/lib/ids";
-import { CONSENT_LABEL, consentFlags, type ConsentField } from "@/lib/consent-rules";
+import { CONSENT_LABEL, consentFlags, consentStates, type ConsentField } from "@/lib/consent-rules";
+import { consentForm, mayRecord, recordsOf, type ConsentForm } from "@/lib/consents";
+import { ActionForm, Submit } from "@/components/action-form";
+import { ConsentPicks, ConsentSummary } from "@/components/consent-questions";
 import { BIO_SECTIONS, canSee, completeness, type BioAccess, type Store } from "@/lib/biodata-fields";
 import { bioAccess, loadBio } from "@/lib/biodata";
 import { audit } from "@/lib/audit";
@@ -56,6 +59,8 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
   const current = enrols[0];
   const access = bioAccess(ctx.perms);
   const bio = loadBio(st, access);
+  const records = (await recordsOf([st.id])).get(st.id) ?? [];
+  const flags = consentFlags(st.consents, records);
   const done = completeness(bio, access);
   // Looking at private biodata is logged (C-EDU-052).
   if (tab === "biodata" && access.private && Object.keys(bio.private).length) await audit(ctx, "students.private_viewed", "student", st.id, {});
@@ -72,7 +77,7 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
             <div className="h-1.5 w-32 overflow-hidden rounded-full bg-stone-200"><div className="h-full bg-brand-600" style={{ width: `${done.pct}%` }} /></div>
             <Link href="?tab=biodata" className="muted underline">{fill(t("Biodata: %s complete (%s of %s)"), `${done.pct}%`, done.filled, done.total)}</Link>
           </div>
-          {consentFlags(st.consents).length > 0 && <div className="mt-1 flex flex-wrap gap-1">{consentFlags(st.consents).map((f) => <span key={f} className="badge bg-amber-100 text-amber-800">{t(f)}</span>)}</div>}
+          {flags.length > 0 && <div className="mt-1 flex flex-wrap gap-1">{flags.map((f) => <span key={f} className="badge bg-amber-100 text-amber-800">{t(f)}</span>)}</div>}
         </div>
         <div className="flex items-center gap-2">
           <span className="badge">{t(valueLabel(st.status))}</span>
@@ -99,19 +104,7 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
       {tab === "medical" && (access.health ? <KV data={bio.health} empty={t("No medical information recorded.")} />
         : <div className="space-y-2"><KV data={{ allergies: openHealth(st.health).allergies ?? "" }} empty={t("No allergies recorded.")} /><p className="muted text-xs">{t("Only allergies are shown to teachers, for classroom safety. The full medical record is for the school's administrators and the sick bay.")}</p></div>)}
       {tab === "finance" && ctx.perms.has("fees.view") ? <Finance cur={ctx.school.currency} studentId={st.id} logistics={st.logistics} /> : tab === "finance" && <KV data={st.logistics as Record<string, string>} empty="" />}
-      {tab === "compliance" && (
-        <div className="card text-sm">
-          {st.consents ? (
-            <ul className="space-y-1">
-              {(["enrolment", "dataPrivacy", "media", "crossBorderStorage"] as const).map((k) => (
-                <li key={k}>{st.consents![k] ? "✅" : "⛔"} {t(CONSENT_LABEL[k])}</li>
-              ))}
-              <li className="muted pt-2">{fill(t("Given by %s on %s"), st.consents.givenBy, new Date(st.consents.givenAt).toLocaleDateString(await getLoc()))}</li>
-            </ul>
-          ) : <p className="muted">{t("No consent recorded. The student stays in draft until consent is given.")}</p>}
-          {tab === "compliance" && <ConsentHistory studentId={st.id} />}
-        </div>
-      )}
+      {tab === "compliance" && <ConsentTab st={st} records={records} form={mayRecord(ctx) ? consentForm(t, ctx.school) : null} />}
     </div>
   );
 }
@@ -225,6 +218,47 @@ async function Finance({ studentId, logistics, cur }: { studentId: string; logis
           })}</tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+const STATUS: Record<string, string> = { missing: "Not answered yet", unconfirmed: "Recorded by the school, not yet confirmed by the parent", confirmed: "Confirmed by the parent", disputed: "The parent said no; the school has a request to answer" };
+const VIA: Record<string, string> = { enrolment: "Enrolment form", add_user: "Add user", import: "Import", office: "School office", portal: "Parent portal", api: "Developer API" };
+
+/** Where each consent question stands, a form for the office to write down a parent's answers, and the record of who answered and when (C-EDU-133). */
+async function ConsentTab({ st, records, form }: { st: typeof s.students.$inferSelect; records: (typeof s.consentRecords.$inferSelect)[]; form: ConsentForm | null }) {
+  const { t } = await getT();
+  const loc = await getLoc();
+  const states = consentStates(st.consents, records);
+  const when = (d: Date) => d.toLocaleString(loc, { timeZone: "Africa/Kampala", dateStyle: "medium", timeStyle: "short" });
+  const open = states.filter((x) => x.status !== "confirmed" && x.status !== "disputed").map((x) => x.field);
+  return (
+    <div className="space-y-4">
+      <div className="card text-sm">
+        <h2 className="mb-2 font-semibold">{t("Consents")}</h2>
+        <ul className="space-y-2" data-testid="consent-states">{states.map((x) => (
+          <li key={x.field}><span className="font-medium">{t(CONSENT_LABEL[x.field])}: {x.value === null ? t("Not answered yet") : x.value ? t("Yes") : t("No")}</span>
+            {x.value !== null && <span className="block text-xs text-stone-500">{t(STATUS[x.status])}{x.at ? ` · ${x.by}, ${when(x.at)}` : ""}</span>}</li>
+        ))}</ul>
+        {st.consents?.givenBy && <p className="muted pt-2 text-xs">{fill(t("Given by %s on %s"), st.consents.givenBy, new Date(st.consents.givenAt).toLocaleDateString(loc))}</p>}
+        <p className="muted pt-2 text-xs">{t("Parents answer and confirm these in their own portal, under Consents.")}</p>
+        {records.length > 0 && <div className="mt-4 border-t border-stone-200 pt-3"><h3 className="mb-1 font-medium">{t("Who answered, and when")}</h3>
+          <ul className="space-y-1 text-xs">{records.slice(0, 30).map((r) => <li key={r.id}>{when(r.createdAt)} · {t(VIA[r.via] ?? r.via)} · {r.source === "parent" ? fill(t("%s answered, signed in"), r.recordedByName) : fill(t("%s wrote down the answers of %s"), r.recordedByName, r.givenBy)}: {Object.entries(r.answers).map(([f, v]) => `${t(CONSENT_LABEL[f as ConsentField])}: ${v ? t("Yes") : t("No")}`).join("; ")}</li>)}</ul></div>}
+        <ConsentHistory studentId={st.id} />
+      </div>
+      {form && open.length > 0 && (
+        <details className="card"><summary className="cursor-pointer font-semibold">{t("Write down a parent's answers")}</summary>
+          <div className="mt-3 space-y-3">
+            <p className="muted text-sm">{t("Read the summary and the questions to the parent, or use the form they signed. Write down only what they answered, and leave the rest.")}</p>
+            <ConsentSummary form={form} />
+            <ActionForm action={recordConsentAnswers} className="space-y-3">
+              <input type="hidden" name="id" value={st.id} />
+              <ConsentPicks form={form} idPrefix="office" fields={open} blank />
+              <div className="max-w-sm"><label className="label" htmlFor="consentBy">{t("Answered by (parent or guardian)")}</label><input id="consentBy" name="consentBy" className="input" required maxLength={120} /></div>
+              <Submit>{t("Save these answers")}</Submit>
+            </ActionForm>
+          </div></details>
+      )}
     </div>
   );
 }

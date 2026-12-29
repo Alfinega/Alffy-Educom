@@ -90,7 +90,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const c = await findClass(ctx, id.data);
   if (!c) return fail("Lesson not found", 404);
   const seat = await seatFor(ctx, c);
-  if (seat.role === "none") return fail("This lesson is for another class.", 403);
+  if (seat.role === "none") return fail(seat.why ?? "This lesson is for another class.", 403);
   try {
     return Response.json(await handle(ctx, c, seat, v.data), { headers: { "cache-control": "no-store" } });
   } catch (e) {

@@ -7,20 +7,21 @@ import { audit } from "@/lib/audit";
 import { Forbidden, requirePerm } from "@/lib/auth";
 import { tempPassword } from "@/lib/authority";
 import { UserError } from "@/lib/errors";
-import { checkApplications, checkStaff, checkStudents, type RowError } from "@/lib/importer";
+import { checkApplications, checkStaff, checkStudents, missingAnswers, rowAnswers, type RowError } from "@/lib/importer";
+import { under13Problem } from "@/lib/consent-rules";
+import { logSchoolAnswers } from "@/lib/consents";
 import { sealBio, sealHealth, sealId } from "@/lib/pii";
 import { freeNumbers } from "@/lib/enrol";
 import { ensureStudentLogin } from "@/lib/student-logins";
 import { createUserWithPassword } from "@/lib/credentials";
-import { activeYear, streamsOf } from "@/lib/queries";
-import { flag } from "@/lib/form";
+import { activeYear, streamsOf, todayUG } from "@/lib/queries";
 import { z } from "zod";
 import { emit } from "@/lib/webhooks";
 
 export type ImportState = {
   error?: string;
   ok?: string;
-  preview?: { kind: "students" | "staff" | "applications"; count: number; sample: string[][]; errors: RowError[] };
+  preview?: { kind: "students" | "staff" | "applications"; count: number; sample: string[][]; errors: RowError[]; missing?: ReturnType<typeof missingAnswers>; under13?: number };
   created?: { name: string; email: string; password: string | null }[];
 } | null;
 
@@ -44,18 +45,15 @@ export async function importCsv(_: ImportState, fd: FormData): Promise<ImportSta
       kind: z.enum(["students", "staff", "applications"]).catch("students"),
       csv: z.preprocess((v) => v ?? "", z.string("Paste the rows as text.").max(2_000_000, "That file is too big (2 MB max). Split it.").refine((v) => v.trim() !== "", "Choose a CSV file or paste the rows first.")),
       step: z.enum(["preview", "import"]).catch("preview"),
-      consent: flag,
-    }).safeParse({ kind: fd.get("kind") ?? undefined, csv: fd.get("csv") ?? undefined, step: fd.get("step") ?? undefined, consent: fd.get("consent") ?? undefined });
+    }).safeParse({ kind: fd.get("kind") ?? undefined, csv: fd.get("csv") ?? undefined, step: fd.get("step") ?? undefined });
     if (!form.success) throw new UserError(form.error.issues[0]?.message ?? "Check the form.");
     const { kind, csv: text } = form.data;
     const commit = form.data.step === "import";
 
     if (kind === "students") {
       const { rows, errors } = checkStudents(text, await streamMap(ctx.school.id));
-      const preview = { kind: "students" as const, count: rows.length, errors, sample: rows.slice(0, 8).map((r) => [String(r.line), `${r.first_name} ${r.last_name}`, r.gender, r.date_of_birth, r.class, r.guardian_name, r.guardian_phone]) };
+      const preview = { kind: "students" as const, count: rows.length, errors, sample: rows.slice(0, 8).map((r) => [String(r.line), `${r.first_name} ${r.last_name}`, r.gender, r.date_of_birth, r.class, r.guardian_name, r.guardian_phone]), missing: missingAnswers(rows), under13: rows.filter((r) => under13Problem(r.date_of_birth, { dataPrivacy: r.consent_privacy }, todayUG())).length };
       if (!commit || errors.length) return { preview, ...(commit ? { error: "Fix the rows with problems first. Nothing was imported." } : {}) };
-      // Keep the preview on screen for problems the user can fix without re-checking the file.
-      if (!form.data.consent) return { preview, error: "Confirm the school holds signed enrolment and data-privacy consent for every student." };
       const year = await activeYear(ctx.school.id);
       if (!year) return { preview, error: "Set an active academic year in Settings first." };
       const enrolled: string[] = [];
@@ -99,8 +97,10 @@ export async function importCsv(_: ImportState, fd: FormData): Promise<ImportSta
             health: sealHealth({ ...r.bio.health, ...clean({ bloodGroup: r.blood_group, allergies: r.allergies, conditions: r.medical_conditions, doctorContact: r.doctor_contact }) }),
             academicHistory: { ...r.bio.history, ...clean({ lastClass: r.last_class, lastAverage: r.last_average }) },
             logistics: { boarding: r.student_type === "boarding" ? "yes" : "no", transport: r.transport, feePlan: r.fee_plan, scholarshipPct: r.scholarship_pct, paymentFrequency: r.payment_frequency },
-            consents: { enrolment: true, dataPrivacy: true, media: r.consent_media, crossBorderStorage: r.consent_cross_border, givenBy: r.consent_given_by ?? `School, bulk import by ${ctx.user.name}`, givenAt },
+            // Only what the file says. A blank stays unanswered; nothing is assumed (C-EDU-133).
+            consents: { ...rowAnswers(r), givenBy: r.consent_given_by ?? "", givenAt },
           }).returning();
+          await logSchoolAnswers(tx, ctx, stu.id, rowAnswers(r), r.consent_given_by ?? r.guardian_name, "import");
           let gid = guardians.get(r.guardian_phone);
           if (!gid) {
             [{ id: gid }] = await tx.insert(s.guardians).values({ schoolId: ctx.school.id, name: r.guardian_name, relationship: r.guardian_relationship, occupation: r.guardian_occupation ?? null, phone: r.guardian_phone, email: r.guardian_email || null }).returning({ id: s.guardians.id });
@@ -125,7 +125,7 @@ export async function importCsv(_: ImportState, fd: FormData): Promise<ImportSta
       });
       for (const id of enrolled) await emit(ctx.school.id, "student.enrolled", { studentId: id, via: "import" });
       revalidatePath("/students");
-      return { ok: `Imported ${n.n} students, each with a login (print their usernames and starting passwords from Students, then Student logins). Media and cross-border consents follow the file's consent columns (off when blank).${n.privateSkipped ? ` Private biodata in ${n.privateSkipped} rows wasn't saved, because your role can't see private biodata.` : ""}` };
+      return { ok: `Imported ${n.n} students, each with a login (print their usernames and starting passwords from Students, then Student logins). ${preview.missing.length ? "Some consent answers weren't in the file: see Students, then Consents, for who to ask." : "Every consent question was answered; parents can confirm in their portal."}${n.privateSkipped ? ` Private biodata in ${n.privateSkipped} rows wasn't saved, because your role can't see private biodata.` : ""}` };
     }
 
     if (kind === "applications") {

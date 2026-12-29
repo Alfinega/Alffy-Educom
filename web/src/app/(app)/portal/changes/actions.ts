@@ -5,6 +5,7 @@ import { db, schema as s } from "@/db";
 import { requirePerm } from "@/lib/auth";
 import { attempt } from "@/lib/action";
 import { audit } from "@/lib/audit";
+import { mayKeepHealth } from "@/lib/consent-rules";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
 import { profileChangeFormSchema } from "@/lib/validation";
@@ -25,6 +26,7 @@ export async function requestProfileChange(_: FormState, fd: FormData): Promise<
     if (pending) throw new UserError("You already have a change waiting for the school. You can send another once they answer.");
     const changes = proposedChanges(v, { guardian: link.g, studentPhone: link.st.phone, health: openHealth(link.st.health) });
     if (!hasChanges(changes)) throw new UserError("Nothing is different from what the school has. Fill in only what should change.");
+    if (changes.health && !mayKeepHealth(link.st.consents)) throw new UserError("You said no to health details for this child. Change that answer under Consents first.");
     if (changes.health) changes.health = sealHealth(changes.health);
     const [r] = await db.insert(s.profileChangeRequests).values({
       schoolId: ctx.school.id, studentId: link.st.id, guardianId: link.g.id, changes, note: v.note ?? null, requestedBy: ctx.user.id, requestedByName: ctx.user.name,

@@ -6,6 +6,7 @@ import { db, schema as s } from "@/db";
 import { attempt } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { requirePerm } from "@/lib/auth";
+import { HEALTH_NO, mayKeepHealth } from "@/lib/consent-rules";
 import { UserError } from "@/lib/errors";
 import { visibleStreamIds } from "@/lib/queries";
 import { idParam } from "@/lib/ids";
@@ -50,6 +51,8 @@ export async function saveBiodata(_: FormState, fd: FormData): Promise<FormState
     const current = loadBio(st, a);
     const { next, changed, errors } = applyBio(current, raw, a);
     if (errors.length) throw new UserError(errors[0]);
+    // After a parent's no, health details can be cleared but not added or changed (C-EDU-133).
+    if (!mayKeepHealth(st.consents) && changed.some((k) => next.health[k])) throw new UserError(HEALTH_NO);
     if (c.admissionNo !== st.admissionNo) {
       const clash = await db.query.students.findFirst({ where: and(eq(s.students.schoolId, ctx.school.id), eq(s.students.admissionNo, c.admissionNo), ne(s.students.id, id)) });
       if (clash) throw new UserError(`Admission number ${c.admissionNo} is already on ${clash.firstName} ${clash.lastName}.`);

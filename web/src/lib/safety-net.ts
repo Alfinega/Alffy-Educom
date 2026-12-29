@@ -146,6 +146,8 @@ export async function runErasures(now = new Date()) {
     await db.transaction(async (tx) => {
       await tx.update(s.students).set({ ...ERASED_NAME, otherNames: null, dateOfBirth: "1900-01-01", nationalId: null, lin: null, unebIndexNo: null, photoUrl: null, phone: null, schoolEmail: null,
         house: null, previousSchool: null, transferReason: null, health: {}, academicHistory: {}, profile: {}, private: {}, consents: null, joinedOn: null, entryClass: null, userId: null }).where(eq(s.students.id, st.id));
+      // The proof of consent keeps its answers and dates, without the parent's name.
+      await tx.update(s.consentRecords).set({ givenBy: "Erased", relationship: null, recordedBy: null, recordedByName: "Erased" }).where(eq(s.consentRecords.studentId, st.id));
       // Guardians who belong to no other student and have no login of their own go too.
       const links = await tx.select({ g: s.studentGuardians.guardianId }).from(s.studentGuardians).where(eq(s.studentGuardians.studentId, st.id));
       await tx.delete(s.studentGuardians).where(eq(s.studentGuardians.studentId, st.id));
