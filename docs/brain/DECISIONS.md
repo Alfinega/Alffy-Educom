@@ -574,3 +574,9 @@
 - The screen shows the marks before anything is saved, because a teacher should see what a file did.
 - Matching is by admission number with the name as a check, never by name alone.
 - Downloading a mark sheet counts towards the records-an-hour limit and is logged, but not towards the 20 exports a day, because a teacher with many classes would run out on an ordinary marking day.
+
+## D-EDU-162 · 2026-12-29 · Weighted tests (C-EDU-122)
+- Tests feed the coursework mark only. The exam has its own share already, set by the school, and nothing after the mark sheet needs to know that tests exist.
+- Weights are set against each other rather than adding up to 100, so adding a fourth test doesn't mean retyping the other three. The page shows the per cent each one comes to.
+- On the API, a coursework figure for a sheet with tests is refused unless it is the figure already there, so an older integration can't type over tests without knowing.
+- Not applied to new-curriculum classes, which score activities of integration on their own page.

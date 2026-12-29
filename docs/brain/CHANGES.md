@@ -603,3 +603,15 @@
 - Files: web/src/lib/{marks-sheet,marks-import}.ts, web/src/app/api/grading/sheet/route.ts, web/src/app/(app)/grading/{actions.ts,sheet.tsx}, services-batch3.ts, rest/endpoints.ts, rpc/scopes.ts, brain/proto and its generated files, help, audit label, translations.
 - No migration. Decision D-EDU-161. Risk R-EDU-082. Verification V-EDU-211.
 - To undo: revert the pull request. Marks already saved stay as ordinary marks.
+
+## C-EDU-122 (2026-12-29): several weighted tests a term
+- On a mark sheet, Tests this term lets a teacher add tests with a name, what each is marked out of, a weight and a date. EDUCOM works out the coursework mark from them. The exam, the school's coursework share, totals, grades and report cards work as before, and a sheet with no tests is the sheet it was.
+- A test a learner missed is left out and its weight shared among the others; a nought counts. Coursework typed before the first test is kept as a test called Coursework so far, so adding a test moves no mark.
+- Tests change only while every mark on the sheet is a draft. Published marks are corrected on the test that was wrong, with the reason and the test's old and new mark in the audit log.
+- Removing the last test leaves the coursework marks standing. The same tests can be copied to another class, without marks. Up to 12 a sheet.
+- Marks from Excel has a column for each test. The school's Excel export has a Tests sheet when the school uses tests.
+- API: GradingService SaveTest, DeleteTest, CopyTests; tests on GetMarkSheet, SaveMarks, ImportMarks and CorrectMark. REST: POST /mark-sheets/tests, /mark-sheets/tests/copy, /mark-sheets/tests/{testId}/delete (grades:write).
+- Saving marks and changing tests now take turns on a sheet (a lock), so two people can't cross.
+- Files: web/src/lib/{class-tests,class-tests-admin,class-tests-read}.ts, grading page, sheet, tests card and actions, marks-import.ts, school-export.ts, services-batch3.ts, brain/src/schemas.ts, brain/proto and its generated files, help, audit labels, translations.
+- Migration 0077_class_tests: two new tables (class_tests, class_test_marks). It changes no existing table. Decision D-EDU-162. Risk R-EDU-083, R-EDU-084. Verification V-EDU-212.
+- To undo: revert the pull request. Coursework marks are saved as ordinary marks and stay; the two tables can stay unused or be dropped.
