@@ -549,3 +549,9 @@
 - Notices never carry the message's text.
 - At most 10 open requests a person and 30 messages an hour.
 - Feedback carries the sender's name. Anonymous feedback was left out: it invites abuse the school couldn't follow up, and "Report a concern" already covers safety.
+
+## D-EDU-170 · 2026-12-29 · How Office reads and writes Word, Excel and PowerPoint (C-EDU-130)
+- Own code instead of a library. The usual libraries write one format each, add large downloads to a page people open on mobile data, or are no longer kept up; EDUCOM needs only words, tables, numbers, formulas and slides.
+- The browser reads the file rather than the server: nothing is uploaded, it works on a slow connection, and a harmful file never reaches the server from the page. The API has to read files on the server, so the reader has hard limits (10 MB file, 60 MB unpacked, 2,000 parts, no outside references or DTDs).
+- EDUCOM's own kinds of file stay as they are. Opening makes an EDUCOM copy, and the page says what was left out rather than hiding it.
+- Spreadsheets leave as .xlsx only, as the owner asked, in the page and the API.

@@ -168,3 +168,7 @@
 
 ## 2026-12-29 · C-EDU-115 (questions and feedback)
 - R-EDU-076 · A student may expect a quick answer to something urgent. Mitigated: the content filter opens a safeguarding case for worrying messages, and the page points to "Report a concern". A teacher who is away doesn't pass the question on by itself; an admin sees it waiting under Whole school. Open.
+
+## 2026-12-29 · C-EDU-130 (Office files)
+- R-EDU-090 · Opening a file drops what EDUCOM's editor can't hold: pictures, charts, colours, fonts, other sheets, animations. Mitigated: the page lists what was left out, and the person's own file is untouched. Someone who saves over their original with the EDUCOM copy would lose those parts. Open.
+- R-EDU-091 · The files have not been opened in Microsoft Office itself, only checked against the published format, and opened with LibreOffice and three Python libraries. Open until someone opens one of each in Word, Excel and PowerPoint.
