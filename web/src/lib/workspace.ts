@@ -9,14 +9,15 @@ import { moderate } from "./moderation";
 import { screen } from "./content-filter";
 import { myEnrolment } from "./learning";
 import { members } from "./people";
-import { VERSIONS_KEPT, cleanContent, emptyContent, roleFor, staleSave, textOf, titleRefusal, type FileKind, type Role } from "./workspace-rules";
+import { FILE_KINDS, OLD_KIND, VERSIONS_KEPT, canMake, cleanContent, emptyContent, roleFor, staleSave, textOf, titleRefusal, type FileKind, type Role } from "./workspace-rules";
 import { extOf, openFile, type Opened } from "./office/files";
 import { problemText } from "./office/notes";
 
 /* Office suite files (C-EDU-084), shared by the workspace pages and the developer API. */
 
 type File = typeof s.workspaceFiles.$inferSelect;
-const KINDS: FileKind[] = ["doc", "sheet", "slides", "code", "design"];
+/** Everything that may be on record: what can be made now, and code files from before C-EDU-132. */
+const STORED: FileKind[] = [...FILE_KINDS, "code"];
 
 export function mayUseWorkspace(ctx: Ctx) {
   return ctx.perms.has("learning.teach") || ctx.perms.has("learning.study") || ctx.perms.has("hr.self");
@@ -40,7 +41,7 @@ async function fileFor(ctx: Ctx, id: string) {
   return { f, shares, role };
 }
 
-export async function listFiles(ctx: Ctx, kinds: FileKind[] = KINDS) {
+export async function listFiles(ctx: Ctx, kinds: FileKind[] = STORED) {
   assertUse(ctx);
   const stream = await myStream(ctx);
   const sharedIds = (await db.select({ id: s.workspaceShares.fileId }).from(s.workspaceShares)
@@ -58,7 +59,7 @@ const summary = (f: File) => ({ id: f.id, kind: f.kind as FileKind, title: f.tit
 
 export async function createFile(ctx: Ctx, kind: FileKind, title: string, content?: unknown, from?: string) {
   assertUse(ctx);
-  if (!KINDS.includes(kind)) throw new UserError("Pick a document, spreadsheet, slides, code or design.");
+  if (!canMake(kind)) throw new UserError("Pick a document, spreadsheet, slides or design.");
   const t = titleRefusal(title);
   if (t) throw new UserError(t);
   const cleaned = cleanContent(kind, content ?? emptyContent(kind));
@@ -92,6 +93,7 @@ export async function getFile(ctx: Ctx, id: string) {
 export async function saveFile(ctx: Ctx, id: string, v: { title?: string | null; content: unknown; baseVersion: number }) {
   const { f, role } = await fileFor(ctx, id);
   if (role === "view") throw new Forbidden("You can only read this file.");
+  if (!canMake(f.kind)) throw new UserError(OLD_KIND);
   if (f.trashed) throw new UserError("This file is in the bin. Restore it first.");
   if (staleSave(v.baseVersion, f.version)) throw new UserError("Someone else saved this file since you opened it. Reload to see their changes, then make yours again.");
   const kind = f.kind as FileKind;
@@ -121,7 +123,6 @@ async function screenContent(ctx: Ctx, kind: FileKind, content: unknown, title: 
   const out = kind === "doc" ? { markdown: await m(String(o.markdown ?? "")) }
     : kind === "sheet" ? { cells: await Promise.all(((o.cells as string[][]) ?? []).map((row) => Promise.all(row.map(m)))) }
     : kind === "slides" ? { slides: await Promise.all(((o.slides as { title: string; points: string[]; layout: string }[]) ?? []).map(async (x) => ({ ...x, title: await m(x.title), points: await Promise.all(x.points.map(m)) }))) }
-    : kind === "code" ? { ...o, html: await m(String(o.html ?? "")), css: await m(String(o.css ?? "")), js: await m(String(o.js ?? "")) }
     : kind === "design" ? { ...o, shapes: await Promise.all(((o.shapes as { text: string }[]) ?? []).map(async (x) => ({ ...x, text: await m(x.text) }))) }
     : content;
   return { title: await m(title), content: out };
@@ -130,6 +131,7 @@ async function screenContent(ctx: Ctx, kind: FileKind, content: unknown, title: 
 export async function shareFile(ctx: Ctx, id: string, v: { userId?: string | null; streamId?: string | null; role: "view" | "edit" }) {
   const { f, role } = await fileFor(ctx, id);
   if (role !== "owner") throw new Forbidden("Only the owner shares a file.");
+  if (!canMake(f.kind)) throw new UserError(OLD_KIND);
   if (!!v.userId === !!v.streamId) throw new UserError("Share with one person or one class.");
   if (v.userId) {
     if (v.userId === ctx.user.id) throw new UserError("You already own this file.");

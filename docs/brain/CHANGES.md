@@ -676,3 +676,11 @@
 - Files: web/src/lib/{competitions,competition-rules}.ts, web/src/lib/rpc/services-competitions.ts, web/src/app/(app)/competitions/**, web/src/db/schema.ts, web/drizzle/0082_competition_kind.sql, brain/proto and its generated files, menu, help, features page, translations.
 - Migration 0082 only adds one column, competitions.kind, "other" unless chosen; the table held 0 rows on the live database. Apply it before this code goes live. Decision D-EDU-154. Verification V-EDU-200.
 - To undo: revert the pull request; the column can stay.
+
+## C-EDU-132 (2026-12-29): Office no longer makes code files
+- The owner's words: "remove the code files too" and "educom doesnt theach coding". Code files (C-EDU-085) are out of the Office menu, the New file list, the page for one kind, the editor and its runner, opening from the device, Google Drive and GitHub, saving out, the API's kinds, the public features page and the translations.
+- Nothing stored is deleted. A code file made before this opens as plain text with a Download button for its owner and the people it was already shared with. It can't be run, changed, restored to an older version or shared again; the owner can still move it to the bin. The live site held one.
+- API: OfficeService refuses kind "code" when making, listing by kind, saving, sharing and importing (.html, .css, .js). GetFile, ExportFile and a list without a kind still give old ones.
+- Files: web/src/lib/{workspace,workspace-rules,nav}.ts, lib/office/{files,links,links-rules,notes}.ts, lib/rpc/services-office.ts, app/(app)/workspace (old-code.tsx new; code-design.tsx became design.tsx; code/page.tsx removed), features page, translations, brain/proto and its generated files, tests.
+- No migration. Decision D-EDU-172. Verification V-EDU-225.
+- To undo: revert the pull request.

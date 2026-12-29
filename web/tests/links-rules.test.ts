@@ -35,13 +35,12 @@ test("repository names and paths can't climb out or reach .git", () => {
   assert.ok(protectedPath(".github/workflows/x.yml") && protectedPath(".GitHub") && !protectedPath("docs/.github-notes"));
 });
 
-test("spreadsheets only ever leave as Excel, and code as its own kind", () => {
-  assert.deepEqual(saveFormats("google", "sheet", {}), ["xlsx"]);
-  assert.deepEqual(saveFormats("github", "sheet", {}), ["xlsx"]);
-  assert.equal(saveFormats("google", "doc", {})[0], "docx");
-  assert.equal(saveFormats("github", "doc", {})[0], "md");
-  assert.deepEqual(saveFormats("github", "code", { lang: "js" }), ["js"]);
-  assert.deepEqual(saveFormats("github", "code", { lang: "html" }), ["html"]);
+test("spreadsheets only ever leave as Excel, and old code files aren't saved out", () => {
+  assert.deepEqual(saveFormats("google", "sheet"), ["xlsx"]);
+  assert.deepEqual(saveFormats("github", "sheet"), ["xlsx"]);
+  assert.equal(saveFormats("google", "doc")[0], "docx");
+  assert.equal(saveFormats("github", "doc")[0], "md");
+  assert.deepEqual(saveFormats("github", "code"), []);
 });
 
 test("Google's own files get the ending EDUCOM opens them by", () => {

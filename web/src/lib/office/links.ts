@@ -13,7 +13,7 @@ import { activeSwitches, assertFeature } from "../safety";
 import { sealFor, unsealFor } from "../totp";
 import { getFile, importFile, mayUseWorkspace } from "../workspace";
 import { exportFile } from "../workspace-export";
-import type { CodeContent, FileKind } from "../workspace-rules";
+import { OLD_KIND, type FileKind } from "../workspace-rules";
 import { OFFICE_TYPE, extOf, safeName } from "./files";
 import { LinkEnded, configured, driveCreate, driveList, driveMeta, driveRead, driveUpdate, exchange, githubList, githubName, githubRead, githubRepos, githubWrite, googleName, refresh, revoke, type Tokens } from "./links-api";
 import { PROVIDERS, PROVIDER_NAME, cleanLinkSettings, cleanPath, driveName, linkRefusal, protectedPath, repoOk, saveFormats, type LinkSettings, type Provider } from "./links-rules";
@@ -153,15 +153,9 @@ export async function importLinked(ctx: Ctx, src: Source, sheet?: string | null)
 
 /* ---------- Saving out ---------- */
 
-/** A code file as a plain page or script, without the sandbox EDUCOM runs it in. */
-export function plainCode(c: CodeContent): string {
-  if (c.lang === "js") return c.js;
-  if (!c.css.trim() && !c.js.trim()) return c.html;
-  return `<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n<style>\n${c.css.replace(/<\/style/gi, "<\\/style")}\n</style>\n</head>\n<body>\n${c.html}\n<script>\n${c.js.replace(/<\/script/gi, "<\\/script")}\n</script>\n</body>\n</html>\n`;
-}
-const MIME: Record<string, string> = { ...OFFICE_TYPE, md: "text/markdown", svg: "image/svg+xml", html: "text/html", js: "text/javascript" };
+const MIME: Record<string, string> = { ...OFFICE_TYPE, md: "text/markdown", svg: "image/svg+xml" };
 function outFile(kind: FileKind, title: string, content: unknown, format: string): { name: string; mime: string; bytes: Uint8Array } {
-  const text = kind === "code" ? plainCode(content as CodeContent) : kind === "doc" && format === "md" ? String((content as { markdown?: string }).markdown ?? "") : null;
+  const text = kind === "doc" && format === "md" ? String((content as { markdown?: string }).markdown ?? "") : null;
   return { name: `${safeName(title)}.${format}`, mime: MIME[format], bytes: text != null ? new TextEncoder().encode(text) : exportFile(kind, title, content, format).bytes };
 }
 
@@ -173,7 +167,8 @@ export type SaveTo = { fileId: string; provider: Provider; format?: string | nul
 /** Saves a copy to the person's own Drive or repository. The next save updates that same copy; EDUCOM never writes over a file it didn't make,
  *  or one that someone changed there since. */
 export async function saveLinked(ctx: Ctx, v: SaveTo): Promise<{ url: string; name: string; updated: boolean }> {
-  const f = await getFile(ctx, v.fileId), formats = saveFormats(v.provider, f.kind, f.content), format = v.format || formats[0];
+  const f = await getFile(ctx, v.fileId), formats = saveFormats(v.provider, f.kind), format = v.format || formats[0];
+  if (!formats.length) throw new UserError(OLD_KIND);
   if (!formats.includes(format)) throw new UserError(`Choose ${formats.join(" or ")}.`);
   const out = outFile(f.kind, f.title, f.content, format);
   const before = v.asNew ? undefined : (await savedCopies(ctx, f.id)).find((x) => x.provider === v.provider && x.format === format && (v.provider === "google" || !v.repo || (x.externalId.startsWith(`${v.repo}/`) && (v.folder == null || dirOf(x.externalId.slice(v.repo.length + 1)) === cleanPath(v.folder)))));

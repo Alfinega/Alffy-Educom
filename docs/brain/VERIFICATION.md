@@ -557,3 +557,8 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 ## 2026-12-29 · C-EDU-119 (school competitions), on a copy
 - V-EDU-200 VERIFIED locally: `npm test`, tsc, eslint and `next build` pass, migration 0082 applied to a local database at 0081, and 61 checks over REST and signed-in pages: everything competitions did before, each kind saved, changed, left out and refused when unknown, and five languages. Questions and feedback was read through in the same pass: its wording is for any subject and needed no change (43 checks pass).
 - NOT VERIFIED: the form filling itself in when a kind is picked, by eye while signed in; the live site signed in; real phones.
+
+## 2026-12-29 · C-EDU-132, on a copy
+- V-EDU-225 VERIFIED locally: `npm test` passes, tsc and `next build` pass, eslint 0 errors. 23 checks over pages, actions and REST with a code file put straight into a local database: the owner and a person it was shared with read and download it with no editor, no Run and no share form; a student who has no share can't; saving, making, sharing and opening code files are refused; the file is unchanged afterwards; the menu, the API reference and the public site no longer offer them; French shown. The 98 Office checks still pass.
+- Live count before the change: 1 code file.
+- NOT VERIFIED: signed in on the live site.

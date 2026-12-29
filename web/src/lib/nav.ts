@@ -37,7 +37,6 @@ export const NAV_GROUPS: NavGroup[] = [
     { href: "/workspace/spreadsheets", label: "Spreadsheets", perms: OFFICE },
     { href: "/workspace/slides", label: "Slides", perms: OFFICE },
     { href: "/workspace/designs", label: "Designs", perms: OFFICE },
-    { href: "/workspace/code", label: "Code", perms: OFFICE },
     { href: "/workspace/links", label: "Linked accounts", perms: OFFICE },
   ] },
   { label: "Students", items: [

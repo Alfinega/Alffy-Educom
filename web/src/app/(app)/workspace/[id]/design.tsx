@@ -1,13 +1,12 @@
 "use client";
-import { useEffect, useRef, useState, useTransition } from "react";
-import { runToken, sandboxDoc } from "@/lib/code-run";
+import { useRef, useState, useTransition } from "react";
 import { designSvg } from "@/lib/design-svg";
-import { DESIGN_PRESETS, DESIGN_SHAPES, type CodeContent, type DesignContent, type Shape, type ShapeType } from "@/lib/workspace-rules";
+import { DESIGN_PRESETS, DESIGN_SHAPES, type DesignContent, type Shape, type ShapeType } from "@/lib/workspace-rules";
 import { saveWorkspace } from "../actions";
 import { fill } from "@/lib/i18n-dict";
 import { useT } from "@/lib/i18n-client";
 
-/* Code environment and design tool (C-EDU-085). Both save through the same version-checked save as the other Office files. */
+/* The design tool (C-EDU-085). It saves through the same version-checked save as the other Office files. */
 
 type Common = { id: string; title: string; version: number; canEdit: boolean; ownerName: string; mine: boolean };
 
@@ -40,67 +39,6 @@ function Bar({ s, onSave, extra }: { s: ReturnType<typeof useSaver>; onSave: () 
 function download(name: string, type: string, body: BlobPart) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([body], { type })); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
-
-type Line = { level: string; text: string };
-
-export function CodeEditor(p: Common & { code: CodeContent }) {
-  const t = useT();
-  const s = useSaver(p);
-  const [code, setCode] = useState<CodeContent>(p.code);
-  const [tab, setTab] = useState<"html" | "css" | "js">(p.code.lang === "js" ? "js" : "html");
-  const [run, setRun] = useState<{ doc: string; token: string } | null>(null);
-  const [out, setOut] = useState<Line[]>([]);
-  const frame = useRef<HTMLIFrameElement>(null);
-  useEffect(() => {
-    if (!run) return;
-    const on = (e: MessageEvent) => {
-      if (e.source !== frame.current?.contentWindow) return;
-      const d = e.data as { educomRun?: string; level?: string; text?: string };
-      if (d?.educomRun !== run.token || d.level === "done") return;
-      setOut((o) => (o.length >= 500 ? o : [...o, { level: String(d.level), text: String(d.text ?? "") }]));
-    };
-    window.addEventListener("message", on);
-    return () => window.removeEventListener("message", on);
-  }, [run]);
-  const set = (k: keyof CodeContent, v: string) => { setCode((c) => ({ ...c, [k]: v })); s.setDirty(true); };
-  const start = () => { const token = runToken(); setOut([]); setRun({ token, doc: sandboxDoc(code, token) }); };
-  const tabs = code.lang === "js" ? (["js"] as const) : (["html", "css", "js"] as const);
-  const label = { html: "HTML", css: "CSS", js: "JavaScript" };
-  const keyTab = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key !== "Tab" || e.shiftKey) return;
-    e.preventDefault();
-    const t = e.currentTarget, a = t.selectionStart, b = t.selectionEnd, v = t.value.slice(0, a) + "  " + t.value.slice(b);
-    set(tab, v); requestAnimationFrame(() => { t.selectionStart = t.selectionEnd = a + 2; });
-  };
-  return (
-    <div className="space-y-3">
-      {p.canEdit && <Bar s={s} onSave={() => s.save(code)} extra={
-        <select aria-label={t("Language")} className="input w-auto" value={code.lang} onChange={(e) => { const lang = e.target.value === "js" ? "js" : "web"; setCode((c) => ({ ...c, lang })); if (lang === "js") setTab("js"); s.setDirty(true); }}>
-          <option value="web">{t("Web page (HTML, CSS, JavaScript)")}</option><option value="js">{t("JavaScript only")}</option>
-        </select>} />}
-      {!p.mine && <p className="rounded border border-amber-300 bg-amber-50 p-2 text-sm">{t("Written by")}{" "}{p.ownerName}{t(". It only runs when you press Run, in a closed box that can't reach EDUCOM, your account or the internet.")}</p>}
-      <div className="grid gap-3 lg:grid-cols-2">
-        <div className="space-y-2">
-          <div role="tablist" className="flex gap-1">{tabs.map((t) => <button key={t} role="tab" type="button" aria-selected={tab === t} className={tab === t ? "btn" : "btn-secondary"} onClick={() => setTab(t)}>{label[t]}</button>)}</div>
-          <textarea aria-label={label[tab]} className="input min-h-[26rem] font-mono text-sm" spellCheck={false} readOnly={!p.canEdit} value={code[tab]} onChange={(e) => set(tab, e.target.value)} onKeyDown={keyTab} data-testid={`code-${tab}`} />
-        </div>
-        <div className="space-y-2">
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn" onClick={start} data-testid="run">{t("Run")}</button>
-            {run && <button type="button" className="btn-secondary" onClick={() => setRun(null)}>{t("Stop")}</button>}
-            <button type="button" className="btn-secondary" onClick={() => download(`${s.title || "code"}.html`, "text/html", sandboxDoc(code, "download"))}>{t("Download")}</button>
-          </div>
-          {code.lang === "web" && <div className="card h-64 overflow-hidden p-0">{run ? <iframe ref={frame} title={t("Result")} className="h-full w-full bg-white" sandbox="allow-scripts" srcDoc={run.doc} /> : <p className="muted p-3 text-sm">{t("Press Run to see the page.")}</p>}</div>}
-          {code.lang === "js" && run && <iframe ref={frame} title={t("JavaScript runner")} className="hidden" sandbox="allow-scripts" srcDoc={run.doc} />}
-          <div className="card h-48 overflow-auto bg-stone-950 p-2 font-mono text-xs text-stone-100" aria-live="polite" data-testid="console">
-            {out.length ? out.map((l, i) => <div key={i} className={l.level === "error" ? "text-red-400" : l.level === "warn" ? "text-amber-300" : ""}>{l.text}</div>) : <span className="text-stone-400">{t("Console output shows here (console.log).")}</span>}
-          </div>
-          <p className="muted text-xs">{t("Code runs only in your browser, in a sandbox with no network. If it gets stuck in a loop, press Stop or reload the page.")}</p>
-        </div>
-      </div>
-    </div>
-  );
 }
 
 const DEFAULTS: Record<ShapeType, Partial<Shape>> = {

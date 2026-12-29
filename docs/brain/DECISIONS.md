@@ -619,3 +619,8 @@ Defaults chosen while the owner was away; any of them can be changed.
 ## D-EDU-154 · 2026-12-29 · Kinds of competition (C-EDU-119)
 - The kind is a label and a starting point, nothing more, so one set of pages serves every contest.
 - The stages and categories offered are common words (school round, district round, finals), not any organiser's own programme.
+
+## D-EDU-172 · 2026-12-29 · EDUCOM doesn't teach coding (C-EDU-132)
+- Set by the owner: "educom doesnt theach coding", "educom and innovate are entirely independent from eachother, and two separate and different products of the same company, so i dont expect anything inconcern with coding except upon request". Nothing about coding is added to EDUCOM unless the owner asks for it.
+- Old code files are kept and readable rather than deleted: they are people's own work, and the owner asked for the feature to go, not the files.
+- Linking to GitHub stays. The owner asked for it, and it stores documents, spreadsheets, slides and designs like Google Drive does.
