@@ -20,7 +20,7 @@ export default async function EditCompetition({ params }: PageProps<"/competitio
   return (
     <div className="max-w-3xl space-y-4">
       <div><Link href={`/competitions/${c.id}`} className="text-sm text-stone-500">← {c.name}</Link><h1 className="h1">{t("Change the competition")}</h1></div>
-      <CompetitionForm currency={ctx.school.currency} value={{ id: c.id, name: c.name, organiser: c.organiser, details: c.details, stages: c.stages, categories: c.categories, fee: c.fee }} />
+      <CompetitionForm currency={ctx.school.currency} value={{ id: c.id, kind: c.kind, name: c.name, organiser: c.organiser, details: c.details, stages: c.stages, categories: c.categories, fee: c.fee }} />
     </div>
   );
 }

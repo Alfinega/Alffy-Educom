@@ -646,6 +646,37 @@
 - Migration 0080_lesson_recordings: two new tables, both empty while it is off. Decision D-EDU-165. Risks R-EDU-088 to R-EDU-090. Verification V-EDU-215.
 - To undo: nothing to switch off; revert the pull request.
 
+## C-EDU-117 (2026-12-29): topic progress
+- The owner's words: "corse progress may stay but repurposed towards topics covered in the students lessons and so on not coding", then "repurpose all features we picked from innovate and dont remove any of them".
+- A new page, Topic progress (Teaching menu). A teacher picks a topic from the school's own syllabus (Topics and competencies), the day, a few words on what the lesson covered, and ticks when the class has finished the topic. Students see their class's topics subject by subject: covered, started and not started. Parents see their children's. Heads of department see their department, admins every class.
+- Links to it from a teacher's own timetable, from an ended online class, and from the parent and student portal.
+- One record per class, topic and day; the same day again changes it. A teacher can take a wrong one off. Progress belongs to a school year, so a new year starts with nothing covered.
+- A school with no topics loaded, a class with none, and a school with no current year each get a plain message with where to go next.
+- API: TopicProgressService lists, reads, records and takes off lessons (topics:read, topics:write). REST: GET /topic-progress, GET /topic-progress/{classId}/{subjectId}, POST /topic-progress/{classId}/lessons, POST /topic-lessons/{id}/remove.
+- Course progress and certificates in the marketplace (C-EDU-114) stay as they are.
+- Files: web/src/lib/{topic-progress,topic-progress-rules}.ts, web/src/lib/rpc/services-topics.ts, web/src/app/(app)/topics/**, web/src/components/progress-bar.tsx, timetable, portal and online class pages, web/src/db/schema.ts, web/drizzle/0081_topic_lessons.sql, brain/proto and its generated files, menu, help, features page, audit labels, translations.
+- Migration 0081 only adds one empty table, topic_lessons. Apply it before this code goes live. Decision D-EDU-152. Verification V-EDU-198.
+- To undo: revert the pull request; the table can stay, nothing else reads it.
+
+## C-EDU-118 (2026-12-29): subject practice in place of coding practice
+- The owner's words: "repurpose all features we picked from innovate and dont remove any of them", then "educom doesnt theach coding … i dont expect anything inconcern with coding except upon request". Amends C-EDU-112.
+- Coding practice is now Subject practice: revision in every subject from the school's own question bank, ten questions at a time, on top of the Learning lab's "Practise on your own" (C-EDU-081). Questions a student hasn't had right come first, and the right answer now stays on the page after each one (before, it was never shown).
+- A question gives 10 points when it is right the first time, 5 when right after a miss, once only. Points, a streak of days, questions right each month, a top ten for the class or school (first name and one initial), and a class page for teachers. The admin can hide the top ten. Points never touch marks.
+- Gone: the code editor, the Python interpreter and its files, JavaScript runner, starter challenges, adding challenges, and every line about them in the menu, help, features page, API and translations. Packages pyodide and @types/emscripten are removed.
+- API: PracticeService keeps GetPracticeProgress, GetPracticeBoard, GetClassPractice and SetPracticeBoard, gains ListPracticeSubjects, and loses the five calls about coding challenges. AnswerGame also gives practice_points. REST: GET /practice/subjects is new; /practice/challenges is gone.
+- No migration. practice_attempts and practice_solves are used again, with the question's id as the key. practice_challenges stays, empty and unused. All three held 0 rows on the live database before the change.
+- Files: web/src/lib/{practice,practice-rules,practice-record,games}.ts, web/src/lib/rpc/services-practice.ts, web/src/app/(app)/lab/**, brain/proto and its generated files, package.json, turbo.json, menu, help, features page, audit labels, translations.
+- Decision D-EDU-153 and D-EDU-172. Verification V-EDU-199.
+- To undo: revert the pull request. Points earned with it would stay in the tables.
+
+## C-EDU-119 (2026-12-29): school competitions, any contest
+- The owner's words: "repurpose all features we picked from innovate and dont remove any of them". Amends C-EDU-113.
+- Competitions is now School competitions. A teacher picks a kind (sports, debate, music, dance and drama, science fair, quiz, or another contest), which fills in stages and categories to start from; every line can be changed, and picking a kind never writes over what was typed. The kind shows on the list and the competition's page. Stages, team, results, the fee note and the Excel team list work as before.
+- API: competitions carry kind; it can be left out, which means "other" for a new one and "unchanged" for a change.
+- Files: web/src/lib/{competitions,competition-rules}.ts, web/src/lib/rpc/services-competitions.ts, web/src/app/(app)/competitions/**, web/src/db/schema.ts, web/drizzle/0082_competition_kind.sql, brain/proto and its generated files, menu, help, features page, translations.
+- Migration 0082 only adds one column, competitions.kind, "other" unless chosen; the table held 0 rows on the live database. Apply it before this code goes live. Decision D-EDU-154. Verification V-EDU-200.
+- To undo: revert the pull request; the column can stay.
+
 ## C-EDU-132 (2026-12-29): Office no longer makes code files
 - The owner's words: "remove the code files too" and "educom doesnt theach coding". Code files (C-EDU-085) are out of the Office menu, the New file list, the page for one kind, the editor and its runner, opening from the device, Google Drive and GitHub, saving out, the API's kinds, the public features page and the translations.
 - Nothing stored is deleted. A code file made before this opens as plain text with a Download button for its owner and the people it was already shared with. It can't be run, changed, restored to an older version or shared again; the owner can still move it to the bin. The live site held one.

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth";
 import { competitionView, pickable } from "@/lib/competitions";
-import { STATUS_LABEL, stageNow } from "@/lib/competition-rules";
+import { KIND_LABEL, STATUS_LABEL, stageNow } from "@/lib/competition-rules";
 import { idParam } from "@/lib/ids";
 import { streamLabel, streamsOf, todayUG, visibleStreamIds } from "@/lib/queries";
 import { formatMoney } from "@/lib/money";
@@ -31,8 +31,8 @@ export default async function Competition({ params, searchParams }: PageProps<"/
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><Link href="/competitions" className="text-sm text-stone-500">{t("← Competitions")}</Link><h1 className="h1">{c.name}</h1>
-          <p className="muted">{[c.organiser, c.fee ? `${t("Fee for each learner")}: ${formatMoney(c.fee, ctx.school.currency)}` : "", c.closedAt ? t("Team closed") : ""].filter(Boolean).join(" · ")}</p></div>
+        <div><Link href="/competitions" className="text-sm text-stone-500">{t("← School competitions")}</Link><h1 className="h1">{c.name}</h1>
+          <p className="muted">{[t(KIND_LABEL[c.kind]), c.organiser, c.fee ? `${t("Fee for each learner")}: ${formatMoney(c.fee, ctx.school.currency)}` : "", c.closedAt ? t("Team closed") : ""].filter(Boolean).join(" · ")}</p></div>
         {c.manage && (
           <div className="flex flex-wrap gap-2">
             <Link href={`/competitions/${c.id}/edit`} className="btn-secondary btn-sm">{t("Change")}</Link>

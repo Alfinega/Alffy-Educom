@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { moveGame, sendAnswer } from "../../actions";
 import { fill } from "@/lib/i18n-dict";
@@ -20,6 +21,7 @@ export function GameLive({ initial }: { initial: View }) {
   const t = useT();
   const [v, setV] = useState<View>(initial);
   const [msg, setMsg] = useState<string | null>(null);
+  const [last, setLast] = useState<{ correct: boolean; prompt: string; answer: string; points: number } | null>(null);
   const [pending, start] = useTransition();
   const [left, setLeft] = useState<number | null>(initial.timeLeftMs);
   const fetchedAt = useRef(0);
@@ -48,8 +50,17 @@ export function GameLive({ initial }: { initial: View }) {
 
   const step = (s: "start" | "reveal" | "next" | "end") => start(async () => { const r = await moveGame(v.id, s); setMsg(r?.error ?? null); await refresh(); });
   const answer = (choice: number) => start(async () => {
+    const asked = v.question;
     const r = await sendAnswer(v.id, v.index, choice);
     if (!r) return;
+    if (v.mode === "practice" && r.result) {
+      // Practice goes straight on to the next question, so what this one's answer was stays on the page with it.
+      const { correct, practicePoints, answer } = r.result;
+      setLast({ correct, prompt: asked?.prompt ?? "", answer: answer != null ? `${LETTERS[answer]}. ${asked?.options[answer] ?? ""}` : "", points: practicePoints ?? 0 });
+      setMsg(null);
+      await refresh();
+      return;
+    }
     setMsg(r.error ?? (r.result ? (r.result.correct ? fill(t("Right! +%s"), r.result.points) : t("Not this time.")) : null));
     await refresh();
   });
@@ -63,10 +74,19 @@ export function GameLive({ initial }: { initial: View }) {
       </div>
       <p className="muted text-sm">
         {v.status === "lobby" ? fill(t("Waiting to start. %s player%s joined."), v.players, v.players === 1 ? "" : "s") : v.status === "finished" ? t("Game over.") : fill(t("Question %s of %s"), v.index + 1, v.total)}
-        {v.me && v.status !== "lobby" ? fill(t(" · Your score %s%s"), v.me.score, v.me.rank ? ` · place ${v.me.rank}` : "") : ""}
+        {v.me && v.mode === "practice" ? fill(t(" · %s right so far"), v.me.score / 100) : ""}
+        {v.me && v.mode === "live" && v.status !== "lobby" ? fill(t(" · Your score %s%s"), v.me.score, v.me.rank ? ` · place ${v.me.rank}` : "") : ""}
         {left != null && v.status === "question" ? fill(t(" · %s s left"), Math.ceil(left / 1000)) : ""}
         {v.host && v.status === "question" ? fill(t(" · %s of %s answered"), v.answered, v.players) : ""}
       </p>
+
+      {last && (
+        <div role="status" className={`rounded-lg border-s-4 px-3 py-2 text-sm ${last.correct ? "border-green-600 bg-green-50 text-green-900" : "border-red-600 bg-red-50 text-red-900"}`} data-testid="practice-result">
+          <p className="font-semibold">{last.correct ? (last.points ? fill(t("Right! +%s points"), last.points) : t("Right again! This question's points are already yours.")) : t("Not this time.")}</p>
+          <p>{last.prompt}</p><p>{t("The answer:")} <b>{last.answer}</b></p>
+        </div>
+      )}
+      {v.mode === "practice" && v.status === "finished" && <p><Link href="/lab/practice" className="btn">{t("See your points and practise again")}</Link></p>}
 
       {q && (
         <section className="card space-y-3">
@@ -99,7 +119,7 @@ export function GameLive({ initial }: { initial: View }) {
         </div>
       )}
 
-      {v.leaderboard.length > 0 && (
+      {v.mode === "live" && v.leaderboard.length > 0 && (
         <section className="card p-0">
           <table className="table text-sm"><thead><tr><th>{t("Place")}</th><th>{t("Player")}</th><th className="text-right">{t("Score")}</th></tr></thead>
             <tbody>{v.leaderboard.map((p, i) => <tr key={i}><td>{p.rank}</td><td>{p.name}</td><td className="text-right tabular-nums">{p.score}</td></tr>)}</tbody></table>

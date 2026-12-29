@@ -600,6 +600,26 @@
 - No help article and no line on the public features page while it is off, so nobody is promised it.
 - A muted microphone or a camera shown as off is not recorded either: what the buttons say is what is kept.
 
+## D-EDU-152 · 2026-12-29 · Topic progress (C-EDU-117)
+Defaults chosen while the owner was away ("i let you auto drive"); any of them can be changed.
+- Progress is the class's, not one learner's. A learner's own level in a topic is already on the competency sheet.
+- Covered means a teacher said the topic is finished. EDUCOM doesn't guess it from the number of lessons or the timetable.
+- The people who may enter marks for a class and subject may record its lessons, so nobody needs a new permission.
+- Students and parents read the teacher's note but not who wrote it. The form says that they can read it.
+- The lesson ticks and certificate on marketplace courses stay, because the owner then asked that nothing be removed. They work for any course.
+- No notice is sent when a topic is covered: a school teaches hundreds of lessons a week.
+
+## D-EDU-153 · 2026-12-29 · Subject practice (C-EDU-118)
+Defaults chosen while the owner was away; any of them can be changed.
+- Nothing about coding, not even as one subject among others (the owner's rule, recorded as D-EDU-172). A school that teaches ICT can write its own questions like any other subject.
+- Questions come only from the school's own bank. EDUCOM ships none, so none can be wrong for a school's syllabus.
+- Fewer points after a miss, because the answer has been shown by then. Not zero, so going back over mistakes is worth doing.
+- The page stays at /lab/practice, so links from this morning still open.
+
+## D-EDU-154 · 2026-12-29 · Kinds of competition (C-EDU-119)
+- The kind is a label and a starting point, nothing more, so one set of pages serves every contest.
+- The stages and categories offered are common words (school round, district round, finals), not any organiser's own programme.
+
 ## D-EDU-172 · 2026-12-29 · EDUCOM doesn't teach coding (C-EDU-132)
 - Set by the owner: "educom doesnt theach coding", "educom and innovate are entirely independent from eachother, and two separate and different products of the same company, so i dont expect anything inconcern with coding except upon request". Nothing about coding is added to EDUCOM unless the owner asks for it.
 - Old code files are kept and readable rather than deleted: they are people's own work, and the owner asked for the feature to go, not the files.

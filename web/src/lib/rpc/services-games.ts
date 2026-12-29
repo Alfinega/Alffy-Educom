@@ -63,7 +63,7 @@ export function gameRoutes(r: ConnectRouter) {
     async answerGame(req, hc) {
       const ctx = lab(hc);
       const r = await answerGame(ctx, uuid(req.id, "id", true)!, req.index, req.choice);
-      return { correct: r.correct, points: r.points, score: r.score, answer: opt(r.answer), finished: r.finished };
+      return { correct: r.correct, points: r.points, score: r.score, answer: opt(r.answer), finished: r.finished, practicePoints: opt(r.practicePoints) };
     },
   });
 }

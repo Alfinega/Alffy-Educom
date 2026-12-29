@@ -539,6 +539,25 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 
 - V-EDU-217 VERIFIED locally: grade scales and marks from Excel on their own, without the other four and with no new migration: 448 unit tests, the build, 77 end-to-end checks, and the same 393 before-and-after comparison with 0 different. They can go live first.
 
+## 2026-12-29 · C-EDU-120 to C-EDU-125 are live
+- V-EDU-218 VERIFIED, database: migrations 0077 to 0080 applied to the live database at about 10:18 UTC, one transaction each. 193 tables before, 201 after: 8 new empty tables and one new empty column (video_lessons.library_video_id). Columns, indexes and constraints match the tested copy. Students 14 and assessments 96 before and after.
+- VERIFIED, releases, in order, each deployment ready before the next: #189 3da7a3e dpl_DYRwv9zxUdNLDqoKSvVNuyPnPize; #190 de83b22 dpl_ACbgDgUFhAv2EKWYCHLS81w1djEx; #191 532965c dpl_2Z9HXh7KgsVBM6qg6oVP9p4jADJU; #192 04157f1 dpl_8PEMRmwCRstA5tCgBTH1Z7kys9U7; #193 003d2bb dpl_DvqwYDnv4akZ7Nj6fbP5tJCFe6D8; #194 0c72223 dpl_CdGpL9bV4P6sjo2NGWZrr5QQMdA4. The live site answers with the last one.
+- VERIFIED, live pages without signing in: sign-in, /screen with its code box, the grade scale methods in the API reference, and the recording methods in educom.proto. No new runtime errors, only the older notice about the database connection's SSL mode.
+- VERIFIED, recording is off: LESSON_RECORDING and R2_RECORDINGS_BUCKET are not set on Vercel, no school has the recording setting, lesson_recordings is empty, and /api/recordings/{id} answers not found.
+- NOT VERIFIED on the live site: any signed-in page, so the missing Record button was seen on the tested copy only. Also real phones, a projector, Microsoft Excel itself, and a YouTube video playing in the library.
+- FAILED, not from this work: the Android check on #189, #190, #191 and #193 (the app closes or its menu does not open). It fails on alffy too. Web only for now, by the owner's rule.
+## 2026-12-29 · C-EDU-117 (topic progress), on a copy
+- V-EDU-198 VERIFIED locally: `npm test`, tsc, eslint and `next build` pass, migration 0081 applied to a local database at 0080, and 60 checks over REST and signed-in pages as teacher, student, parent, head of department and admin: who sees and records what; another class, another subject and another class's topic refused; days to come, last year and impossible dates refused; the same day again changes the record; empty school, class and year; five languages; the audit log.
+- NOT VERIFIED: signed in on the live site, real phones.
+
+## 2026-12-29 · C-EDU-118 (subject practice), on a copy
+- V-EDU-199 VERIFIED locally: `npm test`, tsc, eslint and `next build` pass, and 55 checks over REST and signed-in pages: points first time, after a miss and never twice; missed questions come back first; streak and totals; the top ten shown and hidden; a teacher's class page and nobody else's; parents turned away; the old coding pages and API calls are not found; no coding words on the pages of a student, a teacher and an admin; five languages. The checks for topic progress, courses, questions and the lab still pass.
+- NOT VERIFIED: signed in on the live site, real phones.
+
+## 2026-12-29 · C-EDU-119 (school competitions), on a copy
+- V-EDU-200 VERIFIED locally: `npm test`, tsc, eslint and `next build` pass, migration 0082 applied to a local database at 0081, and 61 checks over REST and signed-in pages: everything competitions did before, each kind saved, changed, left out and refused when unknown, and five languages. Questions and feedback was read through in the same pass: its wording is for any subject and needed no change (43 checks pass).
+- NOT VERIFIED: the form filling itself in when a kind is picked, by eye while signed in; the live site signed in; real phones.
+
 ## 2026-12-29 · C-EDU-132, on a copy
 - V-EDU-225 VERIFIED locally: `npm test` passes, tsc and `next build` pass, eslint 0 errors. 23 checks over pages, actions and REST with a code file put straight into a local database: the owner and a person it was shared with read and download it with no editor, no Run and no share form; a student who has no share can't; saving, making, sharing and opening code files are refused; the file is unchanged afterwards; the menu, the API reference and the public site no longer offer them; French shown. The 98 Office checks still pass.
 - Live count before the change: 1 code file.
