@@ -6131,3 +6131,121 @@ message LinkSettings {
   bool github_staff = 3;
   bool github_students = 4;
 }
+
+// Parents' consent (C-EDU-133): six questions about each learner, what is on record, who answered and when.
+// Scopes: consents:read and consents:write for staff who enrol students; consents:confirm for a parent's own key.
+// An answer left out was never given, and is never read as a yes. What staff write down stays "unconfirmed" until the parent
+// answers in their own account, in the portal or with their own key.
+service ConsentService {
+  // The school's learners this year and where each question stands, with counts of those with answers missing or not yet confirmed.
+  rpc ListConsents(ListConsentsRequest) returns (ListConsentsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // One learner's answers and history, with the summary and the questions to show a parent before they answer.
+  // Staff see learners in their classes; a parent sees their own children.
+  rpc GetConsents(GetConsentsRequest) returns (GetConsentsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Staff write down what a parent answered on paper or in person. It can't turn a parent's own no into a yes.
+  rpc RecordConsents(RecordConsentsRequest) returns (RecordConsentsResponse);
+  // A parent or guardian answers for their own child, with their own key. Show them the summary and the questions first and send
+  // only what they chose. A no to records, storage abroad or enrolment goes to the school as a request when the record says yes.
+  rpc ConfirmConsents(ConfirmConsentsRequest) returns (ConfirmConsentsResponse);
+}
+
+// Leave out any question that wasn't answered.
+message ConsentAnswers {
+  optional bool enrolment = 1;
+  // The school keeping and using the learner's records.
+  optional bool data_privacy = 2;
+  // Records kept in the United States.
+  optional bool cross_border_storage = 3;
+  optional bool health_details = 4;
+  optional bool chat_classes = 5;
+  // Photos and videos in school publications.
+  optional bool media = 6;
+}
+message ConsentState {
+  // enrolment, dataPrivacy, crossBorderStorage, healthDetails, chatClasses or media.
+  string question = 1;
+  // The answer on record. Left out when nobody has answered.
+  optional bool answer = 2;
+  // missing, unconfirmed (written down by the school), confirmed (by the parent) or disputed (the parent said no and the school has a request to answer).
+  string status = 3;
+  // The parent who confirmed it, and when.
+  optional string confirmed_by = 4;
+  google.protobuf.Timestamp confirmed_at = 5;
+}
+message ListConsentsRequest {
+  // missing or unconfirmed. Leave out for everyone.
+  string need = 1;
+  // A class stream. Leave out for every class.
+  string class_id = 2;
+  // At most 200; 50 when left out.
+  int32 limit = 3;
+  int32 offset = 4;
+}
+message ListConsentsResponse {
+  repeated LearnerConsents learners = 1;
+  int32 total = 2;
+  int32 learners_count = 3;
+  int32 missing_count = 4;
+  int32 unconfirmed_count = 5;
+}
+message LearnerConsents {
+  string student_id = 1;
+  string student_no = 2;
+  string name = 3;
+  string class_name = 4;
+  repeated ConsentState states = 5;
+}
+message GetConsentsRequest {
+  string student_id = 1;
+}
+message GetConsentsResponse {
+  string student_id = 1;
+  repeated ConsentState states = 2;
+  repeated ConsentRecord history = 3;
+  // The summary to show a parent before they answer, in the key owner's language.
+  string summary_title = 4;
+  repeated string summary_lines = 5;
+  string summary_version = 6;
+  repeated ConsentQuestion questions = 7;
+}
+message ConsentQuestion {
+  string question = 1;
+  string label = 2;
+  string ask = 3;
+  // What a no means.
+  string if_no = 4;
+}
+message ConsentRecord {
+  // school or parent.
+  string source = 1;
+  // enrolment, add_user, import, office, portal or api.
+  string via = 2;
+  ConsentAnswers answers = 3;
+  string given_by = 4;
+  string recorded_by = 5;
+  string summary_version = 6;
+  google.protobuf.Timestamp at = 7;
+}
+message RecordConsentsRequest {
+  string student_id = 1;
+  ConsentAnswers answers = 2;
+  // The parent or guardian who answered, up to 120 characters.
+  string given_by = 3;
+}
+message RecordConsentsResponse {
+  // The questions whose answer on record changed.
+  repeated string changed = 1;
+}
+message ConfirmConsentsRequest {
+  string student_id = 1;
+  ConsentAnswers answers = 2;
+}
+message ConfirmConsentsResponse {
+  repeated string changed = 1;
+  // The questions sent to the school as a request instead of changed straight away.
+  repeated string requested = 2;
+}

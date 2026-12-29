@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { addableRoles, isHodOnly, ownerEmails, staffAddProblem, studentAddProblem, systemAddProblem, type Adder } from "../src/lib/add-user-rules";
-import { addStaffAccountSchema, addSystemAccountSchema, quickStudentSchema, quickStudentToEnrolment, studentLoginSchema } from "../../brain/src/schemas";
+import { addStaffAccountSchema, addSystemAccountSchema, quickStudentSchema, enrolmentSchema, quickStudentToEnrolment, studentLoginSchema } from "../../brain/src/schemas";
 
 const sys = (r: Adder["systemRole"]): Adder => ({ systemRole: r, memberships: [] });
 const member = (role: Adder["memberships"][number]["role"], department: string | null = null, campusId: string | null = null): Adder => ({ systemRole: null, memberships: [{ role, department, campusId }] });
@@ -102,10 +102,10 @@ test("Zod: platform form needs an operator's job", () => {
   assert.equal(addSystemAccountSchema.parse({ name: "Ad", email: "ad@educom.test", role: "system_admin", systemFunction: "" }).systemFunction, null);
 });
 
-test("Zod: quick student form needs both consents and becomes a full enrolment", () => {
+test("Zod: quick student form keeps what the parent answered, never assumes a yes, and becomes a full enrolment", () => {
   const form = { firstName: "Irene", lastName: "Nansubuga", gender: "female", dateOfBirth: "2012-03-04", nationality: "Ugandan", streamId: "00000000-0000-4000-8000-000000000001",
     studentType: "day", admittedOn: "2026-12-21", guardianName: "Rose Nakato", guardianRelationship: "Mother", guardianPhone: "0772 000001", guardianEmail: "",
-    consentEnrolment: "on", consentPrivacy: "on", consentBy: "Rose Nakato", email: "" };
+    consentEnrolment: "yes", consentDataPrivacy: "yes", consentMedia: "no", consentBy: "Rose Nakato", email: "" };
   const v = quickStudentSchema.parse(form);
   assert.equal(v.email, null);
   const e = quickStudentToEnrolment(v);
@@ -113,11 +113,13 @@ test("Zod: quick student form needs both consents and becomes a full enrolment",
   assert.equal(e.guardians[0].isPrimaryFeePayer, true);
   assert.equal(e.guardians[0].phone, "+256772000001");
   assert.equal(e.consent.media, false);
-  assert.equal(e.consent.crossBorderStorage, false);
+  assert.equal(e.consent.crossBorderStorage, null);
+  assert.equal(e.consent.chatClasses, null);
   assert.equal(e.logistics.feePlan, "standard");
-  const noPrivacy = quickStudentSchema.safeParse({ ...form, consentPrivacy: undefined });
-  assert.equal(noPrivacy.success, false);
-  assert.equal(noPrivacy.error!.issues[0].path[0], "consentPrivacy");
+  const noPrivacy = quickStudentSchema.safeParse({ ...form, consentDataPrivacy: "no" });
+  assert.equal(noPrivacy.success && enrolmentSchema.safeParse(quickStudentToEnrolment(noPrivacy.data)).success, false, "a parent's no to records stops the enrolment");
+  const blank = quickStudentSchema.parse({ ...form, consentEnrolment: "", consentDataPrivacy: undefined, consentMedia: "", consentBy: "" });
+  assert.deepEqual(enrolmentSchema.parse(quickStudentToEnrolment(blank)).consent, { enrolment: null, dataPrivacy: null, media: null, crossBorderStorage: null, healthDetails: null, chatClasses: null, givenBy: "" });
   assert.equal(quickStudentSchema.parse({ ...form, email: "Irene@School.UG" }).email, "irene@school.ug");
   assert.equal(studentLoginSchema.safeParse({ studentId: "x", email: "a@b.co" }).success, false);
 });

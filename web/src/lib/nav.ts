@@ -44,6 +44,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { href: "/admissions", label: "Admissions", perms: ["admissions.manage"] },
     { href: "/students", label: "Students", perms: ["students.view"] },
     { href: "/students/changes", label: "Details changes", perms: ["students.manage"] },
+    { href: "/students/consents", label: "Consents", perms: ["students.manage", "admissions.manage"] },
     { href: "/attendance", label: "Attendance", perms: ["attendance.mark"] },
     { href: "/attendance/qr", label: "QR register", perms: ["attendance.mark"] },
     { href: "/promotion", label: "Promotion", perms: ["promotion.run"] },

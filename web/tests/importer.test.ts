@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { APPLICATION_TEMPLATE, checkApplications, checkStudents, STUDENT_COLUMNS, STUDENT_TEMPLATE } from "../src/lib/importer";
+import { APPLICATION_TEMPLATE, checkApplications, checkStudents, missingAnswers, rowAnswers, STUDENT_COLUMNS, STUDENT_TEMPLATE } from "../src/lib/importer";
 import { parseCsv } from "../src/lib/csv";
 
 const streams = new Map([["s1 east", "stream-1"]]);
@@ -23,6 +23,23 @@ test("old 12-column files still import", () => {
   assert.deepEqual(r.errors, []);
   assert.equal(r.rows[0].fee_plan, "standard");
   assert.equal(r.rows[0].scholarship_pct, 0);
+  assert.deepEqual(Object.values(rowAnswers(r.rows[0])), [null, null, null, null, null, null], "nothing about consent is assumed");
+});
+
+test("an import never assumes consent and names what is missing (C-EDU-133)", () => {
+  const head = "first_name,last_name,gender,date_of_birth,class,guardian_name,guardian_phone,consent_enrolment,consent_privacy,consent_cross_border,consent_health,consent_chat_classes,consent_media,consent_given_by,allergies";
+  const run = (...rows: string[]) => checkStudents([head, ...rows].join("\n"), streams);
+  const row = (name: string, rest: string) => `${name},Nakato,F,14/03/2012,S1 East,Sarah Nakato,0772123456,${rest}`;
+  const ok = run(row("Amina", "yes,yes,no,yes,,no,Sarah Nakato,Peanuts"), row("Brian", ",,,,,,,"));
+  assert.deepEqual(ok.errors, []);
+  assert.deepEqual(rowAnswers(ok.rows[0]), { enrolment: true, dataPrivacy: true, crossBorderStorage: false, healthDetails: true, chatClasses: null, media: false });
+  const miss = missingAnswers(ok.rows);
+  assert.deepEqual(miss.find((m) => m.field === "chatClasses"), { field: "chatClasses", column: "consent_chat_classes", count: 2, lines: [2, 3] });
+  assert.deepEqual(miss.find((m) => m.field === "dataPrivacy")!.lines, [3]);
+  assert.match(run(row("Amina", "yes,,,,,,,")).errors[0].message, /consent_given_by is missing/);
+  assert.match(run(row("Amina", "no,,,,,,Sarah Nakato,")).errors[0].message, /can't be enrolled/);
+  assert.match(run(row("Amina", ",no,,,,,Sarah Nakato,")).errors[0].message, /can't be enrolled/);
+  assert.match(run(row("Amina", ",,,no,,,Sarah Nakato,Peanuts")).errors[0].message, /leave the health columns empty/);
 });
 
 test("extra columns are checked", () => {
@@ -33,7 +50,7 @@ test("extra columns are checked", () => {
   assert.match(one("scholarship_pct", "150") ?? "", /scholarship_pct must be 0 to 100/);
   assert.match(one("guardian2_phone", "12345") ?? "", /guardian2_phone must be a Ugandan mobile number/);
   assert.match(one("admitted_on", "31/02/2027") ?? "", /admitted_on must be/);
-  assert.equal(one("consent_media,transport,guardian2_phone", "yes,school bus,0701234567"), undefined);
+  assert.equal(one("consent_media,consent_given_by,transport,guardian2_phone", "yes,Sarah Nakato,school bus,0701234567"), undefined);
 });
 
 test("applications: template passes, class level and duplicates are checked", () => {

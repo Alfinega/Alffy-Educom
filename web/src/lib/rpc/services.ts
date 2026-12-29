@@ -42,6 +42,7 @@ import { languageRoutes } from "./services-language";
 import { mailRoutes } from "./services-mail";
 import { videoRoutes } from "./services-video";
 import { aiRoutes } from "./services-ai";
+import { consentRoutes } from "./services-consent";
 import { linkRoutes } from "./services-links";
 import { deviceRoutes } from "./services-devices";
 import { sharedScreenRoutes } from "./services-screens";
@@ -112,6 +113,7 @@ export function routes(r: ConnectRouter) {
   competitionRoutes(r);
   simRoutes(r);
   officeRoutes(r);
+  consentRoutes(r);
   linkRoutes(r);
   siteRoutes(r);
   languageRoutes(r);

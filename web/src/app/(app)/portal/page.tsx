@@ -10,6 +10,9 @@ import { paidByInvoice, partsByInvoice } from "@/lib/fees";
 import { PartsLine } from "@/components/parts-line";
 import { formatUGX } from "@/lib/money";
 import { UpcomingOnlineClasses } from "../online-classes/upcoming-card";
+import { toConfirm } from "@/lib/consent-rules";
+import { recordsOf, statesOf } from "@/lib/consents";
+import { fill } from "@/lib/i18n-dict";
 import { getT } from "@/lib/i18n";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -29,6 +32,10 @@ export default async function Portal() {
   const isStudent = ctx.roles.has("student") && !ctx.roles.has("parent");
   const { t } = await getT();
   const today = todayUG();
+  // In the app only: nothing is sent to parents about this (C-EDU-133).
+  const own = isStudent ? [] : kids.filter((k) => k.st.userId !== ctx.user.id);
+  const answers = await recordsOf(own.map((k) => k.st.id));
+  const toAnswer = own.filter((k) => toConfirm(statesOf(k.st, answers.get(k.st.id))).length).map((k) => k.st.firstName);
   const weekday = schoolDay(today);
   const cfg = ctx.school.settings.timetable ?? defaultTimetable;
   const subjects = new Map((await db.select({ id: s.subjects.id, name: s.subjects.name }).from(s.subjects).where(eq(s.subjects.schoolId, ctx.school.id))).map((x) => [x.id, x.name]));
@@ -40,6 +47,13 @@ export default async function Portal() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3"><div><h1 className="h1">{t(isStudent ? "My school" : "My children")}</h1><p className="muted">{term ? `${term.name}, ${term.year}` : ""}</p></div>
         <div className="flex gap-2">{!isStudent && <><Link href="/portal/slips" className="btn-secondary btn-sm">{t("Permission slips")}</Link><Link href="/portal/changes" className="btn-secondary btn-sm">{t("Correct details")}</Link><Link href="/portal/consents" className="btn-secondary btn-sm">{t("Consents")}</Link></>}<Link href="/safeguarding" className="btn-secondary btn-sm">{t("Report a concern")}</Link></div></div>
+      {toAnswer.length > 0 && (
+        <div className="card border-amber-300 text-sm" data-testid="consents-to-answer">
+          <h2 className="font-semibold">{t("Consent questions to answer")}</h2>
+          <p className="mt-1">{fill(t("Please check the consent answers for %s. The school needs to know what you agree to, and only you can confirm it."), toAnswer.join(", "))}</p>
+          <Link href="/portal/consents" className="btn btn-sm mt-3">{t("Answer the questions")}</Link>
+        </div>
+      )}
       <UpcomingOnlineClasses ctx={ctx} />
       {news.length > 0 && (
         <div className="card space-y-2">
