@@ -14,6 +14,7 @@ function fieldSchema(type: string): Schema {
   else if (base === "integer") s = { type: "integer" };
   else if (base.startsWith("integer (sent as a string")) s = { type: "string", pattern: "^-?\\d+$", description: "64-bit integer, sent as a string" };
   else if (base === "boolean") s = { type: "boolean" };
+  else if (base.startsWith("bytes")) s = { type: "string", format: "byte" };
   else if (base === "number") s = { type: "number" };
   else if (base.startsWith("timestamp")) s = { type: "string", format: "date-time" };
   else s = { $ref: `#/components/schemas/${base}` };

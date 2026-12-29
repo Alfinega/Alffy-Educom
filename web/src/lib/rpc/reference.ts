@@ -16,7 +16,7 @@ const comments = new Map((file.sourceCodeInfo?.location ?? []).filter((l) => l.l
 const msgIndex = new Map(file.messageType.map((m, i) => [m.name, i]));
 
 const TYPES: Record<string, string> = {
-  TYPE_STRING: "string", TYPE_INT32: "integer", TYPE_INT64: "integer (sent as a string in JSON)", TYPE_BOOL: "boolean", TYPE_DOUBLE: "number",
+  TYPE_STRING: "string", TYPE_INT32: "integer", TYPE_INT64: "integer (sent as a string in JSON)", TYPE_BOOL: "boolean", TYPE_DOUBLE: "number", TYPE_BYTES: "bytes (base64 in JSON)",
 };
 const short = (t?: string) => (t ?? "").split(".").pop()!;
 

@@ -88,8 +88,11 @@ function parse(toks: Tok[]): Node {
   return e;
 }
 
-export const MAX_ROWS = 200;
+export const MAX_ROWS = 1000;
 export const MAX_COLS = 26;
+
+/** Whether a typed cell is a number. Phone, index and other long or zero-led numbers stay text, so 0772123456 keeps its zero. */
+export const isNumeric = (src: string) => /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(src) && !/^[-+]?0\d/.test(src) && src.replace(/[eE].*$/, "").replace(/\D/g, "").length <= 15;
 
 /** Values for a grid of raw inputs (rows of strings). Text that isn't a number or a formula stays text. */
 export function evaluate(raw: string[][]): Value[][] {
@@ -105,7 +108,7 @@ export function evaluate(raw: string[][]): Value[][] {
     let v: Value;
     if (src.startsWith("=")) {
       try { const out = run(parse(tokenize(src.slice(1)))); v = Array.isArray(out) ? ERR.value : out; } catch (e) { v = typeof e === "string" ? e : ERR.syntax; }
-    } else if (src !== "" && !Number.isNaN(Number(src)) && /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(src)) v = Number(src);
+    } else if (isNumeric(src)) v = Number(src);
     else v = src;
     busy.delete(key);
     memo.set(key, v);
