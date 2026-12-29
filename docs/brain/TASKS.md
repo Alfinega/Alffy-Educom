@@ -212,3 +212,14 @@
 - [ ] Linking Office to Google Drive and GitHub, off until the owner's keys are in (C-EDU-131).
 - [ ] Open one file of each kind in Microsoft Office (R-EDU-091).
 - [ ] Noticed, not changed: text blocks on school websites use the same unstyled look the Office reading side had (headings and lists show as plain lines).
+
+## 2026-12-29 · Linked accounts
+- [x] Google Drive and GitHub linking built, off (C-EDU-131).
+- [ ] Owner: say yes to migration 0076 on the live database (two empty tables), then release.
+- [ ] Owner: make the Google and GitHub keys and put the six settings in Vercel. Then test the real sign-ins, the file list and a save (R-EDU-093).
+- [ ] Owner or us: a public privacy policy page on educom.alfinega.com. EDUCOM has none, and Google wants its address before it shows EDUCOM's name and logo when people link.
+- [ ] Help article for linking, once it is on.
+- [ ] R-EDU-094: page content inside the two-step set-up redirect.
+
+## 2026-12-29 · Linked accounts, live
+- [x] Migration 0076 on the live database, on the owner's yes (V-EDU-223).

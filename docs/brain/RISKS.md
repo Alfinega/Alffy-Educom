@@ -172,3 +172,8 @@
 ## 2026-12-29 · C-EDU-130 (Office files)
 - R-EDU-090 · Opening a file drops what EDUCOM's editor can't hold: pictures, charts, colours, fonts, other sheets, animations. Mitigated: the page lists what was left out, and the person's own file is untouched. Someone who saves over their original with the EDUCOM copy would lose those parts. Open.
 - R-EDU-091 · The files have not been opened in Microsoft Office itself, only checked against the published format, and opened with LibreOffice and three Python libraries. Open until someone opens one of each in Word, Excel and PowerPoint.
+
+## 2026-12-29 · C-EDU-131 (linked accounts)
+- R-EDU-092 · Someone could save school records to a personal Drive or a public repository. Mitigated: the school can switch each service off, the page warns about both, every save out is logged. They could already download the same file, so this adds a route and not a new permission. Open.
+- R-EDU-093 · Tested only against a local stand-in for Google and GitHub written from their documentation. The real sign-in, Google's file list and real saves can't be tested until the owner makes the keys. Open.
+- R-EDU-094 · Noticed, not part of this change: when an account must first set up two-step sign-in or a new password, the page it asked for is still sent inside the redirect answer (seen with a System Master account on a local copy: status 307 with the page's words in the body). A browser doesn't show it, but a program with that account's password could read it. Check whether the layout's rule should move to where the page is allowed. Open.

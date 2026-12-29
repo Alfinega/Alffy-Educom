@@ -12,6 +12,7 @@ import { binWorkspace, restoreWorkspaceVersion, shareWorkspace, unshareWorkspace
 import { DocEditor, SheetEditor, SlidesEditor } from "./editors";
 import { CodeEditor, DesignEditor } from "./code-design";
 import { getT } from "@/lib/i18n";
+import { SaveOut } from "./save-out";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -47,6 +48,8 @@ export default async function WorkspaceFile({ params }: { params: Promise<{ id: 
       {f.kind === "slides" && <SlidesEditor {...common} slides={(c.slides as Slide[]) ?? []} />}
       {f.kind === "code" && <CodeEditor {...common} ownerName={f.ownerName} mine={owner} code={c as CodeContent} />}
       {f.kind === "design" && <DesignEditor {...common} ownerName={f.ownerName} mine={owner} design={c as DesignContent} />}
+
+      {!f.trashed && <SaveOut ctx={ctx} file={f} />}
 
       {owner && (
         <section className="space-y-2">

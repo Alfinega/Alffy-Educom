@@ -5596,3 +5596,170 @@ message CloseHelpRequestRequest {
 }
 
 message CloseHelpRequestResponse {}
+
+// Linked accounts (C-EDU-131): the key owner's own Google Drive and GitHub, linked to Office for this school.
+// Scopes: links:read, links:write; links:settings for school admins. Linking itself happens in a browser, because the person has to
+// agree on Google's or GitHub's own site: send them to link_url. Keys to those services are never returned here.
+// EDUCOM sees only the Drive files the person picked or that it saved, and only the repositories they chose on GitHub.
+service LinkedAccountService {
+  // Google Drive and GitHub, with whether each is linked, and why not when it can't be.
+  rpc ListLinkedAccounts(ListLinkedAccountsRequest) returns (ListLinkedAccountsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Deletes EDUCOM's keys to the account and tells the service to forget the link. Files stay where they are.
+  rpc UnlinkAccount(UnlinkAccountRequest) returns (UnlinkAccountResponse);
+  // The Drive files EDUCOM may open: ones the person has picked in EDUCOM before, and ones it saved. Newest first, at most 50.
+  rpc ListLinkedDriveFiles(ListLinkedDriveFilesRequest) returns (ListLinkedDriveFilesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListLinkedRepositories(ListLinkedRepositoriesRequest) returns (ListLinkedRepositoriesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // The files and folders in one folder of a repository's default branch.
+  rpc ListRepositoryFolder(ListRepositoryFolderRequest) returns (ListRepositoryFolderResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Opens a file from Drive (file_id) or GitHub (repository and path) as a new Office file. The original is only read.
+  rpc ImportLinkedFile(ImportLinkedFileRequest) returns (ImportLinkedFileResponse);
+  // Saves an Office file to the person's own Drive or repository. Saving again updates the same copy, unless someone changed it there
+  // since, in which case it is refused. EDUCOM never writes over a file it didn't make.
+  rpc SaveToLinkedAccount(SaveToLinkedAccountRequest) returns (SaveToLinkedAccountResponse);
+  // Where the key owner has saved this Office file.
+  rpc ListSavedCopies(ListSavedCopiesRequest) returns (ListSavedCopiesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // School admins only: who at the school may link accounts. Staff may and students may not until changed. Students must be 13 or over.
+  rpc GetLinkSettings(GetLinkSettingsRequest) returns (GetLinkSettingsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc SetLinkSettings(SetLinkSettingsRequest) returns (SetLinkSettingsResponse);
+}
+
+message LinkedAccount {
+  // google or github.
+  string provider = 1;
+  string name = 2;
+  bool linked = 3;
+  // The Google address or GitHub name it is linked to.
+  optional string account_name = 4;
+  // True when the service no longer accepts the link and the person has to link again.
+  bool ended = 5;
+  optional google.protobuf.Timestamp linked_at = 6;
+  // Why the key owner can't link or use this service now. Empty when they can.
+  optional string unavailable_reason = 7;
+  // The EDUCOM page where the person links the account, signed in as themselves.
+  string link_url = 8;
+}
+message ListLinkedAccountsRequest {}
+message ListLinkedAccountsResponse {
+  repeated LinkedAccount accounts = 1;
+}
+message UnlinkAccountRequest {
+  // google or github.
+  string provider = 1;
+}
+message UnlinkAccountResponse {}
+message ListLinkedDriveFilesRequest {}
+message ListLinkedDriveFilesResponse {
+  repeated LinkedDriveFile files = 1;
+}
+message LinkedDriveFile {
+  string id = 1;
+  string name = 2;
+  string mime_type = 3;
+  optional string url = 4;
+}
+message ListLinkedRepositoriesRequest {}
+message ListLinkedRepositoriesResponse {
+  repeated LinkedRepository repositories = 1;
+}
+message LinkedRepository {
+  // owner/name.
+  string name = 1;
+  bool private = 2;
+  bool can_write = 3;
+}
+message ListRepositoryFolderRequest {
+  // owner/name.
+  string repository = 1;
+  // Leave out for the top folder.
+  optional string path = 2;
+}
+message ListRepositoryFolderResponse {
+  repeated RepositoryEntry entries = 1;
+}
+message RepositoryEntry {
+  string name = 1;
+  string path = 2;
+  // file or folder.
+  string type = 3;
+  int32 size = 4;
+}
+message ImportLinkedFileRequest {
+  // google or github.
+  string provider = 1;
+  // Google Drive only.
+  optional string file_id = 2;
+  // GitHub only: owner/name, and the file's path.
+  optional string repository = 3;
+  optional string path = 4;
+  // For a workbook, the sheet to open. Leave out for the first one.
+  optional string sheet = 5;
+}
+message ImportLinkedFileResponse {
+  OfficeFile file = 1;
+  // What was left out or changed, in plain English.
+  repeated string notes = 2;
+  repeated string sheet_names = 3;
+  optional string sheet = 4;
+}
+message SaveToLinkedAccountRequest {
+  // The Office file.
+  string id = 1;
+  // google or github.
+  string provider = 2;
+  // doc: docx or md. sheet: xlsx. slides: pptx or md. design: svg. code: html, or js for a script. Leave out for the usual one.
+  optional string format = 3;
+  // GitHub only: owner/name, needed the first time, and the folder (leave out for the top folder).
+  optional string repository = 4;
+  optional string folder = 5;
+  // True to make a new copy rather than update the one saved before.
+  bool as_new_copy = 6;
+}
+message SaveToLinkedAccountResponse {
+  string url = 1;
+  string name = 2;
+  // True when an earlier copy was updated, false when a new one was made.
+  bool updated = 3;
+}
+message ListSavedCopiesRequest {
+  string id = 1;
+}
+message ListSavedCopiesResponse {
+  repeated SavedCopy copies = 1;
+}
+message SavedCopy {
+  string provider = 1;
+  string name = 2;
+  string url = 3;
+  string format = 4;
+  // The Office file's version that was saved.
+  int32 file_version = 5;
+  google.protobuf.Timestamp saved_at = 6;
+}
+message GetLinkSettingsRequest {}
+message GetLinkSettingsResponse {
+  LinkSettings settings = 1;
+}
+message SetLinkSettingsRequest {
+  LinkSettings settings = 1;
+}
+message SetLinkSettingsResponse {
+  LinkSettings settings = 1;
+}
+message LinkSettings {
+  bool google_staff = 1;
+  bool google_students = 2;
+  bool github_staff = 3;
+  bool github_students = 4;
+}

@@ -555,3 +555,11 @@
 - The browser reads the file rather than the server: nothing is uploaded, it works on a slow connection, and a harmful file never reaches the server from the page. The API has to read files on the server, so the reader has hard limits (10 MB file, 80 MB unpacked, 5,000 parts, no DTDs, nothing fetched from outside).
 - EDUCOM's own kinds of file stay as they are. Opening makes an EDUCOM copy, and the page says what was left out rather than hiding it.
 - Spreadsheets leave as .xlsx only, as the owner asked, in the page and the API.
+
+## D-EDU-171 · 2026-12-29 · How linking to Google Drive and GitHub works, and who may (C-EDU-131)
+- Smallest permission each service has. Google: drive.file, which Google counts as non-sensitive, so no security assessment is needed; full Drive access would need one every year. GitHub: a GitHub App rather than an OAuth App, because an OAuth App can only ask for every private repository at once.
+- Each person links their own account. There is no school-wide Drive link: one key to a whole school's files would be too much to lose.
+- Default (mine, the owner can change it): staff may link, students may not until their school says so. Many users are children, files saved outside can't be seen or deleted by the school, and both services ask for people to be at least 13.
+- Google's own file list (Picker) runs in the browser and needs the person's short-lived Google key there. Accepted: it lasts an hour at most and opens only files the person picked. The renewal key never leaves the server.
+- Copies, not live editing: opening makes an EDUCOM file, saving sends one back. Two-way syncing was left out because it could lose work on either side.
+- EDUCOM never saves into a repository's .github folder, since files there can run code.
