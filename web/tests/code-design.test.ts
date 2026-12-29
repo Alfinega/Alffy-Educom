@@ -1,17 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanContent, emptyContent, textOf, isColour } from "../src/lib/workspace-rules";
+import { exportFile } from "../src/lib/workspace-export";
+import { FILE_KINDS, canMake, cleanContent, emptyContent, textOf, isColour } from "../src/lib/workspace-rules";
 import { sandboxDoc, guardClose, RUN_CSP } from "../src/lib/code-run";
 import { designSvg, shapeSvg } from "../src/lib/design-svg";
 
-test("code files: languages, parts and limits", () => {
-  assert.ok(cleanContent("code", emptyContent("code")).ok);
-  assert.equal(cleanContent("code", { lang: "python", html: "", css: "", js: "" }).ok, false);
-  assert.equal(cleanContent("code", { lang: "js", js: 5 }).ok, false);
-  assert.equal(cleanContent("code", { lang: "js", js: "x".repeat(100_001) }).ok, false);
-  const r = cleanContent("code", { lang: "js", js: "console.log(1)", extra: "dropped" });
-  assert.deepEqual(r.ok && r.content, { lang: "js", html: "", css: "", js: "console.log(1)" });
-  assert.match(textOf("code", { html: "<p>hi</p>", css: "a{}", js: "x" }), /hi/);
+test("code files are no longer made or changed, but old ones keep their kind (C-EDU-132)", () => {
+  assert.equal((FILE_KINDS as readonly string[]).includes("code"), false);
+  assert.equal(canMake("code"), false);
+  assert.ok(canMake("doc") && canMake("design"));
+  assert.match((cleanContent("code", { lang: "js", js: "1" }) as { error: string }).error, /no longer makes code files/);
+  assert.ok(exportFile("code", "Old", { lang: "web", html: "<p>x</p>", css: "", js: "" }).body.includes("<p>x</p>"));
 });
 
 test("sandbox page: no network, closing tags guarded, token in place", () => {

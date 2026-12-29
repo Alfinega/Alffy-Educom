@@ -119,9 +119,7 @@ test("PowerPoint: a deck goes out and comes back; long slides split; notes and p
 test("opening a file: kinds, limits and plain reasons", () => {
   const enc = (s: string) => new TextEncoder().encode(s);
   assert.deepEqual(openFile("notes.txt", enc("Hi\r\nthere")).content, { markdown: "Hi\nthere" });
-  const page = openFile("My page.html", enc("<h1>x</h1>"));
-  assert.deepEqual([page.kind, page.title], ["code", "My page"]);
-  assert.ok(cleanContent("code", page.content).ok);
+  for (const n of ["My page.html", "a.css", "a.js"]) assert.equal(code(() => openFile(n, enc("x"))), "unknown_type");
   assert.equal(code(() => openFile("marks.csv", enc("a,b"))), "csv");
   assert.equal(code(() => openFile("old.doc", enc("x"))), "old_type");
   assert.equal(code(() => openFile("a.exe", enc("x"))), "unknown_type");

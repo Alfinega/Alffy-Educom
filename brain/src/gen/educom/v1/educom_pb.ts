@@ -15662,7 +15662,7 @@ export type ExportFileRequest = Message<"educom.v1.ExportFileRequest"> & {
   id: string;
 
   /**
-   * doc: html or docx. sheet: xlsx. slides: md or pptx. design: svg. code: html. Leave out for the first of these.
+   * doc: html or docx. sheet: xlsx. slides: md or pptx. design: svg. Leave out for the first of these.
    *
    * @generated from field: optional string format = 2;
    */
@@ -15724,7 +15724,7 @@ export type OfficeFile = Message<"educom.v1.OfficeFile"> & {
   id: string;
 
   /**
-   * doc, sheet, slides, code or design.
+   * doc, sheet, slides or design. A few older files are code: they can be read, exported and binned, not made, changed or shared.
    *
    * @generated from field: string kind = 2;
    */
@@ -20907,7 +20907,7 @@ export type SaveToLinkedAccountRequest = Message<"educom.v1.SaveToLinkedAccountR
   provider: string;
 
   /**
-   * doc: docx or md. sheet: xlsx. slides: pptx or md. design: svg. code: html, or js for a script. Leave out for the usual one.
+   * doc: docx or md. sheet: xlsx. slides: pptx or md. design: svg. Leave out for the usual one.
    *
    * @generated from field: optional string format = 3;
    */
@@ -23580,9 +23580,8 @@ export const OfficeService: GenService<{
   },
   /**
    * A file in a ready-to-use format. Without a format: a document as safe HTML, a spreadsheet as an Excel workbook (.xlsx),
-   * slides as a Markdown outline, a design as SVG, and code as the sandboxed page EDUCOM would run.
+   * slides as a Markdown outline, and a design as SVG. A code file from before EDUCOM stopped making them comes as a web page.
    * Ask for docx to get a document as Word, or pptx to get slides as PowerPoint.
-   * Code is never run on EDUCOM's servers; if you run the page, run it in a sandbox without network access.
    *
    * @generated from rpc educom.v1.OfficeService.ExportFile
    */
@@ -23592,7 +23591,7 @@ export const OfficeService: GenService<{
     output: typeof ExportFileResponseSchema;
   },
   /**
-   * Opens a Word (.docx), Excel (.xlsx), PowerPoint (.pptx), text (.txt, .md) or web page (.html, .css, .js) file as a new Office file.
+   * Opens a Word (.docx), Excel (.xlsx), PowerPoint (.pptx) or text (.txt, .md) file as a new Office file.
    * The file is read and not kept. Files can be up to 3 MB here.
    *
    * @generated from rpc educom.v1.OfficeService.ImportFile

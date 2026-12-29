@@ -1,6 +1,6 @@
 /* One way in and one way out for files made in other programs (C-EDU-130), used by the Office screens, the developer API and
    linked accounts, so all three treat a file the same way. Pure: no database, no network. */
-import { CELL_MAX, CODE_PART_MAX, DOC_MAX, POINT_MAX, SHEET_COLS, SHEET_ROWS, SLIDES_MAX, SLIDE_POINTS, SLIDE_TITLE_MAX, type CodeContent, type FileKind, type Slide } from "../workspace-rules";
+import { CELL_MAX, DOC_MAX, POINT_MAX, SHEET_COLS, SHEET_ROWS, SLIDES_MAX, SLIDE_POINTS, SLIDE_TITLE_MAX, type FileKind, type Slide } from "../workspace-rules";
 import type { Note } from "./notes";
 import { OPEN_MAX_BYTES, OfficeFileError } from "./package";
 import { readDocx, writeDocx } from "./docx";
@@ -8,7 +8,7 @@ import { readPptx, writePptx } from "./pptx";
 import { readXlsx, writeXlsx } from "./xlsx";
 
 /** What the file picker offers. */
-export const OPEN_ACCEPT = ".docx,.xlsx,.pptx,.txt,.md,.html,.htm,.css,.js";
+export const OPEN_ACCEPT = ".docx,.xlsx,.pptx,.txt,.md";
 /** The biggest file content a save can carry (server actions take 1 MB). */
 export const CONTENT_MAX = 900_000;
 
@@ -25,14 +25,8 @@ const text = (b: Uint8Array) => {
   return s;
 };
 const doc = (markdown: string) => { if (markdown.length > DOC_MAX) throw new OfficeFileError("doc_long", [markdown.length.toLocaleString("en-GB"), DOC_MAX.toLocaleString("en-GB")]); return { markdown }; };
-const code = (part: Partial<CodeContent>): CodeContent => {
-  const c: CodeContent = { lang: "web", html: "", css: "", js: "", ...part };
-  const n = Math.max(c.html.length, c.css.length, c.js.length);
-  if (n > CODE_PART_MAX) throw new OfficeFileError("code_long", [n.toLocaleString("en-GB"), CODE_PART_MAX.toLocaleString("en-GB")]);
-  return c;
-};
 
-/** Reads a file into an EDUCOM document, spreadsheet, deck or code file. For a workbook, `sheet` picks the sheet (the first when missing). */
+/** Reads a file into an EDUCOM document, spreadsheet or deck. For a workbook, `sheet` picks the sheet (the first when missing). */
 export function openFile(name: string, bytes: Uint8Array, sheet?: string): Opened {
   const out = open(name, bytes, sheet);
   if (JSON.stringify(out.content).length > CONTENT_MAX) throw new OfficeFileError("too_much");
@@ -49,9 +43,6 @@ function open(name: string, bytes: Uint8Array, sheet?: string): Opened {
   if (["doc", "xls", "ppt", "rtf", "odt", "ods", "odp"].includes(ext)) throw new OfficeFileError("old_type");
   if (ext === "csv" || ext === "tsv") throw new OfficeFileError("csv");
   if (["txt", "md", "markdown"].includes(ext)) return { kind: "doc", title, content: doc(text(bytes)), notes: [] };
-  if (ext === "html" || ext === "htm") return { kind: "code", title, content: code({ html: text(bytes) }), notes: [] };
-  if (ext === "css") return { kind: "code", title, content: code({ css: text(bytes) }), notes: [] };
-  if (ext === "js" || ext === "mjs") return { kind: "code", title, content: code({ lang: "js", js: text(bytes) }), notes: [] };
   throw new OfficeFileError("unknown_type");
 }
 

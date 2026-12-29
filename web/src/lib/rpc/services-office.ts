@@ -5,7 +5,7 @@ import { OfficeService } from "@educom/brain/api";
 import { callOf, invalid, uuid } from "./auth";
 import { createFile, getFile, importFile, listFiles, mayUseWorkspace, restoreVersion, saveFile, shareFile, trashFile, unshareFile, versionsOf } from "../workspace";
 import { display, evaluate, MAX_COLS, MAX_ROWS } from "../sheet-eval";
-import { FILE_KINDS, type FileKind } from "../workspace-rules";
+import { canMake, type MadeKind } from "../workspace-rules";
 import { exportFile, formatProblem } from "../workspace-export";
 import { noteText } from "../office/notes";
 
@@ -22,7 +22,7 @@ const json = (s: string | undefined, field: string) => {
   if (s == null || s === "") return undefined;
   try { return JSON.parse(s) as unknown; } catch { throw invalid(`${field} isn't valid JSON`); }
 };
-const kindOf = (k: string): FileKind => { if (!(FILE_KINDS as readonly string[]).includes(k)) throw invalid("kind must be doc, sheet, slides, code or design"); return k as FileKind; };
+const kindOf = (k: string): MadeKind => { if (!canMake(k)) throw invalid("kind must be doc, sheet, slides or design"); return k; };
 export async function fullFile(ctx: ReturnType<typeof office>, id: string) {
   const f = await getFile(ctx, id);
   return {
@@ -36,7 +36,7 @@ export function officeRoutes(r: ConnectRouter) {
   r.service(OfficeService, {
     async listFiles(req, hc) {
       const ctx = office(hc);
-      const files = await listFiles(ctx, req.kind ? [kindOf(req.kind)] : [...FILE_KINDS]);
+      const files = await listFiles(ctx, req.kind ? [kindOf(req.kind)] : undefined);
       return { files: files.map((f) => ({ id: f.id, kind: f.kind, title: f.title, ownerId: f.ownerId, ownerName: f.owner, role: f.role ?? "view", version: f.version, trashed: f.trashed, createdAt: timestampFromDate(f.createdAt), updatedAt: timestampFromDate(f.updatedAt), shares: [] })) };
     },
     async getFile(req, hc) {
