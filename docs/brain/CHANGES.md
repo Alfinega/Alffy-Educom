@@ -626,15 +626,6 @@
 - Migration 0078_shared_screens: three new tables (shared_screens, shared_screen_devices, poll_screen_tallies). It changes no existing table. Decision D-EDU-163. Risks R-EDU-085, R-EDU-086. Verification V-EDU-213.
 - To undo: turn on the Shared screens safety control at once, or revert the pull request; the tables can stay or be dropped.
 
-<<<<<<< HEAD
-## C-EDU-132 (2026-12-29): Office no longer makes code files
-- The owner's words: "remove the code files too" and "educom doesnt theach coding". Code files (C-EDU-085) are out of the Office menu, the New file list, the page for one kind, the editor and its runner, opening from the device, Google Drive and GitHub, saving out, the API's kinds, the public features page and the translations.
-- Nothing stored is deleted. A code file made before this opens as plain text with a Download button for its owner and the people it was already shared with. It can't be run, changed, restored to an older version or shared again; the owner can still move it to the bin. The live site held one.
-- API: OfficeService refuses kind "code" when making, listing by kind, saving, sharing and importing (.html, .css, .js). GetFile, ExportFile and a list without a kind still give old ones.
-- Files: web/src/lib/{workspace,workspace-rules,nav}.ts, lib/office/{files,links,links-rules,notes}.ts, lib/rpc/services-office.ts, app/(app)/workspace (old-code.tsx new; code-design.tsx became design.tsx; code/page.tsx removed), features page, translations, brain/proto and its generated files, tests.
-- No migration. Decision D-EDU-172. Verification V-EDU-225.
-- To undo: revert the pull request.
-=======
 ## C-EDU-124 (2026-12-29): EDUCOM's own video library
 - EDUCOM staff keep a library of videos (Platform > Video library): title, link, subject, classes it suits, topic, who made it, and why EDUCOM may use it. Published ones can be seen by teachers in every school. It starts empty: nothing was taken from any other system.
 - Teachers open Video lessons > Choose from EDUCOM's library, search or filter by subject and class, watch, and add the video to their classes. It then works like any video lesson, including who watched. The button shows only once the library has a published video.
@@ -654,4 +645,11 @@
 - Files: web/src/lib/{lesson-recordings,recording-rules,recording-store,jobs}.ts, online-classes/[id]/{recorder.ts,recording-card.tsx,room.tsx,page.tsx}, api/online-classes/[id]/recording, api/recordings/[id], settings, public/tick.js, services-life.ts, endpoints.ts, scopes.ts, brain/proto and its generated files, translations.
 - Migration 0080_lesson_recordings: two new tables, both empty while it is off. Decision D-EDU-165. Risks R-EDU-088 to R-EDU-090. Verification V-EDU-215.
 - To undo: nothing to switch off; revert the pull request.
->>>>>>> origin/alffy
+
+## C-EDU-132 (2026-12-29): Office no longer makes code files
+- The owner's words: "remove the code files too" and "educom doesnt theach coding". Code files (C-EDU-085) are out of the Office menu, the New file list, the page for one kind, the editor and its runner, opening from the device, Google Drive and GitHub, saving out, the API's kinds, the public features page and the translations.
+- Nothing stored is deleted. A code file made before this opens as plain text with a Download button for its owner and the people it was already shared with. It can't be run, changed, restored to an older version or shared again; the owner can still move it to the bin. The live site held one.
+- API: OfficeService refuses kind "code" when making, listing by kind, saving, sharing and importing (.html, .css, .js). GetFile, ExportFile and a list without a kind still give old ones.
+- Files: web/src/lib/{workspace,workspace-rules,nav}.ts, lib/office/{files,links,links-rules,notes}.ts, lib/rpc/services-office.ts, app/(app)/workspace (old-code.tsx new; code-design.tsx became design.tsx; code/page.tsx removed), features page, translations, brain/proto and its generated files, tests.
+- No migration. Decision D-EDU-172. Verification V-EDU-225.
+- To undo: revert the pull request.

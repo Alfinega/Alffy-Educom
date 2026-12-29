@@ -518,12 +518,6 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 - V-EDU-213 VERIFIED locally, attacked on a private copy: 56 checks in real browsers and over HTTP. The screen's cookie was sent to 321 pages and API addresses and gave the same answer as no cookie; 754 server action calls with it changed no data (all but the three that belong to /screen); its token is refused as an API key; the page's HTML held no learner, parent or staff name, number or id. Codes: stored hashed, shown once, refused when wrong, ended, revoked or replaced; 21st guess refused. Five browsers at the same moment with a limit of two gave two. Ending, turning off, a new code and the safety controls each bit on the next request. Teacher, bursar, head of department, parent and student refused on the page and the API. Another school's poll or class refused. 6 unit tests, tsc and eslint. Looked at at 1440 and 390 px, in English and Arabic.
 - NOT VERIFIED: a real classroom projector or smart TV browser.
 
-<<<<<<< HEAD
-## 2026-12-29 · C-EDU-132, on a copy
-- V-EDU-225 VERIFIED locally: `npm test` passes, tsc and `next build` pass, eslint 0 errors. 23 checks over pages, actions and REST with a code file put straight into a local database: the owner and a person it was shared with read and download it with no editor, no Run and no share form; a student who has no share can't; saving, making, sharing and opening code files are refused; the file is unchanged afterwards; the menu, the API reference and the public site no longer offer them; French shown. The 98 Office checks still pass.
-- Live count before the change: 1 code file.
-- NOT VERIFIED: signed in on the live site.
-=======
 ## 2026-12-29 · C-EDU-124 (video library)
 - V-EDU-214 VERIFIED locally: 44 checks in real browsers and over REST: only EDUCOM staff with two-step sign-in keep it; parents and learners can't browse it; drafts and the rights note never leave the platform page; search and filters; adding from the page and the API; a class copy keeps the library's link; a mended link reaches every copy; a takedown removes it for learners at once and leaves no link on the teacher's page or API; who watched survives; audit; five languages; ordinary video lessons unchanged. 2 unit tests, tsc and eslint.
 - FAILED first, then fixed: adding the first video folded the form away and hid the message that it was saved.
@@ -544,4 +538,8 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 - NOT VERIFIED: anything on the live site or live database, real phones, a real projector, Microsoft Excel itself.
 
 - V-EDU-217 VERIFIED locally: grade scales and marks from Excel on their own, without the other four and with no new migration: 448 unit tests, the build, 77 end-to-end checks, and the same 393 before-and-after comparison with 0 different. They can go live first.
->>>>>>> origin/alffy
+
+## 2026-12-29 · C-EDU-132, on a copy
+- V-EDU-225 VERIFIED locally: `npm test` passes, tsc and `next build` pass, eslint 0 errors. 23 checks over pages, actions and REST with a code file put straight into a local database: the owner and a person it was shared with read and download it with no editor, no Run and no share form; a student who has no share can't; saving, making, sharing and opening code files are refused; the file is unchanged afterwards; the menu, the API reference and the public site no longer offer them; French shown. The 98 Office checks still pass.
+- Live count before the change: 1 code file.
+- NOT VERIFIED: signed in on the live site.
