@@ -527,3 +527,11 @@
 - Leaderboard: students only, inside their own school only, first name and one initial, top ten and your own place. No boards across schools. The school admin can hide it from students. Points never touch marks, competency scores or report cards, so the "no ranking" rule of the Lower Secondary Curriculum stands.
 - Teachers can try a challenge, but nothing is recorded for them.
 - Left out from the portals: locking challenges behind lessons (the lab is open), a points shop, national boards.
+
+## D-EDU-149 · 2026-12-29 · How competitions work (C-EDU-113)
+- No money moves here. The fee is a note for families and a "received" mark for the teacher's own list; real payments stay in Fees, so the books have one source.
+- Parents' agreement to a trip stays in Permission slips; the competition page links there.
+- A learner is in a competition once, in one category (a unique index makes sure of it).
+- Not going through is shown on the page but never pushed to a phone; joining, going through and results are.
+- Taking a learner off the list is for mistakes; "withdrew" keeps the record.
+- Left out from the portals: registration and payment to an outside organiser, boards across schools, photo galleries.
