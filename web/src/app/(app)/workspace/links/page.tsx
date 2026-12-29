@@ -43,7 +43,6 @@ export default async function LinkedAccounts({ searchParams }: { searchParams: P
           {a.refusal ? <p className="text-sm">{tMessage(t, a.refusal)}</p> : (
             <>
               {/* A plain link: the next page is on Google's or GitHub's own site. */}
-              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
               {(!a.account || a.ended) && <a className="btn inline-block" href={`/api/links/${a.provider}/start`}>{a.account ? fill(t("Link %s again"), a.name) : fill(t("Link %s"), a.name)}</a>}
               {a.account && !a.ended && a.provider === "google" && <DrivePicker />}
               {a.account && !a.ended && a.provider === "github" && <div className="flex flex-wrap gap-2"><Link className="btn" href="/workspace/links/github">{t("See my repositories")}</Link><a className="btn-secondary" href={installUrl()} target="_blank" rel="noopener noreferrer">{t("Choose repositories on GitHub")}</a></div>}
