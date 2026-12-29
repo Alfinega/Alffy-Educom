@@ -30,6 +30,7 @@ export default async function Courses() {
       <div className="flex justify-between gap-2"><b>{c.title}</b><span className="whitespace-nowrap font-semibold">{c.price ? formatUGX(c.price, ctx.school.currency) : t("Free")}</span></div>
       <p className="muted line-clamp-2">{c.description}</p>
       <p className="text-xs text-stone-500">{c.creatorName} · {c.lessons}{" "}{t("lessons ·")}{" "}{c.mode === "self_paced" ? t("self-paced") : c.mode === "drip" ? fill(t("a lesson every %s days"), c.dripDays) : fill(t("cohort from %s"), c.cohortStart?.toLocaleDateString(loc, { day: "numeric", month: "short", timeZone: "Africa/Kampala" }))}{c.status !== "live" ? ` · ${t(c.status)}` : ""}</p>
+      {c.joined && c.lessons > 0 && <p className="text-xs font-medium text-brand-700">{c.completedAt ? t("Finished") : fill(t("%s of %s lessons done"), c.done, c.lessons)}</p>}
     </Link>
   );
   return (

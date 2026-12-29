@@ -3855,6 +3855,12 @@ service CourseService {
   rpc JoinCourse(JoinCourseRequest) returns (JoinCourseResponse);
   // A market manager joins a whole class, paying for every learner not already in it.
   rpc EnrolClass(EnrolClassRequest) returns (EnrolClassResponse);
+  // Marks one of the key owner's lessons as done, or not done. The last lesson finishes the course and gives its certificate.
+  rpc MarkLesson(MarkLessonRequest) returns (MarkLessonResponse);
+  // How far each learner is, for the course's creator and the school's market managers.
+  rpc GetCourseProgress(GetCourseProgressRequest) returns (GetCourseProgressResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 message Course {
@@ -3875,6 +3881,9 @@ message Course {
   int32 lessons = 12;
   int32 learners = 13;
   bool joined = 14;
+  // The key owner's own progress, when they joined.
+  int32 lessons_done = 15;
+  optional google.protobuf.Timestamp completed_at = 16;
 }
 
 message CourseLesson {
@@ -3884,6 +3893,8 @@ message CourseLesson {
   optional google.protobuf.Timestamp opens_at = 4;
   bool open = 5;
   optional string body = 6;
+  // The key owner marked it as done.
+  bool done = 7;
 }
 
 message ListCoursesRequest {
@@ -3903,6 +3914,8 @@ message GetCourseResponse {
   Course course = 1;
   repeated CourseLesson lessons = 2;
   optional google.protobuf.Timestamp joined_at = 3;
+  // Set when the key owner has finished the course.
+  optional string certificate_no = 4;
 }
 
 message CreateCourseRequest {
@@ -5282,3 +5295,186 @@ message SetPracticeBoardRequest {
 }
 
 message SetPracticeBoardResponse {}
+
+// Competitions (C-EDU-113): contests with stages, and the school's team in each. No money moves here. Scopes: competitions:read, competitions:write.
+service CompetitionService {
+  // The school's competitions, newest first.
+  rpc ListCompetitions(ListCompetitionsRequest) returns (ListCompetitionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // One competition with the entries the key owner may see: the whole team for the one who runs it, learners of their classes for another teacher, their own for a family.
+  rpc GetCompetition(GetCompetitionRequest) returns (GetCompetitionResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // A teacher adds a competition.
+  rpc CreateCompetition(CreateCompetitionRequest) returns (CreateCompetitionResponse);
+  // Replaces what a competition says. Only the teacher who added it, or an admin.
+  rpc UpdateCompetition(UpdateCompetitionRequest) returns (UpdateCompetitionResponse);
+  // Closes a competition to new learners, or opens it again.
+  rpc SetCompetitionClosed(SetCompetitionClosedRequest) returns (SetCompetitionClosedResponse);
+  // Adds learners from classes the key owner sees. Their families are told in the app.
+  rpc AddCompetitionEntries(AddCompetitionEntriesRequest) returns (AddCompetitionEntriesResponse);
+  // Changes entries together: stage reached, status, result, category or the note that the fee came in.
+  rpc UpdateCompetitionEntries(UpdateCompetitionEntriesRequest) returns (UpdateCompetitionEntriesResponse);
+  // Takes learners added by mistake off the list. To keep the record, set status to withdrawn instead.
+  rpc RemoveCompetitionEntries(RemoveCompetitionEntriesRequest) returns (RemoveCompetitionEntriesResponse);
+}
+
+message CompetitionStage {
+  string name = 1;
+  // YYYY-MM-DD, first and last day.
+  string starts_on = 2;
+  string ends_on = 3;
+}
+
+message Competition {
+  string id = 1;
+  string name = 2;
+  string organiser = 3;
+  string details = 4;
+  repeated CompetitionStage stages = 5;
+  repeated string categories = 6;
+  // Per learner, in the school's currency. A note only; 0 when there is none.
+  int64 fee = 7;
+  bool closed = 8;
+  // The key owner may change it.
+  bool manage = 9;
+  // Learners in the team, for teachers.
+  optional int32 team = 10;
+}
+
+message ListCompetitionsRequest {}
+
+message ListCompetitionsResponse {
+  repeated Competition competitions = 1;
+}
+
+message CompetitionEntry {
+  string id = 1;
+  string student_id = 2;
+  string name = 3;
+  string class_name = 4;
+  string category = 5;
+  // The stage reached, counted from 0 in the competition's stages.
+  int32 stage = 6;
+  // in, out or withdrawn.
+  string status = 7;
+  string result = 8;
+  // Only for the one who runs the competition and the learner's own family.
+  optional bool fee_received = 9;
+}
+
+message GetCompetitionRequest {
+  string id = 1;
+}
+
+message GetCompetitionResponse {
+  Competition competition = 1;
+  repeated CompetitionEntry entries = 2;
+}
+
+message CreateCompetitionRequest {
+  string name = 1;
+  optional string organiser = 2;
+  optional string details = 3;
+  // 1 to 8, in order.
+  repeated CompetitionStage stages = 4;
+  // Up to 10. Leave out when there are none.
+  repeated string categories = 5;
+  optional int64 fee = 6;
+}
+
+message CreateCompetitionResponse {
+  string id = 1;
+}
+
+message UpdateCompetitionRequest {
+  string id = 1;
+  string name = 2;
+  optional string organiser = 3;
+  optional string details = 4;
+  repeated CompetitionStage stages = 5;
+  repeated string categories = 6;
+  optional int64 fee = 7;
+}
+
+message UpdateCompetitionResponse {}
+
+message SetCompetitionClosedRequest {
+  string id = 1;
+  bool closed = 2;
+}
+
+message SetCompetitionClosedResponse {}
+
+message AddCompetitionEntriesRequest {
+  string id = 1;
+  // Up to 200.
+  repeated string student_ids = 2;
+  // Needed when the competition has more than one category.
+  optional string category = 3;
+}
+
+message AddCompetitionEntriesResponse {
+  int32 added = 1;
+  // Learners who were in the team before.
+  int32 already = 2;
+}
+
+message UpdateCompetitionEntriesRequest {
+  string id = 1;
+  repeated string entry_ids = 2;
+  // Send only what changes. A later stage also sets status to in.
+  optional int32 stage = 3;
+  optional string status = 4;
+  optional string result = 5;
+  optional string category = 6;
+  optional bool fee_received = 7;
+}
+
+message UpdateCompetitionEntriesResponse {
+  int32 changed = 1;
+}
+
+message RemoveCompetitionEntriesRequest {
+  string id = 1;
+  repeated string entry_ids = 2;
+}
+
+message RemoveCompetitionEntriesResponse {
+  int32 removed = 1;
+}
+
+message MarkLessonRequest {
+  string course_id = 1;
+  string lesson_id = 2;
+  bool done = 3;
+}
+
+message MarkLessonResponse {
+  // True when this lesson finished the course.
+  bool finished = 1;
+  GetCourseResponse course = 2;
+}
+
+message GetCourseProgressRequest {
+  string course_id = 1;
+}
+
+message CourseLearnerProgress {
+  string user_id = 1;
+  // Full name for staff; first name and one initial for another creator.
+  string name = 2;
+  int32 lessons_done = 3;
+  // Whole per cent.
+  int32 percent = 4;
+  optional google.protobuf.Timestamp last_at = 5;
+  optional google.protobuf.Timestamp completed_at = 6;
+  optional string certificate_no = 7;
+}
+
+message GetCourseProgressResponse {
+  int32 lessons = 1;
+  int32 finished = 2;
+  repeated CourseLearnerProgress learners = 3;
+}

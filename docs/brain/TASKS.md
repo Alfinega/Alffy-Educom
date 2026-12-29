@@ -191,3 +191,9 @@
 - [ ] Course progress and certificates (C-EDU-114).
 - [ ] Ask a teacher, and feedback (C-EDU-115).
 - [ ] After release: one class tries Python on real, low-cost phones over mobile data (R-EDU-075).
+
+## 2026-12-29 · Portal features, progress
+- [x] Competitions with stages and teams (C-EDU-113).
+
+## 2026-12-29 · Portal features, progress (2)
+- [x] Course progress and certificates (C-EDU-114).

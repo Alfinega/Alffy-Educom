@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { courseRefusal, joinRefusal, opensAt } from "../src/lib/course-rules";
+import { certificateNo, courseRefusal, joinRefusal, opensAt, percentDone } from "../src/lib/course-rules";
 
 const d = (s: string) => new Date(s);
 test("when lessons open", () => {
@@ -27,4 +27,9 @@ test("joining", () => {
   assert.match(joinRefusal(live, true)!, /Already/);
   assert.match(joinRefusal({ ...live, status: "draft" }, false)!, /isn't open/);
   assert.match(joinRefusal({ ...live, lessons: 0 }, false, d("2027-01-01T00:00:00Z"))!, /no lessons/);
+});
+
+test("progress and certificate numbers (C-EDU-114)", () => {
+  assert.deepEqual([[0, 0], [0, 3], [1, 3], [2, 3], [3, 3], [299, 300], [4, 3]].map(([a, b]) => percentDone(a, b)), [0, 0, 33, 66, 100, 99, 100]);
+  assert.match(certificateNo(new Uint8Array([0, 1, 2, 30, 31, 32, 255, 100, 200, 7])), /^EC-[2-9A-HJ-NP-Z]{5}-[2-9A-HJ-NP-Z]{5}$/);
 });

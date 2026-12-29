@@ -1700,7 +1700,17 @@ export const courseEnrolments = pgTable("course_enrolments", {
   amount: money().notNull().default(0),
   fee: money().notNull().default(0),
   enrolledAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  /** Set once, when the last lesson is marked done (C-EDU-114). A lesson added later doesn't take it back. */
+  completedAt: ts(),
+  certificateNo: text().unique(),
 }, (t) => [uniqueIndex().on(t.courseId, t.userId)]);
+
+/** Lessons a learner has marked as done (C-EDU-114). */
+export const courseLessonsDone = pgTable("course_lessons_done", {
+  enrolmentId: uuid().notNull().references(() => courseEnrolments.id, { onDelete: "cascade" }),
+  lessonId: uuid().notNull().references(() => courseLessons.id, { onDelete: "cascade" }),
+  doneAt: ts().notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.enrolmentId, t.lessonId] })]);
 
 /** Every state change, in order. Nothing changes without a row here. */
 export const purchaseEvents = pgTable("purchase_events", {
@@ -2863,3 +2873,35 @@ export const practiceSolves = pgTable("practice_solves", {
   points: integer().notNull(),
   solvedAt: ts().notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.userId, t.schoolId, t.key] }), index().on(t.schoolId, t.solvedAt)]);
+
+/* Competitions (C-EDU-113): contests outside or inside the school, with stages, and the team of learners in each. */
+export const competitions = pgTable("competitions", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  name: text().notNull(),
+  organiser: text().notNull().default(""),
+  details: text().notNull().default(""),
+  stages: jsonb().$type<{ name: string; startsOn: string; endsOn: string }[]>().notNull(),
+  categories: text().array().notNull().default([]),
+  /** Per learner, in the school's currency. Only a note: no money moves here. */
+  fee: integer().notNull().default(0),
+  closedAt: ts(),
+  createdBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId)]);
+
+/** One learner's place in a competition. A learner is in it once, in one category. */
+export const competitionEntries = pgTable("competition_entries", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  competitionId: uuid().notNull().references(() => competitions.id, { onDelete: "cascade" }),
+  studentId: uuid().notNull().references(() => students.id, { onDelete: "cascade" }),
+  category: text().notNull().default(""),
+  stage: integer().notNull().default(0), // the stage reached, counted from 0
+  status: text().$type<"in" | "out" | "withdrawn">().notNull().default("in"),
+  result: text().notNull().default(""),
+  feeReceivedAt: ts(),
+  feeReceivedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  addedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  createdAt: created(),
+}, (t) => [uniqueIndex().on(t.competitionId, t.studentId), index().on(t.studentId), index().on(t.schoolId)]);
