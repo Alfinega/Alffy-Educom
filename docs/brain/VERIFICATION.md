@@ -461,3 +461,6 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 ## 2026-12-29 · C-EDU-114 (course progress and certificates)
 - V-EDU-194 VERIFIED locally: `npm test` 417 pass, tsc, eslint and `next build` pass, migration 0074 applied to a local database, and 35 checks over REST and signed-in pages (must join first; one tick counts once; the last two lessons ticked at the same moment finish the course exactly once; lessons not open yet can't be ticked; a later lesson doesn't take a certificate back; who sees progress and certificates among learner, classmate, parent, creator, another teacher and admin; the certificate in five languages).
 - NOT VERIFIED: the printed page on paper.
+
+## 2026-12-29 · C-EDU-115 (questions and feedback)
+- V-EDU-195 VERIFIED locally: `npm test` 419 pass (2 new), tsc, eslint and `next build` pass, migration 0075 applied to a local database, and 43 checks over REST and signed-in pages (who can ask whom; classmates and other teachers can't read; admins read on the screen only, logged, and can't write in; feedback reaches admins only; sessions only by the teacher and only in the future; closed stays closed; a message about self-harm opens a safeguarding case; notices without message text; another school's request not found; five languages).

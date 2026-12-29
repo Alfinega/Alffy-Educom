@@ -2905,3 +2905,29 @@ export const competitionEntries = pgTable("competition_entries", {
   addedBy: uuid().references(() => users.id, { onDelete: "set null" }),
   createdAt: created(),
 }, (t) => [uniqueIndex().on(t.competitionId, t.studentId), index().on(t.studentId), index().on(t.schoolId)]);
+
+/* Questions and feedback (C-EDU-115): a student asks a teacher of their class, or asks for a session; anyone at the school
+   sends feedback to its admins. toUserId is empty for feedback. */
+export const helpRequests = pgTable("help_requests", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  kind: text().$type<"question" | "session" | "feedback">().notNull(),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  toUserId: uuid().references(() => users.id, { onDelete: "cascade" }),
+  subjectId: uuid().references(() => subjects.id, { onDelete: "set null" }),
+  title: text().notNull(),
+  /** open: waits for an answer. answered: waits for the one who asked. closed: done. */
+  status: text().$type<"open" | "answered" | "closed">().notNull().default("open"),
+  sessionAt: ts(),
+  sessionPlace: text().notNull().default(""),
+  updatedAt: ts().notNull().defaultNow(),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId, t.updatedAt), index().on(t.userId), index().on(t.toUserId)]);
+
+export const helpMessages = pgTable("help_messages", {
+  id: uuid().primaryKey().defaultRandom(),
+  requestId: uuid().notNull().references(() => helpRequests.id, { onDelete: "cascade" }),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  body: text().notNull(),
+  createdAt: created(),
+}, (t) => [index().on(t.requestId, t.createdAt), index().on(t.userId, t.createdAt)]);

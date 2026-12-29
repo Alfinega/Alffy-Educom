@@ -197,3 +197,7 @@
 
 ## 2026-12-29 · Portal features, progress (2)
 - [x] Course progress and certificates (C-EDU-114).
+
+## 2026-12-29 · Portal features, progress (3)
+- [x] Ask a teacher, and feedback (C-EDU-115).
+- [ ] Put C-EDU-112 to C-EDU-115 live: apply migrations 0072 to 0075 to production, then merge in that order. A backup branch of the production database was made at 05:54 UTC (backup-before-0072-portal-features-2026-12-29). Applying the first migration was stopped by a safety check, so it waits for the owner's yes.
