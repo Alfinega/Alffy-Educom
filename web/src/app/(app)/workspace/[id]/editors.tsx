@@ -59,7 +59,7 @@ export function DocEditor(p: Common & { markdown: string }) {
         : <OfficeButton kind="doc" title={p.title} content={{ markdown: md }} label={t("Download Word (.docx)")} />}
       <div className={p.canEdit ? "grid gap-3 lg:grid-cols-2" : ""}>
         {p.canEdit && <textarea aria-label={t("Document text")} className="input min-h-[28rem] font-mono text-sm" value={md} onChange={(e) => { setMd(e.target.value); s.setDirty(true); }} placeholder={"# Heading\n\nWrite here. **bold**, *italic*, - lists, 1. numbered lists, [links](https://example.org)"} />}
-        <article className="card prose max-w-none" data-testid="doc-preview" dangerouslySetInnerHTML={{ __html: html || "<p class='muted'>Nothing written yet.</p>" }} />
+        <article className="card doc-text min-w-0 overflow-x-auto" data-testid="doc-preview" dangerouslySetInnerHTML={{ __html: html || "<p class='muted'>Nothing written yet.</p>" }} />
       </div>
     </div>
   );
@@ -87,12 +87,12 @@ export function SheetEditor(p: Common & { cells: string[][] }) {
       {pages > 1 && <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="sheet-pages">{Array.from({ length: pages }, (_, i) => <button key={i} type="button" aria-current={i * PAGE === first ? "true" : undefined} className={i * PAGE === first ? "btn btn-sm" : "btn-secondary btn-sm"} onClick={() => setFrom(i)}>{fill(t("Rows %s to %s"), i * PAGE + 1, Math.min(cells.length, (i + 1) * PAGE))}</button>)}</div>}
       <div className="card overflow-auto p-0" data-testid="sheet">
         <table className="text-sm">
-          <thead><tr><th className="w-10 border bg-stone-50" />{Array.from({ length: cols }, (_, c) => <th key={c} className="min-w-24 border bg-stone-50 px-1 font-mono text-xs">{colName(c)}</th>)}</tr></thead>
+          <thead><tr><th className="w-10 border border-stone-300 bg-stone-50" />{Array.from({ length: cols }, (_, c) => <th key={c} className="min-w-24 border border-stone-300 bg-stone-50 px-1 font-mono text-xs">{colName(c)}</th>)}</tr></thead>
           <tbody>{cells.slice(first, first + PAGE).map((row, i) => { const r = first + i; return (
-            <tr key={r}><td className="border bg-stone-50 px-1 text-right font-mono text-xs">{r + 1}</td>
+            <tr key={r}><td className="border border-stone-300 bg-stone-50 px-1 text-right font-mono text-xs">{r + 1}</td>
               {Array.from({ length: cols }, (_, c) => {
                 const raw = row[c] ?? "", v = values[r]?.[c] ?? "", focused = sel?.r === r && sel?.c === c;
-                return <td key={c} className={`border p-0 ${typeof v === "number" ? "text-right" : ""}`}>
+                return <td key={c} className={`border border-stone-300 p-0 ${typeof v === "number" ? "text-right" : ""}`}>
                   {p.canEdit ? <input aria-label={`${colName(c)}${r + 1}`} className="w-full bg-transparent px-1 py-0.5 outline-none focus:bg-amber-50" value={focused ? raw : display(v)} onFocus={() => setSel({ r, c })} onChange={(e) => set(r, c, e.target.value)} data-cell={`${colName(c)}${r + 1}`} />
                     : <span className="block px-1 py-0.5" data-cell={`${colName(c)}${r + 1}`}>{display(v)}</span>}
                 </td>;
@@ -121,7 +121,7 @@ export function SlidesEditor(p: Common & { slides: Slide[] }) {
     <div className="space-y-3">
       {p.canEdit ? <Bar s={s} onSave={() => s.save({ slides })} extra={tools} /> : <div className="flex flex-wrap gap-2">{tools}</div>}
       <div className="grid gap-3 lg:grid-cols-[12rem_1fr]">
-        <ol className="space-y-1" data-testid="slide-list">{slides.map((x, i) => <li key={i}><button type="button" onClick={() => setAt(i)} className={`w-full truncate rounded border px-2 py-1 text-left text-sm ${i === at ? "border-stone-900" : ""}`}>{i + 1}. {x.title || t("Untitled")}</button></li>)}</ol>
+        <ol className="space-y-1" data-testid="slide-list">{slides.map((x, i) => <li key={i}><button type="button" onClick={() => setAt(i)} className={`w-full truncate rounded border px-2 py-1 text-left text-sm ${i === at ? "border-stone-900 font-semibold" : "border-stone-300"}`}>{i + 1}. {x.title || t("Untitled")}</button></li>)}</ol>
         <div className="space-y-2">
           <div className="card aspect-video space-y-3 p-8">
             <h2 className={cur.layout === "title" ? "pt-16 text-center text-4xl font-bold" : "text-3xl font-bold"}>{cur.title}</h2>

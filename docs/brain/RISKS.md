@@ -165,3 +165,10 @@
 ## 2026-12-29 · C-EDU-112 (coding practice)
 - R-EDU-074 · Code runs in the student's browser, so a student who knows how can send made-up results and collect points. Accepted: points are only for practice and never reach marks; every try and its code is kept, so a teacher can be shown it. Open.
 - R-EDU-075 · Python is about 6 MB on the first run and takes a while on a slow connection (measured in Innovation Club: 13.7 s at 5 Mbit/s, 59.9 s at 1 Mbit/s). It is kept on the device after that, broken downloads carry on where they stopped, and JavaScript challenges need no download. Open.
+
+## 2026-12-29 · C-EDU-115 (questions and feedback)
+- R-EDU-076 · A student may expect a quick answer to something urgent. Mitigated: the content filter opens a safeguarding case for worrying messages, and the page points to "Report a concern". A teacher who is away doesn't pass the question on by itself; an admin sees it waiting under Whole school. Open.
+
+## 2026-12-29 · C-EDU-130 (Office files)
+- R-EDU-090 · Opening a file drops what EDUCOM's editor can't hold: pictures, charts, colours, fonts, other sheets, animations. Mitigated: the page lists what was left out, and the person's own file is untouched. Someone who saves over their original with the EDUCOM copy would lose those parts. Open.
+- R-EDU-091 · The files have not been opened in Microsoft Office itself, only checked against the published format, and opened with LibreOffice and three Python libraries. Open until someone opens one of each in Word, Excel and PowerPoint.

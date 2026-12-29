@@ -547,3 +547,25 @@
 - Files: web/src/lib/{courses,course-rules}.ts, web/src/lib/rpc/services-courses.ts, web/src/app/(app)/market/courses/**, web/src/db/schema.ts, web/drizzle/0074_course_progress.sql, brain/proto and its generated files, help, audit label, translations.
 - Migration 0074 adds one table and two empty columns on course_enrolments (completed_at, certificate_no). It has to be applied before this code goes live, because the courses pages read the new columns. Decision D-EDU-150. Verification V-EDU-194.
 - To undo: revert the pull request; the table and columns can stay.
+
+## C-EDU-115 (2026-12-29): questions to teachers, and feedback
+- Last part of the owner's ask of 29 Dec ("Add them to EDUCOM").
+- Community > Questions and feedback: a student asks a teacher of their class a question or for a session; the teacher answers and sets a day, time and place; either side closes it. Anyone at the school (students, parents, staff) sends feedback to its admins, who answer in the same place.
+- Admins and safeguarding leads can read questions to teachers on the screens, never through the API; opening someone else's is written to the audit log (question.read). Students are told this before they send. Every message goes through the content filter, and a worrying one opens a safeguarding case.
+- API: HelpRequestService (7 methods), new scopes questions:read and questions:write, REST under /questions; only what the key's owner sent or was sent.
+- Files: web/src/lib/{questions,question-rules}.ts, web/src/lib/rpc/services-questions.ts, web/src/app/(app)/questions/**, web/src/db/schema.ts, web/drizzle/0075_questions.sql, brain/proto and its generated files, menu, help, features page, audit labels, translations.
+- Migration 0075 only adds two tables. Decision D-EDU-151. Risk R-EDU-076. Verification V-EDU-195.
+- To undo: revert the pull request; the two tables can stay, nothing else reads them.
+
+## C-EDU-130 (2026-12-29): Office has its own menu, and opens and saves Word, Excel and PowerPoint files
+- The owner's ask of 29 Dec ("yes" to improving Office). IDs jump to 130 on purpose: 116 to 129 are kept for the portal features being built at the same time.
+- Menu: a group called Office straight after Overview, with All files, Documents, Spreadsheets, Slides, Designs and Code. It was one line inside Teaching.
+- Open a file from the device: .docx, .xlsx, .pptx, .txt, .md, .html, .css and .js, up to 10 MB. The browser reads the file; only its words and numbers are saved, so the file itself is never uploaded. A workbook with several sheets asks which one. What couldn't come across (pictures, merged cells, formulas EDUCOM can't work out) is listed.
+- Save as a file: documents as .docx, spreadsheets as .xlsx (never CSV), slides as .pptx. Markdown and SVG are still offered through the API.
+- Documents gained tables; the reading side now shows headings, lists and spacing (it showed them as plain lines before). Spreadsheets went from 200 to 1000 rows, shown 200 at a time. Numbers with a leading zero or more than 15 digits stay text, so phone and index numbers aren't changed.
+- API: FileService.ImportFile (POST /files/import, office:write) and ExportFile gains `format` and returns the file's bytes as base64 in `data`. MCP tools follow. The spreadsheet export is .xlsx only; asking for CSV is refused.
+- Files opened from outside go through the same content filter as text typed in EDUCOM.
+- Files: web/src/lib/office/{package,markdown,docx,xlsx,pptx,files,notes}.ts, web/src/lib/{workspace,workspace-rules,workspace-export,sheet-eval,nav}.ts, web/src/app/(app)/workspace/**, web/src/lib/rpc/{services-office,scopes,reference}.ts, web/src/lib/rest/{endpoints,openapi}.ts, web/src/lib/mcp/tools.ts, brain/proto and its generated files, globals.css, features page, translations, web/tests/office-files.test.ts.
+- No new package: the files are zip and XML, read and written with our own code over fflate, which EDUCOM already uses. No database change.
+- Decision D-EDU-170. Risks R-EDU-090, R-EDU-091. Verification V-EDU-220.
+- To undo: revert the pull request. Files people opened stay as ordinary EDUCOM files.
