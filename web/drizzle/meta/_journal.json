@@ -512,6 +512,13 @@
       "when": 1798522270733,
       "tag": "0072_coding_practice",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798523070949,
+      "tag": "0073_competitions",
+      "breakpoints": true
     }
   ]
 }

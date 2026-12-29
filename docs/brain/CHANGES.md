@@ -529,3 +529,13 @@
 - New package: pyodide 314.0.8 (exact version, build only).
 - Migration 0072 only adds three tables. Decision D-EDU-148. Risks R-EDU-074, R-EDU-075. Verification V-EDU-192.
 - To undo: revert the pull request; the three tables can stay, nothing else reads them.
+
+## C-EDU-113 (2026-12-29): competitions
+- Part of the owner's ask of 29 Dec ("Add them to EDUCOM"), after coding practice (C-EDU-112).
+- Teaching > Competitions: a teacher adds a competition with 1 to 8 dated stages, optional categories and a fee note, picks the team from classes they see, and moves ticked learners on: stage reached, taking part, didn't go through, withdrew, a result, the fee note. Families are told in the app when their child joins a team, goes through or gets a result.
+- Who sees what: everyone at the school reads the competition; a student or parent sees only their own entry; another teacher sees learners of classes they teach and those they added; whoever added the competition, and admins, see and change the whole team.
+- Team list as an Excel file for the organiser, counted and capped like every personal-data download (competition.export).
+- API: CompetitionService (8 methods), new scopes competitions:read and competitions:write, REST under /competitions; MCP tools follow by themselves.
+- Files: web/src/lib/{competitions,competition-rules}.ts, web/src/lib/rpc/services-competitions.ts, web/src/app/(app)/competitions/**, web/src/app/api/competitions/team/route.ts, web/src/db/schema.ts, web/drizzle/0073_competitions.sql, brain/proto and its generated files, menu, help, features page, audit labels, translations.
+- Migration 0073 only adds two tables. Decision D-EDU-149. Verification V-EDU-193.
+- To undo: revert the pull request; the two tables can stay, nothing else reads them.
