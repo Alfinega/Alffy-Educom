@@ -5478,3 +5478,121 @@ message GetCourseProgressResponse {
   int32 finished = 2;
   repeated CourseLearnerProgress learners = 3;
 }
+
+// Questions and feedback (C-EDU-115): a student asks a teacher of their class or asks for a session; anyone at the school sends feedback to its admins. Only what the key owner sent or was sent. Scopes: questions:read, questions:write.
+service HelpRequestService {
+  // The newest 100, by when something last happened.
+  rpc ListHelpRequests(ListHelpRequestsRequest) returns (ListHelpRequestsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // One request with its messages.
+  rpc GetHelpRequest(GetHelpRequestRequest) returns (GetHelpRequestResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // The teachers a student can ask: those of their class this year.
+  rpc ListHelpTeachers(ListHelpTeachersRequest) returns (ListHelpTeachersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Asks a question, asks for a session or gives feedback. The text goes through the school's content filter.
+  rpc CreateHelpRequest(CreateHelpRequestRequest) returns (CreateHelpRequestResponse);
+  // Writes back, on either side.
+  rpc ReplyHelpRequest(ReplyHelpRequestRequest) returns (ReplyHelpRequestResponse);
+  // The teacher sets or changes when and where to meet.
+  rpc SetHelpSession(SetHelpSessionRequest) returns (SetHelpSessionResponse);
+  // Either side closes it.
+  rpc CloseHelpRequest(CloseHelpRequestRequest) returns (CloseHelpRequestResponse);
+}
+
+message HelpRequest {
+  string id = 1;
+  // question, session or feedback.
+  string kind = 2;
+  string title = 3;
+  // open (waits for an answer), answered or closed.
+  string status = 4;
+  string from = 5;
+  // Left out for feedback, which goes to the school's admins.
+  optional string to = 6;
+  optional string subject = 7;
+  optional google.protobuf.Timestamp session_at = 8;
+  optional string session_place = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+}
+
+message ListHelpRequestsRequest {
+  // mine (sent by the key owner) or to_me. Leave out for mine.
+  optional string box = 1;
+  optional string status = 2;
+}
+
+message ListHelpRequestsResponse {
+  repeated HelpRequest requests = 1;
+}
+
+message GetHelpRequestRequest {
+  string id = 1;
+}
+
+message HelpMessage {
+  string id = 1;
+  string from = 2;
+  // Written by the key owner.
+  bool mine = 3;
+  string body = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+
+message GetHelpRequestResponse {
+  HelpRequest request = 1;
+  repeated HelpMessage messages = 2;
+}
+
+message ListHelpTeachersRequest {}
+
+message HelpTeacher {
+  string user_id = 1;
+  string name = 2;
+  string subject_id = 3;
+  string subject = 4;
+}
+
+message ListHelpTeachersResponse {
+  repeated HelpTeacher teachers = 1;
+}
+
+message CreateHelpRequestRequest {
+  // question, session or feedback.
+  string kind = 1;
+  string title = 2;
+  string body = 3;
+  // The teacher, from ListHelpTeachers. Not used for feedback.
+  optional string to_user_id = 4;
+  optional string subject_id = 5;
+}
+
+message CreateHelpRequestResponse {
+  string id = 1;
+}
+
+message ReplyHelpRequestRequest {
+  string id = 1;
+  string body = 2;
+}
+
+message ReplyHelpRequestResponse {}
+
+message SetHelpSessionRequest {
+  string id = 1;
+  google.protobuf.Timestamp at = 2;
+  // Where to meet, up to 120 characters.
+  string place = 3;
+}
+
+message SetHelpSessionResponse {}
+
+message CloseHelpRequestRequest {
+  string id = 1;
+}
+
+message CloseHelpRequestResponse {}
