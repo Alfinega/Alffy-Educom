@@ -2860,6 +2860,27 @@ export const mailRecipients = pgTable("mail_recipients", {
 }, (t) => [uniqueIndex().on(t.messageId, t.userId), index().on(t.userId, t.folder)]);
 
 /* Video lessons from links (C-EDU-090). Videos stay on YouTube, Vimeo or the teacher's own https file host; nothing is uploaded. */
+/** EDUCOM's own video library (C-EDU-124): kept by EDUCOM staff, open to every school's teachers once published. Links only, no uploads. */
+export const libraryVideos = pgTable("library_videos", {
+  id: uuid().primaryKey().defaultRandom(),
+  title: text().notNull(),
+  description: text().notNull().default(""),
+  provider: text().notNull(), // youtube | vimeo | file
+  ref: text().notNull(),
+  subject: text().notNull(),
+  /** Class levels as schools name them, for example S1 or P7. */
+  levels: text().array().notNull().default([]),
+  topic: text().notNull().default(""),
+  /** Who made it, as shown to teachers. */
+  credit: text().notNull(),
+  /** Why EDUCOM may use it. Seen by EDUCOM staff only. */
+  rights: text().notNull(),
+  published: boolean().notNull().default(false),
+  createdBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  createdAt: created(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex().on(t.provider, t.ref), index().on(t.published, t.subject)]);
+
 export const videoLessons = pgTable("video_lessons", {
   id: uuid().primaryKey().defaultRandom(),
   schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
@@ -2871,9 +2892,11 @@ export const videoLessons = pgTable("video_lessons", {
   subjectId: uuid().references(() => subjects.id, { onDelete: "set null" }),
   wholeSchool: boolean().notNull().default(false),
   archived: boolean().notNull().default(false),
+  /** Set when it came from EDUCOM's library. It then plays the library's link, and stops when EDUCOM takes that down. */
+  libraryVideoId: uuid().references(() => libraryVideos.id, { onDelete: "restrict" }),
   createdAt: created(),
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index().on(t.schoolId, t.createdAt)]);
+}, (t) => [index().on(t.schoolId, t.createdAt), index().on(t.libraryVideoId)]);
 
 export const videoLessonClasses = pgTable("video_lesson_classes", {
   videoId: uuid().notNull().references(() => videoLessons.id, { onDelete: "cascade" }),

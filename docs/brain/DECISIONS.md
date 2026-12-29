@@ -586,3 +586,9 @@
 - Totals of a secret ballot are held back in steps of five, because a class watching a live screen would otherwise see how the person who just voted voted. The held totals are stored once, so two screens can't be compared.
 - Wrong codes have their own limit (20 in 15 minutes from one network) and don't count towards the sign-in block, so a pupil guessing codes can't lock the school out of EDUCOM.
 - The feature is not gated by a school's plan, only by the safety control. The owner may want to sell it later.
+
+## D-EDU-164 · 2026-12-29 · The video library (C-EDU-124)
+- The owner asked to borrow the idea and build EDUCOM's own, so no video, title or list from the other system was copied.
+- Library links are followed, not copied, because a takedown request has to work everywhere at once.
+- A reason why EDUCOM may use each video is required before it can be saved.
+- Subjects and classes are plain words, not a school's own records, because every school names its subjects for itself. The add form picks the school's subject when the names match.

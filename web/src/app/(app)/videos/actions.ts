@@ -9,9 +9,9 @@ import { addVideo, deleteVideo, recordWatch, updateVideo } from "@/lib/video-les
 
 const uuid = z.uuid("Choose from the list");
 const read = (fd: FormData) => z.object({
-  title: z.string().max(400), description: z.string().max(8000).default(""), url: z.string().max(2000),
+  libraryVideoId: z.union([uuid, z.literal("")]).transform((x) => x || null), title: z.string().max(400), description: z.string().max(8000).default(""), url: z.string().max(2000),
   subjectId: z.union([uuid, z.literal("")]).transform((x) => x || null), classIds: z.array(uuid).max(100), wholeSchool: z.boolean(), archived: z.boolean(),
-}).parse({ title: fd.get("title") ?? "", description: fd.get("description") ?? "", url: fd.get("url") ?? "", subjectId: fd.get("subjectId") ?? "", classIds: fd.getAll("classIds"), wholeSchool: fd.get("wholeSchool") === "on", archived: fd.get("archived") === "on" });
+}).parse({ libraryVideoId: fd.get("libraryVideoId") ?? "", title: fd.get("title") ?? "", description: fd.get("description") ?? "", url: fd.get("url") ?? "", subjectId: fd.get("subjectId") ?? "", classIds: fd.getAll("classIds"), wholeSchool: fd.get("wholeSchool") === "on", archived: fd.get("archived") === "on" });
 
 export async function addVideoAction(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {

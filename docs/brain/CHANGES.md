@@ -625,3 +625,14 @@
 - Files: web/src/lib/{screen-rules,shared-screens}.ts, web/src/app/screen/**, web/src/app/(app)/screens/**, services-screens.ts, rbac.ts (feature switch), nav.ts, api-scopes.ts, rest/endpoints.ts, rpc/scopes.ts, brain/proto and its generated files, help, audit labels, translations.
 - Migration 0078_shared_screens: three new tables (shared_screens, shared_screen_devices, poll_screen_tallies). It changes no existing table. Decision D-EDU-163. Risks R-EDU-085, R-EDU-086. Verification V-EDU-213.
 - To undo: turn on the Shared screens safety control at once, or revert the pull request; the tables can stay or be dropped.
+
+## C-EDU-124 (2026-12-29): EDUCOM's own video library
+- EDUCOM staff keep a library of videos (Platform > Video library): title, link, subject, classes it suits, topic, who made it, and why EDUCOM may use it. Published ones can be seen by teachers in every school. It starts empty: nothing was taken from any other system.
+- Teachers open Video lessons > Choose from EDUCOM's library, search or filter by subject and class, watch, and add the video to their classes. It then works like any video lesson, including who watched. The button shows only once the library has a published video.
+- A class's copy plays the library's link, so mending a link mends every copy, and taking a video down stops it in every class at once. Learners stop seeing it, teachers are told, and who watched is kept. A video in use can't be deleted, only taken down.
+- The note on why EDUCOM may use a video is seen by EDUCOM staff only.
+- Links only (YouTube, Vimeo, or a direct .mp4 or .webm). Nothing is uploaded, so there is no storage cost.
+- API: VideoService.ListLibraryVideos (video:read), AddVideo takes library_video_id, Video carries library_video_id and taken_down. REST: GET /videos/library. Keeping the library is platform staff work and stays on the page, like the other platform pages.
+- Files: web/src/lib/{video-library,video-library-rules,video-lessons}.ts, web/src/app/(app)/videos/**, web/src/app/(app)/platform/videos/**, services-video.ts, nav.ts, endpoints.ts, scopes.ts, brain/proto and its generated files, help, audit labels, translations.
+- Migration 0079_video_library: one new table (library_videos) and one new empty column on video_lessons (library_video_id). Decision D-EDU-164. Risk R-EDU-087. Verification V-EDU-214.
+- To undo: untick Published on every video (the button and the videos disappear for schools), then revert the pull request.

@@ -74,6 +74,7 @@ export const METHOD_SCOPES: Record<string, ApiScope> = {
   "educom.v1.MailService/MarkMail": "mail:write",
   "educom.v1.VideoService/ListVideos": "video:read",
   "educom.v1.VideoService/GetVideo": "video:read",
+  "educom.v1.VideoService/ListLibraryVideos": "video:read",
   "educom.v1.VideoService/ListVideoClasses": "video:read",
   "educom.v1.VideoService/GetVideoReport": "video:read",
   "educom.v1.VideoService/AddVideo": "video:write",

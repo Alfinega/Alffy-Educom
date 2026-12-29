@@ -8,6 +8,7 @@ import { UserError } from "./errors";
 import { moderate } from "./moderation";
 import { activeYear } from "./queries";
 import { chatGraph } from "./chat";
+import { libraryVideo } from "./video-library";
 import { DESC_MAX, TITLE_MAX, WATCHED_AT, nextProgress, parseVideoUrl, viewState, type VideoSource } from "./video-rules";
 
 /* Video lessons from links (C-EDU-090), shared by the screens and the API.
@@ -45,9 +46,15 @@ async function classesOf(ids: string[]) {
     .innerJoin(s.streams, eq(s.streams.id, s.videoLessonClasses.streamId)).innerJoin(s.levels, eq(s.levels.id, s.streams.levelId)).where(inArray(s.videoLessonClasses.videoId, ids)) : [];
 }
 
+/** Videos that came from EDUCOM's library play the library's own link, and stop for learners once EDUCOM takes them down (C-EDU-124). */
+async function fromLibrary(rows: Video[]) {
+  const ids = [...new Set(rows.map((v) => v.libraryVideoId).filter((x): x is string => !!x))];
+  return new Map((ids.length ? await db.select({ id: s.libraryVideos.id, provider: s.libraryVideos.provider, ref: s.libraryVideos.ref, published: s.libraryVideos.published, credit: s.libraryVideos.credit }).from(s.libraryVideos).where(inArray(s.libraryVideos.id, ids)) : []).map((x) => [x.id, x]));
+}
+
 async function canSee(ctx: Ctx, v: Video, streams?: string[]) {
   if (v.ownerId === ctx.user.id || isAdmin(ctx) || isTeacher(ctx)) return true;
-  if (v.archived) return false;
+  if (v.archived || (v.libraryVideoId && !(await fromLibrary([v])).get(v.libraryVideoId)?.published)) return false;
   if (v.wholeSchool) return true;
   const mine = streams ?? (await myStreams(ctx));
   const cls = await classesOf([v.id]);
@@ -59,19 +66,20 @@ export async function listVideos(ctx: Ctx, opts: { mine?: boolean } = {}) {
   assertUse(ctx);
   const all = await db.select().from(s.videoLessons).where(eq(s.videoLessons.schoolId, ctx.school.id)).orderBy(desc(s.videoLessons.createdAt)).limit(500);
   const streams = isTeacher(ctx) || isAdmin(ctx) ? [] : await myStreams(ctx);
-  const cls = await classesOf(all.map((v) => v.id));
+  const [cls, lib] = await Promise.all([classesOf(all.map((v) => v.id)), fromLibrary(all)]);
+  const down = (v: Video) => !!v.libraryVideoId && !lib.get(v.libraryVideoId)?.published;
   const visible = all.filter((v) => {
     if (opts.mine) return v.ownerId === ctx.user.id;
     if (v.ownerId === ctx.user.id || isAdmin(ctx) || isTeacher(ctx)) return true;
-    return !v.archived && (v.wholeSchool || cls.some((c) => c.videoId === v.id && streams.includes(c.streamId)));
+    return !v.archived && !down(v) && (v.wholeSchool || cls.some((c) => c.videoId === v.id && streams.includes(c.streamId)));
   });
   const views = visible.length ? await db.select().from(s.videoViews).where(and(eq(s.videoViews.userId, ctx.user.id), inArray(s.videoViews.videoId, visible.map((v) => v.id)))) : [];
   const subjects = new Map((await db.select({ id: s.subjects.id, name: s.subjects.name }).from(s.subjects).where(eq(s.subjects.schoolId, ctx.school.id))).map((x) => [x.id, x.name]));
   const owners = new Map((visible.length ? await db.select({ id: s.users.id, name: s.users.name }).from(s.users).where(inArray(s.users.id, [...new Set(visible.map((v) => v.ownerId))])) : []).map((x) => [x.id, x.name]));
   return visible.map((v) => {
-    const mine = views.find((x) => x.videoId === v.id);
+    const mine = views.find((x) => x.videoId === v.id), from = v.libraryVideoId ? lib.get(v.libraryVideoId) : undefined;
     return {
-      id: v.id, title: v.title, description: v.description, source: { provider: v.provider, ref: v.ref } as VideoSource, subject: v.subjectId ? subjects.get(v.subjectId) ?? null : null, subjectId: v.subjectId,
+      id: v.id, title: v.title, description: v.description, source: { provider: from?.provider ?? v.provider, ref: from?.ref ?? v.ref } as VideoSource, libraryVideoId: v.libraryVideoId, credit: from?.credit ?? null, takenDown: down(v), subject: v.subjectId ? subjects.get(v.subjectId) ?? null : null, subjectId: v.subjectId,
       wholeSchool: v.wholeSchool, archived: v.archived, owner: owners.get(v.ownerId) ?? "Someone", ownerId: v.ownerId, createdAt: v.createdAt, editable: mayEdit(ctx, v),
       classes: cls.filter((c) => c.videoId === v.id).map((c) => ({ id: c.streamId, name: `${c.level} ${c.name}` })), progress: mine?.progress ?? 0, state: viewState(mine),
     };
@@ -85,13 +93,13 @@ export async function getVideo(ctx: Ctx, id: string) {
   return (await listVideos(ctx)).find((x) => x.id === id) ?? (() => { throw new UserError("Video not found."); })();
 }
 
-type Input = { title: string; description?: string; url: string; subjectId?: string | null; classIds: string[]; wholeSchool?: boolean };
+type Input = { title: string; description?: string; url: string; libraryVideoId?: string | null; subjectId?: string | null; classIds: string[]; wholeSchool?: boolean };
 async function checked(ctx: Ctx, v: Input) {
   const t = v.title.trim();
   if (!t) throw new UserError("Give the video a title.");
   if (t.length > TITLE_MAX) throw new UserError(`Keep the title under ${TITLE_MAX} characters.`);
   if ((v.description ?? "").length > DESC_MAX) throw new UserError(`Keep the description under ${DESC_MAX.toLocaleString("en-GB")} characters.`);
-  const p = parseVideoUrl(v.url);
+  const p = v.libraryVideoId ? { ok: true as const, source: await db.query.libraryVideos.findFirst({ where: eq(s.libraryVideos.id, v.libraryVideoId) }).then((x) => ({ provider: x!.provider, ref: x!.ref }) as VideoSource) } : parseVideoUrl(v.url);
   if (!p.ok) throw new UserError(p.error);
   if (v.wholeSchool && !isAdmin(ctx)) throw new Forbidden("Only school admins share a video with the whole school.");
   const classIds = [...new Set(v.classIds)];
@@ -105,13 +113,14 @@ async function checked(ctx: Ctx, v: Input) {
 export async function addVideo(ctx: Ctx, v: Input) {
   assertUse(ctx);
   if (!isTeacher(ctx) && !isAdmin(ctx)) throw new Forbidden("Only teachers add video lessons.");
+  if (v.libraryVideoId) await libraryVideo(ctx, v.libraryVideoId);
   const c = await checked(ctx, v);
   const id = await db.transaction(async (tx) => {
-    const [row] = await tx.insert(s.videoLessons).values({ schoolId: ctx.school.id, ownerId: ctx.user.id, title: c.title, description: c.description, provider: c.source.provider, ref: c.source.ref, subjectId: c.subjectId, wholeSchool: c.wholeSchool }).returning({ id: s.videoLessons.id });
+    const [row] = await tx.insert(s.videoLessons).values({ schoolId: ctx.school.id, ownerId: ctx.user.id, title: c.title, description: c.description, provider: c.source.provider, ref: c.source.ref, subjectId: c.subjectId, wholeSchool: c.wholeSchool, libraryVideoId: v.libraryVideoId ?? null }).returning({ id: s.videoLessons.id });
     if (c.classIds.length) await tx.insert(s.videoLessonClasses).values(c.classIds.map((streamId) => ({ videoId: row.id, streamId })));
     return row.id;
   });
-  await audit(ctx, "video.add", "video_lesson", id, { provider: c.source.provider, classes: c.classIds.length, wholeSchool: c.wholeSchool });
+  await audit(ctx, "video.add", "video_lesson", id, { provider: c.source.provider, classes: c.classIds.length, wholeSchool: c.wholeSchool, ...(v.libraryVideoId ? { library: v.libraryVideoId } : {}) });
   return id;
 }
 
@@ -120,7 +129,7 @@ export async function updateVideo(ctx: Ctx, id: string, v: Input & { archived?: 
   const row = await db.query.videoLessons.findFirst({ where: and(eq(s.videoLessons.id, id), eq(s.videoLessons.schoolId, ctx.school.id)) });
   if (!row) throw new UserError("Video not found.");
   if (!mayEdit(ctx, row)) throw new Forbidden("Only the teacher who added it, or an admin, changes this video.");
-  const c = await checked(ctx, v);
+  const c = await checked(ctx, { ...v, libraryVideoId: row.libraryVideoId });
   await db.transaction(async (tx) => {
     await tx.update(s.videoLessons).set({ title: c.title, description: c.description, provider: c.source.provider, ref: c.source.ref, subjectId: c.subjectId, wholeSchool: c.wholeSchool, archived: v.archived ?? row.archived, updatedAt: new Date() }).where(eq(s.videoLessons.id, id));
     await tx.delete(s.videoLessonClasses).where(eq(s.videoLessonClasses.videoId, id));
