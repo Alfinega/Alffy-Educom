@@ -46,3 +46,6 @@ desktop/app/
 dist-web/
 dist-ota/
 e2e-out/
+
+# Python for the browser, copied from node_modules before each build (web/scripts/python-files.ts)
+web/public/python/

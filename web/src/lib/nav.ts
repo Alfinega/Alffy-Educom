@@ -41,6 +41,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { href: "/assignments", label: "Assignments", perms: ["learning.teach", "learning.study"] },
     { href: "/exams", label: "Exams", perms: ["learning.teach", "learning.study"] },
     { href: "/lab", label: "Learning lab", perms: ["learning.teach", "learning.study"] },
+    { href: "/lab/practice", label: "Coding practice", perms: ["learning.teach", "learning.study"] },
     { href: "/workspace", label: "Office", perms: ["learning.teach", "learning.study", "hr.self"] },
     { href: "/grading", label: "Grading", perms: ["grades.enter"] },
     { href: "/insights", label: "Teaching insights", perms: ["grades.enter"] },

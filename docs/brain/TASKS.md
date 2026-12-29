@@ -184,3 +184,10 @@
 
 ## 2026-12-27 · CSP decision (owner)
 - Owner's word (2026-12-27): "Leave it in watch mode". The full CSP stays in report-only; do NOT move it to enforcing. Leave the enforced safe core as it is. Revisit only if the owner asks.
+
+## 2026-12-29 · Portal features (C-EDU-112 onwards)
+- [x] Coding practice (C-EDU-112).
+- [ ] Competitions with stages and teams (C-EDU-113).
+- [ ] Course progress and certificates (C-EDU-114).
+- [ ] Ask a teacher, and feedback (C-EDU-115).
+- [ ] After release: one class tries Python on real, low-cost phones over mobile data (R-EDU-075).

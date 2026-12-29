@@ -32,6 +32,7 @@ import { networkRoutes } from "./services-network";
 import { courseRoutes } from "./services-courses";
 import { usageRoutes } from "./services-usage";
 import { gameRoutes } from "./services-games";
+import { practiceRoutes } from "./services-practice";
 import { simRoutes } from "./services-sims";
 import { officeRoutes } from "./services-office";
 import { siteRoutes } from "./services-site";
@@ -102,6 +103,7 @@ export function routes(r: ConnectRouter) {
   courseRoutes(r);
   usageRoutes(r);
   gameRoutes(r);
+  practiceRoutes(r);
   simRoutes(r);
   officeRoutes(r);
   siteRoutes(r);

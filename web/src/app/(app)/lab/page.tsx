@@ -50,6 +50,11 @@ export default async function Lab() {
         </section>
       )}
 
+      <section className="card flex flex-wrap items-center justify-between gap-3">
+        <div><h2 className="h2">{t("Coding practice")}</h2><p className="muted">{t("Python and JavaScript challenges that run on this page, with points and a leaderboard.")}</p></div>
+        <Link href="/lab/practice" className="btn-secondary">{t("Open coding practice")}</Link>
+      </section>
+
       <section className="space-y-2" id="sims">
         <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="h2">{t("Science simulations")}</h2><span className="flex gap-3 text-sm"><Link href="/lab/sims" className="underline">{fill(t("All %s simulations"), SIMS.length)}</Link><Link href="/lab/3d" className="underline">{t("3D models and AR")}</Link></span></div>
         <p className="muted text-sm">{teach ? t("Open a simulation, set it up and press Set this for a class to give students a question about it.") : t("Your teachers set simulation activities here; you can also try any simulation yourself.")}</p>

@@ -517,3 +517,13 @@
 - No default-src in the enforced header on purpose: it must restrict nothing beyond the four safe directives.
 - connect-src in the report-only policy stays 'self' https: wss: so that, when it is later enforced, live-class WebRTC, Cloudflare and the API still work; tighten it only after watching the reports.
 - Permissions-Policy disables only clearly-unused features, never the media/location ones the classroom needs.
+
+## D-EDU-148 · 2026-12-29 · How coding practice works (C-EDU-112)
+- This amends D-EDU-126 ("Python is not offered for now"): Python is now offered in coding practice, because EDUCOM serves the interpreter itself instead of loading it from outside. The Office code files stay web page and JavaScript only.
+- Quizzes are not repeated here: "Practise on your own" already plays the school's question bank. Coding practice is for code only.
+- The starter set lives in code, not in the database, so every school has it with no import and it can be corrected in one place. A challenge's slug never changes, because students' solves point at it.
+- The server holds the expected answers. A hidden check's input goes to the browser (the code needs it) but its answer never does. The browser sends what the code gave and the server decides.
+- Points count once per challenge and trying again costs nothing, since that is how code gets written. 15 tries a minute at most.
+- Leaderboard: students only, inside their own school only, first name and one initial, top ten and your own place. No boards across schools. The school admin can hide it from students. Points never touch marks, competency scores or report cards, so the "no ranking" rule of the Lower Secondary Curriculum stands.
+- Teachers can try a challenge, but nothing is recorded for them.
+- Left out from the portals: locking challenges behind lessons (the lab is open), a points shop, national boards.
