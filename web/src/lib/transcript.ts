@@ -3,6 +3,8 @@
 export type TermLine = {
   yearId: string; year: string; termName: string; termNumber: number; className: string;
   average: number | null; gpa: number | null; position: number | null; classSize: number;
+  /** Which grade scale the term's class uses (C-EDU-120). Missing = the school's own. */
+  scale?: string;
   subjects: { name: string; code: string; total: number | null; grade: string | null; counted: boolean }[];
 };
 
@@ -26,10 +28,13 @@ export function transcriptSummary(lines: TermLine[], yearOrder: string[]) {
   }).filter((y) => y.terms.length);
   const all = lines.filter((l) => l.average != null);
   const allG = lines.filter((l) => l.gpa != null);
+  // Points on one scale can't be averaged with points on another (C-EDU-120), so there is no overall GPA then.
+  const mixedScales = new Set(allG.map((l) => l.scale ?? "")).size > 1;
   return {
     years,
     average: all.length ? r1(all.reduce((a, t) => a + (t.average as number), 0) / all.length) : null,
-    gpa: allG.length ? r2(allG.reduce((a, t) => a + (t.gpa as number), 0) / allG.length) : null,
+    gpa: allG.length && !mixedScales ? r2(allG.reduce((a, t) => a + (t.gpa as number), 0) / allG.length) : null,
+    mixedScales,
     termsWithResults: all.length,
   };
 }

@@ -3,6 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { classResults } from "./results";
 import { usesMarks } from "./curriculum";
+import { gradingFor } from "./grade-scales";
 import { lscReportCard } from "./lsc-report-data";
 import type { SchoolSettings } from "@/db/schema";
 import { isLocale, type Locale } from "./i18n-dict";
@@ -24,7 +25,7 @@ export async function reportCards(school: School & { id: string }, stream: Strea
     .from(s.students).where(and(inArray(s.students.id, studentIds), eq(s.students.schoolId, school.id)));
   learners.sort((a, b) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName));
   if (usesMarks(stream.curriculum)) {
-    const results = await classResults(school.id, stream.id, [term.id], term.yearId, school.settings.grading.scale);
+    const results = await classResults(school.id, stream.id, [term.id], term.yearId, gradingFor(school.settings.grading, stream.levelId).scale);
     const ranked = results.filter((r) => r.position != null).length;
     return learners.map((l) => {
       const me = results.find((r) => r.student.id === l.id);
@@ -38,6 +39,10 @@ export async function reportCards(school: School & { id: string }, stream: Strea
   }
   return out;
 }
+
+/** The school as a class's report cards need it: with the class level's own grade scale and pass mark (C-EDU-120). */
+export const schoolForLevel = <T extends { settings: SchoolSettings }>(school: T, levelId: string): T =>
+  ({ ...school, settings: { ...school.settings, grading: gradingFor(school.settings.grading, levelId) } });
 
 /** Guardians' emails per learner, with the language each guardian chose on their EDUCOM account (English when they have none),
     for sending report cards (C-EDU-103: each guardian gets the email and the PDF in their own language). */

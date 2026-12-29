@@ -4,11 +4,14 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { and, count, desc, eq, inArray, or, type SQL } from "drizzle-orm";
 import { ExamService, GradingService, ReportCardService } from "@educom/brain/api";
 import { db, schema as s } from "@/db";
+import type { LevelScale } from "@/db/schema";
+import { deleteScale, saveScale, scalesView } from "../grade-scales-admin";
 import { callOf, invalid, notFound, page, pageInfo, uuid } from "./auth";
 import { runAction } from "./bridge";
 import { canEnterGrades } from "../scope";
 import { gradableScope } from "../scope";
 import { gradeFor } from "../grading";
+import { gradingFor } from "../grade-scales";
 import { usesMarks } from "../curriculum";
 import { roster, streamLabel, streamsOf, termsOf, visibleStreamIds } from "../queries";
 import { classResults } from "../results";
@@ -29,6 +32,7 @@ const need = (hc: HC, perm: Perm, what: string) => {
   if (!ctx.perms.has(perm)) throw invalid(`${what} isn't open to this key's owner.`);
   return ctx;
 };
+const scaleOut = (x: LevelScale) => ({ id: x.id, name: x.name, passMark: x.passMark, bands: x.scale, levelIds: x.levelIds });
 const letter = (i: number) => String.fromCharCode(65 + i);
 
 /* ───────── Exams ───────── */
@@ -214,6 +218,18 @@ export function batch3Routes(r: ConnectRouter) {
         .where(and(eq(s.assessments.id, id), eq(s.assessments.schoolId, ctx.school.id)));
       return { note, row: { studentId: x.a.studentId, studentName: `${x.f} ${x.l}`, assessmentId: x.a.id, coursework: num(x.a.coursework), exam: num(x.a.exam), total: num(x.a.total), grade: opt(x.a.grade), status: x.a.status } };
     },
+    async listGradeScales(_req, hc) {
+      const v = await scalesView(need(hc, "grades.enter", "Grade scales"));
+      return { schoolScale: { id: "", name: "", passMark: v.own.passMark, bands: v.own.scale, levelIds: [] }, scales: v.scales.map(scaleOut) };
+    },
+    async saveGradeScale(req, hc) {
+      const ctx = need(hc, "settings.manage", "Changing grade scales");
+      const id = uuid(req.scaleId, "scale_id");
+      const r = await saveScale(ctx, { id: id ?? null, name: req.name, passMark: req.passMark, bands: req.bands.map((b) => ({ grade: b.grade.trim(), min: b.min, points: b.points, remark: b.remark.trim() })), levelIds: req.levelIds.map((l, i) => uuid(l, `level_ids[${i}]`, true)!) });
+      const now = await db.query.schools.findFirst({ where: eq(s.schools.id, ctx.school.id), columns: { settings: true } });
+      return { scale: scaleOut(now!.settings.grading.scales!.find((x) => x.id === r.id)!), regraded: r.regraded };
+    },
+    async deleteGradeScale(req, hc) { return deleteScale(need(hc, "settings.manage", "Changing grade scales"), uuid(req.scaleId, "scale_id", true)!); },
   });
 
   r.service(ReportCardService, {
@@ -232,7 +248,7 @@ export function batch3Routes(r: ConnectRouter) {
       if (!stream) throw notFound("The student's class isn't open on this school's plan.");
       const base = { studentId: st.id, studentName: `${st.firstName} ${st.lastName}`, studentNo: opt(st.studentNo), classId: stream.id, className: streamLabel(stream), termId: term.id };
       if (usesMarks(stream.curriculum)) {
-        const { scale } = ctx.school.settings.grading;
+        const { scale } = gradingFor(ctx.school.settings.grading, stream.levelId);
         const results = await classResults(ctx.school.id, stream.id, [term.id], term.yearId, scale);
         const me = results.find((x) => x.student.id === st.id);
         return {

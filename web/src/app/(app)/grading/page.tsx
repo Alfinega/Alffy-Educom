@@ -5,8 +5,10 @@ import { db, schema as s } from "@/db";
 import { requirePage, requireModule } from "@/lib/auth";
 import { currentTerm, streamsOf, streamLabel, termsOf } from "@/lib/queries";
 import { canApproveGrades, canEnterGrades, gradableScope } from "@/lib/scope";
+import { gradingFor, scaleOf } from "@/lib/grade-scales";
 import { GradeSheet } from "./sheet";
 import { getT } from "@/lib/i18n";
+import { fill } from "@/lib/i18n-dict";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -56,7 +58,7 @@ export default async function Grading({ searchParams }: PageProps<"/grading">) {
           title={`${subject.name} · ${streamLabel(stream)} · ${term.name} ${term.year}`}
           readOnly={!term.isActive}
           approver={approver}
-          settings={ctx.school.settings.grading}
+          settings={gradingFor(ctx.school.settings.grading, stream.levelId)}
           rows={rows.map(({ st, a }) => ({
             studentId: st.id, name: `${st.lastName}, ${st.firstName}`, studentNo: st.studentNo,
             assessmentId: a?.id ?? null, coursework: a?.coursework == null ? "" : String(Number(a.coursework)), exam: a?.exam == null ? "" : String(Number(a.exam)),
@@ -67,13 +69,16 @@ export default async function Grading({ searchParams }: PageProps<"/grading">) {
     }
   }
 
+  const own = stream && stream.curriculum !== "lsc" ? scaleOf(ctx.school.settings.grading, stream.levelId) : null;
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="h1">{t("Grading hub")}</h1>
         <p className="muted">
-          {t("Coursework")}{" "}{ctx.school.settings.grading.courseworkWeight}{t("% · Exam")}{" "}{100 - ctx.school.settings.grading.courseworkWeight}{t("% · Pass mark")}{" "}{ctx.school.settings.grading.passMark} ·
+          {t("Coursework")}{" "}{ctx.school.settings.grading.courseworkWeight}{t("% · Exam")}{" "}{100 - ctx.school.settings.grading.courseworkWeight}{t("% · Pass mark")}{" "}{own?.passMark ?? ctx.school.settings.grading.passMark} ·
           {ctx.school.settings.grading.publishing === "auto" ? t(" Auto-publish") : t(" Publishing needs HOD or admin approval")}
+          {own && <>{" · "}{fill(t("%s uses the grade scale %s"), stream!.level, own.name)}</>}
         </p>
       </div>
       <form className="card flex flex-wrap items-end gap-3">

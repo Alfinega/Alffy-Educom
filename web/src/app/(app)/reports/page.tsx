@@ -6,6 +6,7 @@ import { requirePage } from "@/lib/auth";
 import { currentTerm, roster, streamsOf, streamLabel, termsOf, visibleStreamIds } from "@/lib/queries";
 import { classResults } from "@/lib/results";
 import { gradeFor } from "@/lib/grading";
+import { gradingFor } from "@/lib/grade-scales";
 import { usesMarks } from "@/lib/curriculum";
 import { EmailReportCards } from "./email-form";
 import { getT } from "@/lib/i18n";
@@ -27,7 +28,8 @@ export default async function Reports({ searchParams }: PageProps<"/reports">) {
   const stream = myStreams.find((x) => x.id === streamId);
   // Lower Secondary Curriculum classes: no ranking, GPA or A to F grade; learners listed by name with their competency report card.
   const marks = usesMarks(stream?.curriculum);
-  const results = marks && term && stream ? await classResults(ctx.school.id, stream.id, [term.id], term.yearId, ctx.school.settings.grading.scale) : [];
+  const { scale } = gradingFor(ctx.school.settings.grading, stream?.levelId);
+  const results = marks && term && stream ? await classResults(ctx.school.id, stream.id, [term.id], term.yearId, scale) : [];
   const subjects = [...new Set(results.flatMap((r) => r.scores.map((x) => x.code)))];
   const ordered = [...results].sort((a, b) => (a.position ?? 999) - (b.position ?? 999));
 
@@ -72,7 +74,7 @@ export default async function Reports({ searchParams }: PageProps<"/reports">) {
                   <td className="font-medium">{r.position ?? "–"}</td>
                   <td>{r.name}</td>
                   {subjects.map((c) => { const sc = r.scores.find((x) => x.code === c); return <td key={c} className="tabular-nums">{sc?.total ?? "–"}</td>; })}
-                  <td className="font-medium">{r.average ?? "–"} {r.average != null && <span className="text-xs text-stone-500">({gradeFor(r.average, ctx.school.settings.grading.scale)?.grade})</span>}</td>
+                  <td className="font-medium">{r.average ?? "–"} {r.average != null && <span className="text-xs text-stone-500">({gradeFor(r.average, scale)?.grade})</span>}</td>
                   <td>{r.gpa ?? "–"}</td>
                   <td className="whitespace-nowrap"><Link className="text-sm text-brand-700 underline" href={`/reports/${r.student.id}?term=${termId}`}>{t("Report card")}</Link> · <Link className="text-sm text-brand-700 underline" href={`/reports/${r.student.id}/transcript`}>{t("Transcript")}</Link></td>
                 </tr>

@@ -26,8 +26,9 @@ export async function saveSettings(_: FormState, fd: FormData): Promise<FormStat
     const v = settingsSchema.parse({ ...Object.fromEntries(fd), lockAfterSubmit: fd.has("lockAfterSubmit") ? "1" : "", coreMustPass: fd.has("coreMustPass") ? "1" : "" });
     const settings = {
       ...ctx.school.settings,
-      grading: { courseworkWeight: v.courseworkWeight, passMark: v.passMark, publishing: v.publishing, lockAfterSubmit: v.lockAfterSubmit, scale: v.scale },
-      promotion: { minAverage: v.minAverage, maxFailedSubjects: v.maxFailedSubjects, distinctionAverage: v.distinctionAverage, coreMustPass: v.coreMustPass, mode: v.promotionMode, carryOverMax: v.carryOverMax },
+      // Kept from before: the scales by class level (C-EDU-120) and the new-curriculum promotion rule, which have their own forms.
+      grading: { ...ctx.school.settings.grading, courseworkWeight: v.courseworkWeight, passMark: v.passMark, publishing: v.publishing, lockAfterSubmit: v.lockAfterSubmit, scale: v.scale },
+      promotion: { ...ctx.school.settings.promotion, minAverage: v.minAverage, maxFailedSubjects: v.maxFailedSubjects, distinctionAverage: v.distinctionAverage, coreMustPass: v.coreMustPass, mode: v.promotionMode, carryOverMax: v.carryOverMax },
       houses: v.houses,
     };
     await db.update(s.schools).set({ name: v.name, motto: v.motto ?? null, address: v.address ?? null, phone: v.phone ?? null, email: v.email ?? null, settings }).where(eq(s.schools.id, ctx.school.id));

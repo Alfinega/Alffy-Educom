@@ -19,3 +19,8 @@
 ## 2026-12-21 · Add user (amendment, append-only)
 - Ask (Mr. Mullo Nashiifu, 21 Dec 11:00 UTC): "i need from system masters to hods to have a feature of adding a user(account) to the system". 11:02 UTC: "system admin to hod can add both staff and students". Standing rule for EDUCOM: put work live on the default branch, revert if it goes wrong.
 - Built as C-EDU-027: page `/users/new` ("Add user"). Level rule (D-EDU-065) is the default chosen for him; he can change it.
+
+## 2026-12-29 · Six additions picked from another school portal (amendment, append-only)
+- Ask (Mr. Mullo Nashiifu, 29 Dec 08:18 UTC): "In educom, 1, 2, 3 and 4", answering a list of four picks (grade scales by level, marks from Excel, more than one weighted test a term, a shared class login that is view only and expires), and "lets add the recorded lessons festure but keep it deactivated", "video library, lets just pick a leaf, we are gonna build our own", "actually the shared login can help on live dashboards like voting".
+- Ideas only were taken from the other portal: no code, wording, design or video of theirs is used.
+- IDs C-EDU-120 to 125, D-EDU-160 on, R-EDU-080 on and V-EDU-210 on belong to this work; the gap before them is deliberate, because other work was numbering at the same time.

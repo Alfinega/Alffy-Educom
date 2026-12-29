@@ -563,3 +563,8 @@
 - Google's own file list (Picker) runs in the browser and needs the person's short-lived Google key there. Accepted: it lasts an hour at most and opens only files the person picked. The renewal key never leaves the server.
 - Copies, not live editing: opening makes an EDUCOM file, saving sends one back. Two-way syncing was left out because it could lose work on either side.
 - EDUCOM never saves into a repository's .github folder, since files there can run code.
+## D-EDU-160 · 2026-12-29 · Grade scales by class (C-EDU-120)
+- A scale belongs to class levels, not to subjects or single classes: S5 and S6 share one, and a level uses one scale at a time.
+- Kept in the school's settings, not a new table: it is a handful of rows read with every page, and a school without scales is byte for byte what it was.
+- The three starting points are common school practice and say so. UNEB and Cambridge set their own boundaries by paper and year, so no official boundary is claimed.
+- The scale in force is applied to earlier terms too, as already happens when the school edits its own scale. The page says this before saving.

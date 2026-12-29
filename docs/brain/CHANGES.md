@@ -582,3 +582,13 @@
 - Migration 0076 only adds two empty tables (external_accounts, external_files). It must be applied before this code goes live. No new package.
 - Decision D-EDU-171. Risks R-EDU-092 to R-EDU-094. Verification V-EDU-221.
 - To undo: take the six settings off the server (both services disappear), or revert the pull request; the two tables can stay.
+## C-EDU-120 (2026-12-29): grade scales by class
+- First of the six additions asked for on 29 Dec. A school can give some class levels their own grade bands and pass mark, for example O-Level, A-Level and Cambridge classes. A class with no scale of its own keeps the school's scale, so a school that sets nothing sees no change.
+- Settings > Grade scales by class (/settings/grade-scales): three starting points to edit, tick the classes, save, remove. New-curriculum classes can't be ticked, because they have no A to F grades.
+- Report cards (screen, PDF, email, API), class results, transcripts, the mark sheet, promotion, teaching insights and predictions use the class's own bands and pass mark. A transcript across two scales shows no overall GPA and says why.
+- Saving or removing a scale works out the letter grade kept beside each mark again for the classes it touches, so the portal, exports and API match the report card. Marks never change.
+- API: GradingService gains ListGradeScales (grades:read), SaveGradeScale and DeleteGradeScale (settings:write). REST: GET and POST /grade-scales, POST /grade-scales/{scaleId}/delete.
+- Fixed on the way: saving the Settings page wiped the school's new-curriculum promotion rule (settings.promotion.lsc), so it went back to "everyone moves up".
+- Files: web/src/lib/{grade-scales,grade-scales-admin,i18n-school}.ts, web/src/app/(app)/settings/grade-scales/**, settings, reports, transcript, grading and insights pages, report-pdf.ts, promotion.ts, insights.ts, transcript.ts, services-batch3.ts, services-insights.ts, brain/proto and its generated files, help, audit labels.
+- No migration: the scales sit in schools.settings.grading.scales. Decision D-EDU-160. Risk R-EDU-080. Verification V-EDU-210.
+- To undo: remove the scales on the page (letter grades go back), then revert the pull request.

@@ -8,6 +8,7 @@ import { audit } from "@/lib/audit";
 import { nest, formId, readForm } from "@/lib/form";
 import { scoresSchema, correctionSchema } from "@/lib/validation";
 import { weightedTotal, gradeFor } from "@/lib/grading";
+import { gradingFor } from "@/lib/grade-scales";
 import { assertTermEditable } from "@/lib/queries";
 import { canEnterGrades, canApproveGrades } from "@/lib/scope";
 import { UserError } from "@/lib/errors";
@@ -23,9 +24,9 @@ export async function saveScores(_: FormState, fd: FormData): Promise<FormState>
     const v = scoresSchema.parse({ ...raw, rows: Object.values(raw.rows ?? {}) });
     if (!(await canEnterGrades(ctx, v.streamId, v.subjectId))) throw new Forbidden("You can only enter marks for your own classes and subjects.");
     await assertTermEditable(v.termId, ctx.school.id);
-    const [lvl] = await db.select({ curriculum: s.levels.curriculum }).from(s.streams).innerJoin(s.levels, eq(s.levels.id, s.streams.levelId)).where(eq(s.streams.id, v.streamId));
+    const [lvl] = await db.select({ id: s.levels.id, curriculum: s.levels.curriculum }).from(s.streams).innerJoin(s.levels, eq(s.levels.id, s.streams.levelId)).where(eq(s.streams.id, v.streamId));
     if (lvl?.curriculum === "lsc") throw new UserError("This class follows the Lower Secondary Curriculum. Enter its scores on Competency scores.");
-    const { grading } = ctx.school.settings;
+    const grading = gradingFor(ctx.school.settings.grading, lvl?.id);
     const isApprover = await canApproveGrades(ctx, v.subjectId);
 
     // Only students enrolled in this stream this year.
@@ -94,7 +95,8 @@ export async function correctGrade(_: FormState, fd: FormData): Promise<FormStat
     if (a.status !== "published") throw new UserError("Only published results need a correction. Edit the sheet instead.");
     if (!(await canApproveGrades(ctx, a.subjectId))) throw new Forbidden("Corrections need the department's HOD or above.");
     await assertTermEditable(a.termId, ctx.school.id);
-    const { grading } = ctx.school.settings;
+    const [st] = await db.select({ levelId: s.streams.levelId }).from(s.streams).where(eq(s.streams.id, a.streamId));
+    const grading = gradingFor(ctx.school.settings.grading, st?.levelId);
     const cw = num(v.coursework), ex = num(v.exam);
     const total = weightedTotal(cw, ex, grading.courseworkWeight);
     const grade = gradeFor(total, grading.scale)?.grade ?? null;
