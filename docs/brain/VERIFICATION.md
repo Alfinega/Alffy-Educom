@@ -566,3 +566,12 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 ## 2026-12-29 · C-EDU-133 (consent forms), on a copy
 - V-EDU-226 VERIFIED locally: `npm test`, tsc, eslint and `next build` pass, and 186 checks over signed-in pages, forms and REST as admin, teacher, parent and student: an older record is unchanged and asks to be confirmed; the parent's answers with name and time; another parent's child, the learner and staff refused; each no does what the form says and nothing more; staff can't overturn a parent's no; blank answers don't block an enrolment and make no proof; an under-13 with no answer is refused at sign-in and one with a yes gets in; the import names what is missing; API scopes; every question and summary line in Swahili, French, Luganda and Arabic. Erasing a student removed the names from their consent record.
 - NOT VERIFIED: signed in on the live site; real phones; the translations by a speaker of each language.
+## 2026-12-29 · C-EDU-117, C-EDU-118 and C-EDU-119, on the live site
+- V-EDU-201 PARTIALLY VERIFIED. Checked on the live site between 10:57 and 11:05 UTC, signed out:
+  - VERIFIED: migrations 0081 and 0082 applied in one transaction after the backup (S-EDU-TOPICS-001); 83 migration rows, the new table empty, no other row touched by them.
+  - VERIFIED: #197, #198 and #199 merged in that order; each deployment was ready before the next merge. Version dpl_4uWhUEW24YMKP3maw7jG7u2WAJDe (922980e) answered at /api/version.
+  - VERIFIED: /topics, /lab/practice and /competitions send a signed-out visitor to sign-in. The API's topic-progress, practice/subjects and competitions ask for a key; practice/challenges is not found.
+  - VERIFIED: the features page lists Topic progress, Subject practice, School competitions and Questions and feedback. At that moment it still listed Code editor, which C-EDU-132 takes out.
+  - VERIFIED: no new kind of runtime error in the hour of the release; the only group is the older database SSL notice.
+- NOT VERIFIED: anything signed in on the live site, real phones, and the competition form filling itself in when a kind is picked, by eye.
+- Desktop checks on #198 passed on Linux and Windows before it was merged; macOS had not finished. Android had not finished on #198 and #199. Web only for now, by the owner's rule.
