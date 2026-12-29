@@ -486,3 +486,10 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 - VERIFIED: files EDUCOM writes pass the ISO 29500 schemas (docx and pptx fully; xlsx flags only xml:space on text, which Excel writes too), open in python-docx, openpyxl and python-pptx, and look right in LibreOffice.
 - VERIFIED in a real browser on a preview build with made-up data (09:01 UTC), wide and 500 pixels: the menu, opening .xlsx with the sheet question and the list of differences, .docx and .pptx in the editors, a 450-row sheet, and the Excel and PowerPoint downloads. FAILED at first: headings and lists in a document's reading side looked like plain text; fixed with the .doc-text styles, looked at again before the release.
 - NOT VERIFIED: Microsoft Office itself (R-EDU-091), a real phone, and very old .doc, .xls and .ppt files, which are refused with a message.
+
+## 2026-12-29 · C-EDU-131 (linked accounts)
+- V-EDU-221 VERIFIED locally: `npm test` 438 pass (6 new), tsc, eslint and `next build` pass, migration 0076 applied to a local database, 114 checks against a local stand-in for Google and GitHub (who may link; the sign-in cookie, wrong state, another browser, a code used twice; keys sealed at rest and never on a page, in an answer or in the log; opening Drive and GitHub files; saving, updating, refusing when changed there or not ours; renewal once for three calls at the same time; ended links; school switches, age, records that must stay in Uganda, kill switch, unlinking; API scopes and roles), 11 checks with no keys set (everything hidden or refused with the reason), and the 110 Office checks again.
+- NOT VERIFIED: the real Google and GitHub, and Google's file list in a browser (R-EDU-093). The live database has no tables for this yet.
+
+## 2026-12-29 · C-EDU-130, live
+- V-EDU-222 VERIFIED on educom.alfinega.com after the release (pull request 185, live 09:15 UTC): the features page lists Word, Excel and PowerPoint files, the Office pages ask a signed-out visitor to sign in, no new runtime errors. NOT VERIFIED live: the pages while signed in.

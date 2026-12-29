@@ -569,3 +569,16 @@
 - No new package: the files are zip and XML, read and written with our own code over fflate, which EDUCOM already uses. No database change.
 - Decision D-EDU-170. Risks R-EDU-090, R-EDU-091. Verification V-EDU-220.
 - To undo: revert the pull request. Files people opened stay as ordinary EDUCOM files.
+
+## C-EDU-131 (2026-12-29): linking Office to a person's own Google Drive and GitHub, off until EDUCOM has the keys
+- The owner's ask of 29 Dec: "prepare for external linking like github and google drive".
+- Office > Linked accounts: a person links their own Google Drive or GitHub, opens files from there as new Office files, and saves Office files back. Saving again updates the same copy. EDUCOM never writes over a file it didn't make, or one somebody changed there since.
+- Off by itself: each service appears only once its three settings are on the server (web/.env.example). Until then the menu line is hidden, the page says so, and the API answers why. System Masters see what is still missing under Platform > Drive and GitHub keys, which never shows a key.
+- What EDUCOM can see: in Drive, only files the person picks in Google's own file list and files EDUCOM saves (the drive.file permission); on GitHub, only the repositories the person chooses (a GitHub App with Contents read and write).
+- Who may link: staff yes, students no, until the school changes it. Students must be 13 or over, with a birth date on record and records that may be stored outside Uganda. A school switches each service for staff and for students on the same page; EDUCOM can switch everything off for one school or all (kill switch "Google Drive and GitHub links"). Not usable in a support session.
+- Keys to linked accounts are sealed in the database (AES-256-GCM), renewed under a row lock, deleted when the person unlinks, and dropped after six months without use. Every link, unlink and save out is in the audit log, without file contents or keys.
+- API: LinkedAccountService (10 methods), scopes links:read, links:write and links:settings, REST under /linked-accounts, MCP tools follow. Linking itself needs a browser, because the person agrees on Google's or GitHub's site.
+- Files: web/src/lib/office/{links,links-api,links-rules,links-http}.ts, web/src/app/api/links/**, web/src/app/(app)/workspace/links/**, web/src/app/(app)/workspace/[id]/save-out.tsx, web/src/app/(app)/platform/links/page.tsx, web/src/lib/rpc/services-links.ts, scopes, endpoints, menu, daily job, translations, next.config.ts (Google's file list in the report-only policy), brain/proto and its generated files, web/drizzle/0076_office_links.sql, web/tests/links-rules.test.ts.
+- Migration 0076 only adds two empty tables (external_accounts, external_files). It must be applied before this code goes live. No new package.
+- Decision D-EDU-171. Risks R-EDU-092 to R-EDU-094. Verification V-EDU-221.
+- To undo: take the six settings off the server (both services disappear), or revert the pull request; the two tables can stay.

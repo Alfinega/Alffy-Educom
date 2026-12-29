@@ -6,8 +6,8 @@ import { UserError } from "../errors";
 import { GOOGLE_EXPORT, googleAppId, type Provider } from "./links-rules";
 import { OPEN_MAX_BYTES } from "./package";
 
-/** Tests point this at a local stand-in; never set on the live site. */
-const stand = () => process.env.LINKS_STAND_IN?.replace(/\/$/, "");
+/** Tests point this at a local stand-in. Ignored on Vercel, so no setting there can send keys anywhere else. */
+const stand = () => (process.env.VERCEL ? undefined : process.env.LINKS_STAND_IN?.replace(/\/$/, ""));
 const host = (name: string, real: string) => (stand() ? `${stand()}/${name}` : real);
 const H = {
   gAuth: () => host("g-auth", "https://accounts.google.com/o/oauth2/v2/auth"), gToken: () => host("g-token", "https://oauth2.googleapis.com/token"), gRevoke: () => host("g-revoke", "https://oauth2.googleapis.com/revoke"),
