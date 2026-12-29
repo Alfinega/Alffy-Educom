@@ -202,3 +202,6 @@
 
 ## 2026-12-29 · Found while testing C-EDU-120 to C-EDU-125, older than them
 - R-EDU-095 · With the offline helper (service worker) running, opening pages very fast can leave the next page waiting for connections. Seen on the local copy over plain HTTP, in the old version too. The live site uses a newer kind of connection, so it may not happen there. Open: check on a real phone.
+
+## 2026-12-29 · C-EDU-117 (topic progress)
+- R-EDU-077 · Removing a topic from the syllabus also removes the lessons recorded under it, as already happens with its scores. Open, accepted; the page to remove a topic is for admins and heads of department only.

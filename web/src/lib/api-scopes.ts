@@ -98,6 +98,8 @@ export const API_SCOPES = {
   "site:write": { label: "Create, edit, publish and delete school website pages; set and check the school's own domain", perms: ["settings.manage"] as Perm[] },
   "competitions:read": { label: "Competitions, their stages and the entries the key's owner may see", perms: ["learning.teach", "learning.study", "portal"] as Perm[] },
   "competitions:write": { label: "Add competitions, choose the team and write results", perms: ["learning.teach"] as Perm[] },
+  "topics:read": { label: "Topics covered in class, for the classes and learners the key's owner may see", perms: ["grades.enter", "learning.study", "portal", "settings.manage"] as Perm[] },
+  "topics:write": { label: "Record what a lesson covered, for classes and subjects the key's owner teaches", perms: ["grades.enter"] as Perm[] },
   "questions:read": { label: "Questions, session requests and feedback the key owner sent or was sent", perms: ["learning.study", "learning.teach", "portal", "hr.self", "settings.manage"] as Perm[] },
   "questions:write": { label: "Ask, answer, set a session time and close as the key owner", perms: ["learning.study", "learning.teach", "portal", "hr.self", "settings.manage"] as Perm[] },
   "lab:write": { label: "Host, join and play learning lab games; set and answer simulation activities", perms: ["learning.teach", "learning.study"] as Perm[] },

@@ -559,6 +559,23 @@ export const studentElectives = pgTable("student_electives", {
 
 /* Competency-based gradebook (curriculum step 3). Scores are on NCDC's 0 to 3 scale to one decimal. */
 
+/**
+ * What each lesson covered (C-EDU-117): one row per class, topic and day. A topic is covered once any of its lessons
+ * says it finished the topic. Kept per school year, so next year's class starts with nothing covered.
+ */
+export const topicLessons = pgTable("topic_lessons", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  yearId: uuid().notNull().references(() => academicYears.id, { onDelete: "cascade" }),
+  streamId: uuid().notNull().references(() => streams.id, { onDelete: "cascade" }),
+  topicId: uuid().notNull().references(() => curriculumTopics.id, { onDelete: "cascade" }),
+  taughtOn: date().notNull(),
+  note: text().notNull().default(""),
+  finished: boolean().notNull().default(false),
+  recordedBy: uuid().references(() => users.id),
+  createdAt: created(),
+}, (t) => [uniqueIndex("topic_lessons_unique").on(t.yearId, t.streamId, t.topicId, t.taughtOn), index().on(t.topicId)]);
+
 /** One subject, class and term's competency sheet: draft until submitted, then published by the HOD or an admin. */
 export const lscSheets = pgTable("lsc_sheets", {
   id: uuid().primaryKey().defaultRandom(),

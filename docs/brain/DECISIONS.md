@@ -599,3 +599,12 @@
 - EDUCOM never creates the bucket: it costs money, so it is the owner's step.
 - No help article and no line on the public features page while it is off, so nobody is promised it.
 - A muted microphone or a camera shown as off is not recorded either: what the buttons say is what is kept.
+
+## D-EDU-152 · 2026-12-29 · Topic progress (C-EDU-117)
+Defaults chosen while the owner was away ("i let you auto drive"); any of them can be changed.
+- Progress is the class's, not one learner's. A learner's own level in a topic is already on the competency sheet.
+- Covered means a teacher said the topic is finished. EDUCOM doesn't guess it from the number of lessons or the timetable.
+- The people who may enter marks for a class and subject may record its lessons, so nobody needs a new permission.
+- Students and parents read the teacher's note but not who wrote it. The form says that they can read it.
+- The lesson ticks and certificate on marketplace courses stay, because the owner then asked that nothing be removed. They work for any course.
+- No notice is sent when a topic is covered: a school teaches hundreds of lessons a week.

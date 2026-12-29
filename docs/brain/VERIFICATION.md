@@ -546,3 +546,6 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 - VERIFIED, recording is off: LESSON_RECORDING and R2_RECORDINGS_BUCKET are not set on Vercel, no school has the recording setting, lesson_recordings is empty, and /api/recordings/{id} answers not found.
 - NOT VERIFIED on the live site: any signed-in page, so the missing Record button was seen on the tested copy only. Also real phones, a projector, Microsoft Excel itself, and a YouTube video playing in the library.
 - FAILED, not from this work: the Android check on #189, #190, #191 and #193 (the app closes or its menu does not open). It fails on alffy too. Web only for now, by the owner's rule.
+## 2026-12-29 · C-EDU-117 (topic progress), on a copy
+- V-EDU-198 VERIFIED locally: `npm test`, tsc, eslint and `next build` pass, migration 0081 applied to a local database at 0080, and 60 checks over REST and signed-in pages as teacher, student, parent, head of department and admin: who sees and records what; another class, another subject and another class's topic refused; days to come, last year and impossible dates refused; the same day again changes the record; empty school, class and year; five languages; the audit log.
+- NOT VERIFIED: signed in on the live site, real phones.

@@ -26,7 +26,7 @@ const EVERYTHING: { group: string; text: string; items: string[] }[] = [
   { group: "Students", text: "From the first application to graduation day, every student's story in one place.",
     items: ["Admissions", "Students", "Details changes", "Attendance", "QR register", "Promotion", "Alumni"] },
   { group: "Teaching", text: "Timetables, live lessons, assignments, exams and report cards that work together.",
-    items: ["Timetable", "Online classes", "Assignments", "Exams", "Grading", "Competency scores", "Report cards", "UNEB pack", "UNEB results", "Teaching insights", "Results in 3D", "Curriculum and subjects", "S3 and S4 electives", "Learning lab", "Coding practice", "Competitions", "Video lessons"] },
+    items: ["Timetable", "Online classes", "Assignments", "Exams", "Grading", "Competency scores", "Report cards", "UNEB pack", "UNEB results", "Teaching insights", "Results in 3D", "Curriculum and subjects", "S3 and S4 electives", "Topic progress", "Learning lab", "Coding practice", "Competitions", "Video lessons"] },
   { group: "Money", text: "Fees, payroll, wallets and a school marketplace, with books that balance themselves.",
     items: ["Fees", "Finance reports", "Expenses", "Refunds", "Financial statements", "Withholding tax", "Match a statement", "Payroll", "Wallet", "Marketplace", "Courses", "Fees in several currencies"] },
   { group: "Community", text: "Announcements, chat, a school feed and student elections.",
