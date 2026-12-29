@@ -8,7 +8,7 @@ import { readXlsx, serialToText, shiftFormula, sheetName, writeXlsx } from "../s
 import { readPptx, splitText, writePptx } from "../src/lib/office/pptx";
 import { noteText, problemText } from "../src/lib/office/notes";
 import { inlineRuns, parseMarkdown } from "../src/lib/office/markdown";
-import { markdownToHtml, cleanContent } from "../src/lib/workspace-rules";
+import { markdownToHtml } from "../src/lib/workspace-rules";
 import { exportFile, formatProblem } from "../src/lib/workspace-export";
 import { evaluate } from "../src/lib/sheet-eval";
 

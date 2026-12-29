@@ -586,3 +586,8 @@
 - Totals of a secret ballot are held back in steps of five, because a class watching a live screen would otherwise see how the person who just voted voted. The held totals are stored once, so two screens can't be compared.
 - Wrong codes have their own limit (20 in 15 minutes from one network) and don't count towards the sign-in block, so a pupil guessing codes can't lock the school out of EDUCOM.
 - The feature is not gated by a school's plan, only by the safety control. The owner may want to sell it later.
+
+## D-EDU-172 · 2026-12-29 · EDUCOM doesn't teach coding (C-EDU-132)
+- Set by the owner: "educom doesnt theach coding", "educom and innovate are entirely independent from eachother, and two separate and different products of the same company, so i dont expect anything inconcern with coding except upon request". Nothing about coding is added to EDUCOM unless the owner asks for it.
+- Old code files are kept and readable rather than deleted: they are people's own work, and the owner asked for the feature to go, not the files.
+- Linking to GitHub stays. The owner asked for it, and it stores documents, spreadsheets, slides and designs like Google Drive does.
