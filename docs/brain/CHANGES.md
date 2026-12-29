@@ -592,3 +592,14 @@
 - Files: web/src/lib/{grade-scales,grade-scales-admin,i18n-school}.ts, web/src/app/(app)/settings/grade-scales/**, settings, reports, transcript, grading and insights pages, report-pdf.ts, promotion.ts, insights.ts, transcript.ts, services-batch3.ts, services-insights.ts, brain/proto and its generated files, help, audit labels.
 - No migration: the scales sit in schools.settings.grading.scales. Decision D-EDU-160. Risk R-EDU-080. Verification V-EDU-210.
 - To undo: remove the scales on the page (letter grades go back), then revert the pull request.
+
+## C-EDU-121 (2026-12-29): marks from Excel
+- A teacher downloads the class's mark sheet as an Excel file, types coursework and exam marks, and brings it back on the same page (Grading > Marks from Excel). Learners are matched by admission number, and the name in the file is checked against it so a row that slipped is caught.
+- One wrong row stops the whole file and each wrong row is listed by its row number. Reading a file only fills the sheet on the screen; nothing is saved until the teacher presses Save draft or Submit, and approval works as before.
+- A blank cell leaves the mark that is there. Published and submitted marks are never changed by a file. A file downloaded for another class, subject or term is refused.
+- .xlsx only. New-curriculum classes keep their own Competency scores page.
+- The mark boxes took half marks only, so a mark such as 66.67 from Excel couldn't be saved in the browser. They now take any mark from 0 to 100, as the API always did.
+- API: GradingService.ImportMarks, REST POST /mark-sheets/import (grades:write), takes the workbook or rows, with check_only and submit. GetMarkSheet rows now carry admission_no.
+- Files: web/src/lib/{marks-sheet,marks-import}.ts, web/src/app/api/grading/sheet/route.ts, web/src/app/(app)/grading/{actions.ts,sheet.tsx}, services-batch3.ts, rest/endpoints.ts, rpc/scopes.ts, brain/proto and its generated files, help, audit label, translations.
+- No migration. Decision D-EDU-161. Risk R-EDU-082. Verification V-EDU-211.
+- To undo: revert the pull request. Marks already saved stay as ordinary marks.

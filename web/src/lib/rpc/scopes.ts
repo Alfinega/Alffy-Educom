@@ -185,6 +185,7 @@ export const METHOD_SCOPES: Record<string, ApiScope> = {
   "educom.v1.GradingService/ListGradeScales": "grades:read",
   "educom.v1.GradingService/SaveGradeScale": "settings:write",
   "educom.v1.GradingService/DeleteGradeScale": "settings:write",
+  "educom.v1.GradingService/ImportMarks": "grades:write",
   "educom.v1.GradingService/SaveMarks": "grades:write",
   "educom.v1.GradingService/PublishMarks": "grades:publish",
   "educom.v1.GradingService/CorrectMark": "grades:publish",

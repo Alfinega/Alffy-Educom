@@ -1886,6 +1886,8 @@ service GradingService {
   rpc PublishMarks(PublishMarksRequest) returns (PublishMarksResponse);
   // Corrects a published mark, with a reason; the student and parents are told.
   rpc CorrectMark(CorrectMarkRequest) returns (CorrectMarkResponse);
+  // Takes a class's marks from an Excel workbook, or from rows with admission numbers. Every row must be right or nothing is saved.
+  rpc ImportMarks(ImportMarksRequest) returns (ImportMarksResponse);
   // The school's own grade scale, and the scales some class levels use instead of it.
   rpc ListGradeScales(ListGradeScalesRequest) returns (ListGradeScalesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -1958,6 +1960,49 @@ message MarkRow {
   optional string grade = 7;
   // none, draft, submitted or published.
   string status = 8;
+  // The school's own admission number, used to match rows in ImportMarks.
+  optional string admission_no = 9;
+}
+
+message ImportMarkRow {
+  // The learner's admission number, or their EDUCOM student number.
+  string admission_no = 1;
+  // Optional. When given, it must share a name with the learner, to catch a wrong number.
+  optional string name = 2;
+  // 0 to 100; leave out to keep the mark EDUCOM has.
+  optional double coursework = 3;
+  optional double exam = 4;
+}
+
+message ImportMarksRequest {
+  string term_id = 1;
+  string class_id = 2;
+  string subject_id = 3;
+  // An .xlsx file up to 1 MB with the columns Admission no., Name, Coursework and Exam (base64 in JSON). Give this or rows.
+  optional bytes workbook = 4;
+  repeated ImportMarkRow rows = 5;
+  // Only check: say what would be saved, and save nothing.
+  bool check_only = 6;
+  // False saves a draft; true submits.
+  bool submit = 7;
+}
+
+message ImportMarksProblem {
+  // The row in the workbook, or the place in rows (the first is 1).
+  int32 row = 1;
+  string message = 2;
+}
+
+message ImportMarksResponse {
+  // Learners with a mark in the file. 0 when there are problems.
+  int32 matched = 1;
+  // Learners whose marks were saved. Submitted and published marks are left as they are.
+  int32 saved = 2;
+  repeated ImportMarksProblem problems = 3;
+  // Learners of the class who aren't in the file.
+  repeated string not_in_file = 4;
+  string note = 5;
+  repeated MarkRow rows = 6;
 }
 
 message GetMarkSheetRequest {

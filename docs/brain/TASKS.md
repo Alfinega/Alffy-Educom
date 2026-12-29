@@ -234,3 +234,6 @@
 - [ ] EDUCOM's own video library (C-EDU-124).
 - [ ] Lesson recording, built and switched off (C-EDU-125).
 - [ ] Owner's choice: a fixed order for subjects on report cards (R-EDU-081).
+
+## 2026-12-29 · Six additions, progress (2)
+- [x] Marks from Excel (C-EDU-121).
