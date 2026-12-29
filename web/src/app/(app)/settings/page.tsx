@@ -7,10 +7,12 @@ import { ROLE_LABEL, type Role } from "@/lib/rbac";
 import { addableRoles } from "@/lib/add-user-rules";
 import { campusesOf, departmentsOf } from "@/lib/queries";
 import { ActionForm, Submit } from "@/components/action-form";
-import { saveSettings, saveSchoolPrefs, saveSchoolCountry, saveTaxSettings, addMember, removeMember, addYear, activateYear } from "./actions";
+import { saveSettings, saveSchoolPrefs, saveSchoolCountry, saveTaxSettings, saveRecording, addMember, removeMember, addYear, activateYear } from "./actions";
 import { brandColour, emailPrefs, methodsAccepted, METHOD_LABEL, PAYMENT_METHODS } from "@/lib/school-prefs";
 import { receiptSettings } from "@/lib/receipt-rules";
 import { whtSettings } from "@/lib/tax-rules";
+import { recordingOffered } from "@/lib/lesson-recordings";
+import { KEEP_DAYS, recordingSetting } from "@/lib/recording-rules";
 import { COUNTRIES, countryOf } from "@/lib/currency";
 import { moneyRecordCount } from "@/lib/school-currency";
 import { ReceiptDesigner } from "./receipt-designer";
@@ -111,6 +113,17 @@ export default async function Settings() {
         <div><label className="label" htmlFor="s-country">{t("Country")}</label><select id="s-country" name="country" defaultValue={ctx.school.country} className="input" disabled={moneyRecords > 0}>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{t(c.name)} ({c.currency})</option>)}</select></div>
         {moneyRecords === 0 && <div className="flex items-end"><Submit className="btn-secondary">{t("Change country")}</Submit></div>}
       </ActionForm>
+
+      {recordingOffered() && (
+        <ActionForm action={saveRecording} className="card grid gap-4 sm:grid-cols-3">
+          <div className="sm:col-span-3"><h2 className="h2">{t("Recorded lessons")}</h2>
+            <p className="muted text-sm">{t("Teachers can record their own side of an online lesson: their camera, screen, whiteboard and voice. Learners' cameras and microphones are never connected to the recording. Only the class it was for can watch it.")}</p></div>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="on" defaultChecked={recordingSetting(st.recording).on} />{" "}{t("Teachers may record lessons")}</label>
+          <div><label className="label" htmlFor="r-days">{t("Delete each recording after (days)")}</label><input id="r-days" type="number" name="keepDays" min={KEEP_DAYS.min} max={KEEP_DAYS.max} defaultValue={recordingSetting(st.recording).keepDays} className="input" /></div>
+          {!recordingSetting(st.recording).on && <label className="flex items-start gap-2 text-sm sm:col-span-3"><input type="checkbox" name="told" className="mt-1" />{" "}{t("Parents and teachers have been told in writing that lessons may be recorded, what is kept, for how long, and who can watch.")}</label>}
+          <div className="sm:col-span-3"><Submit>{t("Save recorded lessons")}</Submit></div>
+        </ActionForm>
+      )}
 
       <ActionForm action={saveTaxSettings} className="card grid gap-4 sm:grid-cols-3">
         <div className="sm:col-span-3"><h2 className="h2">{t("Withholding tax")}</h2><p className="muted text-sm">{t("When the school withholds tax from what it pays suppliers, EDUCOM keeps that part back on each expense and lists what is owed to URA under Fees, Tax. Enter the rate and threshold that apply to the school; check them with URA or your accountant. A rate of 0 switches it off.")}</p></div>

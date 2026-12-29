@@ -518,7 +518,30 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 - V-EDU-213 VERIFIED locally, attacked on a private copy: 56 checks in real browsers and over HTTP. The screen's cookie was sent to 321 pages and API addresses and gave the same answer as no cookie; 754 server action calls with it changed no data (all but the three that belong to /screen); its token is refused as an API key; the page's HTML held no learner, parent or staff name, number or id. Codes: stored hashed, shown once, refused when wrong, ended, revoked or replaced; 21st guess refused. Five browsers at the same moment with a limit of two gave two. Ending, turning off, a new code and the safety controls each bit on the next request. Teacher, bursar, head of department, parent and student refused on the page and the API. Another school's poll or class refused. 6 unit tests, tsc and eslint. Looked at at 1440 and 390 px, in English and Arabic.
 - NOT VERIFIED: a real classroom projector or smart TV browser.
 
+<<<<<<< HEAD
 ## 2026-12-29 · C-EDU-132, on a copy
 - V-EDU-225 VERIFIED locally: `npm test` passes, tsc and `next build` pass, eslint 0 errors. 23 checks over pages, actions and REST with a code file put straight into a local database: the owner and a person it was shared with read and download it with no editor, no Run and no share form; a student who has no share can't; saving, making, sharing and opening code files are refused; the file is unchanged afterwards; the menu, the API reference and the public site no longer offer them; French shown. The 98 Office checks still pass.
 - Live count before the change: 1 code file.
 - NOT VERIFIED: signed in on the live site.
+=======
+## 2026-12-29 · C-EDU-124 (video library)
+- V-EDU-214 VERIFIED locally: 44 checks in real browsers and over REST: only EDUCOM staff with two-step sign-in keep it; parents and learners can't browse it; drafts and the rights note never leave the platform page; search and filters; adding from the page and the API; a class copy keeps the library's link; a mended link reaches every copy; a takedown removes it for learners at once and leaves no link on the teacher's page or API; who watched survives; audit; five languages; ordinary video lessons unchanged. 2 unit tests, tsc and eslint.
+- FAILED first, then fixed: adding the first video folded the form away and hid the message that it was saved.
+- NOT VERIFIED: a YouTube video actually playing inside the library page; the test machine can't reach YouTube. It uses the same player address as video lessons.
+
+## 2026-12-29 · C-EDU-125 (lesson recording)
+- V-EDU-215 VERIFIED locally, as shipped (off): every address says not found, no button for any of 7 roles, nothing in Settings, an empty API list, even for a school whose own switch was forced on in the database.
+- VERIFIED locally with it switched on and a folder standing in for storage: 59 checks: refused without the parents-told tick; a real browser recorded a made-up camera, microphone, whiteboard and shared screen; learners told before and after joining; waits for breakout rooms; plays back with its length and can be moved through; other roles can't record, add, stop, watch or delete; bad, repeated, missing and oversized pieces handled; the safety switch and the school's switch stop it at once; deletion by hand and by the daily job, with recording off; audit. Then 3 more: a muted microphone is silent, a shared screen is in the recording, leaving saves it. 5 unit tests.
+- FAILED first, then fixed: starting with the microphone off kept nothing at all, because the recorder was waiting for sound.
+- NOT VERIFIED: real Cloudflare storage (none exists), real phones, Safari, a class over the real video service while recording, and drawing while the lesson's tab is hidden behind the window being shared (the test browser wouldn't hide it; a separate clock is there for it). Another school's account: the demo data has only one school with people in it; the school check is in every query.
+
+## 2026-12-29 · C-EDU-120 to C-EDU-125 together, on top of the Office release
+- V-EDU-216 VERIFIED locally on the whole stack, after bringing in C-EDU-130 and C-EDU-131: 467 unit tests, tsc, eslint and the build pass. Migrations 0076 to 0080 applied in order to a copy at 0075.
+- VERIFIED: 393 report cards, mark sheets, transcripts, gradebooks and API answers for a school that changes nothing are the same as from the version before this work (0 different, leaving out the new boxes and fields).
+- VERIFIED: every feature's end-to-end checks again on the combined version: scales 39, Excel 38, tests 52, shared screens 56 (344 addresses and 774 action calls tried with a screen's cookie), library 44, recording 62.
+- VERIFIED: 8 kinds of account opened every menu page, 744 opens, no errors. New pages fit a phone in five languages.
+- FAILED, older than this work and left alone: on a phone the top bar is about 45 pixels too wide for EDUCOM staff. Opening many pages quickly can leave a page waiting, on the local copy only so far, when the offline helper is on; the version before this work does the same.
+- NOT VERIFIED: anything on the live site or live database, real phones, a real projector, Microsoft Excel itself.
+
+- V-EDU-217 VERIFIED locally: grade scales and marks from Excel on their own, without the other four and with no new migration: 448 unit tests, the build, 77 end-to-end checks, and the same 393 before-and-after comparison with 0 different. They can go live first.
+>>>>>>> origin/alffy

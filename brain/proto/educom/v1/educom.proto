@@ -622,6 +622,13 @@ service OnlineClassService {
   rpc ListOnlineClassAttendance(ListOnlineClassAttendanceRequest) returns (ListOnlineClassAttendanceResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // The recordings of a class, for the people it was for. Empty unless recording is switched
+  // on for the school; EDUCOM ships with it off.
+  rpc ListOnlineClassRecordings(ListOnlineClassRecordingsRequest) returns (ListOnlineClassRecordingsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Deletes a recording for good, before its last day. Hosts of the class only.
+  rpc DeleteOnlineClassRecording(DeleteOnlineClassRecordingRequest) returns (DeleteOnlineClassRecordingResponse);
 }
 
 message OnlineClass {
@@ -707,6 +714,36 @@ message ListOnlineClassAttendanceResponse {
   int32 held_minutes = 2;
   repeated OnlineClassVisit visits = 3;
 }
+
+message OnlineClassRecording {
+  string id = 1;
+  string online_class_id = 2;
+  // The teacher who recorded it, the only person in it.
+  string recorded_by = 3;
+  google.protobuf.Timestamp started_at = 4;
+  int32 seconds = 5;
+  int64 bytes = 6;
+  // It is deleted by itself after this.
+  google.protobuf.Timestamp keep_until = 7;
+  // recording, ready or deleted (hosts only).
+  string status = 8;
+  // The page where the class watches it, signed in.
+  string url = 9;
+}
+
+message ListOnlineClassRecordingsRequest {
+  string online_class_id = 1;
+}
+
+message ListOnlineClassRecordingsResponse {
+  repeated OnlineClassRecording recordings = 1;
+}
+
+message DeleteOnlineClassRecordingRequest {
+  string id = 1;
+}
+
+message DeleteOnlineClassRecordingResponse {}
 
 // ---------------------------------------------------------------------------
 // To-dos
@@ -5014,6 +5051,10 @@ service VideoService {
   rpc ListVideoClasses(ListVideoClassesRequest) returns (ListVideoClassesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // EDUCOM's own video library, for teachers: search by words, subject and class level. Add one with AddVideo.
+  rpc ListLibraryVideos(ListLibraryVideosRequest) returns (ListLibraryVideosResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   rpc AddVideo(AddVideoRequest) returns (AddVideoResponse);
   rpc UpdateVideo(UpdateVideoRequest) returns (UpdateVideoResponse);
   rpc DeleteVideo(DeleteVideoRequest) returns (DeleteVideoResponse);
@@ -5046,6 +5087,38 @@ message Video {
   google.protobuf.Timestamp created_at = 14;
   int32 my_progress = 15;
   string my_state = 16; // not started, started or watched
+  // Set when it came from EDUCOM's library.
+  optional string library_video_id = 17;
+  // EDUCOM took it down in the library: it no longer plays, and learners can't see it.
+  bool taken_down = 18;
+}
+message LibraryVideo {
+  string id = 1;
+  string title = 2;
+  string description = 3;
+  string provider = 4; // youtube, vimeo or file
+  string watch_url = 5;
+  string embed_url = 6;
+  string subject = 7;
+  // Class levels it suits, such as S1.
+  repeated string levels = 8;
+  string topic = 9;
+  string made_by = 10;
+}
+message ListLibraryVideosRequest {
+  optional string search = 1;
+  optional string subject = 2;
+  optional string level = 3;
+  // Up to 100; 30 if left out.
+  int32 limit = 4;
+  int32 offset = 5;
+}
+message ListLibraryVideosResponse {
+  repeated LibraryVideo videos = 1;
+  int32 total = 2;
+  // Every subject and level in the library, for filters.
+  repeated string subjects = 3;
+  repeated string levels = 4;
 }
 message ListVideosRequest {
   bool mine = 1;
@@ -5066,10 +5139,13 @@ message ListVideoClassesResponse {
 message AddVideoRequest {
   string title = 1;
   string description = 2;
+  // Leave empty when library_video_id is given.
   string url = 3;
   optional string subject_id = 4;
   repeated string class_ids = 5;
   bool whole_school = 6;
+  // Adds a video from EDUCOM's library instead of a link.
+  optional string library_video_id = 7;
 }
 message AddVideoResponse {
   string id = 1;
@@ -5078,6 +5154,7 @@ message UpdateVideoRequest {
   string id = 1;
   string title = 2;
   string description = 3;
+  // Ignored for a video from the library, which keeps the library's link.
   string url = 4;
   optional string subject_id = 5;
   repeated string class_ids = 6;

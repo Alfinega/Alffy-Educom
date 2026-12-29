@@ -1,4 +1,6 @@
 import "server-only";
+import { sweepRecordings } from "./lesson-recordings";
+import { platformSwitch } from "./recording-rules";
 import { and, eq, gte, isNull, lt, lte, ne, not, or, sql } from "drizzle-orm";
 import { dropOldLinks } from "./office/links";
 import { db, schema as s } from "@/db";
@@ -82,6 +84,8 @@ export async function runDailyJobs(now = new Date()): Promise<JobResult[]> {
     return `${n} students given a login`;
   }));
   results.push(await run("linked_accounts", async () => `${await dropOldLinks(now)} linked accounts unused for six months dropped`));
+  // Recorded lessons past their last day (C-EDU-125). Runs while there is storage for them, even with recording switched off again.
+  if (platformSwitch(process.env).store) results.push(await run("recordings", async () => `${await sweepRecordings(now)} recorded lessons deleted on their last day`));
   results.push(await run("todos", async () => `${await pruneDoneTodos()} ticked-off to-dos older than 30 days cleared`));
   results.push(await run("event_reminders", async () => {
     // Runs at midnight Kampala time, so "tomorrow" gives people a day's notice. One reminder per event day (event_reminders).

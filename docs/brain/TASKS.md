@@ -243,3 +243,14 @@
 
 ## 2026-12-29 · Six additions, progress (4)
 - [x] Shared screens, view only, with a last day (C-EDU-123).
+
+## 2026-12-29 · Six additions, progress (5)
+- [x] EDUCOM's own video library (C-EDU-124). For the owner: videos to fill it with.
+
+## 2026-12-29 · Six additions, progress (6)
+- [x] Lesson recording built, left switched off (C-EDU-125).
+- [ ] Before it is ever switched on (owner): a private storage bucket and its cost, a written notice to parents and teachers, the number of days to keep, and one real lesson as a test.
+
+## 2026-12-29 · Six additions, progress (7)
+- [x] All six built, tested together on top of the Office release, and up as six draft pull requests, one for each, in order.
+- [ ] Owner: say which may go live. Safe before 1 January: grade scales and marks from Excel (no database change). Better after: weighted tests (0077), shared screens (0078), video library (0079), recording (0080, stays off). Migrations must be applied before the code that uses them, in order, after a backup.

@@ -191,3 +191,14 @@
 ## 2026-12-29 · C-EDU-123 (shared screens)
 - R-EDU-085 · Anyone who sees the code can show the board on their own phone until the last day. It holds nothing private, the number of browsers is capped, each opening is logged, and a new code ends it. Open, accepted.
 - R-EDU-086 · What staff write in an announcement or event for students is shown as written, names included. Said in the help. Open, accepted.
+
+## 2026-12-29 · C-EDU-124 (video library)
+- R-EDU-087 · A video on YouTube or Vimeo can be removed or changed by whoever owns it. EDUCOM's own uploads avoid this. Open, for the owner when filling the library.
+
+## 2026-12-29 · C-EDU-125 (lesson recording, off)
+- R-EDU-088 · A learner's voice can still reach the teacher's microphone through a loudspeaker. The teacher is told to use headphones. Before switching on: tell parents this in the notice.
+- R-EDU-089 · A teacher can show marks or names on a shared screen while recording. The teacher is told not to; the host can delete a recording at once.
+- R-EDU-090 · If a whole school is ever deleted from the database, its recordings' files would stay in storage. Delete the school's recordings first. Only matters once recording is on.
+
+## 2026-12-29 · Found while testing C-EDU-120 to C-EDU-125, older than them
+- R-EDU-095 · With the offline helper (service worker) running, opening pages very fast can leave the next page waiting for connections. Seen on the local copy over plain HTTP, in the old version too. The live site uses a newer kind of connection, so it may not happen there. Open: check on a real phone.

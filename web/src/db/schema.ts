@@ -971,6 +971,8 @@ export type SchoolSettings = {
   /** Data protection officer and request deadline (days) for the Uganda Data Protection and Privacy Act. */
   privacy?: { dpoName: string; dpoContact: string; requestDays: number; exportsPerDay?: number; recordsPerHour?: number };
   /** Security & Privacy. Schools can only make these stricter than the platform defaults. */
+  /** Lesson recording (C-EDU-125): the school's own switch, on top of EDUCOM's. Missing = off. Who confirmed that parents and teachers were told, and when. */
+  recording?: { on: boolean; keepDays: number; confirmedBy?: string; confirmedAt?: string };
   /** Coding practice (C-EDU-112): whether students see the leaderboard. Missing = shown. */
   practice?: { board: boolean };
   /** AI workspace (C-EDU-091): who at the school may use it and how many questions a day. Missing = off for everyone. */
@@ -2860,6 +2862,27 @@ export const mailRecipients = pgTable("mail_recipients", {
 }, (t) => [uniqueIndex().on(t.messageId, t.userId), index().on(t.userId, t.folder)]);
 
 /* Video lessons from links (C-EDU-090). Videos stay on YouTube, Vimeo or the teacher's own https file host; nothing is uploaded. */
+/** EDUCOM's own video library (C-EDU-124): kept by EDUCOM staff, open to every school's teachers once published. Links only, no uploads. */
+export const libraryVideos = pgTable("library_videos", {
+  id: uuid().primaryKey().defaultRandom(),
+  title: text().notNull(),
+  description: text().notNull().default(""),
+  provider: text().notNull(), // youtube | vimeo | file
+  ref: text().notNull(),
+  subject: text().notNull(),
+  /** Class levels as schools name them, for example S1 or P7. */
+  levels: text().array().notNull().default([]),
+  topic: text().notNull().default(""),
+  /** Who made it, as shown to teachers. */
+  credit: text().notNull(),
+  /** Why EDUCOM may use it. Seen by EDUCOM staff only. */
+  rights: text().notNull(),
+  published: boolean().notNull().default(false),
+  createdBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  createdAt: created(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex().on(t.provider, t.ref), index().on(t.published, t.subject)]);
+
 export const videoLessons = pgTable("video_lessons", {
   id: uuid().primaryKey().defaultRandom(),
   schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
@@ -2871,9 +2894,11 @@ export const videoLessons = pgTable("video_lessons", {
   subjectId: uuid().references(() => subjects.id, { onDelete: "set null" }),
   wholeSchool: boolean().notNull().default(false),
   archived: boolean().notNull().default(false),
+  /** Set when it came from EDUCOM's library. It then plays the library's link, and stops when EDUCOM takes that down. */
+  libraryVideoId: uuid().references(() => libraryVideos.id, { onDelete: "restrict" }),
   createdAt: created(),
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index().on(t.schoolId, t.createdAt)]);
+}, (t) => [index().on(t.schoolId, t.createdAt), index().on(t.libraryVideoId)]);
 
 export const videoLessonClasses = pgTable("video_lesson_classes", {
   videoId: uuid().notNull().references(() => videoLessons.id, { onDelete: "cascade" }),
@@ -3035,3 +3060,33 @@ export const helpMessages = pgTable("help_messages", {
   body: text().notNull(),
   createdAt: created(),
 }, (t) => [index().on(t.requestId, t.createdAt), index().on(t.userId, t.createdAt)]);
+
+/**
+ * Recordings of online classes (C-EDU-125). Built and switched off: nothing is written here until EDUCOM switches
+ * recording on for the platform, gives it private storage, and a school switches it on for itself (lesson-recordings.ts).
+ * Only what the recording teacher sends is kept (their camera, screen, whiteboard and microphone), never a learner's.
+ */
+export const lessonRecordings = pgTable("lesson_recordings", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  classId: uuid().notNull().references(() => onlineClasses.id, { onDelete: "cascade" }),
+  /** The teacher who pressed Record; the only person whose camera, screen and voice are in it. */
+  recordedBy: uuid().notNull().references(() => users.id),
+  mime: text().$type<"video/webm" | "video/mp4">().notNull(),
+  startedAt: created(),
+  lastPartAt: created(),
+  /** Set when the teacher stops, the lesson ends, or the daily job finds it left open. */
+  endedAt: ts(),
+  /** The recording's files are deleted by the daily job after this. */
+  deleteAfter: ts().notNull(),
+  /** The files are gone; the row stays so the school can see that there was one and who deleted it. */
+  deletedAt: ts(),
+  deletedBy: uuid().references(() => users.id),
+}, (t) => [index().on(t.classId), index().on(t.deleteAfter)]);
+
+/** The pieces a recording is stored in, a few seconds each, in order. */
+export const lessonRecordingParts = pgTable("lesson_recording_parts", {
+  recordingId: uuid().notNull().references(() => lessonRecordings.id, { onDelete: "cascade" }),
+  seq: integer().notNull(),
+  bytes: integer().notNull(),
+}, (t) => [primaryKey({ columns: [t.recordingId, t.seq] })]);

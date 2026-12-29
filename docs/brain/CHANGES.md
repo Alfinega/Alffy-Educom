@@ -626,6 +626,7 @@
 - Migration 0078_shared_screens: three new tables (shared_screens, shared_screen_devices, poll_screen_tallies). It changes no existing table. Decision D-EDU-163. Risks R-EDU-085, R-EDU-086. Verification V-EDU-213.
 - To undo: turn on the Shared screens safety control at once, or revert the pull request; the tables can stay or be dropped.
 
+<<<<<<< HEAD
 ## C-EDU-132 (2026-12-29): Office no longer makes code files
 - The owner's words: "remove the code files too" and "educom doesnt theach coding". Code files (C-EDU-085) are out of the Office menu, the New file list, the page for one kind, the editor and its runner, opening from the device, Google Drive and GitHub, saving out, the API's kinds, the public features page and the translations.
 - Nothing stored is deleted. A code file made before this opens as plain text with a Download button for its owner and the people it was already shared with. It can't be run, changed, restored to an older version or shared again; the owner can still move it to the bin. The live site held one.
@@ -633,3 +634,24 @@
 - Files: web/src/lib/{workspace,workspace-rules,nav}.ts, lib/office/{files,links,links-rules,notes}.ts, lib/rpc/services-office.ts, app/(app)/workspace (old-code.tsx new; code-design.tsx became design.tsx; code/page.tsx removed), features page, translations, brain/proto and its generated files, tests.
 - No migration. Decision D-EDU-172. Verification V-EDU-225.
 - To undo: revert the pull request.
+=======
+## C-EDU-124 (2026-12-29): EDUCOM's own video library
+- EDUCOM staff keep a library of videos (Platform > Video library): title, link, subject, classes it suits, topic, who made it, and why EDUCOM may use it. Published ones can be seen by teachers in every school. It starts empty: nothing was taken from any other system.
+- Teachers open Video lessons > Choose from EDUCOM's library, search or filter by subject and class, watch, and add the video to their classes. It then works like any video lesson, including who watched. The button shows only once the library has a published video.
+- A class's copy plays the library's link, so mending a link mends every copy, and taking a video down stops it in every class at once. Learners stop seeing it, teachers are told, and who watched is kept. A video in use can't be deleted, only taken down.
+- The note on why EDUCOM may use a video is seen by EDUCOM staff only.
+- Links only (YouTube, Vimeo, or a direct .mp4 or .webm). Nothing is uploaded, so there is no storage cost.
+- API: VideoService.ListLibraryVideos (video:read), AddVideo takes library_video_id, Video carries library_video_id and taken_down. REST: GET /videos/library. Keeping the library is platform staff work and stays on the page, like the other platform pages.
+- Files: web/src/lib/{video-library,video-library-rules,video-lessons}.ts, web/src/app/(app)/videos/**, web/src/app/(app)/platform/videos/**, services-video.ts, nav.ts, endpoints.ts, scopes.ts, brain/proto and its generated files, help, audit labels, translations.
+- Migration 0079_video_library: one new table (library_videos) and one new empty column on video_lessons (library_video_id). Decision D-EDU-164. Risk R-EDU-087. Verification V-EDU-214.
+- To undo: untick Published on every video (the button and the videos disappear for schools), then revert the pull request.
+
+## C-EDU-125 (2026-12-29): Lesson recording, built and switched off
+- The owner asked for it deactivated, so three switches must all be on before anything can be recorded, stored, listed or watched, and before a Record button is drawn: (1) EDUCOM's own: LESSON_RECORDING=on in Vercel together with a private storage bucket of its own (R2_RECORDINGS_BUCKET); (2) the school's, in Settings, which needs an admin to confirm that parents and teachers have been told in writing; (3) the online classes safety switch. As released, 1 and 2 are off, the addresses answer 'not found' and Settings shows nothing about it.
+- When on: the teacher presses Record in a live lesson, is told what is kept, and confirms. Only that teacher's camera, shared screen, whiteboard and microphone go in. Learners' pictures and sound are never connected to the recorder. Everyone sees a notice before joining and while it runs. It waits while breakout rooms are open. Staff meetings can't be recorded.
+- Pieces of about 6 seconds are sent as the lesson runs, so a closed page loses only the last few seconds. The class it was for can watch it on the lesson's page, signed in. The host can delete it. It deletes itself after the school's number of days (30 unless changed, 1 to 365), even if recording has been switched off again.
+- API: OnlineClassService.ListOnlineClassRecordings and DeleteOnlineClassRecording; REST GET /online-classes/{id}/recordings, POST /online-classes/recordings/{id}/delete. Recording itself happens in the teacher's browser, and the two switches stay off the API.
+- Files: web/src/lib/{lesson-recordings,recording-rules,recording-store,jobs}.ts, online-classes/[id]/{recorder.ts,recording-card.tsx,room.tsx,page.tsx}, api/online-classes/[id]/recording, api/recordings/[id], settings, public/tick.js, services-life.ts, endpoints.ts, scopes.ts, brain/proto and its generated files, translations.
+- Migration 0080_lesson_recordings: two new tables, both empty while it is off. Decision D-EDU-165. Risks R-EDU-088 to R-EDU-090. Verification V-EDU-215.
+- To undo: nothing to switch off; revert the pull request.
+>>>>>>> origin/alffy

@@ -8,7 +8,8 @@ import { callOf, invalid, notFound, page, pageInfo, uuid } from "./auth";
 import { closeSession, openSession, sessionFrame } from "../qr-attendance";
 import { addTodo, deleteTodo, myTodos, setTodoDone, updateTodo } from "../todos";
 import { cancelOnlineClass, classAttendance, scheduleOnlineClass } from "../online-class-admin";
-import { forStreams, isSchoolLeader } from "../online-classes";
+import { findClass, forStreams, isSchoolLeader } from "../online-classes";
+import { deleteRecording, recordingsOf } from "../lesson-recordings";
 import { teachScope } from "../learning";
 
 const ts = (d: Date | null | undefined) => (d ? timestampFromDate(d) : undefined);
@@ -121,6 +122,19 @@ export function lifeRoutes(r: ConnectRouter) {
         onlineClass: (await classesOut([a.c]))[0], heldMinutes: a.heldMinutes,
         visits: a.people.filter((v) => !v.waiting).map((v) => ({ userId: v.userId, name: v.name, role: v.role, studentId: opt(v.studentId), secondsIn: v.secondsIn, attended: v.attended })),
       };
+    },
+    async listOnlineClassRecordings(req, hc) {
+      const { ctx } = callOf(hc);
+      const c = await findClass(ctx, uuid(req.onlineClassId, "online_class_id", true)!);
+      if (!c) throw notFound("No online class with that id in this school.");
+      return { recordings: (await recordingsOf(ctx, c)).map((x) => ({
+        id: x.id, onlineClassId: x.classId, recordedBy: x.by, startedAt: ts(x.startedAt), seconds: x.seconds, bytes: BigInt(x.bytes), keepUntil: ts(x.keepUntil),
+        status: x.status, url: `${base()}/online-classes/${x.classId}`,
+      })) };
+    },
+    async deleteOnlineClassRecording(req, hc) {
+      await deleteRecording(callOf(hc).ctx, uuid(req.id, "id", true)!);
+      return {};
     },
   });
 

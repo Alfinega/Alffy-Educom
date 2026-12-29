@@ -587,7 +587,22 @@
 - Wrong codes have their own limit (20 in 15 minutes from one network) and don't count towards the sign-in block, so a pupil guessing codes can't lock the school out of EDUCOM.
 - The feature is not gated by a school's plan, only by the safety control. The owner may want to sell it later.
 
+<<<<<<< HEAD
 ## D-EDU-172 · 2026-12-29 · EDUCOM doesn't teach coding (C-EDU-132)
 - Set by the owner: "educom doesnt theach coding", "educom and innovate are entirely independent from eachother, and two separate and different products of the same company, so i dont expect anything inconcern with coding except upon request". Nothing about coding is added to EDUCOM unless the owner asks for it.
 - Old code files are kept and readable rather than deleted: they are people's own work, and the owner asked for the feature to go, not the files.
 - Linking to GitHub stays. The owner asked for it, and it stores documents, spreadsheets, slides and designs like Google Drive does.
+=======
+## D-EDU-164 · 2026-12-29 · The video library (C-EDU-124)
+- The owner asked to borrow the idea and build EDUCOM's own, so no video, title or list from the other system was copied.
+- Library links are followed, not copied, because a takedown request has to work everywhere at once.
+- A reason why EDUCOM may use each video is required before it can be saved.
+- Subjects and classes are plain words, not a school's own records, because every school names its subjects for itself. The add form picks the school's subject when the names match.
+
+## D-EDU-165 · 2026-12-29 · Lesson recording (C-EDU-125)
+- Only the recording teacher's own side is kept, because recording children needs far more care, and a lesson is still useful without them.
+- Storage must be a private bucket. The bucket for the app installers is public, so the code refuses to use it.
+- EDUCOM never creates the bucket: it costs money, so it is the owner's step.
+- No help article and no line on the public features page while it is off, so nobody is promised it.
+- A muted microphone or a camera shown as off is not recorded either: what the buttons say is what is kept.
+>>>>>>> origin/alffy

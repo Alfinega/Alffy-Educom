@@ -9,6 +9,7 @@ import { moderate } from "@/lib/moderation";
 import { activeSwitches } from "@/lib/safety";
 import { findClass, isPresent, seatFor, type OnlineClass, type Seat } from "@/lib/online-classes";
 import { breakoutProblem, isMeeting, maySpeak, mayVideo, messageVisible, roomNames, sameRoom, splitIntoRooms } from "@/lib/breakout-rules";
+import { beingRecorded, recordingOffered } from "@/lib/lesson-recordings";
 import { closeTracks, iceServers, newSession, preferLayer, publishTracks, pullTracks, realtimeReady, RealtimeError, renegotiate } from "@/lib/realtime";
 
 export const dynamic = "force-dynamic";
@@ -365,6 +366,8 @@ async function state(ctx: Ctx, c0: OnlineClass, host: boolean, msgAfter: number,
   const lesson = {
     status: c.status, chatOn: c.chatOn, openMic: c.openMic, startedAt: c.startedAt?.toISOString() ?? null, minutes: c.minutes,
     waitingRoom: c.waitingRoom, meeting: isMeeting(c), breakouts: c.breakouts?.names ?? null,
+    // Everyone in the lesson is told while it is being recorded (C-EDU-125). Not even asked while recording is off.
+    ...(recordingOffered() ? { recording: await beingRecorded(c.id) } : {}),
   };
   // In the waiting room: nothing about the room until a host lets them in.
   if (mine?.waiting && !mine.leftAt) {
