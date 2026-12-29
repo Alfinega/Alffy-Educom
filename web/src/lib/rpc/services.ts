@@ -44,6 +44,7 @@ import { videoRoutes } from "./services-video";
 import { aiRoutes } from "./services-ai";
 import { linkRoutes } from "./services-links";
 import { deviceRoutes } from "./services-devices";
+import { sharedScreenRoutes } from "./services-screens";
 import { runAction } from "./bridge";
 import { COUNTRIES } from "../currency";
 import { fxOf } from "../school-currency";
@@ -118,6 +119,7 @@ export function routes(r: ConnectRouter) {
   videoRoutes(r);
   aiRoutes(r);
   deviceRoutes(r);
+  sharedScreenRoutes(r);
   r.service(SchoolService, {
     async getSchool(_req, hc) {
       const sc = callOf(hc).ctx.school;

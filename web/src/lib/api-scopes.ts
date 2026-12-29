@@ -91,6 +91,8 @@ export const API_SCOPES = {
   "ai:settings": { label: "See and change who at the school can use the AI workspace", perms: ["settings.manage"] as Perm[] },
   "devices:read": { label: "Attendance devices and their readings", perms: ["settings.manage"] as Perm[] },
   "devices:write": { label: "Change or remove attendance devices (not add them or make tokens)", perms: ["settings.manage"] as Perm[] },
+  "screens:read": { label: "Shared screens, where they are showing and what they show", perms: ["settings.manage"] as Perm[] },
+  "screens:write": { label: "Change shared screens, turn them off and sign a browser out (not add them or make codes)", perms: ["settings.manage"] as Perm[] },
   "language:write": { label: "Set the key owner's language for EDUCOM's screens", perms: [] as Perm[] },
   "site:read": { label: "The school website's pages and its own domain's status", perms: ["settings.manage"] as Perm[] },
   "site:write": { label: "Create, edit, publish and delete school website pages; set and check the school's own domain", perms: ["settings.manage"] as Perm[] },
