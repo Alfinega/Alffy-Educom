@@ -536,3 +536,5 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 - VERIFIED: 8 kinds of account opened every menu page, 744 opens, no errors. New pages fit a phone in five languages.
 - FAILED, older than this work and left alone: on a phone the top bar is about 45 pixels too wide for EDUCOM staff. Opening many pages quickly can leave a page waiting, on the local copy only so far, when the offline helper is on; the version before this work does the same.
 - NOT VERIFIED: anything on the live site or live database, real phones, a real projector, Microsoft Excel itself.
+
+- V-EDU-217 VERIFIED locally: grade scales and marks from Excel on their own, without the other four and with no new migration: 448 unit tests, the build, 77 end-to-end checks, and the same 393 before-and-after comparison with 0 different. They can go live first.
