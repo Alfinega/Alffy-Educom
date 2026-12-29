@@ -205,3 +205,6 @@
 
 ## 2026-12-29 · C-EDU-117 (topic progress)
 - R-EDU-077 · Removing a topic from the syllabus also removes the lessons recorded under it, as already happens with its scores. Open, accepted; the page to remove a topic is for admins and heads of department only.
+
+## 2026-12-29 · C-EDU-118 (subject practice)
+- R-EDU-078 · Until teachers add questions, students find an empty page. It says so and tells teachers where to add them. A subject needs three multiple-choice questions for the class level. Open, for schools.

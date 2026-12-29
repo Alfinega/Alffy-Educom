@@ -608,3 +608,10 @@ Defaults chosen while the owner was away ("i let you auto drive"); any of them c
 - Students and parents read the teacher's note but not who wrote it. The form says that they can read it.
 - The lesson ticks and certificate on marketplace courses stay, because the owner then asked that nothing be removed. They work for any course.
 - No notice is sent when a topic is covered: a school teaches hundreds of lessons a week.
+
+## D-EDU-153 · 2026-12-29 · Subject practice (C-EDU-118)
+Defaults chosen while the owner was away; any of them can be changed.
+- Nothing about coding, not even as one subject among others (the owner's rule, recorded as D-EDU-172). A school that teaches ICT can write its own questions like any other subject.
+- Questions come only from the school's own bank. EDUCOM ships none, so none can be wrong for a school's syllabus.
+- Fewer points after a miss, because the answer has been shown by then. Not zero, so going back over mistakes is worth doing.
+- The page stays at /lab/practice, so links from this morning still open.

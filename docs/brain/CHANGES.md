@@ -657,3 +657,14 @@
 - Files: web/src/lib/{topic-progress,topic-progress-rules}.ts, web/src/lib/rpc/services-topics.ts, web/src/app/(app)/topics/**, web/src/components/progress-bar.tsx, timetable, portal and online class pages, web/src/db/schema.ts, web/drizzle/0081_topic_lessons.sql, brain/proto and its generated files, menu, help, features page, audit labels, translations.
 - Migration 0081 only adds one empty table, topic_lessons. Apply it before this code goes live. Decision D-EDU-152. Verification V-EDU-198.
 - To undo: revert the pull request; the table can stay, nothing else reads it.
+
+## C-EDU-118 (2026-12-29): subject practice in place of coding practice
+- The owner's words: "repurpose all features we picked from innovate and dont remove any of them", then "educom doesnt theach coding … i dont expect anything inconcern with coding except upon request". Amends C-EDU-112.
+- Coding practice is now Subject practice: revision in every subject from the school's own question bank, ten questions at a time, on top of the Learning lab's "Practise on your own" (C-EDU-081). Questions a student hasn't had right come first, and the right answer now stays on the page after each one (before, it was never shown).
+- A question gives 10 points when it is right the first time, 5 when right after a miss, once only. Points, a streak of days, questions right each month, a top ten for the class or school (first name and one initial), and a class page for teachers. The admin can hide the top ten. Points never touch marks.
+- Gone: the code editor, the Python interpreter and its files, JavaScript runner, starter challenges, adding challenges, and every line about them in the menu, help, features page, API and translations. Packages pyodide and @types/emscripten are removed.
+- API: PracticeService keeps GetPracticeProgress, GetPracticeBoard, GetClassPractice and SetPracticeBoard, gains ListPracticeSubjects, and loses the five calls about coding challenges. AnswerGame also gives practice_points. REST: GET /practice/subjects is new; /practice/challenges is gone.
+- No migration. practice_attempts and practice_solves are used again, with the question's id as the key. practice_challenges stays, empty and unused. All three held 0 rows on the live database before the change.
+- Files: web/src/lib/{practice,practice-rules,practice-record,games}.ts, web/src/lib/rpc/services-practice.ts, web/src/app/(app)/lab/**, brain/proto and its generated files, package.json, turbo.json, menu, help, features page, audit labels, translations.
+- Decision D-EDU-153 and D-EDU-172. Verification V-EDU-199.
+- To undo: revert the pull request. Points earned with it would stay in the tables.

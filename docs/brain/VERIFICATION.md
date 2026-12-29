@@ -549,3 +549,7 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 ## 2026-12-29 · C-EDU-117 (topic progress), on a copy
 - V-EDU-198 VERIFIED locally: `npm test`, tsc, eslint and `next build` pass, migration 0081 applied to a local database at 0080, and 60 checks over REST and signed-in pages as teacher, student, parent, head of department and admin: who sees and records what; another class, another subject and another class's topic refused; days to come, last year and impossible dates refused; the same day again changes the record; empty school, class and year; five languages; the audit log.
 - NOT VERIFIED: signed in on the live site, real phones.
+
+## 2026-12-29 · C-EDU-118 (subject practice), on a copy
+- V-EDU-199 VERIFIED locally: `npm test`, tsc, eslint and `next build` pass, and 55 checks over REST and signed-in pages: points first time, after a miss and never twice; missed questions come back first; streak and totals; the top ten shown and hidden; a teacher's class page and nobody else's; parents turned away; the old coding pages and API calls are not found; no coding words on the pages of a student, a teacher and an admin; five languages. The checks for topic progress, courses, questions and the lab still pass.
+- NOT VERIFIED: signed in on the live site, real phones.

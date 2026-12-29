@@ -5,7 +5,7 @@
     "build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "outputs": [".next/**", "!.next/cache/**", "dist/**", "public/python/**", "src-tauri/target/release/bundle/**"]
+      "outputs": [".next/**", "!.next/cache/**", "dist/**", "src-tauri/target/release/bundle/**"]
     },
     "dev": { "cache": false, "persistent": true },
     "lint": { "dependsOn": ["^lint"] },

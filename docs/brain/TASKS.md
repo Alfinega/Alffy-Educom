@@ -261,5 +261,5 @@
 - [ ] Try each addition signed in on the live site, and marks from Excel with a real Excel file.
 ## 2026-12-29 · Portal features, repurposed for schools
 - [x] Topic progress (C-EDU-117).
-- [ ] Subject practice in place of coding practice (C-EDU-118).
+- [x] Subject practice in place of coding practice (C-EDU-118).
 - [ ] School competitions, any contest (C-EDU-119).
