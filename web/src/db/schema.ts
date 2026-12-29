@@ -997,10 +997,14 @@ export type SchoolSettings = {
 };
 
 export type Consents = {
-  enrolment: boolean;
-  dataPrivacy: boolean;
-  media: boolean;
-  crossBorderStorage: boolean;
+  /** null: nobody answered (C-EDU-133). Records from before then hold yes or no only. */
+  enrolment: boolean | null;
+  dataPrivacy: boolean | null;
+  media: boolean | null;
+  crossBorderStorage: boolean | null;
+  /** Asked since C-EDU-133; missing on older records means never asked. */
+  healthDetails?: boolean | null;
+  chatClasses?: boolean | null;
   givenBy: string;
   givenAt: string;
 };
@@ -2384,7 +2388,7 @@ export const consentChanges = pgTable("consent_changes", {
   id: uuid().primaryKey().defaultRandom(),
   schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
   studentId: uuid().notNull().references(() => students.id, { onDelete: "cascade" }),
-  /** enrolment | dataPrivacy | media | crossBorderStorage */
+  /** A ConsentField (lib/consent-rules.ts). */
   field: text().notNull(),
   /** The value asked for. */
   value: boolean().notNull(),
@@ -2393,6 +2397,27 @@ export const consentChanges = pgTable("consent_changes", {
   requestId: uuid().references(() => dataRequests.id, { onDelete: "set null" }),
   changedBy: uuid().references(() => users.id, { onDelete: "set null" }),
   changedByName: text().notNull(),
+  createdAt: created(),
+}, (t) => [index().on(t.studentId, t.createdAt)]);
+
+/** Every set of consent answers, never changed afterwards (C-EDU-133): what the school wrote down, and what a parent chose in their own account,
+ *  with who, when, and the version of the summary they were shown. The proof of consent. */
+export const consentRecords = pgTable("consent_records", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  studentId: uuid().notNull().references(() => students.id, { onDelete: "cascade" }),
+  /** school: written down by staff or an import. parent: chosen by the parent or guardian, signed in. */
+  source: text().$type<"school" | "parent">().notNull(),
+  /** enrolment | add_user | import | office | portal | api */
+  via: text().notNull(),
+  answers: jsonb().$type<Record<string, boolean>>().notNull(),
+  /** The parent or guardian who answered, as staff wrote it or as their account names them. */
+  givenBy: text().notNull(),
+  relationship: text(),
+  noticeVersion: text().notNull(),
+  language: text(),
+  recordedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  recordedByName: text().notNull(),
   createdAt: created(),
 }, (t) => [index().on(t.studentId, t.createdAt)]);
 

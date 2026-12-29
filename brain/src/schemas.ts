@@ -48,6 +48,9 @@ export const guardianSchema = z.object({
   isPrimaryFeePayer: z.boolean(),
 });
 
+/** true, false, or null when nobody has answered. */
+const consentAnswer = z.boolean().nullish().transform((v) => v ?? null);
+
 export const enrolmentSchema = z.object({
   applicationId: z.uuid().optional(),
   basic: z.object({
@@ -88,13 +91,16 @@ export const enrolmentSchema = z.object({
     scholarshipPct: z.coerce.number().min(0).max(100),
     paymentFrequency: z.enum(["termly", "monthly", "annually"]),
   }),
+  // C-EDU-133: null means nobody answered. That warns the school and never counts as a yes; a no to the first two stops the enrolment.
   consent: z.object({
-    enrolment: z.literal(true, "Enrolment consent is required"),
-    dataPrivacy: z.literal(true, "The data privacy agreement must be accepted (Uganda DPPA 2019)"),
-    media: z.boolean(),
-    crossBorderStorage: z.boolean(),
-    givenBy: req("Name of the parent or guardian giving consent"),
-  }),
+    enrolment: consentAnswer.refine((v) => v !== false, "The parent said no to enrolment, so this student can't be enrolled"),
+    dataPrivacy: consentAnswer.refine((v) => v !== false, "The parent said no to the school keeping records, so this student can't be enrolled in EDUCOM"),
+    media: consentAnswer,
+    crossBorderStorage: consentAnswer,
+    healthDetails: consentAnswer,
+    chatClasses: consentAnswer,
+    givenBy: z.string().trim().max(120, "Keep the name under 120 characters").default(""),
+  }).refine((v) => !!v.givenBy || Object.values(v).every((x) => typeof x !== "boolean"), { path: ["givenBy"], message: "Write the name of the parent or guardian who answered" }),
 });
 export type EnrolmentInput = z.infer<typeof enrolmentSchema>;
 
@@ -222,6 +228,8 @@ export const studentLoginSchema = z.object({
   email: loginEmail,
 });
 
+const yesNoBlank = z.enum(["yes", "no", ""]).optional().transform((v) => (v === "yes" ? true : v === "no" ? false : null));
+
 /** Enrol a new student from the Add user page and give them a sign-in. Fills the enrolment record with safe defaults. */
 export const quickStudentSchema = z.object({
   firstName: req("First name"),
@@ -236,14 +244,14 @@ export const quickStudentSchema = z.object({
   guardianRelationship: req("Relationship"),
   guardianPhone: ugPhone,
   guardianEmail: z.union([z.email(), z.literal("")]).optional(),
-  consentEnrolment: checkbox.pipe(z.literal(true, "Enrolment consent is required")),
-  consentPrivacy: checkbox.pipe(z.literal(true, "The data privacy agreement must be accepted (Uganda DPPA 2019)")),
-  consentBy: req("Name of the parent or guardian giving consent"),
+  // The same questions as the full enrolment form (C-EDU-133): yes, no, or blank for not answered.
+  consentEnrolment: yesNoBlank, consentDataPrivacy: yesNoBlank, consentCrossBorderStorage: yesNoBlank, consentHealthDetails: yesNoBlank, consentChatClasses: yesNoBlank, consentMedia: yesNoBlank,
+  consentBy: z.string().trim().max(120, "Keep the name under 120 characters").optional().default(""),
   email: z.union([z.literal(""), loginEmail]).optional().transform((v) => (v ? v : null)),
 });
 export type QuickStudentInput = z.infer<typeof quickStudentSchema>;
 
-/** The full enrolment record a quick student form stands for (media and cross-border consent off, standard fees). */
+/** The full enrolment record a quick student form stands for (standard fees). */
 export function quickStudentToEnrolment(v: QuickStudentInput) {
   return enrolmentSchema.parse({
     basic: { firstName: v.firstName, lastName: v.lastName, gender: v.gender, dateOfBirth: v.dateOfBirth, nationality: v.nationality },
@@ -251,7 +259,7 @@ export function quickStudentToEnrolment(v: QuickStudentInput) {
     guardians: [{ name: v.guardianName, relationship: v.guardianRelationship, phone: v.guardianPhone, email: v.guardianEmail ?? "", isPrimaryFeePayer: true }],
     health: {},
     logistics: { transport: "none", feePlan: "standard", scholarshipPct: 0, paymentFrequency: "termly" },
-    consent: { enrolment: true, dataPrivacy: true, media: false, crossBorderStorage: false, givenBy: v.consentBy },
+    consent: { enrolment: v.consentEnrolment, dataPrivacy: v.consentDataPrivacy, media: v.consentMedia, crossBorderStorage: v.consentCrossBorderStorage, healthDetails: v.consentHealthDetails, chatClasses: v.consentChatClasses, givenBy: v.consentBy },
   });
 }
 
