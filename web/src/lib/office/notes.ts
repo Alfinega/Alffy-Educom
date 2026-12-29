@@ -31,7 +31,7 @@ export function problemText(e: unknown, t: T = same): string | null {
     damaged: t("That file is damaged or isn't a Word, Excel or PowerPoint file."),
     old_type: t("EDUCOM opens the newer Office files. Save it as .docx, .xlsx or .pptx and try again."),
     csv: t("Save the file as an Excel workbook (.xlsx) first, then open it here."),
-    unknown_type: t("EDUCOM opens Word (.docx), Excel (.xlsx), PowerPoint (.pptx), text (.txt, .md) and web page (.html, .css, .js) files."),
+    unknown_type: t("EDUCOM opens Word (.docx), Excel (.xlsx), PowerPoint (.pptx) and text (.txt, .md) files."),
     no_sheets: t("There's no sheet with anything in it."),
     sheet_missing: t("That workbook has no sheet called %s."),
     sheet_size: t("That sheet is too big: %s rows by %s columns. EDUCOM's spreadsheets hold up to %s rows by %s columns."),
@@ -39,7 +39,6 @@ export function problemText(e: unknown, t: T = same): string | null {
     no_slides: t("There are no slides in that file."),
     slides_many: t("That deck needs %s slides. EDUCOM decks hold up to %s."),
     doc_long: t("That document has %s characters. EDUCOM documents hold up to %s."),
-    code_long: t("That file has %s characters. EDUCOM code files hold up to %s in each part."),
     too_much: t("There's too much in that file to save as one EDUCOM file. Split it and open the parts."),
   } as Record<string, string>)[e.code];
   return line ? fill(line, ...e.n) : t("That file is damaged or isn't a Word, Excel or PowerPoint file.");

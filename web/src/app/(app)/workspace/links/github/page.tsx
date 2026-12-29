@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
   return { title: t("My repositories") };
 }
-const OPENS = /\.(docx|xlsx|pptx|txt|md|html?|css|js)$/i;
+const OPENS = /\.(docx|xlsx|pptx|txt|md)$/i;
 
 /** The person's repositories and folders on GitHub: open a file, or, with `file`, choose where to save one (C-EDU-131). */
 export default async function GitHubBrowse({ searchParams }: { searchParams: Promise<{ repo?: string; path?: string; file?: string }> }) {
@@ -38,7 +38,7 @@ export default async function GitHubBrowse({ searchParams }: { searchParams: Pro
         <>
           <nav aria-label={t("Folder")} className="flex flex-wrap gap-1 text-sm"><Link className="underline" href={to("")}>{t("My repositories")}</Link> / <Link className="underline" href={to(repo)}>{repo}</Link>{crumbs.map((c, i) => <span key={i}> / <Link className="underline" href={to(repo, crumbs.slice(0, i + 1).join("/"))}>{c}</Link></span>)}</nav>
           {file && <QuickForm action={saveOut} title={t("Save in this folder")} cols={2} reset={false} submit={t("Save here")} hidden={{ fileId: file.id, provider: "github", repo, folder: path }} fields={[
-            { name: "format", label: t("As"), type: "select", required: true, defaultValue: saveFormats("github", file.kind, file.content)[0], options: saveFormats("github", file.kind, file.content).map((f) => ({ value: f, label: `.${f}` })) },
+            { name: "format", label: t("As"), type: "select", required: true, defaultValue: saveFormats("github", file.kind)[0], options: saveFormats("github", file.kind).map((f) => ({ value: f, label: `.${f}` })) },
             { name: "asNew", label: t("Save as a new copy"), type: "checkbox" },
           ]} />}
           <ul className="card divide-y divide-stone-100 p-0 text-sm">{entries.map((e) => (

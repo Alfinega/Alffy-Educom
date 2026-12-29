@@ -645,3 +645,56 @@
 - Files: web/src/lib/{lesson-recordings,recording-rules,recording-store,jobs}.ts, online-classes/[id]/{recorder.ts,recording-card.tsx,room.tsx,page.tsx}, api/online-classes/[id]/recording, api/recordings/[id], settings, public/tick.js, services-life.ts, endpoints.ts, scopes.ts, brain/proto and its generated files, translations.
 - Migration 0080_lesson_recordings: two new tables, both empty while it is off. Decision D-EDU-165. Risks R-EDU-088 to R-EDU-090. Verification V-EDU-215.
 - To undo: nothing to switch off; revert the pull request.
+
+## C-EDU-117 (2026-12-29): topic progress
+- The owner's words: "corse progress may stay but repurposed towards topics covered in the students lessons and so on not coding", then "repurpose all features we picked from innovate and dont remove any of them".
+- A new page, Topic progress (Teaching menu). A teacher picks a topic from the school's own syllabus (Topics and competencies), the day, a few words on what the lesson covered, and ticks when the class has finished the topic. Students see their class's topics subject by subject: covered, started and not started. Parents see their children's. Heads of department see their department, admins every class.
+- Links to it from a teacher's own timetable, from an ended online class, and from the parent and student portal.
+- One record per class, topic and day; the same day again changes it. A teacher can take a wrong one off. Progress belongs to a school year, so a new year starts with nothing covered.
+- A school with no topics loaded, a class with none, and a school with no current year each get a plain message with where to go next.
+- API: TopicProgressService lists, reads, records and takes off lessons (topics:read, topics:write). REST: GET /topic-progress, GET /topic-progress/{classId}/{subjectId}, POST /topic-progress/{classId}/lessons, POST /topic-lessons/{id}/remove.
+- Course progress and certificates in the marketplace (C-EDU-114) stay as they are.
+- Files: web/src/lib/{topic-progress,topic-progress-rules}.ts, web/src/lib/rpc/services-topics.ts, web/src/app/(app)/topics/**, web/src/components/progress-bar.tsx, timetable, portal and online class pages, web/src/db/schema.ts, web/drizzle/0081_topic_lessons.sql, brain/proto and its generated files, menu, help, features page, audit labels, translations.
+- Migration 0081 only adds one empty table, topic_lessons. Apply it before this code goes live. Decision D-EDU-152. Verification V-EDU-198.
+- To undo: revert the pull request; the table can stay, nothing else reads it.
+
+## C-EDU-118 (2026-12-29): subject practice in place of coding practice
+- The owner's words: "repurpose all features we picked from innovate and dont remove any of them", then "educom doesnt theach coding … i dont expect anything inconcern with coding except upon request". Amends C-EDU-112.
+- Coding practice is now Subject practice: revision in every subject from the school's own question bank, ten questions at a time, on top of the Learning lab's "Practise on your own" (C-EDU-081). Questions a student hasn't had right come first, and the right answer now stays on the page after each one (before, it was never shown).
+- A question gives 10 points when it is right the first time, 5 when right after a miss, once only. Points, a streak of days, questions right each month, a top ten for the class or school (first name and one initial), and a class page for teachers. The admin can hide the top ten. Points never touch marks.
+- Gone: the code editor, the Python interpreter and its files, JavaScript runner, starter challenges, adding challenges, and every line about them in the menu, help, features page, API and translations. Packages pyodide and @types/emscripten are removed.
+- API: PracticeService keeps GetPracticeProgress, GetPracticeBoard, GetClassPractice and SetPracticeBoard, gains ListPracticeSubjects, and loses the five calls about coding challenges. AnswerGame also gives practice_points. REST: GET /practice/subjects is new; /practice/challenges is gone.
+- No migration. practice_attempts and practice_solves are used again, with the question's id as the key. practice_challenges stays, empty and unused. All three held 0 rows on the live database before the change.
+- Files: web/src/lib/{practice,practice-rules,practice-record,games}.ts, web/src/lib/rpc/services-practice.ts, web/src/app/(app)/lab/**, brain/proto and its generated files, package.json, turbo.json, menu, help, features page, audit labels, translations.
+- Decision D-EDU-153 and D-EDU-172. Verification V-EDU-199.
+- To undo: revert the pull request. Points earned with it would stay in the tables.
+
+## C-EDU-119 (2026-12-29): school competitions, any contest
+- The owner's words: "repurpose all features we picked from innovate and dont remove any of them". Amends C-EDU-113.
+- Competitions is now School competitions. A teacher picks a kind (sports, debate, music, dance and drama, science fair, quiz, or another contest), which fills in stages and categories to start from; every line can be changed, and picking a kind never writes over what was typed. The kind shows on the list and the competition's page. Stages, team, results, the fee note and the Excel team list work as before.
+- API: competitions carry kind; it can be left out, which means "other" for a new one and "unchanged" for a change.
+- Files: web/src/lib/{competitions,competition-rules}.ts, web/src/lib/rpc/services-competitions.ts, web/src/app/(app)/competitions/**, web/src/db/schema.ts, web/drizzle/0082_competition_kind.sql, brain/proto and its generated files, menu, help, features page, translations.
+- Migration 0082 only adds one column, competitions.kind, "other" unless chosen; the table held 0 rows on the live database. Apply it before this code goes live. Decision D-EDU-154. Verification V-EDU-200.
+- To undo: revert the pull request; the column can stay.
+
+## C-EDU-132 (2026-12-29): Office no longer makes code files
+- The owner's words: "remove the code files too" and "educom doesnt theach coding". Code files (C-EDU-085) are out of the Office menu, the New file list, the page for one kind, the editor and its runner, opening from the device, Google Drive and GitHub, saving out, the API's kinds, the public features page and the translations.
+- Nothing stored is deleted. A code file made before this opens as plain text with a Download button for its owner and the people it was already shared with. It can't be run, changed, restored to an older version or shared again; the owner can still move it to the bin. The live site held one.
+- API: OfficeService refuses kind "code" when making, listing by kind, saving, sharing and importing (.html, .css, .js). GetFile, ExportFile and a list without a kind still give old ones.
+- Files: web/src/lib/{workspace,workspace-rules,nav}.ts, lib/office/{files,links,links-rules,notes}.ts, lib/rpc/services-office.ts, app/(app)/workspace (old-code.tsx new; code-design.tsx became design.tsx; code/page.tsx removed), features page, translations, brain/proto and its generated files, tests.
+- No migration. Decision D-EDU-172. Verification V-EDU-225.
+- To undo: revert the pull request.
+
+## C-EDU-133 (2026-12-29): the six gaps in the consent forms
+- The owner's words: "what is missing on the consent forms" and "fix all six". One set of questions, one set of rules (`web/src/lib/consent-rules.ts`, `web/src/lib/consents.ts`) for the enrolment form, Add user, the import, the student's page, the parent portal and the API.
+- 1, storage: every form says plainly that records are kept on servers in the United States and asks yes or no. The old tick said "cross-border" and didn't say where.
+- 2, privacy: a short true summary stands on every form. The full policy isn't published, so the form says so and links nowhere. `PRIVACY_POLICY_PATH` is the one place to put the address once it is.
+- 3, proof: a parent answers in their own portal, signed in as themselves; the name, time, relationship, language and version of the summary are kept in `consent_records`. What staff write down reads "Recorded by the school, not yet confirmed by the parent" until then. A card on the parent's portal page asks them to check. Nothing is sent outside the app.
+- 4, separate questions for health details, and for chat and live classes, each with what a no means. After a no to health, new health details are refused (staff, biodata form, details changes, portal corrections, enrolment, import) and existing ones become a request to the school to remove them. After a no to chat, the learner can't start or send chats, isn't added to class groups and can't join live classes.
+- 5, import and Add user: the import has a column for each question. A blank is "not answered", never a yes; the preview names what is missing by question and line, and how many under-13s can't sign in yet. The box asserting that the school holds signed consent is gone, and so is "School, bulk import by …" as the giver. Add user asks the same six questions.
+- 6, languages and API: every line in English, Swahili, French, Luganda and Arabic (drafts), including import problems and refusals. ConsentService lists, reads and records consents and lets a parent answer with their own key; scopes consents:read, consents:write and consents:confirm. The parent's own answer is the one API call that is not an MCP tool, so an assistant can't give it.
+- New page Students, Consents: who has answers missing or not yet confirmed, by class. Two help articles. The school export gains the two new answers. Erasing a student takes the names out of their consent records.
+- Consents already on record are not changed. They show as not yet confirmed, and the questions nobody asked show as missing.
+- Migration 0083 adds one empty table, consent_records. Apply it before this code goes live. Decision D-EDU-173. Risk R-EDU-096. Verification V-EDU-226.
+- Files: web/src/lib/{consent-rules,consents,enrol,importer,accounts,ai,online-classes,lesson-recordings,safety-net,school-export,nav,api-scopes,help-articles}.ts, web/src/lib/rpc/{services-consent,scopes}.ts, web/src/lib/mcp/tools.ts, web/src/components/consent-questions.tsx, the pages above, brain/src/schemas.ts, brain/proto and its generated files, translations, tests.
+- To undo: revert the pull request; the table can stay, older code does not read it. Older code reads an unanswered question as a no.

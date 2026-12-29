@@ -1,8 +1,12 @@
 /* Office suite (C-EDU-084): documents, spreadsheets and slide decks kept as JSON. Pure rules; no database here. */
 import { cellLines, inlineHtml, parseMarkdown } from "./office/markdown";
 
-export const FILE_KINDS = ["doc", "sheet", "slides", "code", "design"] as const;
-export type FileKind = (typeof FILE_KINDS)[number];
+/** The kinds a person can make. EDUCOM doesn't teach coding, so code files are no longer made (C-EDU-132, D-EDU-172); ones already kept can still be read. */
+export const FILE_KINDS = ["doc", "sheet", "slides", "design"] as const;
+export type MadeKind = (typeof FILE_KINDS)[number];
+export type FileKind = MadeKind | "code";
+export const canMake = (k: string): k is MadeKind => (FILE_KINDS as readonly string[]).includes(k);
+export const OLD_KIND = "EDUCOM no longer makes code files. This one can be read and downloaded, but not changed.";
 export const KIND_LABEL: Record<string, string> = { doc: "Document", sheet: "Spreadsheet", slides: "Slides", code: "Code", design: "Design" };
 
 export const DOC_MAX = 200_000;
@@ -16,11 +20,8 @@ export type SheetContent = { cells: string[][] };
 export type Slide = { title: string; points: string[]; layout: "title" | "points" };
 export type SlidesContent = { slides: Slide[] };
 
-/* Code files (C-EDU-085): a small web page (HTML, CSS, JavaScript) or plain JavaScript. Runs only in the reader's browser, in a sandbox. */
-export const CODE_LANGS = ["web", "js"] as const;
-export type CodeLang = (typeof CODE_LANGS)[number];
-export const CODE_PART_MAX = 100_000;
-export type CodeContent = { lang: CodeLang; html: string; css: string; js: string };
+/* Code files (C-EDU-085): kept only so the ones made before C-EDU-132 can still be read and downloaded. */
+export type CodeContent = { lang: "web" | "js"; html: string; css: string; js: string };
 
 /* Design files (C-EDU-085): shapes and text on a canvas, kept as numbers and words (no pictures uploaded). */
 export const SHAPE_TYPES = ["rect", "ellipse", "line", "text"] as const;
@@ -43,7 +44,6 @@ export function emptyContent(kind: FileKind): unknown {
   if (kind === "doc") return { markdown: "" };
   if (kind === "sheet") return { cells: Array.from({ length: 20 }, () => Array.from({ length: 8 }, () => "")) };
   if (kind === "slides") return { slides: [{ title: "Title", points: [], layout: "title" }] };
-  if (kind === "code") return { lang: "web", html: "<h1>Hello</h1>\n<p id=\"out\"></p>", css: "body { font-family: sans-serif; }", js: "document.getElementById(\"out\").textContent = \"It works.\";\nconsole.log(2 + 2);" };
   if (kind === "design") return { width: 794, height: 1123, background: "#ffffff", shapes: [] };
   return {};
 }
@@ -86,16 +86,7 @@ export function cleanContent(kind: FileKind, input: unknown): { ok: true; conten
     }
     return { ok: true, content: { slides } };
   }
-  if (kind === "code") {
-    const lang = o.lang ?? "web";
-    if (!CODE_LANGS.includes(lang as CodeLang)) return { ok: false, error: "Code can be a web page or JavaScript." };
-    const parts = { html: o.html ?? "", css: o.css ?? "", js: o.js ?? "" };
-    for (const [k, v] of Object.entries(parts)) {
-      if (typeof v !== "string") return { ok: false, error: `The ${k.toUpperCase()} didn't come through.` };
-      if (v.length > CODE_PART_MAX) return { ok: false, error: `Each part of the code can be up to ${CODE_PART_MAX.toLocaleString("en-GB")} characters.` };
-    }
-    return { ok: true, content: { lang, ...(parts as unknown as Record<string, string>) } };
-  }
+  if (kind === "code") return { ok: false, error: OLD_KIND };
   if (kind === "design") {
     const width = Math.round(Number(o.width)), height = Math.round(Number(o.height));
     if (!Number.isFinite(width) || !Number.isFinite(height) || width < DESIGN_SIZE_MIN || height < DESIGN_SIZE_MIN || width > DESIGN_SIZE_MAX || height > DESIGN_SIZE_MAX) return { ok: false, error: `The canvas can be ${DESIGN_SIZE_MIN} to ${DESIGN_SIZE_MAX} pixels each way.` };

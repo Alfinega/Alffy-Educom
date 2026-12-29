@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { requirePage } from "@/lib/auth";
@@ -82,6 +83,7 @@ export default async function Timetable({ searchParams }: PageProps<"/timetable"
                           <div className="font-medium">{subj.get(x.subjectId)?.code}</div>
                           <div className="text-stone-500">{mine ? where.get(x.streamId) : who.get(x.teacherId ?? "") ?? t("No teacher")}{x.room ? ` · ${x.room}` : ""}</div>
                           {todos.filter((tv) => tv.slotId === x.id).map((tv) => <a key={tv.id} href="/todos" className="mt-1 block truncate text-amber-800" title={fill(t("Your to-do: %s"), tv.title)}>☐ {tv.title}</a>)}
+                          {mine && term?.isActive && <Link href={`/topics/${x.streamId}/${x.subjectId}`} className="mt-1 block text-brand-700 underline">{t("Record topic")}</Link>}
                           {canManage && <DeleteSlot id={x.id} />}
                         </div>
                       ))}

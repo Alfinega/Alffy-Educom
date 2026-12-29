@@ -26,7 +26,7 @@ const EVERYTHING: { group: string; text: string; items: string[] }[] = [
   { group: "Students", text: "From the first application to graduation day, every student's story in one place.",
     items: ["Admissions", "Students", "Details changes", "Attendance", "QR register", "Promotion", "Alumni"] },
   { group: "Teaching", text: "Timetables, live lessons, assignments, exams and report cards that work together.",
-    items: ["Timetable", "Online classes", "Assignments", "Exams", "Grading", "Competency scores", "Report cards", "UNEB pack", "UNEB results", "Teaching insights", "Results in 3D", "Curriculum and subjects", "S3 and S4 electives", "Learning lab", "Coding practice", "Competitions", "Video lessons"] },
+    items: ["Timetable", "Online classes", "Assignments", "Exams", "Grading", "Competency scores", "Report cards", "UNEB pack", "UNEB results", "Teaching insights", "Results in 3D", "Curriculum and subjects", "S3 and S4 electives", "Topic progress", "Learning lab", "Subject practice", "School competitions", "Video lessons"] },
   { group: "Money", text: "Fees, payroll, wallets and a school marketplace, with books that balance themselves.",
     items: ["Fees", "Finance reports", "Expenses", "Refunds", "Financial statements", "Withholding tax", "Match a statement", "Payroll", "Wallet", "Marketplace", "Courses", "Fees in several currencies"] },
   { group: "Community", text: "Announcements, chat, a school feed and student elections.",
@@ -36,7 +36,7 @@ const EVERYTHING: { group: string; text: string; items: string[] }[] = [
   { group: "Leadership", text: "Dashboards for every role, analytics, a 3D campus and connections to your other systems.",
     items: ["Dashboard", "Analytics", "Campus 3D", "To-dos", "Safeguarding", "Safety controls", "Shared screens", "Help centre"] },
   { group: "Work and connect", text: "An office suite, a school website, five languages, and ways to connect your other systems and AI agents.",
-    items: ["Documents, spreadsheets and slides", "Open and save Word, Excel and PowerPoint files", "Code editor", "Design tool", "School website", "English, Swahili, French, Luganda and Arabic", "Developer API", "MCP server for AI agents", "Apps for Windows, Mac, Linux and Android that work offline"] },
+    items: ["Documents, spreadsheets and slides", "Open and save Word, Excel and PowerPoint files", "Design tool", "School website", "English, Swahili, French, Luganda and Arabic", "Developer API", "MCP server for AI agents", "Apps for Windows, Mac, Linux and Android that work offline"] },
 ];
 
 function Check() {

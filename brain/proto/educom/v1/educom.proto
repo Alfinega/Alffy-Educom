@@ -4351,6 +4351,8 @@ message AnswerGameResponse {
   // Practice only: the right option, shown straight away.
   optional int32 answer = 4;
   bool finished = 5;
+  // Practice only: points earned now. 10 the first time a question is met, 5 after a miss, 0 when it was right before.
+  optional int32 practice_points = 6;
 }
 
 // Science simulations and class activities (C-EDU-082). Scopes: lab:read, lab:write.
@@ -4583,13 +4585,12 @@ service OfficeService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
   // A file in a ready-to-use format. Without a format: a document as safe HTML, a spreadsheet as an Excel workbook (.xlsx),
-  // slides as a Markdown outline, a design as SVG, and code as the sandboxed page EDUCOM would run.
+  // slides as a Markdown outline, and a design as SVG. A code file from before EDUCOM stopped making them comes as a web page.
   // Ask for docx to get a document as Word, or pptx to get slides as PowerPoint.
-  // Code is never run on EDUCOM's servers; if you run the page, run it in a sandbox without network access.
   rpc ExportFile(ExportFileRequest) returns (ExportFileResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  // Opens a Word (.docx), Excel (.xlsx), PowerPoint (.pptx), text (.txt, .md) or web page (.html, .css, .js) file as a new Office file.
+  // Opens a Word (.docx), Excel (.xlsx), PowerPoint (.pptx) or text (.txt, .md) file as a new Office file.
   // The file is read and not kept. Files can be up to 3 MB here.
   rpc ImportFile(ImportFileRequest) returns (ImportFileResponse);
 }
@@ -4616,7 +4617,7 @@ message ImportFileResponse {
 
 message ExportFileRequest {
   string id = 1;
-  // doc: html or docx. sheet: xlsx. slides: md or pptx. design: svg. code: html. Leave out for the first of these.
+  // doc: html or docx. sheet: xlsx. slides: md or pptx. design: svg. Leave out for the first of these.
   optional string format = 2;
 }
 
@@ -4632,7 +4633,7 @@ message ExportFileResponse {
 
 message OfficeFile {
   string id = 1;
-  // doc, sheet, slides, code or design.
+  // doc, sheet, slides or design. A few older files are code: they can be read, exported and binned, not made, changed or shared.
   string kind = 2;
   string title = 3;
   string owner_id = 4;
@@ -5456,19 +5457,13 @@ message SignOutSharedScreenDeviceRequest {
 }
 message SignOutSharedScreenDeviceResponse {}
 
-// Coding practice (C-EDU-112): Python and JavaScript challenges with points, a streak and a leaderboard. Scopes: lab:read, lab:write.
+// Subject practice (C-EDU-118): points, a streak and a top ten for the questions students answer on their own from the school's question bank. To play a round, use GameService: StartPractice, then AnswerGame. Scopes: lab:read; settings:write to show or hide the top ten.
 service PracticeService {
-  // EDUCOM's starter set and the school's own challenges, with the key owner's progress on each.
-  rpc ListPracticeChallenges(ListPracticeChallengesRequest) returns (ListPracticeChallengesResponse) {
+  // The subjects the key owner can practise in their class, with how many questions each has. Empty for teachers.
+  rpc ListPracticeSubjects(ListPracticeSubjectsRequest) returns (ListPracticeSubjectsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  // One challenge: the task, the starting code and its checks. A hidden check gives its input but not its answer.
-  rpc GetPracticeChallenge(GetPracticeChallengeRequest) returns (GetPracticeChallengeResponse) {
-    option idempotency_level = NO_SIDE_EFFECTS;
-  }
-  // Checks an answer. Run the code yourself and send what it gave for every check, in order. Students earn points once per challenge.
-  rpc SubmitPracticeAnswer(SubmitPracticeAnswerRequest) returns (SubmitPracticeAnswerResponse);
-  // The key owner's points, streak and challenges solved in each of the last six months.
+  // The key owner's points, streak and questions answered right in each of the last six months.
   rpc GetPracticeProgress(GetPracticeProgressRequest) returns (GetPracticeProgressResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -5480,97 +5475,27 @@ service PracticeService {
   rpc GetClassPractice(GetClassPracticeRequest) returns (GetClassPracticeResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  // A teacher adds a challenge for the school.
-  rpc CreatePracticeChallenge(CreatePracticeChallengeRequest) returns (CreatePracticeChallengeResponse);
-  // Hides a school's own challenge from students, or shows it again. Points already earned stay.
-  rpc SetPracticeChallengeLive(SetPracticeChallengeLiveRequest) returns (SetPracticeChallengeLiveResponse);
-  // The school's admin shows or hides the leaderboard for students.
+  // The school's admin shows or hides the top ten for students.
   rpc SetPracticeBoard(SetPracticeBoardRequest) returns (SetPracticeBoardResponse);
 }
 
-message PracticeChallengeSummary {
-  // A starter challenge's short name, or the id of a school's own challenge.
-  string key = 1;
-  string title = 2;
-  // python or javascript.
-  string language = 3;
-  // easy, medium or hard.
-  string difficulty = 4;
-  int32 points = 5;
-  // Added by this school, not part of EDUCOM's starter set.
-  bool own = 6;
-  // False when hidden from students.
-  bool live = 7;
-  // The key owner has solved it.
-  bool solved = 8;
-  int32 my_tries = 9;
-  // Students of this school who tried it and who solved it.
-  int32 tried_by = 10;
-  int32 solved_by = 11;
+message PracticeSubject {
+  string subject_id = 1;
+  string name = 2;
+  int32 questions = 3;
+  // Questions the key owner has had right at least once.
+  int32 right = 4;
 }
 
-message ListPracticeChallengesRequest {
-  // python or javascript; leave out for both.
-  optional string language = 1;
-  // easy, medium or hard; leave out for all.
-  optional string difficulty = 2;
-}
+message ListPracticeSubjectsRequest {}
 
-message ListPracticeChallengesResponse {
-  repeated PracticeChallengeSummary challenges = 1;
-}
-
-message PracticeCheck {
-  // For a program: the text it reads. For a function: its inputs as a JSON list, such as [3, "Aisha"].
-  string input = 1;
-  // For a program: what it should print. For a function: the answer as JSON. Left out when hidden.
-  optional string expected = 2;
-  bool hidden = 3;
-}
-
-message GetPracticeChallengeRequest {
-  string key = 1;
-}
-
-message GetPracticeChallengeResponse {
-  PracticeChallengeSummary challenge = 1;
-  string prompt = 2;
-  // The function to write. Empty for a whole Python program that reads input() and prints.
-  string function_name = 3;
-  string starter_code = 4;
-  repeated PracticeCheck checks = 5;
-  // Shown once solved, and to teachers.
-  optional string explanation = 6;
-  // The code the key owner sent last.
-  optional string last_code = 7;
-}
-
-message PracticeOutput {
-  // For a program: what it printed. For a function: what it gave back, as JSON.
-  optional string value = 1;
-  // Set instead of value when the code failed on this check.
-  optional string error = 2;
-}
-
-message SubmitPracticeAnswerRequest {
-  string key = 1;
-  string code = 2;
-  // One for each check, in the order GetPracticeChallenge gives them.
-  repeated PracticeOutput outputs = 3;
-}
-
-message SubmitPracticeAnswerResponse {
-  bool correct = 1;
-  // Whether each check passed, in order.
-  repeated bool passed = 2;
-  // Points earned now; 0 when wrong, solved before, or sent by a teacher.
-  int32 points = 3;
-  bool already_solved = 4;
-  optional string explanation = 5;
+message ListPracticeSubjectsResponse {
+  repeated PracticeSubject subjects = 1;
 }
 
 message GetPracticeProgressRequest {}
 
+// Questions answered right for the first time in a month.
 message PracticeMonth {
   // YYYY-MM.
   string month = 1;
@@ -5580,7 +5505,7 @@ message PracticeMonth {
 message GetPracticeProgressResponse {
   int32 points = 1;
   int32 solved = 2;
-  // Challenges open to the key owner.
+  // Questions open to the key owner now, in every subject.
   int32 total = 3;
   // Days in a row with practice, up to today or yesterday.
   int32 streak_days = 4;
@@ -5632,39 +5557,13 @@ message GetClassPracticeResponse {
   repeated ClassPracticeRow students = 3;
 }
 
-message CreatePracticeChallengeRequest {
-  string title = 1;
-  // python or javascript.
-  string language = 2;
-  // easy, medium or hard.
-  string difficulty = 3;
-  string prompt = 4;
-  // Leave out for a whole Python program. Needed for JavaScript.
-  optional string function_name = 5;
-  optional string starter_code = 6;
-  // 2 to 10, with at least one not hidden.
-  repeated PracticeCheck checks = 7;
-  optional string explanation = 8;
-}
-
-message CreatePracticeChallengeResponse {
-  string key = 1;
-}
-
-message SetPracticeChallengeLiveRequest {
-  string key = 1;
-  bool live = 2;
-}
-
-message SetPracticeChallengeLiveResponse {}
-
 message SetPracticeBoardRequest {
   bool shown_to_students = 1;
 }
 
 message SetPracticeBoardResponse {}
 
-// Competitions (C-EDU-113): contests with stages, and the school's team in each. No money moves here. Scopes: competitions:read, competitions:write.
+// School competitions (C-EDU-113, C-EDU-119): sports, debate, music, dance and drama, science fairs, quizzes and any other contest, with stages, and the school's team in each. No money moves here. Scopes: competitions:read, competitions:write.
 service CompetitionService {
   // The school's competitions, newest first.
   rpc ListCompetitions(ListCompetitionsRequest) returns (ListCompetitionsResponse) {
@@ -5709,6 +5608,8 @@ message Competition {
   bool manage = 9;
   // Learners in the team, for teachers.
   optional int32 team = 10;
+  // sports, debate, arts (music, dance and drama), science, quiz or other.
+  string kind = 11;
 }
 
 message ListCompetitionsRequest {}
@@ -5750,6 +5651,8 @@ message CreateCompetitionRequest {
   // Up to 10. Leave out when there are none.
   repeated string categories = 5;
   optional int64 fee = 6;
+  // sports, debate, arts, science, quiz or other. Leave out for other.
+  optional string kind = 7;
 }
 
 message CreateCompetitionResponse {
@@ -5764,6 +5667,8 @@ message UpdateCompetitionRequest {
   repeated CompetitionStage stages = 5;
   repeated string categories = 6;
   optional int64 fee = 7;
+  // Leave out to keep it as it is.
+  optional string kind = 8;
 }
 
 message UpdateCompetitionResponse {}
@@ -6086,7 +5991,7 @@ message SaveToLinkedAccountRequest {
   string id = 1;
   // google or github.
   string provider = 2;
-  // doc: docx or md. sheet: xlsx. slides: pptx or md. design: svg. code: html, or js for a script. Leave out for the usual one.
+  // doc: docx or md. sheet: xlsx. slides: pptx or md. design: svg. Leave out for the usual one.
   optional string format = 3;
   // GitHub only: owner/name, needed the first time, and the folder (leave out for the top folder).
   optional string repository = 4;
@@ -6131,6 +6036,111 @@ message LinkSettings {
   bool github_staff = 3;
   bool github_students = 4;
 }
+
+// Topic progress (C-EDU-117): which topics of a subject's syllabus a class has covered this school year, and what each lesson covered. Teachers record it; students see their own class and parents their children's. Scopes: topics:read, topics:write.
+service TopicProgressService {
+  // The classes and subjects the key owner may see, with how many topics are covered: those they teach or manage, and those of the learners they are or look after.
+  rpc ListTopicProgress(ListTopicProgressRequest) returns (ListTopicProgressResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // One class and subject, topic by topic, with the lessons recorded.
+  rpc GetTopicProgress(GetTopicProgressRequest) returns (GetTopicProgressResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Records what a lesson covered. One record per class, topic and day: sending the same day again changes it.
+  rpc RecordTopicLesson(RecordTopicLessonRequest) returns (RecordTopicLessonResponse);
+  // Takes a recorded lesson off, for one entered by mistake.
+  rpc RemoveTopicLesson(RemoveTopicLessonRequest) returns (RemoveTopicLessonResponse);
+}
+
+message SubjectTopicProgress {
+  string class_id = 1;
+  string class_name = 2;
+  string subject_id = 3;
+  string subject = 4;
+  // Topics in the class's syllabus for the whole year. 0 when the school hasn't loaded any.
+  int32 topics = 5;
+  int32 covered = 6;
+  // Begun but not finished.
+  int32 started = 7;
+  // Covered topics in whole per cent.
+  int32 percent = 8;
+}
+
+message LearnerTopicProgress {
+  string student_id = 1;
+  string name = 2;
+  string class_name = 3;
+  repeated SubjectTopicProgress subjects = 4;
+}
+
+message ListTopicProgressRequest {
+  // Only this class.
+  optional string class_id = 1;
+}
+
+message ListTopicProgressResponse {
+  // Classes and subjects the key owner teaches or manages.
+  repeated SubjectTopicProgress teaching = 1;
+  // The key owner's own class if they are a student, or their children's.
+  repeated LearnerTopicProgress learners = 2;
+}
+
+message GetTopicProgressRequest {
+  string class_id = 1;
+  string subject_id = 2;
+}
+
+message TopicLesson {
+  string id = 1;
+  // YYYY-MM-DD
+  string taught_on = 2;
+  string note = 3;
+  // This lesson finished the topic.
+  bool finished = 4;
+  // Who recorded it. Only for staff.
+  optional string recorded_by = 5;
+}
+
+message TopicState {
+  string topic_id = 1;
+  int32 term = 2;
+  optional string theme = 3;
+  string title = 4;
+  string competency = 5;
+  optional int32 periods = 6;
+  // not_started, started or covered.
+  string state = 7;
+  repeated TopicLesson lessons = 8;
+}
+
+message GetTopicProgressResponse {
+  SubjectTopicProgress progress = 1;
+  repeated TopicState topics = 2;
+  // The key owner may record lessons for this class and subject.
+  bool can_record = 3;
+}
+
+message RecordTopicLessonRequest {
+  string class_id = 1;
+  string topic_id = 2;
+  // YYYY-MM-DD, in this school year and not in the future.
+  string taught_on = 3;
+  // What the lesson covered, up to 500 characters. Students and parents can read it.
+  string note = 4;
+  // The class has finished the topic.
+  bool finished = 5;
+}
+
+message RecordTopicLessonResponse {
+  string id = 1;
+}
+
+message RemoveTopicLessonRequest {
+  string id = 1;
+}
+
+message RemoveTopicLessonResponse {}
 
 // Parents' consent (C-EDU-133): six questions about each learner, what is on record, who answered and when.
 // Scopes: consents:read and consents:write for staff who enrol students; consents:confirm for a parent's own key.

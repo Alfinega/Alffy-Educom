@@ -7,6 +7,7 @@ import { requireCtx } from "@/lib/auth";
 import type { FormState } from "@/components/action-form";
 import { getT } from "@/lib/i18n";
 import { noteText, type Note } from "@/lib/office/notes";
+import { FILE_KINDS } from "@/lib/workspace-rules";
 import { createFile, restoreVersion, saveFile, shareFile, trashFile, unshareFile } from "@/lib/workspace";
 
 const uuid = z.uuid("Choose from the list");
@@ -14,7 +15,7 @@ const uuid = z.uuid("Choose from the list");
 export async function newFile(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
     const ctx = await requireCtx();
-    const v = z.object({ kind: z.enum(["doc", "sheet", "slides", "code", "design"], "Pick a kind of file"), title: z.string().max(200) }).parse(Object.fromEntries(fd));
+    const v = z.object({ kind: z.enum(FILE_KINDS, "Pick a kind of file"), title: z.string().max(200) }).parse(Object.fromEntries(fd));
     const f = await createFile(ctx, v.kind, v.title);
     revalidatePath("/workspace", "layout");
     redirect(`/workspace/${f.id}`);
@@ -27,7 +28,7 @@ export async function openWorkspace(v: { kind: string; title: string; content: u
   let id: string | undefined;
   const r = await attempt(async () => {
     const ctx = await requireCtx();
-    const f = await createFile(ctx, z.enum(["doc", "sheet", "slides", "code"]).parse(v.kind), z.string().max(200).parse(v.title), v.content ?? null, z.string().regex(/^[a-z0-9]{1,8}$/).parse(v.from));
+    const f = await createFile(ctx, z.enum(["doc", "sheet", "slides"]).parse(v.kind), z.string().max(200).parse(v.title), v.content ?? null, z.string().regex(/^[a-z0-9]{1,8}$/).parse(v.from));
     id = f.id;
     revalidatePath("/workspace", "layout");
   });

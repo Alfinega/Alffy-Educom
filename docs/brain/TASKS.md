@@ -259,3 +259,14 @@
 - [x] All six are live (V-EDU-218). Lesson recording is there and switched off.
 - [ ] Owner: say which old Neon backups may be deleted. All 10 branch places and the snapshot place are full, so the next migration can't have a fresh backup.
 - [ ] Try each addition signed in on the live site, and marks from Excel with a real Excel file.
+## 2026-12-29 · Portal features, repurposed for schools
+- [x] Topic progress (C-EDU-117).
+- [x] Subject practice in place of coding practice (C-EDU-118).
+- [x] School competitions, any contest (C-EDU-119).
+
+## 2026-12-29 · Consent forms and Office
+- [x] Code files out of Office (C-EDU-132).
+- [x] The six consent gaps (C-EDU-133).
+- [ ] Owner's lawyer: check the consent wording (R-EDU-096).
+- [ ] Owner: publish the privacy policy, then set PRIVACY_POLICY_PATH so the forms link to it.
+- [ ] Schools: ask parents to answer under Consents in their portal.

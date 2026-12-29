@@ -34,13 +34,13 @@ export function linkRefusal(v: { provider: Provider; configured: boolean; settin
   return null;
 }
 
-/** The formats each kind of file is saved in; the first is offered first. Code is saved as a plain page or script, not EDUCOM's sandbox. */
-export function saveFormats(provider: Provider, kind: FileKind, content: unknown): string[] {
+/** The formats each kind of file is saved in; the first is offered first. Code files from before C-EDU-132 aren't saved out. */
+export function saveFormats(provider: Provider, kind: FileKind): string[] {
   if (kind === "doc") return provider === "github" ? ["md", "docx"] : ["docx", "md"];
   if (kind === "sheet") return ["xlsx"];
   if (kind === "slides") return ["pptx", "md"];
   if (kind === "design") return ["svg"];
-  return [(content as { lang?: string })?.lang === "js" ? "js" : "html"];
+  return [];
 }
 
 export const REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
@@ -60,13 +60,13 @@ export const GOOGLE_EXPORT: Record<string, { ext: string; mime: string }> = {
   "application/vnd.google-apps.spreadsheet": { ext: "xlsx", mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
   "application/vnd.google-apps.presentation": { ext: "pptx", mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation" },
 };
-const EXT_OF_MIME: Record<string, string> = { "text/plain": "txt", "text/markdown": "md", "text/html": "html", "text/css": "css", "text/javascript": "js", "application/javascript": "js", ...Object.fromEntries(Object.values(GOOGLE_EXPORT).map((x) => [x.mime, x.ext])) };
+const EXT_OF_MIME: Record<string, string> = { "text/plain": "txt", "text/markdown": "md", ...Object.fromEntries(Object.values(GOOGLE_EXPORT).map((x) => [x.mime, x.ext])) };
 /** A Drive file's name with an ending EDUCOM can go by: Drive names often have none. */
 export function driveName(name: string, mime: string): string {
   const ext = GOOGLE_EXPORT[mime]?.ext ?? EXT_OF_MIME[mime];
   return ext && !new RegExp(`\\.${ext}$`, "i").test(name) ? `${name}.${ext}` : name;
 }
 /** What Google's file picker lists. */
-export const PICKER_TYPES = [...Object.keys(GOOGLE_EXPORT), ...Object.values(GOOGLE_EXPORT).map((x) => x.mime), "text/plain", "text/markdown", "text/html", "text/css", "text/javascript"].join(",");
+export const PICKER_TYPES = [...Object.keys(GOOGLE_EXPORT), ...Object.values(GOOGLE_EXPORT).map((x) => x.mime), "text/plain", "text/markdown"].join(",");
 /** The Google project number, which the picker needs, is the first part of the client ID. */
 export const googleAppId = (clientId: string) => /^(\d+)-/.exec(clientId)?.[1] ?? "";

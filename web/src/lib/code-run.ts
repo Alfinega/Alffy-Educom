@@ -1,7 +1,5 @@
-/* Running a code file (C-EDU-085). The code runs only in the reader's own browser, inside an iframe with
-   sandbox="allow-scripts" (no same-origin, so no cookies, storage or EDUCOM session) and a Content Security Policy
-   that blocks all network requests, so a shared file can't reach EDUCOM or send anything anywhere.
-   Console output comes back to the page with postMessage, tagged with a one-off token. */
+/* A code file from before C-EDU-132 as one downloadable web page. EDUCOM never runs it. The page carries a Content Security
+   Policy that blocks all network requests, so opening someone else's file can't send anything anywhere. */
 
 export const RUN_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'";
 
@@ -23,6 +21,3 @@ export function sandboxDoc(code: { lang: "web" | "js"; html: string; css: string
   if (code.lang === "js") return `${head}</head><body>${js}</body></html>`;
   return `${head}<style>${guardClose(code.css, "style")}</style></head><body>${code.html}${js}</body></html>`;
 }
-
-/** A fresh token for one run. */
-export const runToken = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");

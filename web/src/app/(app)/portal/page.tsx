@@ -121,6 +121,7 @@ export default async function Portal() {
                     {exams.map((e) => <div key={e.id} className="text-xs">{t("Exam")}: {e.title} <span className="text-stone-500">{t("opens")} {d(e.opensAt)}</span></div>)}</div>}
                 </>);
               })()}
+              {stream && <Link className="btn-secondary" href="/topics">{t("Topics covered in class")}</Link>}
               {term && <Link className="btn-secondary" href={`/reports/${st.id}?term=${term.id}`}>{t("View report card")}</Link>}
               <Link className="btn-secondary" href={`/reports/${st.id}/transcript`}>{t("Transcript")}</Link>
             </div>

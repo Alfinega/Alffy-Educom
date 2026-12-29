@@ -546,3 +546,23 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 - VERIFIED, recording is off: LESSON_RECORDING and R2_RECORDINGS_BUCKET are not set on Vercel, no school has the recording setting, lesson_recordings is empty, and /api/recordings/{id} answers not found.
 - NOT VERIFIED on the live site: any signed-in page, so the missing Record button was seen on the tested copy only. Also real phones, a projector, Microsoft Excel itself, and a YouTube video playing in the library.
 - FAILED, not from this work: the Android check on #189, #190, #191 and #193 (the app closes or its menu does not open). It fails on alffy too. Web only for now, by the owner's rule.
+## 2026-12-29 · C-EDU-117 (topic progress), on a copy
+- V-EDU-198 VERIFIED locally: `npm test`, tsc, eslint and `next build` pass, migration 0081 applied to a local database at 0080, and 60 checks over REST and signed-in pages as teacher, student, parent, head of department and admin: who sees and records what; another class, another subject and another class's topic refused; days to come, last year and impossible dates refused; the same day again changes the record; empty school, class and year; five languages; the audit log.
+- NOT VERIFIED: signed in on the live site, real phones.
+
+## 2026-12-29 · C-EDU-118 (subject practice), on a copy
+- V-EDU-199 VERIFIED locally: `npm test`, tsc, eslint and `next build` pass, and 55 checks over REST and signed-in pages: points first time, after a miss and never twice; missed questions come back first; streak and totals; the top ten shown and hidden; a teacher's class page and nobody else's; parents turned away; the old coding pages and API calls are not found; no coding words on the pages of a student, a teacher and an admin; five languages. The checks for topic progress, courses, questions and the lab still pass.
+- NOT VERIFIED: signed in on the live site, real phones.
+
+## 2026-12-29 · C-EDU-119 (school competitions), on a copy
+- V-EDU-200 VERIFIED locally: `npm test`, tsc, eslint and `next build` pass, migration 0082 applied to a local database at 0081, and 61 checks over REST and signed-in pages: everything competitions did before, each kind saved, changed, left out and refused when unknown, and five languages. Questions and feedback was read through in the same pass: its wording is for any subject and needed no change (43 checks pass).
+- NOT VERIFIED: the form filling itself in when a kind is picked, by eye while signed in; the live site signed in; real phones.
+
+## 2026-12-29 · C-EDU-132, on a copy
+- V-EDU-225 VERIFIED locally: `npm test` passes, tsc and `next build` pass, eslint 0 errors. 23 checks over pages, actions and REST with a code file put straight into a local database: the owner and a person it was shared with read and download it with no editor, no Run and no share form; a student who has no share can't; saving, making, sharing and opening code files are refused; the file is unchanged afterwards; the menu, the API reference and the public site no longer offer them; French shown. The 98 Office checks still pass.
+- Live count before the change: 1 code file.
+- NOT VERIFIED: signed in on the live site.
+
+## 2026-12-29 · C-EDU-133 (consent forms), on a copy
+- V-EDU-226 VERIFIED locally: `npm test`, tsc, eslint and `next build` pass, and 186 checks over signed-in pages, forms and REST as admin, teacher, parent and student: an older record is unchanged and asks to be confirmed; the parent's answers with name and time; another parent's child, the learner and staff refused; each no does what the form says and nothing more; staff can't overturn a parent's no; blank answers don't block an enrolment and make no proof; an under-13 with no answer is refused at sign-in and one with a yes gets in; the import names what is missing; API scopes; every question and summary line in Swahili, French, Luganda and Arabic. Erasing a student removed the names from their consent record.
+- NOT VERIFIED: signed in on the live site; real phones; the translations by a speaker of each language.

@@ -568,6 +568,27 @@
       "when": 1798537398122,
       "tag": "0080_lesson_recordings",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798539482037,
+      "tag": "0081_topic_lessons",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798540305054,
+      "tag": "0082_competition_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1798542361336,
+      "tag": "0083_consent_records",
+      "breakpoints": true
     }
   ]
 }

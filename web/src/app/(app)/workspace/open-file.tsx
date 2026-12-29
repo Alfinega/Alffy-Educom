@@ -2,16 +2,16 @@
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { FileKind } from "@/lib/workspace-rules";
+import type { MadeKind } from "@/lib/workspace-rules";
 import { problemText } from "@/lib/office/notes";
 import { useT } from "@/lib/i18n-client";
 import { openWorkspace } from "./actions";
 
-const ACCEPT: Partial<Record<FileKind, string>> = { doc: ".docx,.txt,.md", sheet: ".xlsx", slides: ".pptx", code: ".html,.htm,.css,.js" };
+const ACCEPT: Partial<Record<MadeKind, string>> = { doc: ".docx,.txt,.md", sheet: ".xlsx", slides: ".pptx" };
 const ALL = Object.values(ACCEPT).join(",");
 
-/** Opens a Word, Excel, PowerPoint, text or web page file (C-EDU-130). The browser reads it; only its words and numbers are saved, so nothing is uploaded. */
-export function OpenFile({ kind }: { kind?: FileKind }) {
+/** Opens a Word, Excel, PowerPoint or text file (C-EDU-130). The browser reads it; only its words and numbers are saved, so nothing is uploaded. */
+export function OpenFile({ kind }: { kind?: MadeKind }) {
   const t = useT(), router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [pending, start] = useTransition();
@@ -45,7 +45,7 @@ export function OpenFile({ kind }: { kind?: FileKind }) {
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="btn-secondary" disabled={pending} onClick={() => input.current?.click()}>{pending ? t("Opening…") : t("Open a file from this device")}</button>
         <input ref={input} type="file" className="sr-only" tabIndex={-1} aria-hidden="true" accept={(kind && ACCEPT[kind]) || ALL} onChange={(e) => { void picked(e.target.files?.[0]); e.target.value = ""; }} />
-        <p className="muted min-w-0 flex-1 basis-64 text-sm">{t("Word, Excel, PowerPoint, text and web page files, up to 10 MB. The file stays on your device; EDUCOM saves a copy of its words and numbers.")}</p>
+        <p className="muted min-w-0 flex-1 basis-64 text-sm">{t("Word, Excel, PowerPoint and text files, up to 10 MB. The file stays on your device; EDUCOM saves a copy of its words and numbers.")}</p>
       </div>
       {choose && (
         <div className="space-y-2" role="group" aria-label={t("Which sheet?")}><p className="text-sm font-semibold">{t("Which sheet?")}</p>

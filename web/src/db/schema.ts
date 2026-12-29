@@ -559,6 +559,23 @@ export const studentElectives = pgTable("student_electives", {
 
 /* Competency-based gradebook (curriculum step 3). Scores are on NCDC's 0 to 3 scale to one decimal. */
 
+/**
+ * What each lesson covered (C-EDU-117): one row per class, topic and day. A topic is covered once any of its lessons
+ * says it finished the topic. Kept per school year, so next year's class starts with nothing covered.
+ */
+export const topicLessons = pgTable("topic_lessons", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  yearId: uuid().notNull().references(() => academicYears.id, { onDelete: "cascade" }),
+  streamId: uuid().notNull().references(() => streams.id, { onDelete: "cascade" }),
+  topicId: uuid().notNull().references(() => curriculumTopics.id, { onDelete: "cascade" }),
+  taughtOn: date().notNull(),
+  note: text().notNull().default(""),
+  finished: boolean().notNull().default(false),
+  recordedBy: uuid().references(() => users.id),
+  createdAt: created(),
+}, (t) => [uniqueIndex("topic_lessons_unique").on(t.yearId, t.streamId, t.topicId, t.taughtOn), index().on(t.topicId)]);
+
 /** One subject, class and term's competency sheet: draft until submitted, then published by the HOD or an admin. */
 export const lscSheets = pgTable("lsc_sheets", {
   id: uuid().primaryKey().defaultRandom(),
@@ -973,7 +990,7 @@ export type SchoolSettings = {
   /** Security & Privacy. Schools can only make these stricter than the platform defaults. */
   /** Lesson recording (C-EDU-125): the school's own switch, on top of EDUCOM's. Missing = off. Who confirmed that parents and teachers were told, and when. */
   recording?: { on: boolean; keepDays: number; confirmedBy?: string; confirmedAt?: string };
-  /** Coding practice (C-EDU-112): whether students see the leaderboard. Missing = shown. */
+  /** Subject practice (C-EDU-118): whether students see the top ten. Missing = shown. */
   practice?: { board: boolean };
   /** AI workspace (C-EDU-091): who at the school may use it and how many questions a day. Missing = off for everyone. */
   ai?: { staff: boolean; students: boolean; parents: boolean; dailyLimit: number };
@@ -2990,8 +3007,7 @@ export const devicePunches = pgTable("device_punches", {
   createdAt: created(),
 }, (t) => [uniqueIndex().on(t.deviceId, t.code, t.at), index().on(t.schoolId, t.createdAt)]);
 
-/* Coding practice (C-EDU-112). EDUCOM's starter set lives in code (lib/practice-starters.ts); a school's own challenges are
-   rows here. "key" is a starter's slug or a school challenge's id, so both kinds share attempts and solves. */
+/** NOT USED since C-EDU-118: EDUCOM doesn't teach coding (D-EDU-172). Empty, and kept only so that no data is ever dropped unasked. */
 export const practiceChallenges = pgTable("practice_challenges", {
   id: uuid().primaryKey().defaultRandom(),
   schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
@@ -3009,6 +3025,8 @@ export const practiceChallenges = pgTable("practice_challenges", {
   createdAt: created(),
 }, (t) => [index().on(t.schoolId)]);
 
+/* Subject practice (C-EDU-118): every answer a student gives practising on their own. "key" is the question bank item's id, kept as
+   text so that points stay when a teacher removes the question. "code" is always empty (it dates from C-EDU-112). */
 export const practiceAttempts = pgTable("practice_attempts", {
   id: uuid().primaryKey().defaultRandom(),
   schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
@@ -3019,7 +3037,7 @@ export const practiceAttempts = pgTable("practice_attempts", {
   createdAt: created(),
 }, (t) => [index().on(t.userId, t.key), index().on(t.userId, t.createdAt), index().on(t.schoolId, t.key)]);
 
-/** The first correct answer to each challenge, with its points. One row per person and challenge, so points count once. */
+/** The first right answer to each question, with its points. One row per person and question, so points count once. */
 export const practiceSolves = pgTable("practice_solves", {
   schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
   userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
@@ -3033,6 +3051,8 @@ export const competitions = pgTable("competitions", {
   id: uuid().primaryKey().defaultRandom(),
   schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
   name: text().notNull(),
+  /** What sort of contest (C-EDU-119). Only a label and a starting point; every kind works the same way. */
+  kind: text().$type<"sports" | "debate" | "arts" | "science" | "quiz" | "other">().notNull().default("other"),
   organiser: text().notNull().default(""),
   details: text().notNull().default(""),
   stages: jsonb().$type<{ name: string; startsOn: string; endsOn: string }[]>().notNull(),

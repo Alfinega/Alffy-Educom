@@ -8,6 +8,7 @@ import { UserError } from "./errors";
 import { bankSubjects } from "./question-bank";
 import { canTeach, myEnrolment, teachOptions } from "./learning";
 import { members } from "./people";
+import { recordPractice } from "./practice-record";
 import {
   PRACTICE_QUESTIONS, GAME_MIN_QUESTIONS, afterStep, answerRefusal, createRefusal, gameCode, joinRefusal, leaderboard, pickQuestions, playable, points, stepRefusal,
   type Status, type Step,
@@ -68,7 +69,11 @@ export async function startPractice(ctx: Ctx, subjectId: string) {
   if (!en) throw new UserError("You aren't in a class this year, so there is nothing to practise yet.");
   const subject = await db.query.subjects.findFirst({ where: and(eq(s.subjects.id, subjectId), eq(s.subjects.schoolId, ctx.school.id)) });
   if (!subject) throw new UserError("Subject not found.");
-  const picked = pickQuestions(await bankMcq(ctx.school.id, subject.id, await levelOf(en.streamId), null), PRACTICE_QUESTIONS);
+  // Questions they haven't had right yet come first (C-EDU-118).
+  const [items, solved] = await Promise.all([bankMcq(ctx.school.id, subject.id, await levelOf(en.streamId), null), db.select({ key: s.practiceSolves.key }).from(s.practiceSolves).where(and(eq(s.practiceSolves.userId, ctx.user.id), eq(s.practiceSolves.schoolId, ctx.school.id)))]);
+  const right = new Set(solved.map((x) => x.key));
+  const fresh = pickQuestions(items.filter((x) => !right.has(x.id)), PRACTICE_QUESTIONS);
+  const picked = [...fresh, ...pickQuestions(items.filter((x) => right.has(x.id)), PRACTICE_QUESTIONS - fresh.length)];
   if (picked.length < GAME_MIN_QUESTIONS) throw new UserError(`There aren't enough ${subject.name} questions for your class yet. Your teachers add them to the question bank.`);
   return db.transaction(async (tx) => {
     const [g] = await tx.insert(s.gameSessions).values({
@@ -159,12 +164,14 @@ export async function answerGame(ctx: Ctx, id: string, index: number, choice: nu
     const pts = g.mode === "live" ? points(correct, ms, g.seconds) : correct ? 100 : 0;
     await tx.insert(s.gameAnswers).values({ sessionId: g.id, playerId: me.id, index, choice, correct, ms: Math.max(0, ms), points: pts });
     const [p] = await tx.update(s.gamePlayers).set({ score: sql`${s.gamePlayers.score} + ${pts}` }).where(eq(s.gamePlayers.id, me.id)).returning();
+    let practice = 0;
     if (g.mode === "practice") {
+      practice = await recordPractice(tx, { schoolId: ctx.school.id, userId: ctx.user.id, questionId: q.bankItemId, correct });
       // Practice moves on by itself; the answer to this question is shown straight away.
       const last = index + 1 >= g.questions.length;
       await tx.update(s.gameSessions).set(last ? { status: "finished", finishedAt: new Date() } : { current: index + 1, questionAt: new Date() }).where(eq(s.gameSessions.id, g.id));
     }
-    return { correct, answer: g.mode === "practice" ? q.answer : null, points: pts, score: p.score, finished: g.mode === "practice" && index + 1 >= g.questions.length };
+    return { correct, answer: g.mode === "practice" ? q.answer : null, points: pts, score: p.score, practicePoints: g.mode === "practice" ? practice : null, finished: g.mode === "practice" && index + 1 >= g.questions.length };
   });
 }
 
@@ -182,18 +189,19 @@ export async function myGames(ctx: Ctx, limit = 30) {
   }));
 }
 
-/** Subjects a student can practise: those with at least three playable questions for their class level. */
-export async function practiceSubjects(ctx: Ctx) {
+/** Subjects a student can practise, with their questions: those with at least three playable ones for their class level. */
+export async function practiceQuestions(ctx: Ctx) {
   const en = await myEnrolment(ctx);
   if (!en) return [];
   const levelId = await levelOf(en.streamId);
   const rows = await db.select({ id: s.questionBankItems.id, subjectId: s.questionBankItems.subjectId, kind: s.questionBankItems.kind, prompt: s.questionBankItems.prompt, options: s.questionBankItems.options, answer: s.questionBankItems.answer, name: s.subjects.name })
     .from(s.questionBankItems).innerJoin(s.subjects, eq(s.subjects.id, s.questionBankItems.subjectId))
     .where(and(eq(s.questionBankItems.schoolId, ctx.school.id), eq(s.questionBankItems.kind, "mcq"), levelId ? or(eq(s.questionBankItems.levelId, levelId), isNull(s.questionBankItems.levelId)) : isNull(s.questionBankItems.levelId)));
-  const by = new Map<string, { id: string; name: string; n: number }>();
-  for (const r of playable(rows)) { const x = by.get(r.subjectId) ?? { id: r.subjectId, name: r.name, n: 0 }; x.n++; by.set(r.subjectId, x); }
-  return [...by.values()].filter((x) => x.n >= GAME_MIN_QUESTIONS).sort((a, b) => a.name.localeCompare(b.name));
+  const by = new Map<string, { id: string; name: string; questions: string[] }>();
+  for (const r of playable(rows)) { const x = by.get(r.subjectId) ?? { id: r.subjectId, name: r.name, questions: [] }; x.questions.push(r.id); by.set(r.subjectId, x); }
+  return [...by.values()].filter((x) => x.questions.length >= GAME_MIN_QUESTIONS).sort((a, b) => a.name.localeCompare(b.name));
 }
+export const practiceSubjects = async (ctx: Ctx) => (await practiceQuestions(ctx)).map((x) => ({ id: x.id, name: x.name, n: x.questions.length }));
 
 /** "class|subject" choices for hosting: each class and subject taught, then each subject for any class. */
 export async function hostChoices(ctx: Ctx) {

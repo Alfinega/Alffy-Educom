@@ -202,3 +202,14 @@
 
 ## 2026-12-29 · Found while testing C-EDU-120 to C-EDU-125, older than them
 - R-EDU-095 · With the offline helper (service worker) running, opening pages very fast can leave the next page waiting for connections. Seen on the local copy over plain HTTP, in the old version too. The live site uses a newer kind of connection, so it may not happen there. Open: check on a real phone.
+
+## 2026-12-29 · C-EDU-117 (topic progress)
+- R-EDU-077 · Removing a topic from the syllabus also removes the lessons recorded under it, as already happens with its scores. Open, accepted; the page to remove a topic is for admins and heads of department only.
+
+## 2026-12-29 · C-EDU-118 (subject practice)
+- R-EDU-078 · Until teachers add questions, students find an empty page. It says so and tells teachers where to add them. A subject needs three multiple-choice questions for the class level. Open, for schools.
+
+## 2026-12-29 · C-EDU-133 (consent forms)
+- R-EDU-096 · The questions, the summary and what a no means were written without a lawyer. To check against the Data Protection and Privacy Act 2019 and its 2021 Regulations: storage in the United States (section 19), health as special personal data, whether chat and live classes need their own consent, and the sentence that some records are needed by law. Open, for the owner's lawyer. Changing the words means a new `NOTICE_VERSION`.
+- R-EDU-097 · Existing schools have answers to collect: every consent recorded before this shows as not yet confirmed. Open, for schools. The Consents page lists them.
+- R-EDU-098 · Two parents who disagree: the latest answer stands and the earlier one stays in the history. Open, for the lawyer and the owner.
