@@ -598,6 +598,7 @@
 - One wrong row stops the whole file and each wrong row is listed by its row number. Reading a file only fills the sheet on the screen; nothing is saved until the teacher presses Save draft or Submit, and approval works as before.
 - A blank cell leaves the mark that is there. Published and submitted marks are never changed by a file. A file downloaded for another class, subject or term is refused.
 - .xlsx only. New-curriculum classes keep their own Competency scores page.
+- The mark boxes took half marks only, so a mark such as 66.67 from Excel couldn't be saved in the browser. They now take any mark from 0 to 100, as the API always did.
 - API: GradingService.ImportMarks, REST POST /mark-sheets/import (grades:write), takes the workbook or rows, with check_only and submit. GetMarkSheet rows now carry admission_no.
 - Files: web/src/lib/{marks-sheet,marks-import}.ts, web/src/app/api/grading/sheet/route.ts, web/src/app/(app)/grading/{actions.ts,sheet.tsx}, services-batch3.ts, rest/endpoints.ts, rpc/scopes.ts, brain/proto and its generated files, help, audit label, translations.
 - No migration. Decision D-EDU-161. Risk R-EDU-082. Verification V-EDU-211.

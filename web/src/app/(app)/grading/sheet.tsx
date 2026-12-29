@@ -56,7 +56,7 @@ export function GradeSheet({ ids, title, rows, settings, approver, readOnly }: {
                     {(["cw", "ex"] as const).map((f) => (
                       <td key={f}>
                         {locked(r) ? (f === "cw" ? r.coursework : r.exam) || "–" : (
-                          <input type="number" min={0} max={100} step="0.5" className="input py-1" aria-label={fill(t("%s for %s"), f === "cw" ? "Coursework" : "Exam", r.name)}
+                          <input type="number" min={0} max={100} step="any" className="input py-1" aria-label={fill(t("%s for %s"), f === "cw" ? "Coursework" : "Exam", r.name)}
                             name={`rows.${i}.${f === "cw" ? "coursework" : "exam"}`} value={v[f]}
                             onChange={(e) => setVals((s) => ({ ...s, [r.studentId]: { ...s[r.studentId], [f]: e.target.value } }))} />
                         )}
@@ -100,8 +100,8 @@ export function GradeSheet({ ids, title, rows, settings, approver, readOnly }: {
             <p className="muted">{t("The original mark (")}{r.total}, {r.grade}{t(") is kept in history, and the student and parent are notified.")}</p>
             <input type="hidden" name="assessmentId" value={r.assessmentId!} />
             <div className="flex gap-3">
-              <div><label className="label">{t("Coursework")}</label><input name="coursework" type="number" min={0} max={100} step="0.5" defaultValue={r.coursework} className="input w-28" /></div>
-              <div><label className="label">{t("Exam")}</label><input name="exam" type="number" min={0} max={100} step="0.5" defaultValue={r.exam} className="input w-28" /></div>
+              <div><label className="label">{t("Coursework")}</label><input name="coursework" type="number" min={0} max={100} step="any" defaultValue={r.coursework} className="input w-28" /></div>
+              <div><label className="label">{t("Exam")}</label><input name="exam" type="number" min={0} max={100} step="any" defaultValue={r.exam} className="input w-28" /></div>
             </div>
             <div><label className="label">{t("Reason (required)")}</label><textarea name="reason" className="input" required minLength={10} /></div>
             <div className="flex gap-2"><Submit>{t("Save correction")}</Submit><button type="button" className="btn-secondary" onClick={() => setCorrecting(null)}>{t("Cancel")}</button></div>
