@@ -52,3 +52,6 @@
 
 ## S-EDU-CLASS-001 · 2026-12-25 · Before C-EDU-109
 - `alffy` at 1f797ca (#173), deployment dpl_EoWC9Lo3XHazSZYmkHKbjqPNm8N6. No schema change, so no backup branch was made.
+
+## S-EDU-PORTAL-001 · 2026-12-29 05:54 UTC · Live backup before migrations 0072 to 0075
+- Neon backup branch br-ancient-bird-bbb7vh5z (`backup-before-0072-portal-features-2026-12-29`) from main at LSN 0/69F3D50, no compute. `alffy` was at efa95d2 (#180), deployment dpl_27ujX3ymYZUjWw5pX6uvMLfkSxDa.
