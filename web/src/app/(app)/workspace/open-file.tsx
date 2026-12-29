@@ -44,8 +44,8 @@ export function OpenFile({ kind }: { kind?: FileKind }) {
     <section className="card space-y-3" data-testid="open-file">
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="btn-secondary" disabled={pending} onClick={() => input.current?.click()}>{pending ? t("Opening…") : t("Open a file from this device")}</button>
-        <input ref={input} type="file" className="sr-only" tabIndex={-1} aria-label={t("Open a file from this device")} accept={(kind && ACCEPT[kind]) || ALL} onChange={(e) => { void picked(e.target.files?.[0]); e.target.value = ""; }} />
-        <p className="muted min-w-0 flex-1 text-sm">{t("Word, Excel, PowerPoint, text and web page files, up to 10 MB. The file stays on your device; EDUCOM saves a copy of its words and numbers.")}</p>
+        <input ref={input} type="file" className="sr-only" tabIndex={-1} aria-hidden="true" accept={(kind && ACCEPT[kind]) || ALL} onChange={(e) => { void picked(e.target.files?.[0]); e.target.value = ""; }} />
+        <p className="muted min-w-0 flex-1 basis-64 text-sm">{t("Word, Excel, PowerPoint, text and web page files, up to 10 MB. The file stays on your device; EDUCOM saves a copy of its words and numbers.")}</p>
       </div>
       {choose && (
         <div className="space-y-2" role="group" aria-label={t("Which sheet?")}><p className="text-sm font-semibold">{t("Which sheet?")}</p>

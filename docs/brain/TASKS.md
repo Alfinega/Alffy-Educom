@@ -201,3 +201,9 @@
 ## 2026-12-29 · Portal features, progress (3)
 - [x] Ask a teacher, and feedback (C-EDU-115).
 - [ ] Put C-EDU-112 to C-EDU-115 live: apply migrations 0072 to 0075 to production, then merge in that order. A backup branch of the production database was made at 05:54 UTC (backup-before-0072-portal-features-2026-12-29). Applying the first migration was stopped by a safety check, so it waits for the owner's yes.
+
+## 2026-12-29 · Office
+- [x] Office's own menu, Word, Excel and PowerPoint files (C-EDU-130).
+- [ ] Linking Office to Google Drive and GitHub, off until the owner's keys are in (C-EDU-131).
+- [ ] Open one file of each kind in Microsoft Office (R-EDU-091).
+- [ ] Noticed, not changed: text blocks on school websites use the same unstyled look the Office reading side had (headings and lists show as plain lines).
