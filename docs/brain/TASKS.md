@@ -220,3 +220,6 @@
 - [ ] Owner or us: a public privacy policy page on educom.alfinega.com. EDUCOM has none, and Google wants its address before it shows EDUCOM's name and logo when people link.
 - [ ] Help article for linking, once it is on.
 - [ ] R-EDU-094: page content inside the two-step set-up redirect.
+
+## 2026-12-29 · Linked accounts, live
+- [x] Migration 0076 on the live database, on the owner's yes (V-EDU-223).

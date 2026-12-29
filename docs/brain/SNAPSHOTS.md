@@ -55,3 +55,6 @@
 
 ## S-EDU-PORTAL-001 · 2026-12-29 05:54 UTC · Live backup before migrations 0072 to 0075
 - Neon backup branch br-ancient-bird-bbb7vh5z (`backup-before-0072-portal-features-2026-12-29`) from main at LSN 0/69F3D50, no compute. `alffy` was at efa95d2 (#180), deployment dpl_27ujX3ymYZUjWw5pX6uvMLfkSxDa.
+
+## S-EDU-LINKS-001 · 2026-12-29 09:29 UTC · Live backup before migration 0076
+- Neon backup branch br-billowing-feather-bbpv5s85 (`backup-before-0076-office-links-2026-12-29`) from main at LSN 0/6D60688, no compute, ready. `alffy` was at 0d06794 (#185), deployment dpl_AchYG1vjk1inb3vHhRG7hcKYAvFR.

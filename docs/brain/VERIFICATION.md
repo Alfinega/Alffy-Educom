@@ -493,3 +493,7 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 
 ## 2026-12-29 · C-EDU-130, live
 - V-EDU-222 VERIFIED on educom.alfinega.com after the release (pull request 185, live 09:15 UTC): the features page lists Word, Excel and PowerPoint files, the Office pages ask a signed-out visitor to sign in, no new runtime errors. NOT VERIFIED live: the pages while signed in.
+
+## 2026-12-29 · C-EDU-131, live database
+- V-EDU-223 VERIFIED: on the owner's yes ("Yes, publish it", 09:29 UTC), after backup S-EDU-LINKS-001, migration 0076 applied to the live database in one transaction with its row in drizzle.__drizzle_migrations (76 rows before, 77 after; the newest hash equals sha256 of the file). external_accounts and external_files exist, empty, with 21 columns, 4 foreign keys and 6 indexes; 191 public tables before, 193 after. No existing table was altered.
+- V-EDU-221 (addition): the linked accounts pages were looked at in a real browser as still pictures with made-up data, wide and in Arabic at 500 pixels: they fit and read well.
