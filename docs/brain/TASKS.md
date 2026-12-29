@@ -223,3 +223,6 @@
 
 ## 2026-12-29 · Linked accounts, live
 - [x] Migration 0076 on the live database, on the owner's yes (V-EDU-223).
+- [x] Release C-EDU-131, switched off (V-EDU-224).
+- [ ] Owner: create the Google and GitHub keys and put the six settings in Vercel, then redeploy. After that, one real link and one real save of each kind.
+- [ ] A public privacy policy page, which Google's review asks for.
