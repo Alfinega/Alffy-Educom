@@ -77,7 +77,8 @@ test("the client translation list is current (C-EDU-096)", async () => {
   for (const f of walk("src")) {
     if (f.endsWith("i18n-client.tsx")) continue;
     const src = fs.readFileSync(f, "utf8");
-    if (!/^\s*["']use client["']/.test(src)) continue;
+    // The Office file messages are also shown by a client component, through the translator it passes in (C-EDU-130).
+    if (!/^\s*["']use client["']/.test(src) && !f.endsWith(path.join("office", "notes.ts"))) continue;
     for (const m of src.matchAll(/\bt\("((?:[^"\\]|\\.)+)"\)/g)) used.add(JSON.parse(`"${m[1]}"`));
   }
   const missing = [...used].filter((k) => !CLIENT_KEYS.includes(k));

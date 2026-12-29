@@ -3,10 +3,11 @@ import type { ConnectRouter } from "@connectrpc/connect";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { OfficeService } from "@educom/brain/api";
 import { callOf, invalid, uuid } from "./auth";
-import { createFile, getFile, listFiles, mayUseWorkspace, restoreVersion, saveFile, shareFile, trashFile, unshareFile, versionsOf } from "../workspace";
+import { createFile, getFile, importFile, listFiles, mayUseWorkspace, restoreVersion, saveFile, shareFile, trashFile, unshareFile, versionsOf } from "../workspace";
 import { display, evaluate, MAX_COLS, MAX_ROWS } from "../sheet-eval";
 import { FILE_KINDS, type FileKind } from "../workspace-rules";
-import { exportFile } from "../workspace-export";
+import { exportFile, formatProblem } from "../workspace-export";
+import { noteText } from "../office/notes";
 
 /* The office suite over the API (C-EDU-084). Same rules as the screens: lib/workspace.ts. */
 
@@ -88,7 +89,17 @@ export function officeRoutes(r: ConnectRouter) {
     async exportFile(req, hc) {
       const ctx = office(hc);
       const f = await getFile(ctx, uuid(req.id, "id", true)!);
-      return exportFile(f.kind as FileKind, f.title, f.content);
+      const problem = req.format ? formatProblem(f.kind, req.format) : null;
+      if (problem) throw invalid(problem);
+      const { bytes, ...out } = exportFile(f.kind, f.title, f.content, req.format);
+      return { ...out, data: bytes as Uint8Array<ArrayBuffer> };
+    },
+    async importFile(req, hc) {
+      const ctx = office(hc);
+      if (!req.fileName.trim()) throw invalid("file_name is required, with its ending (for example Marks.xlsx)");
+      if (!req.data.length) throw invalid("data is required: the file's bytes, base64 in JSON");
+      const r = await importFile(ctx, { name: req.fileName, bytes: req.data, title: req.title, sheet: req.sheet });
+      return { file: await full(ctx, r.file.id), notes: r.notes.map((n) => noteText(n)), sheetNames: r.sheets, sheet: opt(r.sheet) };
     },
     async evaluateSheet(req, hc) {
       office(hc);

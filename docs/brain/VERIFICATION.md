@@ -480,3 +480,9 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
 
 ## How to undo this release
 - Revert the pull request of the feature (newest first: #184, #183, #182, #181), or roll production back to an earlier deployment in Vercel; dpl_27ujX3ymYZUjWw5pX6uvMLfkSxDa is the last one before this work. The new tables and columns can stay: nothing older reads them.
+
+## 2026-12-29 · C-EDU-130 (Office menu and files)
+- V-EDU-220 VERIFIED locally: `npm test` 432 pass, tsc, eslint (0 errors) and `next build` pass after merging `alffy` at b7bc634; 110 checks over REST, MCP and signed-in pages (six Office pages for admin, teacher and student; parent and system operator kept out; opening, screening of threats, import and export for each role and scope; CSV refused; Swahili).
+- VERIFIED: files EDUCOM writes pass the ISO 29500 schemas (docx and pptx fully; xlsx flags only xml:space on text, which Excel writes too), open in python-docx, openpyxl and python-pptx, and look right in LibreOffice.
+- VERIFIED in a real browser on a preview build with made-up data (09:01 UTC), wide and 500 pixels: the menu, opening .xlsx with the sheet question and the list of differences, .docx and .pptx in the editors, a 450-row sheet, and the Excel and PowerPoint downloads. FAILED at first: headings and lists in a document's reading side looked like plain text; fixed with the .doc-text styles, looked at again before the release.
+- NOT VERIFIED: Microsoft Office itself (R-EDU-091), a real phone, and very old .doc, .xls and .ppt files, which are refused with a message.

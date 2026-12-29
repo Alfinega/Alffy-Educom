@@ -4366,23 +4366,52 @@ service OfficeService {
   rpc EvaluateSheet(EvaluateSheetRequest) returns (EvaluateSheetResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  // A file in a ready-to-use format: a document as safe HTML, a spreadsheet as CSV (formulas worked out),
+  // A file in a ready-to-use format. Without a format: a document as safe HTML, a spreadsheet as an Excel workbook (.xlsx),
   // slides as a Markdown outline, a design as SVG, and code as the sandboxed page EDUCOM would run.
+  // Ask for docx to get a document as Word, or pptx to get slides as PowerPoint.
   // Code is never run on EDUCOM's servers; if you run the page, run it in a sandbox without network access.
   rpc ExportFile(ExportFileRequest) returns (ExportFileResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // Opens a Word (.docx), Excel (.xlsx), PowerPoint (.pptx), text (.txt, .md) or web page (.html, .css, .js) file as a new Office file.
+  // The file is read and not kept. Files can be up to 3 MB here.
+  rpc ImportFile(ImportFileRequest) returns (ImportFileResponse);
+}
+
+message ImportFileRequest {
+  // With its ending, for example "Marks.xlsx".
+  string file_name = 1;
+  // The file itself (base64 in JSON).
+  bytes data = 2;
+  // Leave out to use the file's name.
+  optional string title = 3;
+  // For a workbook, the sheet to open. Leave out for the first one.
+  optional string sheet = 4;
+}
+
+message ImportFileResponse {
+  OfficeFile file = 1;
+  // What was left out or changed, in plain English. Empty when everything came in.
+  repeated string notes = 2;
+  // A workbook's visible sheets, and the one that was opened.
+  repeated string sheet_names = 3;
+  optional string sheet = 4;
 }
 
 message ExportFileRequest {
   string id = 1;
+  // doc: html or docx. sheet: xlsx. slides: md or pptx. design: svg. code: html. Leave out for the first of these.
+  optional string format = 2;
 }
 
 message ExportFileResponse {
-  // text/html, text/csv, text/markdown or image/svg+xml.
+  // For example text/html, or the Word, Excel or PowerPoint type.
   string content_type = 1;
   string file_name = 2;
+  // The text formats (html, md, svg). Empty for docx, xlsx and pptx.
   string body = 3;
+  // The file's bytes in every format (base64 in JSON).
+  bytes data = 4;
 }
 
 message OfficeFile {

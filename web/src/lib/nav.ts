@@ -11,6 +11,9 @@ export const MODULE_OF: Record<string, string> = {
 };
 export type NavGroup = { label: string; items: NavItem[] };
 
+/** Staff and students; the same people lib/workspace.ts mayUseWorkspace lets in. */
+const OFFICE: Perm[] = ["learning.teach", "learning.study", "hr.self"];
+
 /** The app's pages, grouped the way schools think about them. The sidebar and the phone drawer read this. */
 export const NAV_GROUPS: NavGroup[] = [
   { label: "Overview", items: [
@@ -25,6 +28,14 @@ export const NAV_GROUPS: NavGroup[] = [
     { href: "/campus", label: "Campus 3D", perms: ["students.view", "portal"] },
     { href: "/todos", label: "To-dos", perms: ["announce.view"] },
     { href: "/help", label: "Help centre", perms: ["announce.view", "portal", "learning.study", "hr.self", "students.view", "settings.manage", "fees.view"] },
+  ] },
+  { label: "Office", items: [
+    { href: "/workspace", label: "All files", perms: OFFICE },
+    { href: "/workspace/documents", label: "Documents", perms: OFFICE },
+    { href: "/workspace/spreadsheets", label: "Spreadsheets", perms: OFFICE },
+    { href: "/workspace/slides", label: "Slides", perms: OFFICE },
+    { href: "/workspace/designs", label: "Designs", perms: OFFICE },
+    { href: "/workspace/code", label: "Code", perms: OFFICE },
   ] },
   { label: "Students", items: [
     { href: "/admissions", label: "Admissions", perms: ["admissions.manage"] },
@@ -43,7 +54,6 @@ export const NAV_GROUPS: NavGroup[] = [
     { href: "/lab", label: "Learning lab", perms: ["learning.teach", "learning.study"] },
     { href: "/lab/practice", label: "Coding practice", perms: ["learning.teach", "learning.study"] },
     { href: "/competitions", label: "Competitions", perms: ["learning.teach", "learning.study", "portal"] },
-    { href: "/workspace", label: "Office", perms: ["learning.teach", "learning.study", "hr.self"] },
     { href: "/grading", label: "Grading", perms: ["grades.enter"] },
     { href: "/insights", label: "Teaching insights", perms: ["grades.enter"] },
     { href: "/insights/3d", label: "Results in 3D", perms: ["grades.enter", "analytics.view"] },

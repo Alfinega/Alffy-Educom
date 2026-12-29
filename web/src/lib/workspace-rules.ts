@@ -1,11 +1,13 @@
 /* Office suite (C-EDU-084): documents, spreadsheets and slide decks kept as JSON. Pure rules; no database here. */
+import { cellLines, inlineHtml, parseMarkdown } from "./office/markdown";
 
 export const FILE_KINDS = ["doc", "sheet", "slides", "code", "design"] as const;
 export type FileKind = (typeof FILE_KINDS)[number];
 export const KIND_LABEL: Record<string, string> = { doc: "Document", sheet: "Spreadsheet", slides: "Slides", code: "Code", design: "Design" };
 
 export const DOC_MAX = 200_000;
-export const SHEET_ROWS = 200, SHEET_COLS = 26, CELL_MAX = 1000;
+/* Raised from 200 rows and 1,000 characters so real school workbooks open whole (C-EDU-130). */
+export const SHEET_ROWS = 1000, SHEET_COLS = 26, CELL_MAX = 5000;
 export const SLIDES_MAX = 60, SLIDE_TITLE_MAX = 200, SLIDE_POINTS = 12, POINT_MAX = 300;
 export const VERSIONS_KEPT = 20;
 
@@ -144,31 +146,19 @@ export function roleFor(o: { ownerId: string; userId: string; trashed: boolean; 
 /** Two people editing at once: a save based on an older version is refused rather than silently overwriting. */
 export const staleSave = (baseVersion: number, current: number) => baseVersion !== current;
 
-/* Safe Markdown for documents: everything is escaped first, then a small set of marks is turned into HTML.
+/* Safe Markdown for documents: everything is escaped first, then a small set of marks is turned into HTML (office/markdown.ts).
    Only http(s) and mailto links; no raw HTML, images or scripts. */
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-function inline(s: string) {
-  let t = esc(s);
-  t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
-  t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-  t = t.replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>");
-  t = t.replace(/\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/g, (_m, text: string, url: string) => `<a href="${url}" rel="noopener noreferrer nofollow" target="_blank">${text}</a>`);
-  return t;
-}
 export function markdownToHtml(md: string): string {
-  const lines = md.replace(/\r\n?/g, "\n").split("\n");
   const out: string[] = [];
-  let list: "ul" | "ol" | null = null, para: string[] = [];
-  const flushPara = () => { if (para.length) { out.push(`<p>${para.map(inline).join("<br>")}</p>`); para = []; } };
-  const closeList = () => { if (list) { out.push(`</${list}>`); list = null; } };
-  for (const line of lines) {
-    const h = /^(#{1,3})\s+(.*)$/.exec(line), ul = /^\s*[-*]\s+(.*)$/.exec(line), ol = /^\s*\d+[.)]\s+(.*)$/.exec(line);
-    if (h) { flushPara(); closeList(); out.push(`<h${h[1].length + 1}>${inline(h[2])}</h${h[1].length + 1}>`); }
-    else if (ul || ol) { flushPara(); const want = ul ? "ul" : "ol"; if (list !== want) { closeList(); out.push(`<${want}>`); list = want; } out.push(`<li>${inline((ul ?? ol)![1])}</li>`); }
-    else if (!line.trim()) { flushPara(); closeList(); }
-    else if (/^---+$/.test(line.trim())) { flushPara(); closeList(); out.push("<hr>"); }
-    else { closeList(); para.push(line); }
+  for (const b of parseMarkdown(md)) {
+    if (b.t === "h") out.push(`<h${b.level + 1}>${inlineHtml(b.text)}</h${b.level + 1}>`);
+    else if (b.t === "p") out.push(`<p>${b.lines.map(inlineHtml).join("<br>")}</p>`);
+    else if (b.t === "hr") out.push("<hr>");
+    else if (b.t === "list") out.push(b.ordered ? (b.start === 1 ? "<ol>" : `<ol start="${b.start}">`) : "<ul>", ...b.items.map((x) => `<li>${inlineHtml(x)}</li>`), b.ordered ? "</ol>" : "</ul>");
+    else {
+      const row = (r: string[], tag: "th" | "td") => `<tr>${r.map((c) => `<${tag}>${cellLines(c).map(inlineHtml).join("<br>")}</${tag}>`).join("")}</tr>`;
+      out.push(`<table class="doc-table"><thead>${row(b.rows[0], "th")}</thead><tbody>${b.rows.slice(1).map((r) => row(r, "td")).join("")}</tbody></table>`);
+    }
   }
-  flushPara(); closeList();
   return out.join("\n");
 }

@@ -5,7 +5,7 @@ import { cleanContent, emptyContent, markdownToHtml, roleFor, staleSave, textOf,
 test("content is checked per kind", () => {
   assert.deepEqual(cleanContent("doc", { markdown: "Hi" }), { ok: true, content: { markdown: "Hi" } });
   assert.equal(cleanContent("doc", { markdown: "x".repeat(200_001) }).ok, false);
-  assert.equal(cleanContent("sheet", { cells: Array.from({ length: 201 }, () => []) }).ok, false);
+  assert.equal(cleanContent("sheet", { cells: Array.from({ length: 1001 }, () => []) }).ok, false);
   assert.equal(cleanContent("sheet", { cells: [Array(27).fill("")] }).ok, false);
   assert.deepEqual(cleanContent("sheet", { cells: [[1, null, "=A1"]] }), { ok: true, content: { cells: [["1", "", "=A1"]] } });
   assert.equal(cleanContent("slides", { slides: [] }).ok, false);

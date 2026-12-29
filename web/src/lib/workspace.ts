@@ -10,6 +10,8 @@ import { screen } from "./content-filter";
 import { myEnrolment } from "./learning";
 import { members } from "./people";
 import { VERSIONS_KEPT, cleanContent, emptyContent, roleFor, staleSave, textOf, titleRefusal, type FileKind, type Role } from "./workspace-rules";
+import { extOf, openFile, type Opened } from "./office/files";
+import { problemText } from "./office/notes";
 
 /* Office suite files (C-EDU-084), shared by the workspace pages and the developer API. */
 
@@ -54,17 +56,27 @@ export async function listFiles(ctx: Ctx, kinds: FileKind[] = KINDS) {
 
 const summary = (f: File) => ({ id: f.id, kind: f.kind as FileKind, title: f.title, ownerId: f.ownerId, version: f.version, trashed: f.trashed, createdAt: f.createdAt, updatedAt: f.updatedAt });
 
-export async function createFile(ctx: Ctx, kind: FileKind, title: string, content?: unknown) {
+export async function createFile(ctx: Ctx, kind: FileKind, title: string, content?: unknown, from?: string) {
   assertUse(ctx);
   if (!KINDS.includes(kind)) throw new UserError("Pick a document, spreadsheet, slides, code or design.");
   const t = titleRefusal(title);
   if (t) throw new UserError(t);
   const cleaned = cleanContent(kind, content ?? emptyContent(kind));
   if (!cleaned.ok) throw new UserError(cleaned.error);
-  const name = await moderate(ctx, "workspace", title.trim());
-  const [f] = await db.insert(s.workspaceFiles).values({ schoolId: ctx.school.id, ownerId: ctx.user.id, kind, title: name, content: cleaned.content, updatedBy: ctx.user.id }).returning();
-  await audit(ctx, "workspace.create", "workspace_file", f.id, { kind, title: name });
+  // A new file that arrives with words in it (opened from Word, or made over the API) is screened like any other save.
+  const screened = content === undefined ? { title: await moderate(ctx, "workspace", title.trim()), content: cleaned.content } : await screenContent(ctx, kind, cleaned.content, title.trim());
+  const [f] = await db.insert(s.workspaceFiles).values({ schoolId: ctx.school.id, ownerId: ctx.user.id, kind, title: screened.title, content: screened.content, updatedBy: ctx.user.id }).returning();
+  await audit(ctx, "workspace.create", "workspace_file", f.id, { kind, title: screened.title, ...(from ? { from } : {}) });
   return f;
+}
+
+/** Opens a file made in another program as a new EDUCOM file (C-EDU-130). The bytes are read and let go; only the words and numbers are kept. */
+export async function importFile(ctx: Ctx, v: { name: string; bytes: Uint8Array; title?: string | null; sheet?: string | null; from?: string }) {
+  assertUse(ctx);
+  let o: Opened;
+  try { o = openFile(v.name, v.bytes, v.sheet || undefined); } catch (e) { const why = problemText(e); if (why) throw new UserError(why); throw e; }
+  const file = await createFile(ctx, o.kind, v.title?.trim() || o.title, o.content, v.from ?? extOf(v.name));
+  return { file, notes: o.notes, sheets: o.sheets ?? [], sheet: o.sheet ?? null };
 }
 
 export async function getFile(ctx: Ctx, id: string) {

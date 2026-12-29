@@ -94,6 +94,7 @@ export const METHOD_SCOPES: Record<string, ApiScope> = {
   "educom.v1.SiteService/CheckSiteDomain": "site:write",
   "educom.v1.SiteService/RemoveSiteDomain": "site:write",
   "educom.v1.OfficeService/CreateFile": "office:write",
+  "educom.v1.OfficeService/ImportFile": "office:write",
   "educom.v1.OfficeService/SaveFile": "office:write",
   "educom.v1.OfficeService/ShareFile": "office:write",
   "educom.v1.OfficeService/UnshareFile": "office:write",
