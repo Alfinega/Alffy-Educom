@@ -79,6 +79,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { href: "/videos", label: "Video lessons", perms: ["learning.teach", "learning.study", "portal", "settings.manage"] },
     { href: "/mail", label: "Mail", perms: ["announce.view", "portal", "learning.study", "hr.self"] },
     { href: "/chat", label: "Chat", perms: ["chat.use", "safeguarding.manage"] },
+    { href: "/questions", label: "Questions and feedback", perms: ["learning.study", "learning.teach", "portal", "hr.self", "settings.manage", "safeguarding.manage"] },
     { href: "/feed", label: "Community feed", perms: ["feed.use", "feed.manage"] },
     { href: "/network", label: "Professional network", perms: ["hr.self"] },
     { href: "/moderation", label: "Moderation queue", perms: ["feed.manage", "market.manage"] },

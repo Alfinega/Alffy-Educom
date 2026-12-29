@@ -547,3 +547,12 @@
 - Files: web/src/lib/{courses,course-rules}.ts, web/src/lib/rpc/services-courses.ts, web/src/app/(app)/market/courses/**, web/src/db/schema.ts, web/drizzle/0074_course_progress.sql, brain/proto and its generated files, help, audit label, translations.
 - Migration 0074 adds one table and two empty columns on course_enrolments (completed_at, certificate_no). It has to be applied before this code goes live, because the courses pages read the new columns. Decision D-EDU-150. Verification V-EDU-194.
 - To undo: revert the pull request; the table and columns can stay.
+
+## C-EDU-115 (2026-12-29): questions to teachers, and feedback
+- Last part of the owner's ask of 29 Dec ("Add them to EDUCOM").
+- Community > Questions and feedback: a student asks a teacher of their class a question or for a session; the teacher answers and sets a day, time and place; either side closes it. Anyone at the school (students, parents, staff) sends feedback to its admins, who answer in the same place.
+- Admins and safeguarding leads can read questions to teachers on the screens, never through the API; opening someone else's is written to the audit log (question.read). Students are told this before they send. Every message goes through the content filter, and a worrying one opens a safeguarding case.
+- API: HelpRequestService (7 methods), new scopes questions:read and questions:write, REST under /questions; only what the key's owner sent or was sent.
+- Files: web/src/lib/{questions,question-rules}.ts, web/src/lib/rpc/services-questions.ts, web/src/app/(app)/questions/**, web/src/db/schema.ts, web/drizzle/0075_questions.sql, brain/proto and its generated files, menu, help, features page, audit labels, translations.
+- Migration 0075 only adds two tables. Decision D-EDU-151. Risk R-EDU-076. Verification V-EDU-195.
+- To undo: revert the pull request; the two tables can stay, nothing else reads them.

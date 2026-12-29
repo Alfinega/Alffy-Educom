@@ -30,7 +30,7 @@ const EVERYTHING: { group: string; text: string; items: string[] }[] = [
   { group: "Money", text: "Fees, payroll, wallets and a school marketplace, with books that balance themselves.",
     items: ["Fees", "Finance reports", "Expenses", "Refunds", "Financial statements", "Withholding tax", "Match a statement", "Payroll", "Wallet", "Marketplace", "Courses", "Fees in several currencies"] },
   { group: "Community", text: "Announcements, chat, a school feed and student elections.",
-    items: ["Announcements", "Events calendar", "Permission slips", "Mail", "Chat", "Community feed", "Professional network", "Voting"] },
+    items: ["Announcements", "Events calendar", "Permission slips", "Mail", "Chat", "Questions and feedback", "Community feed", "Professional network", "Voting"] },
   { group: "Operations", text: "Staff and leave, transport, hostels, library and stores.",
     items: ["HR and leave", "Transport", "Hostel", "Library", "Inventory", "Fingerprint and card attendance devices", "Campuses and departments", "Bulk import"] },
   { group: "Leadership", text: "Dashboards for every role, analytics, a 3D campus and connections to your other systems.",
