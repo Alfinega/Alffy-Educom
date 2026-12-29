@@ -107,6 +107,7 @@ export const FEATURES: Record<string, { label: string; perms: Perm[] }> = {
   payments: { label: "Fee payments", perms: ["fees.record"] },
   sms: { label: "SMS sending", perms: [] },
   ai: { label: "AI workspace", perms: [] },
+  links: { label: "Google Drive and GitHub links", perms: [] },
   devices: { label: "Attendance devices", perms: [] },
   email: { label: "Email sending", perms: [] },
   announcements: { label: "Announcements", perms: ["announce.send"] },

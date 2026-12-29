@@ -6,6 +6,7 @@ import { OPERATOR_FUNCTIONS, SYSTEM_ROLE_LABEL } from "@/lib/chain-rules";
 import { logout, switchSchool } from "../login/actions";
 import { cookies } from "next/headers";
 import { SideNav } from "@/components/app-nav";
+import { anyConfigured } from "@/lib/office/links-api";
 import { navFor } from "@/lib/nav";
 import { Shell } from "@/components/shell";
 import { ThemePicker } from "@/components/theme-picker";
@@ -24,7 +25,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   // A temporary password or a role that requires two-step sign-in: finish that before anything else.
   if (!ctx.impersonation && (ctx.mustChangePassword || ctx.needsMfaSetup)) redirect("/account");
   const { t, locale } = await getT();
-  const navGroups = navFor(ctx.perms, ctx.user.systemRole, ctx.planOff);
+  const navGroups = navFor(ctx.perms, ctx.user.systemRole, anyConfigured() ? ctx.planOff : [...ctx.planOff, "links"]);
   // Shown in the person's language; the English names stay the keys for offline pages and tests.
   const groups = navGroups.map((g) => ({ ...g, label: t(g.label), items: g.items.map((i) => ({ ...i, label: t(i.label) })) }));
   const roleText = ctx.user.systemRole

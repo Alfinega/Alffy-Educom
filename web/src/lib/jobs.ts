@@ -1,5 +1,6 @@
 import "server-only";
 import { and, eq, gte, isNull, lt, lte, ne, not, or, sql } from "drizzle-orm";
+import { dropOldLinks } from "./office/links";
 import { db, schema as s } from "@/db";
 import { audit } from "./audit";
 import { billingTick } from "./billing";
@@ -80,6 +81,7 @@ export async function runDailyJobs(now = new Date()): Promise<JobResult[]> {
     for (const sc of schools) n += await backfillStudentLogins(sc.id);
     return `${n} students given a login`;
   }));
+  results.push(await run("linked_accounts", async () => `${await dropOldLinks(now)} linked accounts unused for six months dropped`));
   results.push(await run("todos", async () => `${await pruneDoneTodos()} ticked-off to-dos older than 30 days cleared`));
   results.push(await run("event_reminders", async () => {
     // Runs at midnight Kampala time, so "tomorrow" gives people a day's notice. One reminder per event day (event_reminders).

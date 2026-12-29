@@ -7,7 +7,7 @@ export type NavItem = { href: string; label: string; perms: Perm[]; systemOnly?:
 export const MODULE_OF: Record<string, string> = {
   "/admissions": "admissions", "/online-classes": "online_classes", "/assignments": "assignments", "/exams": "exams", "/payroll": "payroll",
   "/wallet": "wallets", "/market": "marketplace", "/market/courses": "marketplace", "/announcements": "announcements", "/chat": "chat", "/feed": "feed", "/voting": "voting",
-  "/library": "library", "/portal": "portal", "/grading": "grading", "/gradebook": "grading", "/gradebook/uneb-pack": "grading", "/gradebook/uneb": "grading",
+  "/library": "library", "/workspace/links": "links", "/portal": "portal", "/grading": "grading", "/gradebook": "grading", "/gradebook/uneb-pack": "grading", "/gradebook/uneb": "grading",
 };
 export type NavGroup = { label: string; items: NavItem[] };
 
@@ -21,6 +21,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { href: "/platform/billing", label: "School billing", perms: [], platform: true },
     { href: "/platform/domains", label: "School domains", perms: [], systemOnly: true },
     { href: "/platform/ai", label: "AI workspace switch", perms: [], systemOnly: true },
+    { href: "/platform/links", label: "Drive and GitHub keys", perms: [], systemOnly: true },
     { href: "/platform/translations", label: "Translations", perms: [], systemOnly: true },
     { href: "/dashboard", label: "Dashboard", perms: ["students.view", "fees.view", "settings.manage", "hr.self"] },
     { href: "/analytics", label: "Analytics", perms: ["analytics.view"] },
@@ -36,6 +37,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { href: "/workspace/slides", label: "Slides", perms: OFFICE },
     { href: "/workspace/designs", label: "Designs", perms: OFFICE },
     { href: "/workspace/code", label: "Code", perms: OFFICE },
+    { href: "/workspace/links", label: "Linked accounts", perms: OFFICE },
   ] },
   { label: "Students", items: [
     { href: "/admissions", label: "Admissions", perms: ["admissions.manage"] },

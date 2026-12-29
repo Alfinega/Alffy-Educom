@@ -946,6 +946,8 @@ export type SchoolSettings = {
   practice?: { board: boolean };
   /** AI workspace (C-EDU-091): who at the school may use it and how many questions a day. Missing = off for everyone. */
   ai?: { staff: boolean; students: boolean; parents: boolean; dailyLimit: number };
+  /** Linked accounts (C-EDU-131): who may link Google Drive and GitHub. Missing = staff yes, students no. */
+  links?: Record<"google" | "github", { staff: boolean; students: boolean }>;
   security?: { mfaRoles: ("institution_admin" | "hod" | "staff")[]; maxSessions: number; filterExtraWords: string[]; filterStrict: boolean };
   /** School colour for emails and PDFs (C-EDU-039). Missing = EDUCOM navy. */
   branding?: { colour: string };
@@ -2697,6 +2699,37 @@ export const workspaceVersions = pgTable("workspace_versions", {
   savedBy: uuid().references(() => users.id, { onDelete: "set null" }),
   savedAt: created(),
 }, (t) => [index().on(t.fileId, t.version)]);
+
+/* Linked accounts (C-EDU-131): a person's own Google Drive or GitHub, linked for one school. tokens is sealed (AES-256-GCM). */
+export const externalAccounts = pgTable("external_accounts", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  provider: text().$type<"google" | "github">().notNull(),
+  accountName: text().notNull(),
+  tokens: text().notNull(),
+  accessUntil: timestamp({ withTimezone: true }),
+  status: text().$type<"ok" | "ended">().notNull().default("ok"),
+  createdAt: created(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("external_accounts_person").on(t.userId, t.schoolId, t.provider), index().on(t.schoolId)]);
+
+/* Where an Office file was saved outside EDUCOM, so the next save updates the same copy and never someone else's changes. */
+export const externalFiles = pgTable("external_files", {
+  id: uuid().primaryKey().defaultRandom(),
+  fileId: uuid().notNull().references(() => workspaceFiles.id, { onDelete: "cascade" }),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  provider: text().$type<"google" | "github">().notNull(),
+  format: text().notNull(),
+  /** Google: the Drive file's id. GitHub: owner/repository/path. */
+  externalId: text().notNull(),
+  name: text().notNull(),
+  url: text().notNull(),
+  /** Google's head revision or GitHub's blob sha after our last save. */
+  revision: text().notNull().default(""),
+  fileVersion: integer().notNull(),
+  savedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("external_files_copy").on(t.fileId, t.userId, t.provider, t.externalId), index().on(t.userId)]);
 
 /* School website pages builder (C-EDU-086). Pages are blocks kept as JSON (no uploads); a school can point its own domain here. */
 export const sitePages = pgTable("site_pages", {
