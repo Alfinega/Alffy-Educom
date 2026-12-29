@@ -124,6 +124,7 @@ export const FEATURES: Record<string, { label: string; perms: Perm[] }> = {
   feed: { label: "Community feed", perms: ["feed.use"] },
   voting: { label: "Polls and elections", perms: ["polls.vote"] },
   online_classes: { label: "Online classes", perms: [] },
+  shared_screens: { label: "Shared screens", perms: [] },
 };
 
 export const STRIKES: Record<number, string> = {

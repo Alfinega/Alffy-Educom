@@ -19,7 +19,8 @@ export const MAX_ROWS = 500;
 
 export const columnTitle = (c: MarkColumn) => `${c.label} /${c.max}`;
 const str = (c: SheetCell) => (c == null ? "" : String(c)).replace(/\s+/g, " ").trim();
-const key = (x: string) => x.toLowerCase().replace(/\s*\/\s*[\d.]+\s*$/, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+/** How a column title is compared: "Test 1 /40", "test 1" and "Test-1" are the same column. */
+export const columnKey = (x: string) => x.toLowerCase().replace(/\s*\/\s*[\d.]+\s*$/, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const num = (x: string) => x.toUpperCase().replace(/\s+/g, "");
 const words = (x: string) => new Set(x.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").split(/[^\p{L}]+/u).filter((w) => w.length > 1));
 /** What teachers write for a learner who has no mark. */
@@ -44,13 +45,13 @@ export const aboutRows = (ids: SheetIds, title: string): string[][] => [
 
 export function checkMarks(rows: SheetCell[][], learners: SheetLearner[], columns: MarkColumn[]): { marks: SheetMarks[]; problems: RowProblem[]; notInSheet: string[] } {
   const fail = (message: string, line = 1) => ({ marks: [], problems: [{ line, message }], notInSheet: [] });
-  const at = rows.findIndex((r, i) => i < 10 && r.some((c) => ["admission no", "admission number", "adm no", "student no", "student number"].includes(key(str(c)))));
+  const at = rows.findIndex((r, i) => i < 10 && r.some((c) => ["admission no", "admission number", "adm no", "student no", "student number"].includes(columnKey(str(c)))));
   if (at < 0) return fail("The sheet needs a column called Admission no. Download this class's sheet and fill it in.");
-  const head = rows[at].map((c) => key(str(c)));
+  const head = rows[at].map((c) => columnKey(str(c)));
   const admCol = head.findIndex((h) => ["admission no", "admission number", "adm no", "student no", "student number"].includes(h));
   const nameCol = head.findIndex((h) => ["name", "student", "learner", "student name", "learner name"].includes(h));
-  const cols = columns.map((c) => ({ c, i: head.indexOf(key(c.label)) }));
-  const dup = cols.find(({ c }) => head.filter((h) => h === key(c.label)).length > 1);
+  const cols = columns.map((c) => ({ c, i: head.indexOf(columnKey(c.label)) }));
+  const dup = cols.find(({ c }) => head.filter((h) => h === columnKey(c.label)).length > 1);
   if (dup) return fail(`Two columns are called ${dup.c.label}.`, at + 1);
   const used = cols.filter((x) => x.i >= 0);
   if (!used.length) return fail(`The sheet has no marks column. It needs ${columns.map((c) => c.label).join(" or ")}.`, at + 1);

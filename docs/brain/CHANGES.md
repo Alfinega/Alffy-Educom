@@ -603,3 +603,25 @@
 - Files: web/src/lib/{marks-sheet,marks-import}.ts, web/src/app/api/grading/sheet/route.ts, web/src/app/(app)/grading/{actions.ts,sheet.tsx}, services-batch3.ts, rest/endpoints.ts, rpc/scopes.ts, brain/proto and its generated files, help, audit label, translations.
 - No migration. Decision D-EDU-161. Risk R-EDU-082. Verification V-EDU-211.
 - To undo: revert the pull request. Marks already saved stay as ordinary marks.
+
+## C-EDU-122 (2026-12-29): several weighted tests a term
+- On a mark sheet, Tests this term lets a teacher add tests with a name, what each is marked out of, a weight and a date. EDUCOM works out the coursework mark from them. The exam, the school's coursework share, totals, grades and report cards work as before, and a sheet with no tests is the sheet it was.
+- A test a learner missed is left out and its weight shared among the others; a nought counts. Coursework typed before the first test is kept as a test called Coursework so far, so adding a test moves no mark.
+- Tests change only while every mark on the sheet is a draft. Published marks are corrected on the test that was wrong, with the reason and the test's old and new mark in the audit log.
+- Removing the last test leaves the coursework marks standing. The same tests can be copied to another class, without marks. Up to 12 a sheet.
+- Marks from Excel has a column for each test. The school's Excel export has a Tests sheet when the school uses tests.
+- API: GradingService SaveTest, DeleteTest, CopyTests; tests on GetMarkSheet, SaveMarks, ImportMarks and CorrectMark. REST: POST /mark-sheets/tests, /mark-sheets/tests/copy, /mark-sheets/tests/{testId}/delete (grades:write).
+- Saving marks and changing tests now take turns on a sheet (a lock), so two people can't cross.
+- Files: web/src/lib/{class-tests,class-tests-admin,class-tests-read}.ts, grading page, sheet, tests card and actions, marks-import.ts, school-export.ts, services-batch3.ts, brain/src/schemas.ts, brain/proto and its generated files, help, audit labels, translations.
+- Migration 0077_class_tests: two new tables (class_tests, class_test_marks). It changes no existing table. Decision D-EDU-162. Risk R-EDU-083, R-EDU-084. Verification V-EDU-212.
+- To undo: revert the pull request. Coursework marks are saved as ordinary marks and stay; the two tables can stay unused or be dropped.
+
+## C-EDU-123 (2026-12-29): shared screens, view only, with a last day
+- A school admin opens Shared screens, names a screen, ticks what it shows (live votes, a class's timetable, announcements, events), picks its last day and how many browsers may show it, and gets a code once. On the classroom or hall computer someone opens /screen and types the code.
+- It is not a login: no user, no role, no session. The code gives the browser a cookie that only /screen receives, so it reaches no other page, action or API. The board refreshes every 20 seconds and blanks itself at its last day even with no network.
+- Votes follow each poll's own results rule. Staff and parents' polls show only when picked by hand. A secret ballot shows no totals under five votes, then moves only when five more are in. Who voted, how, and how many have voted beyond the shown total are never sent to the screen. Lessons show no teacher; notices and events are those for everyone, students or the screen's class.
+- Admins can change a screen, sign one browser out, make a new code (signs all out) or turn it off at once. Every opening and change is in the audit log. A Safety control named Shared screens switches the whole feature off.
+- API: SharedScreenService lists, reads the board, changes, turns off and signs a browser out (screens:read, screens:write). REST under /shared-screens. Adding a screen and making a code stay on the page, as for attendance devices and API keys.
+- Files: web/src/lib/{screen-rules,shared-screens}.ts, web/src/app/screen/**, web/src/app/(app)/screens/**, services-screens.ts, rbac.ts (feature switch), nav.ts, api-scopes.ts, rest/endpoints.ts, rpc/scopes.ts, brain/proto and its generated files, help, audit labels, translations.
+- Migration 0078_shared_screens: three new tables (shared_screens, shared_screen_devices, poll_screen_tallies). It changes no existing table. Decision D-EDU-163. Risks R-EDU-085, R-EDU-086. Verification V-EDU-213.
+- To undo: turn on the Shared screens safety control at once, or revert the pull request; the tables can stay or be dropped.

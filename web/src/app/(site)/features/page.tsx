@@ -34,7 +34,7 @@ const EVERYTHING: { group: string; text: string; items: string[] }[] = [
   { group: "Operations", text: "Staff and leave, transport, hostels, library and stores.",
     items: ["HR and leave", "Transport", "Hostel", "Library", "Inventory", "Fingerprint and card attendance devices", "Campuses and departments", "Bulk import"] },
   { group: "Leadership", text: "Dashboards for every role, analytics, a 3D campus and connections to your other systems.",
-    items: ["Dashboard", "Analytics", "Campus 3D", "To-dos", "Safeguarding", "Safety controls", "Help centre"] },
+    items: ["Dashboard", "Analytics", "Campus 3D", "To-dos", "Safeguarding", "Safety controls", "Shared screens", "Help centre"] },
   { group: "Work and connect", text: "An office suite, a school website, five languages, and ways to connect your other systems and AI agents.",
     items: ["Documents, spreadsheets and slides", "Open and save Word, Excel and PowerPoint files", "Design tool", "School website", "English, Swahili, French, Luganda and Arabic", "Developer API", "MCP server for AI agents", "Apps for Windows, Mac, Linux and Android that work offline"] },
 ];

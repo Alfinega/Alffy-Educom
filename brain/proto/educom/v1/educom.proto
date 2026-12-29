@@ -1888,6 +1888,12 @@ service GradingService {
   rpc CorrectMark(CorrectMarkRequest) returns (CorrectMarkResponse);
   // Takes a class's marks from an Excel workbook, or from rows with admission numbers. Every row must be right or nothing is saved.
   rpc ImportMarks(ImportMarksRequest) returns (ImportMarksResponse);
+  // Adds a test to a mark sheet, or changes one (give its id). Tests make the coursework mark, by weight. GetMarkSheet lists them.
+  rpc SaveTest(SaveTestRequest) returns (SaveTestResponse);
+  // Removes a test and its marks. Only while every mark on the sheet is a draft.
+  rpc DeleteTest(DeleteTestRequest) returns (DeleteTestResponse);
+  // Sets up the same tests as another class has for this subject and term. Marks aren't copied.
+  rpc CopyTests(CopyTestsRequest) returns (CopyTestsResponse);
   // The school's own grade scale, and the scales some class levels use instead of it.
   rpc ListGradeScales(ListGradeScalesRequest) returns (ListGradeScalesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -1950,6 +1956,64 @@ message DeleteGradeScaleResponse {
   int32 regraded = 1;
 }
 
+message ClassTest {
+  string id = 1;
+  string name = 2;
+  // What it is marked out of.
+  int32 max_mark = 3;
+  // Set against the other tests on the sheet: 20 counts twice as much as 10.
+  int32 weight = 4;
+  // YYYY-MM-DD.
+  optional string taken_on = 5;
+  // Per cent of the coursework mark it counts for, when a learner sat every test.
+  int32 share = 6;
+}
+
+message TestMark {
+  string test_id = 1;
+  // 0 to the test's max_mark. Left out when saving, it clears the mark.
+  optional double mark = 2;
+}
+
+message SaveTestRequest {
+  string term_id = 1;
+  string class_id = 2;
+  string subject_id = 3;
+  // Leave out to add a test.
+  optional string test_id = 4;
+  string name = 5;
+  int32 max_mark = 6;
+  int32 weight = 7;
+  optional string taken_on = 8;
+}
+
+message SaveTestResponse {
+  ClassTest test = 1;
+  // Every test on the sheet now. Coursework typed before the first test is kept as a test called Coursework so far.
+  repeated ClassTest tests = 2;
+}
+
+message DeleteTestRequest {
+  string test_id = 1;
+}
+
+message DeleteTestResponse {
+  // Learners whose mark on it went with it.
+  int32 marks_removed = 1;
+  repeated ClassTest tests = 2;
+}
+
+message CopyTestsRequest {
+  string term_id = 1;
+  string class_id = 2;
+  string subject_id = 3;
+  string from_class_id = 4;
+}
+
+message CopyTestsResponse {
+  repeated ClassTest tests = 1;
+}
+
 message MarkRow {
   string student_id = 1;
   string student_name = 2;
@@ -1962,6 +2026,8 @@ message MarkRow {
   string status = 8;
   // The school's own admission number, used to match rows in ImportMarks.
   optional string admission_no = 9;
+  // Marks on the sheet's tests. Empty when the sheet has none.
+  repeated TestMark tests = 10;
 }
 
 message ImportMarkRow {
@@ -1972,13 +2038,15 @@ message ImportMarkRow {
   // 0 to 100; leave out to keep the mark EDUCOM has.
   optional double coursework = 3;
   optional double exam = 4;
+  // On a sheet with tests, give these instead of coursework.
+  repeated TestMark tests = 5;
 }
 
 message ImportMarksRequest {
   string term_id = 1;
   string class_id = 2;
   string subject_id = 3;
-  // An .xlsx file up to 1 MB with the columns Admission no., Name, Coursework and Exam (base64 in JSON). Give this or rows.
+  // An .xlsx file up to 1 MB with the columns Admission no., Name, Coursework and Exam, or one column a test in place of Coursework (base64 in JSON). Give this or rows.
   optional bytes workbook = 4;
   repeated ImportMarkRow rows = 5;
   // Only check: say what would be saved, and save nothing.
@@ -2015,13 +2083,17 @@ message GetMarkSheetResponse {
   repeated MarkRow rows = 1;
   // Coursework's share of the total, in per cent.
   int32 coursework_weight = 2;
+  // The tests that make the coursework mark. Empty when coursework is typed as one mark.
+  repeated ClassTest tests = 3;
 }
 
 message MarkEntry {
   string student_id = 1;
-  // 0 to 100; leave out for no mark.
+  // 0 to 100; leave out for no mark. On a sheet with tests, give tests instead.
   optional double coursework = 2;
   optional double exam = 3;
+  // A test that isn't listed keeps its mark.
+  repeated TestMark tests = 4;
 }
 
 message SaveMarksRequest {
@@ -2054,6 +2126,8 @@ message CorrectMarkRequest {
   optional double exam = 3;
   // At least 10 characters.
   string reason = 4;
+  // For a mark made of tests, the ones that were wrong. The others keep their marks.
+  repeated TestMark tests = 5;
 }
 
 message CorrectMarkResponse {
@@ -5191,6 +5265,118 @@ message RemoveAttendanceDeviceRequest {
   string id = 1;
 }
 message RemoveAttendanceDeviceResponse {}
+
+// Shared screens (C-EDU-123): view-only boards for classrooms and halls, opened with a code until a last day. School admins only.
+// Adding a screen and making its code stay on the screens (a code is a credential, like an API key).
+service SharedScreenService {
+  rpc ListSharedScreens(ListSharedScreensRequest) returns (ListSharedScreensResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // What a screen shows right now: totals but never who voted, lessons, notices and events.
+  rpc GetSharedScreenBoard(GetSharedScreenBoardRequest) returns (GetSharedScreenBoardResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Changes a screen. Every field is set to what you send.
+  rpc UpdateSharedScreen(UpdateSharedScreenRequest) returns (UpdateSharedScreenResponse);
+  // Turns a screen off at once, everywhere it is showing. Only a new code brings it back.
+  rpc TurnOffSharedScreen(TurnOffSharedScreenRequest) returns (TurnOffSharedScreenResponse);
+  // Signs one browser out. The others go on showing.
+  rpc SignOutSharedScreenDevice(SignOutSharedScreenDeviceRequest) returns (SignOutSharedScreenDeviceResponse);
+}
+
+message SharedScreenDevice {
+  string id = 1;
+  string name = 2;
+  google.protobuf.Timestamp last_seen_at = 3;
+}
+message SharedScreen {
+  string id = 1;
+  string name = 2;
+  // The class whose timetable and notices it shows. Not set for the whole school.
+  optional string class_id = 3;
+  optional string class_name = 4;
+  // voting, timetable, announcements, events.
+  repeated string boards = 5;
+  // Votes picked by hand. Empty for every open vote for students or the whole school.
+  repeated string poll_ids = 6;
+  // on, ended or revoked.
+  string state = 7;
+  // The last day it works, YYYY-MM-DD.
+  string until = 8;
+  int32 max_devices = 9;
+  string code_ends_with = 10;
+  repeated SharedScreenDevice devices = 11;
+}
+message ListSharedScreensRequest {}
+message ListSharedScreensResponse {
+  repeated SharedScreen screens = 1;
+}
+message GetSharedScreenBoardRequest {
+  string id = 1;
+}
+message ScreenVoteTotal {
+  string label = 1;
+  int32 votes = 2;
+  double percent = 3;
+}
+message ScreenVote {
+  string poll_id = 1;
+  string title = 2;
+  // scheduled, open or closed.
+  string state = 3;
+  google.protobuf.Timestamp closes_at = 4;
+  // hidden (until it closes), few (too few secret ballots yet), held (moves in steps) or exact.
+  string totals_shown = 5;
+  int32 votes_counted = 6;
+  repeated ScreenVoteTotal totals = 7;
+}
+message ScreenLesson {
+  int32 period = 1;
+  string time = 2;
+  string subject = 3;
+  optional string room = 4;
+}
+message ScreenNotice {
+  string title = 1;
+  string body = 2;
+  google.protobuf.Timestamp at = 3;
+}
+message ScreenEvent {
+  string title = 1;
+  string place = 2;
+  string day = 3;
+  optional string time = 4;
+}
+message GetSharedScreenBoardResponse {
+  repeated ScreenVote votes = 1;
+  repeated ScreenLesson lessons = 2;
+  repeated ScreenNotice notices = 3;
+  repeated ScreenEvent events = 4;
+}
+message UpdateSharedScreenRequest {
+  string id = 1;
+  string name = 2;
+  optional string class_id = 3;
+  repeated string boards = 4;
+  repeated string poll_ids = 5;
+  string until = 6;
+  int32 max_devices = 7;
+}
+message UpdateSharedScreenResponse {
+  SharedScreen screen = 1;
+}
+message TurnOffSharedScreenRequest {
+  string id = 1;
+}
+message TurnOffSharedScreenResponse {
+  // Browsers that stopped showing it.
+  int32 signed_out = 1;
+}
+message SignOutSharedScreenDeviceRequest {
+  string id = 1;
+  string device_id = 2;
+}
+message SignOutSharedScreenDeviceResponse {}
 
 // Coding practice (C-EDU-112): Python and JavaScript challenges with points, a streak and a leaderboard. Scopes: lab:read, lab:write.
 service PracticeService {

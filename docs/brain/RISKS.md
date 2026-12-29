@@ -183,3 +183,11 @@
 
 ## 2026-12-29 · C-EDU-121 (marks from Excel)
 - R-EDU-082 · A mark typed against the wrong learner in Excel, with the right number and name, can't be caught. The page shows every mark before saving and approval is unchanged. Open, accepted.
+
+## 2026-12-29 · C-EDU-122 (weighted tests)
+- R-EDU-083 · A learner who misses the hard test is judged on the others. That is the usual school practice, but some schools give a nought: they type 0. Said on the page. Open, accepted.
+- R-EDU-084 · (found, not changed) A learner who changes class in mid-term keeps the old class on marks already entered, so publishing the new class's sheet doesn't publish theirs. This was so before the tests. Open, for the owner.
+
+## 2026-12-29 · C-EDU-123 (shared screens)
+- R-EDU-085 · Anyone who sees the code can show the board on their own phone until the last day. It holds nothing private, the number of browsers is capped, each opening is logged, and a new code ends it. Open, accepted.
+- R-EDU-086 · What staff write in an announcement or event for students is shown as written, names included. Said in the help. Open, accepted.

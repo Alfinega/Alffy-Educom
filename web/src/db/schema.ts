@@ -775,6 +775,31 @@ export const assessments = pgTable("assessments", {
   updatedAt: created(),
 }, (t) => [uniqueIndex().on(t.termId, t.studentId, t.subjectId), index().on(t.termId, t.streamId)]);
 
+/** Tests a class sits in a term, for one subject (C-EDU-122). Together, by weight, they make the coursework mark in assessments. */
+export const classTests = pgTable("class_tests", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  termId: uuid().notNull().references(() => terms.id, { onDelete: "cascade" }),
+  streamId: uuid().notNull().references(() => streams.id, { onDelete: "cascade" }),
+  subjectId: uuid().notNull().references(() => subjects.id, { onDelete: "cascade" }),
+  name: text().notNull(),
+  maxMark: integer().notNull(),
+  /** Set against the other tests: 20 counts twice as much as 10. */
+  weight: integer().notNull(),
+  takenOn: date(),
+  sort: integer().notNull().default(0),
+  createdBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  createdAt: created(),
+}, (t) => [uniqueIndex().on(t.termId, t.streamId, t.subjectId, t.name), index().on(t.schoolId)]);
+
+export const classTestMarks = pgTable("class_test_marks", {
+  testId: uuid().notNull().references(() => classTests.id, { onDelete: "cascade" }),
+  studentId: uuid().notNull().references(() => students.id, { onDelete: "cascade" }),
+  mark: numeric({ precision: 6, scale: 2 }).notNull(),
+  enteredBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  updatedAt: created(),
+}, (t) => [primaryKey({ columns: [t.testId, t.studentId] }), index().on(t.studentId)]);
+
 export const gradeCorrections = pgTable("grade_corrections", {
   id: uuid().primaryKey().defaultRandom(),
   assessmentId: uuid().notNull().references(() => assessments.id, { onDelete: "cascade" }),
@@ -1990,6 +2015,48 @@ export const pollVoters = pgTable("poll_voters", {
   userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
   votedAt: created(),
 }, (t) => [primaryKey({ columns: [t.pollId, t.userId] })]);
+
+/* ───────────── Shared screens (C-EDU-123) ───────────── */
+
+/** A view-only board for a class or a hall: a code opens it on a screen until its end date. Not an account: it has no user,
+    no role and no session, so it can reach nothing but its own page. Only the code's hash is kept. */
+export const sharedScreens = pgTable("shared_screens", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  name: text().notNull(),
+  /** The class whose timetable and notices it shows. Blank = the whole school. */
+  streamId: uuid().references(() => streams.id, { onDelete: "set null" }),
+  /** voting | timetable | announcements | events */
+  boards: text().array().notNull(),
+  /** Polls picked by hand. Empty = every poll open to everyone or to students. */
+  pollIds: uuid().array().notNull().default([]),
+  codeHash: text().notNull().unique(),
+  codeHint: text().notNull(),
+  expiresAt: ts().notNull(),
+  maxDevices: integer().notNull().default(5),
+  revokedAt: ts(),
+  createdBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId)]);
+
+/** One browser showing a shared screen, known by a random token in a cookie that only /screen receives. */
+export const sharedScreenDevices = pgTable("shared_screen_devices", {
+  id: uuid().primaryKey().defaultRandom(),
+  screenId: uuid().notNull().references(() => sharedScreens.id, { onDelete: "cascade" }),
+  tokenHash: text().notNull().unique(),
+  name: text().notNull().default(""),
+  lastSeenAt: created(),
+  createdAt: created(),
+}, (t) => [index().on(t.screenId)]);
+
+/** The totals a shared screen shows for a secret ballot that is still open. They move only when enough new ballots are in,
+    so nobody watching can tell how the last person to vote voted. */
+export const pollScreenTallies = pgTable("poll_screen_tallies", {
+  pollId: uuid().primaryKey().references(() => polls.id, { onDelete: "cascade" }),
+  total: integer().notNull(),
+  counts: jsonb().$type<Record<string, number>>().notNull(),
+  updatedAt: created(),
+});
 
 /* ───────────── Support sign-in (impersonation), decision 18 ───────────── */
 
