@@ -3,19 +3,22 @@ import { useActionState, useState } from "react";
 import { z } from "zod";
 import { enrolmentSchema, fieldErrors } from "@/lib/validation";
 import { Notice, Submit } from "@/components/action-form";
+import { ConsentPicks, ConsentSummary } from "@/components/consent-questions";
+import { CONSENT_FIELDS, type Answer, type ConsentField } from "@/lib/consent-rules";
+import type { ConsentForm } from "@/lib/consents";
 import { enrolStudent } from "../actions";
 import { useT } from "@/lib/i18n-client";
 
 type Input = z.input<typeof enrolmentSchema>;
 export type WizardData = Omit<Input, "consent" | "logistics"> & {
-  consent: { enrolment: boolean; dataPrivacy: boolean; media: boolean; crossBorderStorage: boolean; givenBy: string };
+  consent: Record<ConsentField, Answer> & { givenBy: string };
   logistics: { transport: string; feePlan: string; scholarshipPct: number; paymentFrequency: string };
 };
 
 const STEPS = ["Basic info", "Admission", "Parents", "Health & history", "Logistics & finance", "Documents & consent"] as const;
 const stepKeys = ["basic", "admission", "guardians", "health", "logistics", "consent"] as const;
 
-export function EnrolmentWizard({ initial, streams, houses }: { initial: WizardData; streams: { id: string; label: string }[]; houses: string[] }) {
+export function EnrolmentWizard({ initial, streams, houses, consent }: { consent: ConsentForm; initial: WizardData; streams: { id: string; label: string }[]; houses: string[] }) {
   const t = useT();
   const [data, setData] = useState<WizardData>(initial);
   const [step, setStep] = useState(0);
@@ -206,22 +209,16 @@ export function EnrolmentWizard({ initial, streams, houses }: { initial: WizardD
         {step === 5 && (
           <div className="space-y-3 text-sm">
             <p className="muted">{t("Under the Uganda Data Protection and Privacy Act 2019, a child's data needs prior consent from a parent or guardian.")}</p>
-            {([
-              ["enrolment", "I consent to this enrolment. *"],
-              ["dataPrivacy", "I accept the data privacy agreement for the student's records. *"],
-              ["media", "The school may use photos and video of the student in school media."],
-              ["crossBorderStorage", "For international students: I consent to the student's data being stored in the school's country."],
-            ] as const).map(([k, l]) => (
-              <label key={k} className="flex items-start gap-2">
-                <input type="checkbox" className="mt-0.5" checked={data.consent[k]} onChange={(e) => set("consent", { [k]: e.target.checked })} /> <span>{l}</span>
-              </label>
-            ))}
-            {err("consent.enrolment")}{err("consent.dataPrivacy")}
+            <ConsentSummary form={consent} />
+            <p>{t("Read the summary and the questions to the parent, or use the form they signed. Write down only what they answered, and leave the rest.")}</p>
+            <ConsentPicks form={consent} idPrefix="enrol" blank values={data.consent} onPick={(f, v) => set("consent", { [f]: v })} />
+            {["enrolment", "dataPrivacy"].map((k) => <div key={k}>{err(`consent.${k}`)}</div>)}
             <div className="max-w-sm">
-              <label className="label">{t("Consent given by (parent or guardian) *")}</label>
+              <label className="label">{t("Answered by (parent or guardian)")}</label>
               <input className="input" value={data.consent.givenBy} onChange={(e) => set("consent", { givenBy: e.target.value })} />
               {err("consent.givenBy")}
             </div>
+            {CONSENT_FIELDS.some((f) => data.consent[f] === null) && <p className="rounded border border-amber-300 bg-amber-50 p-2">{t("Some questions aren't answered yet. You can still enrol the student. The school sees a warning on their record until a parent answers, and a learner under 13 can't sign in without a yes to keeping records.")}</p>}
           </div>
         )}
 

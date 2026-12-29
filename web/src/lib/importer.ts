@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { csvObjects } from "./csv";
+import { CONSENT_FIELDS, type Answer, type ConsentField } from "./consent-rules";
 import { BIO_FIELDS, cleanValue, type Store } from "./biodata-fields";
 
 export type RowError = { line: number; message: string };
@@ -20,13 +21,15 @@ export function parseDate(v: string): string | null {
   return dt.toISOString().slice(0, 10);
 }
 
-const yesNo = (name: string) => z.string().optional().transform((v, c) => {
-  const x = (v ?? "").trim().toLowerCase();
-  if (!x) return false;
+const yesNo = (name: string) => z.string().optional().transform((v, c) => ((v ?? "").trim() ? yesNoValue(v!, name, c) : false));
+const yesNoValue = (v: string, name: string, c: z.RefinementCtx): boolean => {
+  const x = v.trim().toLowerCase();
   if (["yes", "y", "true", "1"].includes(x)) return true;
   if (["no", "n", "false", "0"].includes(x)) return false;
   c.addIssue({ code: "custom", message: `${name} must be yes or no` }); return z.NEVER;
-});
+};
+/** A parent's answer: yes, no, or null when the cell is blank. A blank is never read as an answer (C-EDU-133). */
+const answer = (name: string) => z.string().optional().transform((v, c): Answer => (v ?? "").trim() ? yesNoValue(v!, name, c) : null);
 const optText = (max = 200) => z.string().optional().transform((v) => v?.trim() || undefined).pipe(z.string().max(max).optional());
 const optPhone = (name: string) => z.string().optional().transform((v, c) => {
   const x = (v ?? "").replace(/[\s-]/g, "");
@@ -57,7 +60,8 @@ const STUDENT_EXTRA = {
     return n;
   }),
   payment_frequency: pick("payment_frequency", ["termly", "monthly", "annually"] as const, "termly"),
-  consent_media: yesNo("consent_media"), consent_cross_border: yesNo("consent_cross_border"), consent_given_by: optText(120),
+  consent_enrolment: answer("consent_enrolment"), consent_privacy: answer("consent_privacy"), consent_cross_border: answer("consent_cross_border"),
+  consent_health: answer("consent_health"), consent_chat_classes: answer("consent_chat_classes"), consent_media: answer("consent_media"), consent_given_by: optText(120),
   guardian_occupation: optText(80),
   guardian2_name: optText(120), guardian2_relationship: optText(40), guardian2_phone: optPhone("guardian2_phone"), guardian2_email: optEmail("guardian2_email"), guardian2_occupation: optText(80),
   // Students who were at the school before EDUCOM (C-EDU-052): their own admission number, when and in which class they joined.
@@ -111,6 +115,21 @@ function rowBio(r: Record<string, string>): { bio: Record<Store, Record<string, 
   return { bio };
 }
 
+/** The consent columns and the question each one answers (C-EDU-133). */
+export const CONSENT_COLUMN = { enrolment: "consent_enrolment", dataPrivacy: "consent_privacy", crossBorderStorage: "consent_cross_border", healthDetails: "consent_health", chatClasses: "consent_chat_classes", media: "consent_media" } as const satisfies Record<ConsentField, string>;
+export const rowAnswers = (r: Pick<StudentRow, (typeof CONSENT_COLUMN)[ConsentField]>) => Object.fromEntries(CONSENT_FIELDS.map((f) => [f, r[CONSENT_COLUMN[f]]])) as Record<ConsentField, Answer>;
+function consentProblem(r: z.output<typeof studentRow>, hasHealth: boolean): string | null {
+  if (r.consent_enrolment === false) return "consent_enrolment is no, so this student can't be enrolled";
+  if (r.consent_privacy === false) return "consent_privacy is no, so this student can't be enrolled in EDUCOM";
+  if (r.consent_health === false && hasHealth) return "consent_health is no, so leave the health columns empty";
+  if (!r.consent_given_by && CONSENT_FIELDS.some((f) => r[CONSENT_COLUMN[f]] === true)) return "consent_given_by is missing: write which parent or guardian said yes";
+  return null;
+}
+/** The questions this file leaves unanswered, with how many rows and the first few line numbers, so the school knows what to ask. */
+export function missingAnswers(rows: StudentRow[]): { field: ConsentField; column: string; count: number; lines: number[] }[] {
+  return CONSENT_FIELDS.map((field) => { const l = rows.filter((r) => r[CONSENT_COLUMN[field]] === null).map((r) => r.line); return { field, column: CONSENT_COLUMN[field], count: l.length, lines: l.slice(0, 10) }; }).filter((x) => x.count);
+}
+
 const staffRow = z.object({
   name: z.string().min(2, "name is missing"),
   email: z.email("email isn't valid").transform((v) => v.toLowerCase()),
@@ -149,6 +168,8 @@ export function checkStudents(text: string, streams: Map<string, string>): { row
     }
     const b = rowBio(r);
     if ("error" in b) return void errors.push({ line, message: b.error });
+    const c = consentProblem(p.data, Object.keys(b.bio.health).length > 0);
+    if (c) return void errors.push({ line, message: c });
     seen.add(key);
     out.push({ ...p.data, streamId, line, bio: b.bio });
   });
@@ -176,7 +197,7 @@ const STUDENT_SAMPLE: Record<string, string> = {
   first_name: "Amina", last_name: "Nakato", gender: "F", date_of_birth: "14/03/2012", class: "S1 East", student_type: "day", nationality: "Ugandan",
   guardian_name: "Sarah Nakato", guardian_relationship: "Mother", guardian_phone: "0772123456", guardian_email: "sarah@example.com",
   allergies: "Peanuts", transport: "none", fee_plan: "standard", scholarship_pct: "0", payment_frequency: "termly",
-  consent_media: "no", consent_cross_border: "no", consent_given_by: "Sarah Nakato", guardian_occupation: "Teacher",
+  consent_enrolment: "yes", consent_privacy: "yes", consent_cross_border: "yes", consent_health: "yes", consent_chat_classes: "yes", consent_media: "no", consent_given_by: "Sarah Nakato", guardian_occupation: "Teacher",
 };
 export const STUDENT_TEMPLATE = `${STUDENT_COLUMNS.join(",")}\n${STUDENT_COLUMNS.map((c) => STUDENT_SAMPLE[c] ?? "").join(",")}`;
 export const STAFF_TEMPLATE = "name,email,role,department,phone\nJames Okello,j.okello@example.com,staff,Mathematics,0752123456";

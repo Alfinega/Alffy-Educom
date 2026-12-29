@@ -5,6 +5,7 @@ import { requirePage } from "@/lib/auth";
 import { streamsOf, streamLabel } from "@/lib/queries";
 import { EnrolmentWizard, type WizardData } from "./wizard";
 import { fill } from "@/lib/i18n-dict";
+import { consentForm } from "@/lib/consents";
 import { getT } from "@/lib/i18n";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -40,7 +41,7 @@ export default async function NewStudent({ searchParams }: PageProps<"/students/
     }],
     health: { bloodGroup: "", allergies: "", conditions: "", doctorContact: "", lastClass: "", lastAverage: d?.academic?.lastResults ?? "" },
     logistics: { transport: "none", feePlan: "standard", scholarshipPct: 0, paymentFrequency: "termly" },
-    consent: { enrolment: false, dataPrivacy: false, media: false, crossBorderStorage: false, givenBy: d?.guardian?.name ?? "" },
+    consent: { enrolment: null, dataPrivacy: null, media: null, crossBorderStorage: null, healthDetails: null, chatClasses: null, givenBy: "" },
   };
 
   return (
@@ -51,6 +52,7 @@ export default async function NewStudent({ searchParams }: PageProps<"/students/
       </div>
       <EnrolmentWizard
         initial={initial}
+        consent={consentForm(t, ctx.school)}
         streams={streams.map((x) => ({ id: x.id, label: streamLabel(x) }))}
         houses={ctx.school.settings.houses}
       />

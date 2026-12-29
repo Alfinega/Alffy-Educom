@@ -5,6 +5,7 @@ import { db, schema as s } from "@/db";
 import { requirePerm } from "@/lib/auth";
 import { attempt } from "@/lib/action";
 import { audit } from "@/lib/audit";
+import { HEALTH_NO, mayKeepHealth } from "@/lib/consent-rules";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
 import { decideChangeSchema } from "@/lib/validation";
@@ -29,6 +30,7 @@ export async function decideProfileChange(_: FormState, fd: FormData): Promise<F
       if (c.guardian && Object.keys(c.guardian).length) await tx.update(s.guardians).set(c.guardian).where(and(eq(s.guardians.id, r.guardianId), eq(s.guardians.schoolId, ctx.school.id)));
       const st = await tx.query.students.findFirst({ where: and(eq(s.students.id, r.studentId), eq(s.students.schoolId, ctx.school.id)) });
       if (!st) throw new UserError("That learner wasn't found.");
+      if (c.health && Object.keys(c.health).length && !mayKeepHealth(st.consents)) throw new UserError(HEALTH_NO);
       const set: Partial<typeof s.students.$inferInsert> = {};
       if (c.student?.phone) set.phone = c.student.phone;
       if (c.health && Object.keys(c.health).length) set.health = sealHealth({ ...openHealth(st.health), ...openHealth(c.health) });

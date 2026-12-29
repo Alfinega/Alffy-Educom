@@ -9,6 +9,9 @@ import { audit } from "@/lib/audit";
 import { enrolmentSchema, studentIdentifiersSchema } from "@/lib/validation";
 import { activeYear, visibleStreamIds } from "@/lib/queries";
 import { indexMatchesCentre } from "@/lib/curriculum";
+import { getT } from "@/lib/i18n";
+import { answersFrom } from "@/lib/consent-rules";
+import { recordConsents } from "@/lib/consents";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
 import { formId, tryReadForm } from "@/lib/form";
@@ -72,5 +75,18 @@ export async function setStudentIdentifiers(_: FormState, fd: FormData): Promise
       return `Numbers saved. Check the index number: it doesn't start with the centre number (${centres.join(" or ")}).`;
     }
     return "Numbers saved.";
+  });
+}
+
+/** Staff write down what a parent answered on paper or in person (C-EDU-133). It stays "not yet confirmed" until the parent answers in their portal. */
+export async function recordConsentAnswers(_: FormState, fd: FormData): Promise<FormState> {
+  const { t } = await getT();
+  return attempt(async () => {
+    const ctx = await requirePerm("students.manage", "admissions.manage");
+    const o = Object.fromEntries(fd), id = z.uuid().parse(o.id);
+    await recordConsents(ctx, id, { answers: answersFrom(o), givenBy: String(o.consentBy ?? "") });
+    revalidatePath(`/students/${id}`);
+    revalidatePath("/students/consents");
+    return t("Saved. The parent can confirm these in their portal.");
   });
 }

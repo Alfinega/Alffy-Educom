@@ -1,6 +1,7 @@
 "use client";
 import { startTransition, useActionState, useState } from "react";
 import { importCsv, type ImportState } from "./actions";
+import type { ConsentField } from "@/lib/consent-rules";
 import { fill } from "@/lib/i18n-dict";
 import { useT } from "@/lib/i18n-client";
 
@@ -18,7 +19,7 @@ async function xlsxToCsv(file: File): Promise<string> {
   return rows.map((r) => r.map(cell).join(",")).join("\n");
 }
 
-export function ImportTool({ templates, kinds }: { templates: Record<Kind, string>; kinds: Kind[] }) {
+export function ImportTool({ templates, kinds, consentLabels }: { templates: Record<Kind, string>; kinds: Kind[]; consentLabels: Record<ConsentField, string> }) {
   const t = useT();
   const [state, action, pending] = useActionState<ImportState, FormData>(importCsv, null);
   const [kind, setKind] = useState<Kind>("students");
@@ -73,10 +74,14 @@ export function ImportTool({ templates, kinds }: { templates: Record<Kind, strin
             <table className="table text-xs"><tbody>{p.sample.map((r) => <tr key={r[0]}>{r.map((c, i) => <td key={i}>{c}</td>)}</tr>)}</tbody></table>
           )}
           {p.errors.length === 0 && p.count > 0 && (<>
-            {p.kind === "students" && (
-              <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="consent" className="mt-1" />
-                {t("The school holds signed enrolment and data-privacy consent from a parent or guardian for every student in this file.")}</label>
-            )}
+            {p.kind === "students" && (p.missing?.length ? (
+              <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm" data-testid="missing-consents">
+                <p className="font-medium">{t("Consent answers missing from this file")}</p>
+                <ul className="mt-1 list-disc space-y-1 ps-5">{p.missing.map((m) => <li key={m.field}>{consentLabels[m.field]} ({m.column}): {fill(t("%s rows, lines %s"), m.count, `${m.lines.join(", ")}${m.count > m.lines.length ? "…" : ""}`)}</li>)}</ul>
+                <p className="mt-2">{t("You can still import. EDUCOM never fills in a yes: each student's record shows what is missing until a parent answers.")}</p>
+                {!!p.under13 && <p className="mt-1">{fill(t("Learners under 13 without a yes to keeping records: %s. They can't sign in until a parent agrees."), p.under13)}</p>}
+              </div>
+            ) : <p className="text-sm">{t("Every consent question is answered in this file.")}</p>)}
             <button type="button" className="btn" disabled={pending} onClick={(e) => go("import", e.currentTarget.form!)}>{pending ? t("Importing…") : fill(t("Import %s %s"), p.count, p.kind)}</button>
             <p className="muted text-xs">{t("All rows go in together, or none do.")}</p>
           </>)}

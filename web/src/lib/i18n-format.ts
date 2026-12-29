@@ -107,6 +107,8 @@ export const AUDIT_LABELS: Record<string, string> = {
   "consent.give": "Gave consent",
   "consent.withdraw": "Withdrew consent",
   "consent.enrolment": "Recorded consent at enrolment",
+  "consent.record": "Wrote down a parent's consent answers",
+  "consent.confirm": "Answered the consent questions as a parent",
   "account.chat_privacy": "Chat privacy changed",
   "account.language": "Language changed",
   "account.mfa_new_key": "New two-step sign-in key made",

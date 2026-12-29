@@ -8,7 +8,7 @@ import { activeYear, streamLabel, streamsOf, termsOf } from "./queries";
 
 type Cell = string | number | null;
 const d = (v: Date | string | null | undefined) => (v == null ? null : typeof v === "string" ? v : v.toLocaleString("sv-SE", { timeZone: "Africa/Kampala" }));
-const yes = (v: boolean | undefined) => (v == null ? null : v ? "Yes" : "No");
+const yes = (v: boolean | null | undefined) => (v == null ? null : v ? "Yes" : "No");
 
 export async function schoolExport(school: { id: string; name: string; code: string; currency?: string }) {
   const cur = school.currency ?? "UGX";
@@ -46,10 +46,10 @@ export async function schoolExport(school: { id: string; name: string; code: str
       ["This file holds personal data covered by Uganda's Data Protection and Privacy Act 2019. Keep it safe and delete it when you no longer need it."],
     ] },
     { name: "Students", rows: [
-      ["Student no", "Admission no", "First name", "Last name", "Other names", "Gender", "Date of birth", "Nationality", "LIN", "UNEB index no", "Phone", "School email", "Status", "Day or boarding", "House", "Previous school", "Transport", "Fee plan", "Scholarship %", "Payment frequency", "Enrolment consent", "Data consent", "Media consent", "Cross-border consent", "Consent given by", "Added"],
+      ["Student no", "Admission no", "First name", "Last name", "Other names", "Gender", "Date of birth", "Nationality", "LIN", "UNEB index no", "Phone", "School email", "Status", "Day or boarding", "House", "Previous school", "Transport", "Fee plan", "Scholarship %", "Payment frequency", "Enrolment consent", "Data consent", "Media consent", "Cross-border consent", "Health details consent", "Chat and live classes consent", "Consent given by", "Added"],
       ...students.map((x) => [x.studentNo, x.admissionNo, x.firstName, x.lastName, x.otherNames, x.gender, x.dateOfBirth, x.nationality, x.lin, x.unebIndexNo, x.phone, x.schoolEmail, x.status, x.studentType, x.house, x.previousSchool,
         x.logistics.transport ?? null, x.logistics.feePlan ?? null, x.logistics.scholarshipPct ?? null, x.logistics.paymentFrequency ?? null,
-        yes(x.consents?.enrolment), yes(x.consents?.dataPrivacy), yes(x.consents?.media), yes(x.consents?.crossBorderStorage), x.consents?.givenBy ?? null, d(x.createdAt)]),
+        yes(x.consents?.enrolment), yes(x.consents?.dataPrivacy), yes(x.consents?.media), yes(x.consents?.crossBorderStorage), yes(x.consents?.healthDetails), yes(x.consents?.chatClasses), x.consents?.givenBy ?? null, d(x.createdAt)]),
     ] },
     { name: "Guardians", rows: [
       ["Name", "Relationship", "Occupation", "Phone", "Email", "Children (student no)", "Pays fees for"],

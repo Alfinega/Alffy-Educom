@@ -8,6 +8,8 @@ import { attempt } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { Forbidden, requirePerm } from "@/lib/auth";
 import { UserError } from "@/lib/errors";
+import { CHAT_NO } from "@/lib/consent-rules";
+import { chatRefused } from "@/lib/consents";
 import { chatGraph, sealMessage } from "@/lib/chat";
 import { directKey } from "@/lib/community-rules";
 import { moderate } from "@/lib/moderation";
@@ -25,6 +27,9 @@ export async function startChat(_: FormState, fd: FormData): Promise<FormState> 
     const other = z.uuid("Choose someone").parse(fd.get("userId"));
     const g = await chatGraph(ctx.school.id);
     if (!g.allowed(ctx.user.id, other)) throw new Forbidden("You can't start a chat with this person.");
+    const refused = await chatRefused(ctx.school.id, [ctx.user.id, other]);
+    if (refused.has(ctx.user.id)) throw new Forbidden(CHAT_NO);
+    if (refused.has(other)) throw new Forbidden("This learner's parent said no to chat and live classes.");
     const key = directKey(ctx.school.id, ctx.user.id, other);
     const existing = await db.query.conversations.findFirst({ where: eq(s.conversations.directKey, key) });
     if (existing) { id = existing.id; return; }
@@ -55,7 +60,9 @@ export async function createClassGroup(_: FormState, fd: FormData): Promise<Form
     const st = await db.query.streams.findFirst({ where: and(eq(s.streams.id, streamId), eq(s.streams.schoolId, ctx.school.id)) });
     const lv = st ? await db.query.levels.findFirst({ where: eq(s.levels.id, st.levelId) }) : null;
     if (!st || !(await activeYear(ctx.school.id))) throw new UserError("Class not found.");
-    const kids = [...g.studentStream.entries()].filter(([, sid]) => sid === streamId).map(([u]) => u);
+    const all = [...g.studentStream.entries()].filter(([, sid]) => sid === streamId).map(([u]) => u);
+    const refused = await chatRefused(ctx.school.id, all); // a parent's no to chat keeps a learner out of the group (C-EDU-133)
+    const kids = all.filter((u) => !refused.has(u));
     await db.transaction(async (tx) => {
       const [c] = await tx.insert(s.conversations).values({ schoolId: ctx.school.id, kind: "class", title: `${lv?.name ?? ""} ${st.name} class group`.trim(), streamId, directKey: key, involvesMinor: kids.some((k) => g.minors.has(k)), createdBy: ctx.user.id }).returning();
       await tx.insert(s.conversationMembers).values([{ conversationId: c.id, userId: ctx.user.id, lastReadAt: new Date() }, ...kids.map((u) => ({ conversationId: c.id, userId: u }))]);
@@ -77,6 +84,7 @@ export async function sendMessage(_: FormState, fd: FormData): Promise<FormState
     const m = c ? await db.query.conversationMembers.findFirst({ where: and(eq(s.conversationMembers.conversationId, c.id), eq(s.conversationMembers.userId, ctx.user.id)) }) : null;
     if (!c || !m) throw new Forbidden("You're not in this chat.");
     if (!m.canPost) throw new Forbidden("You can read this chat but not post in it.");
+    if ((await chatRefused(ctx.school.id, [ctx.user.id])).size) throw new Forbidden(CHAT_NO);
     // Once a chat is encrypted, messages are only accepted already locked by the sender's browser.
     if (c.keyVersion !== null) throw new UserError("This chat is encrypted. Reload the page to send.");
     const [{ n }] = await db.select({ n: count() }).from(s.messages).where(and(eq(s.messages.senderId, ctx.user.id), gt(s.messages.createdAt, new Date(Date.now() - 60_000))));

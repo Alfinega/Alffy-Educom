@@ -5,6 +5,8 @@ import { assertWithinPlan } from "./billing";
 import { sealHealth, sealId } from "./pii";
 import { ensureStudentLogin } from "./student-logins";
 import { audit } from "./audit";
+import { mayKeepHealth } from "./consent-rules";
+import { logSchoolAnswers } from "./consents";
 import { UserError } from "./errors";
 import type { EnrolmentInput } from "./validation";
 
@@ -32,6 +34,9 @@ export async function enrolInTx(tx: Tx, ctx: EnrolCtx, v: EnrolmentInput, year: 
   const [{ n }] = await tx.select({ n: count() }).from(s.students).where(eq(s.students.schoolId, ctx.school.id));
   const { studentNo, admissionNo } = await freeNumbers(tx, ctx.school.id, year.name, n + 1, v.admission.admissionNo);
   const now = new Date().toISOString();
+  const health = clean({ bloodGroup: v.health.bloodGroup, allergies: v.health.allergies, conditions: v.health.conditions, doctorContact: v.health.doctorContact,
+      medicines: v.health.medicines, immunisations: v.health.immunisations, disability: v.health.disability, specialNeeds: v.health.specialNeeds, clinic: v.health.clinic });
+  if (!mayKeepHealth(v.consent) && Object.keys(health).length) throw new UserError("The parent said no to keeping health details. Clear the health step first, or change that answer.");
   const [stu] = await tx.insert(s.students).values({
     schoolId: ctx.school.id,
     studentNo,
@@ -44,14 +49,14 @@ export async function enrolInTx(tx: Tx, ctx: EnrolCtx, v: EnrolmentInput, year: 
     house: v.admission.house,
     previousSchool: v.admission.previousSchool,
     transferReason: v.admission.transferReason,
-    health: sealHealth(clean({ bloodGroup: v.health.bloodGroup, allergies: v.health.allergies, conditions: v.health.conditions, doctorContact: v.health.doctorContact,
-      medicines: v.health.medicines, immunisations: v.health.immunisations, disability: v.health.disability, specialNeeds: v.health.specialNeeds, clinic: v.health.clinic })),
+    health: sealHealth(health),
     academicHistory: clean({ lastClass: v.health.lastClass, lastAverage: v.health.lastAverage, pleIndex: v.health.pleIndex, pleYear: v.health.pleYear, pleAggregate: v.health.pleAggregate,
       pleDivision: v.health.pleDivision, uceIndex: v.health.uceIndex, uceYear: v.health.uceYear, uceResult: v.health.uceResult, combination: v.health.combination }),
     logistics: { ...v.logistics, boarding: v.admission.studentType === "boarding" ? "yes" : "no" },
     consents: { ...v.consent, givenAt: now },
     status: "consent_given",
   }).returning();
+  await logSchoolAnswers(tx, ctx, stu.id, v.consent, v.consent.givenBy, auditMeta.via === "add_user" ? "add_user" : "enrolment");
   for (const g of v.guardians) {
     const [row] = await tx.insert(s.guardians).values({ schoolId: ctx.school.id, name: g.name, relationship: g.relationship, occupation: g.occupation, phone: g.phone, email: g.email || null }).returning();
     await tx.insert(s.studentGuardians).values({ studentId: stu.id, guardianId: row.id, isPrimaryFeePayer: g.isPrimaryFeePayer });
@@ -66,7 +71,7 @@ export async function enrolInTx(tx: Tx, ctx: EnrolCtx, v: EnrolmentInput, year: 
   // Every student gets a login straight away (C-EDU-052).
   const school = await tx.query.schools.findFirst({ where: eq(s.schools.id, ctx.school.id), columns: { code: true } });
   const login = await ensureStudentLogin(tx, stu, school?.code ?? "school");
-  await audit(ctx, "students.enrol", "student", stu.id, { studentNo: stu.studentNo, admissionNo: stu.admissionNo, ownAdmissionNo: !!v.admission.admissionNo, consentBy: v.consent.givenBy, login: login?.username ?? null, ...auditMeta }, tx);
+  await audit(ctx, "students.enrol", "student", stu.id, { studentNo: stu.studentNo, admissionNo: stu.admissionNo, ownAdmissionNo: !!v.admission.admissionNo, consentBy: v.consent.givenBy || null, login: login?.username ?? null, ...auditMeta }, tx);
   return Object.assign(stu, { login, userId: login?.userId ?? stu.userId });
 }
 

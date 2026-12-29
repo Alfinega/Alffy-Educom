@@ -624,3 +624,13 @@ Defaults chosen while the owner was away; any of them can be changed.
 - Set by the owner: "educom doesnt theach coding", "educom and innovate are entirely independent from eachother, and two separate and different products of the same company, so i dont expect anything inconcern with coding except upon request". Nothing about coding is added to EDUCOM unless the owner asks for it.
 - Old code files are kept and readable rather than deleted: they are people's own work, and the owner asked for the feature to go, not the files.
 - Linking to GitHub stays. The owner asked for it, and it stores documents, spreadsheets, slides and designs like Google Drive does.
+
+## D-EDU-173 · 2026-12-29 · How consent works (C-EDU-133)
+Defaults chosen while the owner was away; any of them can be changed.
+- No answer is stored as empty and never counts as a yes. It warns the school and, beyond the under-13 rule that already existed (C-EDU-034), blocks nobody from enrolling or signing in.
+- A no to enrolment or to keeping records stops a new enrolment. For a learner already enrolled, a no to records or to storage abroad is a request the school must answer, as before; the record keeps its yes and shows that the parent said no.
+- A no to storage abroad can't move the records, because EDUCOM has one database. It turns off the AI workspace and linked accounts for the learner; so does no answer on a record that has others.
+- A no to health details stops new ones. The ones on record stay until the school answers the request, because removing an allergy without anyone looking could hurt a child.
+- A no to chat and live classes doesn't touch the class feed, mail, questions to teachers or watching a recorded lesson.
+- Staff can't turn a parent's own no into a yes, and can't record a no to enrolment (they change the student's status instead). A parent can't answer from a support sign-in. Any one linked parent or guardian can answer, and the latest answer stands.
+- The parent sees nothing chosen beforehand, and sees what the school wrote down beside each question.

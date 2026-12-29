@@ -110,7 +110,8 @@ export type Recording = { id: string; classId: string; by: string; startedAt: Da
 /** A lesson's recordings, for the people it was for. Hosts also see the ones that were deleted. */
 export async function recordingsOf(ctx: Ctx, c: OnlineClass): Promise<Recording[]> {
   const seat = await seatFor(ctx, c);
-  if (seat.role === "none" || !(await recordingOn(ctx.school))) return [];
+  // A parent's no to live classes (seat.why) doesn't stop a learner watching their own class's recording (C-EDU-133).
+  if ((seat.role === "none" && !seat.why) || !(await recordingOn(ctx.school))) return [];
   const rows = await db.select({ r: R, by: s.users.name, bytes: sql<number>`(select coalesce(sum(p.bytes), 0)::float8 from lesson_recording_parts p where p.recording_id = ${R.id})` })
     .from(R).innerJoin(s.users, eq(s.users.id, R.recordedBy)).where(eq(R.classId, c.id)).orderBy(desc(R.startedAt));
   return rows.filter((x) => x.bytes > 0 && (seat.role === "host" || (!x.r.deletedAt && x.r.deleteAfter > new Date()))).map(({ r, by, bytes }) => ({
@@ -125,7 +126,9 @@ export async function watchable(ctx: Ctx, id: string) {
   if (!(await recordingOn(ctx.school))) return null;
   const r = await db.query.lessonRecordings.findFirst({ where: and(eq(R.id, id), eq(R.schoolId, ctx.school.id), isNull(R.deletedAt), gt(R.deleteAfter, new Date())) });
   const c = r && await findClass(ctx, r.classId);
-  if (!r || !c || (await seatFor(ctx, c)).role === "none") return null;
+  if (!r || !c) return null;
+  const seat = await seatFor(ctx, c);
+  if (seat.role === "none" && !seat.why) return null;
   const parts = await db.select({ seq: Parts.seq, bytes: Parts.bytes }).from(Parts).where(eq(Parts.recordingId, r.id)).orderBy(asc(Parts.seq));
   return parts.length ? { r, parts } : null;
 }

@@ -9,6 +9,8 @@ import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { Forbidden, requireCtx, refuseInSupportSession, type Ctx } from "@/lib/auth";
 import { audit } from "@/lib/audit";
+import { CHAT_NO } from "@/lib/consent-rules";
+import { chatRefused } from "@/lib/consents";
 import { UserError } from "@/lib/errors";
 import { openMessage } from "@/lib/chat";
 import { openCase } from "@/lib/moderation";
@@ -247,7 +249,7 @@ export async function loadConversation(conversationId: string, requestId?: strin
     return {
       mode,
       conversation: { id: c.id, title: c.title, keyVersion: c.keyVersion, involvesMinor: c.involvesMinor, kind: c.kind },
-      me: { userId: ctx.user.id, canPost: mode === "member" && !!me?.canPost && !ctx.impersonation },
+      me: { userId: ctx.user.id, canPost: mode === "member" && !!me?.canPost && !ctx.impersonation && !(await chatRefused(c.schoolId, [ctx.user.id])).size },
       members: mem.map((x) => { const i = idents.find((y) => y.userId === x.userId); return { userId: x.userId, canPost: x.canPost, name: x.name, publicKey: i?.publicKey ?? null, fingerprint: i?.fingerprint ?? null }; }),
       live,
       schoolKey: schoolKey ? { publicKey: schoolKey.publicKey, fingerprint: schoolKey.fingerprint } : null,
@@ -336,6 +338,7 @@ export async function sendEncrypted(conversationId: string, version: number, sea
     await assertFeature(ctx.school!.id, "chat");
     const { c, m } = await memberOrThrow(ctx, z.uuid().parse(conversationId));
     if (!m.canPost) throw new Forbidden("You can read this chat but not post in it.");
+    if ((await chatRefused(c.schoolId, [ctx.user.id])).size) throw new Forbidden(CHAT_NO);
     if (!z.custom(isSealed).safeParse(sealed).success) throw new UserError("That message couldn't be sent.");
     version = z.number().int().min(1).parse(version);
     if (c.keyVersion !== version) throw new UserError("This chat's key just changed. Reload and send again.");

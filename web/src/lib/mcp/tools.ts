@@ -67,10 +67,12 @@ function tool(service: string, serviceDoc: string, m: RefMethod): McpTool {
   };
 }
 
+/** API methods that are no tool: a parent's consent is theirs to give, never an assistant's (C-EDU-133). */
+export const NOT_TOOLS = new Set(["ConsentService/ConfirmConsents"]);
 let cache: McpTool[] | null = null;
-/** Every tool, one per API method. */
+/** Every tool, one per API method, apart from NOT_TOOLS. */
 export function mcpTools(): McpTool[] {
-  cache ??= SERVICES.flatMap((s) => s.methods.map((m) => tool(s.name, s.doc, m)));
+  cache ??= SERVICES.flatMap((s) => s.methods.filter((m) => !NOT_TOOLS.has(`${s.name}/${m.name}`)).map((m) => tool(s.name, s.doc, m)));
   return cache;
 }
 export const findTool = (name: string) => mcpTools().find((t) => t.name === name) ?? null;

@@ -3,25 +3,26 @@ import assert from "node:assert/strict";
 import { SERVICES } from "../src/lib/rpc/reference";
 import { METHOD_SCOPES } from "../src/lib/rpc/scopes";
 import { REST_ENDPOINTS } from "../src/lib/rest/endpoints";
-import { MONEY_SCOPES, findTool, mcpTools } from "../src/lib/mcp/tools";
+import { MONEY_SCOPES, findTool, mcpTools, NOT_TOOLS } from "../src/lib/mcp/tools";
 
 /* C-EDU-106: every developer API action is an MCP tool, one for one. */
 
 const methods = SERVICES.flatMap((s) => s.methods.map((m) => `${s.name}/${m.name}`));
 
-test("every API method has exactly one MCP tool, and no tool runs anything else", () => {
+test("every API method has exactly one MCP tool, apart from a parent's own consent, and no tool runs anything else", () => {
   const tools = mcpTools();
-  assert.equal(tools.length, methods.length);
+  assert.deepEqual([...NOT_TOOLS], ["ConsentService/ConfirmConsents"], "an assistant never gives a parent's consent (C-EDU-133)");
+  assert.equal(tools.length, methods.length - NOT_TOOLS.size);
   assert.equal(new Set(tools.map((t) => t.name)).size, tools.length, "tool names are unique");
   const byRpc = new Set(tools.map((t) => t.rpc));
-  const missing = methods.filter((m) => !byRpc.has(m));
+  const missing = methods.filter((m) => !byRpc.has(m) && !NOT_TOOLS.has(m));
   assert.deepEqual(missing, [], `API methods with no MCP tool: ${missing.join(", ")}`);
   for (const t of tools) assert.ok(methods.includes(t.rpc), `${t.name} runs an unknown method`);
 });
 
 test("every REST endpoint's action is an MCP tool too", () => {
   const byRpc = new Set(mcpTools().map((t) => t.rpc));
-  const missing = REST_ENDPOINTS.filter((e) => !byRpc.has(e.rpc)).map((e) => `${e.verb} ${e.path}`);
+  const missing = REST_ENDPOINTS.filter((e) => !byRpc.has(e.rpc) && !NOT_TOOLS.has(e.rpc)).map((e) => `${e.verb} ${e.path}`);
   assert.deepEqual(missing, []);
 });
 

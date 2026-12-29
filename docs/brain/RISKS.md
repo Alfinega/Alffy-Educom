@@ -208,3 +208,8 @@
 
 ## 2026-12-29 · C-EDU-118 (subject practice)
 - R-EDU-078 · Until teachers add questions, students find an empty page. It says so and tells teachers where to add them. A subject needs three multiple-choice questions for the class level. Open, for schools.
+
+## 2026-12-29 · C-EDU-133 (consent forms)
+- R-EDU-096 · The questions, the summary and what a no means were written without a lawyer. To check against the Data Protection and Privacy Act 2019 and its 2021 Regulations: storage in the United States (section 19), health as special personal data, whether chat and live classes need their own consent, and the sentence that some records are needed by law. Open, for the owner's lawyer. Changing the words means a new `NOTICE_VERSION`.
+- R-EDU-097 · Existing schools have answers to collect: every consent recorded before this shows as not yet confirmed. Open, for schools. The Consents page lists them.
+- R-EDU-098 · Two parents who disagree: the latest answer stands and the earlier one stays in the history. Open, for the lawyer and the owner.
