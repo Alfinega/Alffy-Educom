@@ -64,9 +64,14 @@
 - Used instead: br-billowing-feather-bbpv5s85 (made 09:29:42 UTC the same day, S-EDU-LINKS-001). Checked before migrating: no row in any table with a created or updated time had changed since it was made, so it held the same data. It is at migration 0075. Also Neon's own 6-hour history, LSN 0/6E6F800 at 10:17:15 UTC.
 - `alffy` was at 192e997 (#188), deployment dpl_HEhcbwsDmWffiKhaMgSS7nQwYbRp. That deployment is the version to go back to; the new tables can stay, since the older code does not use them.
 
+<<<<<<< Updated upstream
 ## S-EDU-TOPICS-001 · 2026-12-29 10:54 UTC · Live backup before migrations 0081 and 0082
 - Neon backup branch br-holy-water-bbachryb (`backup-before-0081-topic-lessons-2026-12-29`) from main at LSN 0/6F44F38, no compute, ready. `alffy` was at eb13157 (#196), deployment dpl_BFbf8eaUU1B5gLJ24X6HjPMBQLXo. That deployment is the version to go back to; the new table and column can stay, since the older code does not use them.
 
 ## S-EDU-PRUNE-001 · 2026-12-29 · Amendment: the six backups of 21 December are deleted
 - On the owner's yes (about 10:39 UTC), these Neon backup branches were deleted: br-autumn-lab-bbechm08, br-lively-snow-bb424ds6, br-old-meadow-bbvev2ba, br-frosty-tooth-bbylcj1k, br-little-star-bbj3py46, br-gentle-moon-bbvt5kw4. Entries above that name them stay as history; those copies no longer exist.
 - Read back from Neon at about 11:04 UTC, still there: br-square-bird-bbq15ijn (22 December), br-ancient-bird-bbb7vh5z, br-billowing-feather-bbpv5s85 and br-holy-water-bbachryb (all 29 December), beside main.
+=======
+## S-EDU-CONSENT-001 · 2026-12-29 11:08 UTC · Live backup before migration 0083
+- Neon backup branch br-royal-night-bb2doikh (`backup-before-0083-consent-records-2026-12-29`) from main at LSN 0/6F64C18, no compute, ready. The database was at migration 0082 with 202 tables. `alffy` was at 3069ef4 (#195), deployment dpl_6KDZMULNtXpnSHU7PhU5RFvFJWf8.
+>>>>>>> Stashed changes
