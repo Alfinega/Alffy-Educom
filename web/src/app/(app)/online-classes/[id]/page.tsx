@@ -11,6 +11,9 @@ import { ActionForm, Submit } from "@/components/action-form";
 import { LiveRefresh } from "../../chat/[id]/live";
 import { endClass, markRegister, startClass } from "../actions";
 import { Room } from "./room";
+import { RecordingCard } from "./recording-card";
+import { beingRecorded, recordingOn, recordingsOf } from "@/lib/lesson-recordings";
+import { recordingSetting } from "@/lib/recording-rules";
 import { fill } from "@/lib/i18n-dict";
 import { getLoc, getT } from "@/lib/i18n";
 
@@ -45,13 +48,15 @@ export default async function OnlineClass({ params }: PageProps<"/online-classes
   );
 
   if (c.status === "live") {
+    const recording = await recordingOn(ctx.school);
     return (
       <div className="space-y-3">
         {header}
         {host && (
           <ActionForm action={endClass} className="flex justify-end"><input type="hidden" name="id" value={c.id} /><Submit className="btn-secondary btn-sm">{t("End the")}{" "}{noun}{" "}{t("for everyone")}</Submit></ActionForm>
         )}
-        <Room classId={c.id} host={host} videoReady={realtimeReady()} forChild={seat.role === "student" && seat.forChild} meeting={meeting} />
+        <Room classId={c.id} host={host} videoReady={realtimeReady()} forChild={seat.role === "student" && seat.forChild} meeting={meeting}
+          canRecordHere={recording && !meeting} recordingNow={recording && (await beingRecorded(c.id))} keepDays={recordingSetting(ctx.school.settings.recording).keepDays} />
       </div>
     );
   }
@@ -85,9 +90,15 @@ export default async function OnlineClass({ params }: PageProps<"/online-classes
   const visits = await db.select({ userId: s.onlineClassParticipants.userId, studentId: s.onlineClassParticipants.studentId, secondsIn: s.onlineClassParticipants.secondsIn, role: s.onlineClassParticipants.role })
     .from(s.onlineClassParticipants).where(eq(s.onlineClassParticipants.classId, c.id));
   const mins = (secs: number) => (secs ? `${Math.max(1, Math.round(secs / 60))} min` : "Didn't join");
+  // Empty, and so not drawn, unless recording is switched on and the lesson was recorded (C-EDU-125).
+  const recordings = (await recordingsOf(ctx, c)).map((r) => ({
+    id: r.id, by: r.by, status: r.status, minutes: Math.max(1, Math.round(r.seconds / 60)), when: kampalaTime(r.startedAt, loc),
+    until: r.keepUntil.toLocaleDateString(loc, { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Kampala" }),
+  }));
+  const watch = recordings.length > 0 && <RecordingCard items={recordings} host={host} />;
   if (!host) {
     const mineSecs = visits.filter((v) => (seat.role === "student" ? v.studentId === seat.studentId : v.userId === ctx.user.id)).reduce((t, v) => t + v.secondsIn, 0);
-    return <div className="space-y-4">{header}<p className="card">{t("This")}{" "}{noun}{" "}{t("has ended. Your time in it:")}{" "}<b>{mins(mineSecs)}</b> of {Math.round(heldMinutes(c))} min.</p></div>;
+    return <div className="space-y-4">{header}<p className="card">{t("This")}{" "}{noun}{" "}{t("has ended. Your time in it:")}{" "}<b>{mins(mineSecs)}</b> of {Math.round(heldMinutes(c))} min.</p>{watch}</div>;
   }
   if (meeting) {
     // A staff meeting: who joined and for how long. There is no student register to mark.
@@ -112,6 +123,7 @@ export default async function OnlineClass({ params }: PageProps<"/online-classes
   return (
     <div className="space-y-4">
       {header}
+      {watch}
       <div className="card space-y-2">
         <h2 className="font-semibold">{t("Attendance:")}{" "}{came} of {students.length} attended</h2>
         <p className="text-xs text-stone-500">{t("Counted as attended after half of the time the lesson ran (")}{Math.round(heldMinutes(c))}{" "}{t("min), or 20 minutes, whichever is shorter. Time with a parent's account counts for the child.")}</p>

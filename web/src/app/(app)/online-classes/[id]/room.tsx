@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useOffline } from "@/components/offline-kit";
 import { LessonLink, type Kind, type LinkHealth, type Post } from "./rtc";
 import { Whiteboard, replay, type Stroke } from "./whiteboard";
+import { canRecord, LessonRecorder } from "./recorder";
 import { fill } from "@/lib/i18n-dict";
 import { useT } from "@/lib/i18n-client";
 
@@ -11,7 +12,7 @@ type Reported = { kbps: number; loss: number; rtt: number | null; sound: boolean
 type Person = { userId: string; name: string; role: string; handUp: string | null; canSpeak: boolean; sessionId: string | null; tracks: { name: string; kind: Kind }[]; room: number | null; health: Reported | null };
 type Message = { id: number; userId: string; name: string; body: string; at: string; hidden: boolean };
 type State = {
-  lesson: { status: string; chatOn: boolean; openMic: boolean; startedAt: string | null; minutes: number; waitingRoom: boolean; meeting: boolean; breakouts: string[] | null };
+  lesson: { status: string; chatOn: boolean; openMic: boolean; startedAt: string | null; minutes: number; waitingRoom: boolean; meeting: boolean; breakouts: string[] | null; recording?: boolean };
   me: { userId: string; host: boolean; canSpeak: boolean; canVideo: boolean; handUp: boolean; joined: boolean; waiting: boolean; room: number | null };
   people: Person[];
   waiting: { userId: string; name: string }[];
@@ -37,7 +38,11 @@ class ApiError extends Error {
 }
 
 /** The live lesson: teacher's video or screen, the whiteboard, chat, people and hands up. */
-export function Room({ classId, host, videoReady, forChild, meeting = false }: { classId: string; host: boolean; videoReady: boolean; forChild: boolean; meeting?: boolean }) {
+export function Room({ classId, host, videoReady, forChild, meeting = false, canRecordHere = false, recordingNow = false, keepDays = 0 }: {
+  classId: string; host: boolean; videoReady: boolean; forChild: boolean; meeting?: boolean;
+  /** Recording is switched on for this school (C-EDU-125). False everywhere until EDUCOM and the school switch it on. */
+  canRecordHere?: boolean; recordingNow?: boolean; keepDays?: number;
+}) {
   const t = useT();
   const router = useRouter();
   const { online } = useOffline();
@@ -362,6 +367,31 @@ export function Room({ classId, host, videoReady, forChild, meeting = false }: {
   const refresh = () => post<State>({ op: "beat", msg: since.current.msg, stroke: since.current.stroke }).then(take);
   const toggleHand = () => void post({ op: "hand", up: !state?.me.handUp }).then(refresh).catch((e) => setNote(e.message));
 
+  /* ── Recording the teacher's own side (C-EDU-125). Nothing below runs unless recording is switched on. ── */
+
+  const recorder = useRef<LessonRecorder | null>(null);
+  const [recStep, setRecStep] = useState<"off" | "asking" | "starting" | "on">("off");
+  const groups = useRef(false);
+  const sendingNow = useRef({ mic: false, cam: false });
+  useEffect(() => { sendingNow.current = { mic: micOn, cam: camOn }; }, [micOn, camOn]);
+  useEffect(() => { groups.current = !!state?.lesson.breakouts; }, [state]);
+  // However the lesson ends for the teacher (they leave, it ends, they go to another page), the recording is finished and saved.
+  useEffect(() => { if (!joined) { void recorder.current?.stop(); } }, [joined]);
+  useEffect(() => () => { void recorder.current?.stop(); }, []);
+  const startRecording = async () => {
+    setRecStep("starting");
+    const r = new LessonRecorder(`${url}/recording`, () => ({
+      // Exactly what the buttons say is on: a microphone or camera shown as off is not recorded either.
+      audio: sendingNow.current.mic ? local.current.audio : undefined, video: sendingNow.current.cam ? local.current.video : undefined, screen: local.current.screen, board: stageBox.current?.querySelector<HTMLCanvasElement>("canvas[data-tool]"), paused: groups.current,
+    }), (why) => {
+      recorder.current = null; setRecStep("off");
+      if (why) setNote(why === "connection" ? t("Recording stopped because the connection was too weak. What was saved so far is kept.") : why === "error" ? t("Recording stopped. What was saved so far is kept.") : t(why));
+    });
+    recorder.current = r;
+    try { await r.start(); setRecStep("on"); void refresh(); }
+    catch (e) { recorder.current = null; void r.stop(); setRecStep("off"); setNote(e instanceof Error ? t(e.message) : t("Something went wrong. Try again.")); }
+  };
+
   /* ── What to receive ── */
 
   const teacher = state?.people.find((p) => p.role === "host" && p.tracks.some((tv) => tv.kind !== "audio")) ?? state?.people.find((p) => p.role === "host");
@@ -397,6 +427,7 @@ export function Room({ classId, host, videoReady, forChild, meeting = false }: {
     return (
       <div className="card space-y-3">
         <p className="font-medium">{host ? t("Your lesson is live.") : t("The lesson is live.")}</p>
+        {recordingNow && !host && <p className="text-sm text-red-700" data-testid="recording-notice">{t("This lesson is being recorded: only the teacher's camera, screen, whiteboard and voice.")}</p>}
         {forChild && <p className="text-sm">{t("You're joining for your child. Their time in the lesson counts towards their attendance.")}</p>}
         {!videoReady && <p className="text-xs text-amber-700">{t("Video and sound aren't set up on this server yet; chat, whiteboard and hands up still work.")}</p>}
         {!host && (
@@ -530,8 +561,26 @@ export function Room({ classId, host, videoReady, forChild, meeting = false }: {
               ✋ {state?.me.handUp ? t("Lower hand") : t("Raise hand")}</button>
           )}
           {!host && link && state?.me.canSpeak && !micOn && <span className="self-center text-sm text-green-700">{t("You may speak now: turn your microphone on.")}</span>}
+          {canRecordHere && host && link && !meeting && recStep !== "asking" && canRecord() && (
+            <button type="button" className={recStep === "on" ? "btn" : "btn-secondary"} disabled={recStep === "starting"} aria-pressed={recStep === "on"} data-testid="record-lesson"
+              onClick={() => { if (recStep === "on") void recorder.current?.stop(); else setRecStep("asking"); }}>⏺ {recStep === "on" ? t("Stop recording") : t("Record")}</button>
+          )}
           <button type="button" className="btn-secondary ml-auto" onClick={() => { leave(); setJoined(false); }}>{t("Leave")}</button>
         </div>
+        {canRecordHere && host && recStep === "asking" && (
+          <div className="card space-y-2 text-sm" data-testid="record-confirm">
+            <p className="font-medium">{t("Record this lesson?")}</p>
+            <p>{t("It keeps your camera, your shared screen, the whiteboard and your voice. Learners' cameras and microphones are not connected to it, and everyone is told while it runs.")}</p>
+            <p>{t("Use headphones if learners will speak, or your microphone may pick them up from the speaker. Don't show marks, messages or class lists on your screen.")}</p>
+            <p>{fill(t("The class can watch it here for %s days. Then it is deleted by itself."), keepDays)}</p>
+            <div className="flex flex-wrap gap-2"><button type="button" className="btn" onClick={() => void startRecording()}>{t("Start recording")}</button>
+              <button type="button" className="btn-secondary" onClick={() => setRecStep("off")}>{t("Not now")}</button></div>
+          </div>
+        )}
+        {state?.lesson.recording && (
+          <p className="flex items-center gap-2 text-sm text-red-700" role="status" data-testid="recording-notice"><span aria-hidden className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-red-600" />
+            {state.lesson.breakouts ? t("Recording is waiting while the groups talk.") : t("This lesson is being recorded: only the teacher's camera, screen, whiteboard and voice.")}</p>
+        )}
         {note && <p className="text-sm text-amber-700" role="status">{note}</p>}
         {link && <HealthBar h={health} host={host} micOn={micOn} camOn={camOn} sharing={sharing} board={boardBusy} mode={mode} people={state?.people ?? []} />}
       </div>

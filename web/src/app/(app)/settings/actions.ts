@@ -19,6 +19,7 @@ import { cleanPrefix, PAPERS } from "@/lib/receipt-rules";
 import { formId, optionalId, readField, tryReadForm } from "@/lib/form";
 import { COUNTRY_CODES } from "@/lib/currency";
 import { changeSchoolCountry } from "@/lib/school-currency";
+import { saveRecordingSetting } from "@/lib/lesson-recordings";
 
 export async function saveSettings(_: FormState, fd: FormData): Promise<FormState> {
   return attempt(async () => {
@@ -171,5 +172,15 @@ export async function saveSchoolCountry(_: FormState, fd: FormData): Promise<For
     const c = await changeSchoolCountry(ctx, to);
     revalidatePath("/", "layout");
     return `The school is now in ${c.name}. Amounts are in ${c.currency} (${c.currencyName}) and mobile money prompts go to numbers starting +${c.dial}.`;
+  });
+}
+
+/** Recorded lessons (C-EDU-125): the school's own switch. The card is only there once EDUCOM has switched recording on. */
+export async function saveRecording(_: FormState, fd: FormData): Promise<FormState> {
+  return attempt(async () => {
+    const ctx = await requirePerm("settings.manage");
+    const v = await saveRecordingSetting(ctx, { on: fd.has("on"), told: fd.has("told"), keepDays: Number(fd.get("keepDays")) });
+    revalidatePath("/settings");
+    return v.on ? "Saved. Teachers now have a Record button in their live lessons." : "Saved. Nobody can record, and recordings can't be watched. The ones already made are still deleted on their last day.";
   });
 }

@@ -971,6 +971,8 @@ export type SchoolSettings = {
   /** Data protection officer and request deadline (days) for the Uganda Data Protection and Privacy Act. */
   privacy?: { dpoName: string; dpoContact: string; requestDays: number; exportsPerDay?: number; recordsPerHour?: number };
   /** Security & Privacy. Schools can only make these stricter than the platform defaults. */
+  /** Lesson recording (C-EDU-125): the school's own switch, on top of EDUCOM's. Missing = off. Who confirmed that parents and teachers were told, and when. */
+  recording?: { on: boolean; keepDays: number; confirmedBy?: string; confirmedAt?: string };
   /** Coding practice (C-EDU-112): whether students see the leaderboard. Missing = shown. */
   practice?: { board: boolean };
   /** AI workspace (C-EDU-091): who at the school may use it and how many questions a day. Missing = off for everyone. */
@@ -3058,3 +3060,33 @@ export const helpMessages = pgTable("help_messages", {
   body: text().notNull(),
   createdAt: created(),
 }, (t) => [index().on(t.requestId, t.createdAt), index().on(t.userId, t.createdAt)]);
+
+/**
+ * Recordings of online classes (C-EDU-125). Built and switched off: nothing is written here until EDUCOM switches
+ * recording on for the platform, gives it private storage, and a school switches it on for itself (lesson-recordings.ts).
+ * Only what the recording teacher sends is kept (their camera, screen, whiteboard and microphone), never a learner's.
+ */
+export const lessonRecordings = pgTable("lesson_recordings", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  classId: uuid().notNull().references(() => onlineClasses.id, { onDelete: "cascade" }),
+  /** The teacher who pressed Record; the only person whose camera, screen and voice are in it. */
+  recordedBy: uuid().notNull().references(() => users.id),
+  mime: text().$type<"video/webm" | "video/mp4">().notNull(),
+  startedAt: created(),
+  lastPartAt: created(),
+  /** Set when the teacher stops, the lesson ends, or the daily job finds it left open. */
+  endedAt: ts(),
+  /** The recording's files are deleted by the daily job after this. */
+  deleteAfter: ts().notNull(),
+  /** The files are gone; the row stays so the school can see that there was one and who deleted it. */
+  deletedAt: ts(),
+  deletedBy: uuid().references(() => users.id),
+}, (t) => [index().on(t.classId), index().on(t.deleteAfter)]);
+
+/** The pieces a recording is stored in, a few seconds each, in order. */
+export const lessonRecordingParts = pgTable("lesson_recording_parts", {
+  recordingId: uuid().notNull().references(() => lessonRecordings.id, { onDelete: "cascade" }),
+  seq: integer().notNull(),
+  bytes: integer().notNull(),
+}, (t) => [primaryKey({ columns: [t.recordingId, t.seq] })]);

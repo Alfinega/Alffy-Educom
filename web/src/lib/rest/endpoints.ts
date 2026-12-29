@@ -153,6 +153,8 @@ export const REST_ENDPOINTS: RestEndpoint[] = [
   { verb: "POST", path: "/online-classes", rpc: "OnlineClassService/ScheduleOnlineClass", status: 201 },
   { verb: "POST", path: "/online-classes/{id}/cancel", rpc: "OnlineClassService/CancelOnlineClass", status: 200, params: ["id"] },
   { verb: "GET", path: "/online-classes/{id}/attendance", rpc: "OnlineClassService/ListOnlineClassAttendance", status: 200, params: ["id"] },
+  { verb: "GET", path: "/online-classes/{online_class_id}/recordings", rpc: "OnlineClassService/ListOnlineClassRecordings", status: 200, params: ["online_class_id"] },
+  { verb: "POST", path: "/online-classes/recordings/{id}/delete", rpc: "OnlineClassService/DeleteOnlineClassRecording", status: 200, params: ["id"] },
   { verb: "GET", path: "/todos", rpc: "TodoService/ListTodos", status: 200, query: ["includeDone"] },
   { verb: "POST", path: "/todos", rpc: "TodoService/CreateTodo", status: 201 },
   { verb: "POST", path: "/todos/{id}", rpc: "TodoService/UpdateTodo", status: 200, params: ["id"] },
