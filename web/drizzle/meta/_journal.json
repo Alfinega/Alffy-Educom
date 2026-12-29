@@ -505,6 +505,13 @@
       "when": 1797974252248,
       "tag": "0071_attendance_devices",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1798522270733,
+      "tag": "0072_coding_practice",
+      "breakpoints": true
     }
   ]
 }

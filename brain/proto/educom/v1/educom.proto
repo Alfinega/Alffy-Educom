@@ -5045,3 +5045,211 @@ message RemoveAttendanceDeviceRequest {
   string id = 1;
 }
 message RemoveAttendanceDeviceResponse {}
+
+// Coding practice (C-EDU-112): Python and JavaScript challenges with points, a streak and a leaderboard. Scopes: lab:read, lab:write.
+service PracticeService {
+  // EDUCOM's starter set and the school's own challenges, with the key owner's progress on each.
+  rpc ListPracticeChallenges(ListPracticeChallengesRequest) returns (ListPracticeChallengesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // One challenge: the task, the starting code and its checks. A hidden check gives its input but not its answer.
+  rpc GetPracticeChallenge(GetPracticeChallengeRequest) returns (GetPracticeChallengeResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Checks an answer. Run the code yourself and send what it gave for every check, in order. Students earn points once per challenge.
+  rpc SubmitPracticeAnswer(SubmitPracticeAnswerRequest) returns (SubmitPracticeAnswerResponse);
+  // The key owner's points, streak and challenges solved in each of the last six months.
+  rpc GetPracticeProgress(GetPracticeProgressRequest) returns (GetPracticeProgressResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // The top ten of the student's class or of the school, by first name and one initial.
+  rpc GetPracticeBoard(GetPracticeBoardRequest) returns (GetPracticeBoardResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // For a teacher: every student of a class they teach, with points, tries and when they last practised.
+  rpc GetClassPractice(GetClassPracticeRequest) returns (GetClassPracticeResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // A teacher adds a challenge for the school.
+  rpc CreatePracticeChallenge(CreatePracticeChallengeRequest) returns (CreatePracticeChallengeResponse);
+  // Hides a school's own challenge from students, or shows it again. Points already earned stay.
+  rpc SetPracticeChallengeLive(SetPracticeChallengeLiveRequest) returns (SetPracticeChallengeLiveResponse);
+  // The school's admin shows or hides the leaderboard for students.
+  rpc SetPracticeBoard(SetPracticeBoardRequest) returns (SetPracticeBoardResponse);
+}
+
+message PracticeChallengeSummary {
+  // A starter challenge's short name, or the id of a school's own challenge.
+  string key = 1;
+  string title = 2;
+  // python or javascript.
+  string language = 3;
+  // easy, medium or hard.
+  string difficulty = 4;
+  int32 points = 5;
+  // Added by this school, not part of EDUCOM's starter set.
+  bool own = 6;
+  // False when hidden from students.
+  bool live = 7;
+  // The key owner has solved it.
+  bool solved = 8;
+  int32 my_tries = 9;
+  // Students of this school who tried it and who solved it.
+  int32 tried_by = 10;
+  int32 solved_by = 11;
+}
+
+message ListPracticeChallengesRequest {
+  // python or javascript; leave out for both.
+  optional string language = 1;
+  // easy, medium or hard; leave out for all.
+  optional string difficulty = 2;
+}
+
+message ListPracticeChallengesResponse {
+  repeated PracticeChallengeSummary challenges = 1;
+}
+
+message PracticeCheck {
+  // For a program: the text it reads. For a function: its inputs as a JSON list, such as [3, "Aisha"].
+  string input = 1;
+  // For a program: what it should print. For a function: the answer as JSON. Left out when hidden.
+  optional string expected = 2;
+  bool hidden = 3;
+}
+
+message GetPracticeChallengeRequest {
+  string key = 1;
+}
+
+message GetPracticeChallengeResponse {
+  PracticeChallengeSummary challenge = 1;
+  string prompt = 2;
+  // The function to write. Empty for a whole Python program that reads input() and prints.
+  string function_name = 3;
+  string starter_code = 4;
+  repeated PracticeCheck checks = 5;
+  // Shown once solved, and to teachers.
+  optional string explanation = 6;
+  // The code the key owner sent last.
+  optional string last_code = 7;
+}
+
+message PracticeOutput {
+  // For a program: what it printed. For a function: what it gave back, as JSON.
+  optional string value = 1;
+  // Set instead of value when the code failed on this check.
+  optional string error = 2;
+}
+
+message SubmitPracticeAnswerRequest {
+  string key = 1;
+  string code = 2;
+  // One for each check, in the order GetPracticeChallenge gives them.
+  repeated PracticeOutput outputs = 3;
+}
+
+message SubmitPracticeAnswerResponse {
+  bool correct = 1;
+  // Whether each check passed, in order.
+  repeated bool passed = 2;
+  // Points earned now; 0 when wrong, solved before, or sent by a teacher.
+  int32 points = 3;
+  bool already_solved = 4;
+  optional string explanation = 5;
+}
+
+message GetPracticeProgressRequest {}
+
+message PracticeMonth {
+  // YYYY-MM.
+  string month = 1;
+  int32 solved = 2;
+}
+
+message GetPracticeProgressResponse {
+  int32 points = 1;
+  int32 solved = 2;
+  // Challenges open to the key owner.
+  int32 total = 3;
+  // Days in a row with practice, up to today or yesterday.
+  int32 streak_days = 4;
+  int32 best_streak_days = 5;
+  repeated PracticeMonth months = 6;
+}
+
+message GetPracticeBoardRequest {
+  // class or school. Leave out for school.
+  optional string scope = 1;
+  // month or all. Leave out for this month.
+  optional string period = 2;
+}
+
+message PracticeBoardRow {
+  int32 place = 1;
+  // First name and one initial.
+  string name = 2;
+  string class_name = 3;
+  int32 points = 4;
+  int32 solved = 5;
+}
+
+message GetPracticeBoardResponse {
+  // False when the school hides the leaderboard from students; rows are then empty for them.
+  bool shown_to_students = 1;
+  repeated PracticeBoardRow rows = 2;
+  // The key owner's own place, if they have points.
+  optional PracticeBoardRow me = 3;
+  int32 players = 4;
+}
+
+message GetClassPracticeRequest {
+  string class_id = 1;
+}
+
+message ClassPracticeRow {
+  string user_id = 1;
+  string name = 2;
+  int32 points = 3;
+  int32 solved = 4;
+  int32 tries = 5;
+  optional google.protobuf.Timestamp last_at = 6;
+}
+
+message GetClassPracticeResponse {
+  string class_id = 1;
+  string class_name = 2;
+  repeated ClassPracticeRow students = 3;
+}
+
+message CreatePracticeChallengeRequest {
+  string title = 1;
+  // python or javascript.
+  string language = 2;
+  // easy, medium or hard.
+  string difficulty = 3;
+  string prompt = 4;
+  // Leave out for a whole Python program. Needed for JavaScript.
+  optional string function_name = 5;
+  optional string starter_code = 6;
+  // 2 to 10, with at least one not hidden.
+  repeated PracticeCheck checks = 7;
+  optional string explanation = 8;
+}
+
+message CreatePracticeChallengeResponse {
+  string key = 1;
+}
+
+message SetPracticeChallengeLiveRequest {
+  string key = 1;
+  bool live = 2;
+}
+
+message SetPracticeChallengeLiveResponse {}
+
+message SetPracticeBoardRequest {
+  bool shown_to_students = 1;
+}
+
+message SetPracticeBoardResponse {}

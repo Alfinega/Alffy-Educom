@@ -161,3 +161,7 @@
 
 ## 2026-12-27 · C-EDU-111 (CSP)
 - R-EDU-073 (amendment) The baseline headers now include an enforced safe CSP core (base-uri, object-src, frame-ancestors, form-action) and the full policy in report-only with reporting at /api/csp-report. Still open: move the full policy to enforced once the reports are clean, and then add script nonces + 'strict-dynamic' so script-src can drop 'unsafe-inline'. Until enforced, script-src gives no XSS protection (report-only only warns); the app's output escaping is the live defence, as before.
+
+## 2026-12-29 · C-EDU-112 (coding practice)
+- R-EDU-074 · Code runs in the student's browser, so a student who knows how can send made-up results and collect points. Accepted: points are only for practice and never reach marks; every try and its code is kept, so a teacher can be shown it. Open.
+- R-EDU-075 · Python is about 6 MB on the first run and takes a while on a slow connection (measured in Innovation Club: 13.7 s at 5 Mbit/s, 59.9 s at 1 Mbit/s). It is kept on the device after that, broken downloads carry on where they stopped, and JavaScript challenges need no download. Open.

@@ -942,6 +942,8 @@ export type SchoolSettings = {
   /** Data protection officer and request deadline (days) for the Uganda Data Protection and Privacy Act. */
   privacy?: { dpoName: string; dpoContact: string; requestDays: number; exportsPerDay?: number; recordsPerHour?: number };
   /** Security & Privacy. Schools can only make these stricter than the platform defaults. */
+  /** Coding practice (C-EDU-112): whether students see the leaderboard. Missing = shown. */
+  practice?: { board: boolean };
   /** AI workspace (C-EDU-091): who at the school may use it and how many questions a day. Missing = off for everyone. */
   ai?: { staff: boolean; students: boolean; parents: boolean; dailyLimit: number };
   security?: { mfaRoles: ("institution_admin" | "hod" | "staff")[]; maxSessions: number; filterExtraWords: string[]; filterStrict: boolean };
@@ -2823,3 +2825,41 @@ export const devicePunches = pgTable("device_punches", {
   outcome: text().notNull(),
   createdAt: created(),
 }, (t) => [uniqueIndex().on(t.deviceId, t.code, t.at), index().on(t.schoolId, t.createdAt)]);
+
+/* Coding practice (C-EDU-112). EDUCOM's starter set lives in code (lib/practice-starters.ts); a school's own challenges are
+   rows here. "key" is a starter's slug or a school challenge's id, so both kinds share attempts and solves. */
+export const practiceChallenges = pgTable("practice_challenges", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  title: text().notNull(),
+  language: text().$type<"python" | "javascript">().notNull(),
+  difficulty: text().$type<"easy" | "medium" | "hard">().notNull(),
+  prompt: text().notNull(),
+  functionName: text().notNull().default(""), // empty = a whole Python program
+  starterCode: text().notNull().default(""),
+  /** Expected answers of hidden checks never leave the server. */
+  cases: jsonb().$type<{ args: unknown[]; expected: unknown; hidden?: boolean }[]>().notNull(),
+  explanation: text().notNull().default(""),
+  live: boolean().notNull().default(true),
+  createdBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  createdAt: created(),
+}, (t) => [index().on(t.schoolId)]);
+
+export const practiceAttempts = pgTable("practice_attempts", {
+  id: uuid().primaryKey().defaultRandom(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  key: text().notNull(),
+  correct: boolean().notNull(),
+  code: text().notNull(),
+  createdAt: created(),
+}, (t) => [index().on(t.userId, t.key), index().on(t.userId, t.createdAt), index().on(t.schoolId, t.key)]);
+
+/** The first correct answer to each challenge, with its points. One row per person and challenge, so points count once. */
+export const practiceSolves = pgTable("practice_solves", {
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  key: text().notNull(),
+  points: integer().notNull(),
+  solvedAt: ts().notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.userId, t.schoolId, t.key] }), index().on(t.schoolId, t.solvedAt)]);

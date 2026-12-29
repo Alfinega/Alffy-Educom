@@ -518,3 +518,14 @@
 - Files: web/next.config.ts, web/src/app/api/csp-report/route.ts. No database, API-shape or app-logic change.
 - Decision D-EDU-147. Risk R-EDU-073 (updated). Verification V-EDU-191.
 - NEXT, owner's call before launch: watch the runtime logs for [educom] csp_report lines for a day of real use; once only expected entries remain, move script-src/connect-src/frame-src and the rest from report-only into the enforced policy (one line in next.config: send CSP_REPORT's directives through Content-Security-Policy).
+
+## C-EDU-112 (2026-12-29): coding practice in the Learning lab
+- Owner's ask (29 Dec): bring the useful features of two coding-competition portals he uses into EDUCOM ("Add them to EDUCOM"). Compared first with what EDUCOM has; four gaps: coding practice (this change), competitions (C-EDU-113), course progress and certificates (C-EDU-114), asking a teacher and feedback (C-EDU-115). Nothing of the portals' text, tasks, pictures or branding is used.
+- Learning lab > Coding practice: 59 challenges (25 Python, 34 JavaScript) written for the owner's own Innovation Club and reused from it, in easy, medium and hard, worth 10, 20 and 30 points for the first correct answer. Teachers add their own (a Python program, or a function in either language, with 2 to 10 checks) and can hide them.
+- Students see points, challenges solved, a streak, a six-month chart and a leaderboard (class or school, this month or all time). Teachers open a class they teach and see each student's points, tries and last practice.
+- Code runs in the student's own browser, in a worker with no network and a 5-second limit. Python is Pyodide 314.0.8, copied to web/public/python before each build and served by EDUCOM itself (about 6 MB on the first run, kept on the device).
+- API: PracticeService (9 methods) with lab:read, lab:write and settings:write for the leaderboard switch; REST under /practice; MCP tools follow by themselves.
+- Files: web/src/lib/{practice,practice-rules,practice-starters,practice-python,practice-python-runner,practice-js-runner,i18n-learn}.ts, web/src/lib/rpc/services-practice.ts, web/src/app/(app)/lab/practice/**, web/src/components/task-text.tsx, web/scripts/python-files.ts, web/src/db/schema.ts, web/drizzle/0072_coding_practice.sql, brain/proto and its generated files, turbo.json (public/python is a build output), menu, help, features page and translations.
+- New package: pyodide 314.0.8 (exact version, build only).
+- Migration 0072 only adds three tables. Decision D-EDU-148. Risks R-EDU-074, R-EDU-075. Verification V-EDU-192.
+- To undo: revert the pull request; the three tables can stay, nothing else reads them.
