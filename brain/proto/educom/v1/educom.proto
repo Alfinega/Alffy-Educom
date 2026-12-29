@@ -4351,6 +4351,8 @@ message AnswerGameResponse {
   // Practice only: the right option, shown straight away.
   optional int32 answer = 4;
   bool finished = 5;
+  // Practice only: points earned now. 10 the first time a question is met, 5 after a miss, 0 when it was right before.
+  optional int32 practice_points = 6;
 }
 
 // Science simulations and class activities (C-EDU-082). Scopes: lab:read, lab:write.
@@ -5456,19 +5458,13 @@ message SignOutSharedScreenDeviceRequest {
 }
 message SignOutSharedScreenDeviceResponse {}
 
-// Coding practice (C-EDU-112): Python and JavaScript challenges with points, a streak and a leaderboard. Scopes: lab:read, lab:write.
+// Subject practice (C-EDU-118): points, a streak and a top ten for the questions students answer on their own from the school's question bank. To play a round, use GameService: StartPractice, then AnswerGame. Scopes: lab:read; settings:write to show or hide the top ten.
 service PracticeService {
-  // EDUCOM's starter set and the school's own challenges, with the key owner's progress on each.
-  rpc ListPracticeChallenges(ListPracticeChallengesRequest) returns (ListPracticeChallengesResponse) {
+  // The subjects the key owner can practise in their class, with how many questions each has. Empty for teachers.
+  rpc ListPracticeSubjects(ListPracticeSubjectsRequest) returns (ListPracticeSubjectsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  // One challenge: the task, the starting code and its checks. A hidden check gives its input but not its answer.
-  rpc GetPracticeChallenge(GetPracticeChallengeRequest) returns (GetPracticeChallengeResponse) {
-    option idempotency_level = NO_SIDE_EFFECTS;
-  }
-  // Checks an answer. Run the code yourself and send what it gave for every check, in order. Students earn points once per challenge.
-  rpc SubmitPracticeAnswer(SubmitPracticeAnswerRequest) returns (SubmitPracticeAnswerResponse);
-  // The key owner's points, streak and challenges solved in each of the last six months.
+  // The key owner's points, streak and questions answered right in each of the last six months.
   rpc GetPracticeProgress(GetPracticeProgressRequest) returns (GetPracticeProgressResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -5480,97 +5476,27 @@ service PracticeService {
   rpc GetClassPractice(GetClassPracticeRequest) returns (GetClassPracticeResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  // A teacher adds a challenge for the school.
-  rpc CreatePracticeChallenge(CreatePracticeChallengeRequest) returns (CreatePracticeChallengeResponse);
-  // Hides a school's own challenge from students, or shows it again. Points already earned stay.
-  rpc SetPracticeChallengeLive(SetPracticeChallengeLiveRequest) returns (SetPracticeChallengeLiveResponse);
-  // The school's admin shows or hides the leaderboard for students.
+  // The school's admin shows or hides the top ten for students.
   rpc SetPracticeBoard(SetPracticeBoardRequest) returns (SetPracticeBoardResponse);
 }
 
-message PracticeChallengeSummary {
-  // A starter challenge's short name, or the id of a school's own challenge.
-  string key = 1;
-  string title = 2;
-  // python or javascript.
-  string language = 3;
-  // easy, medium or hard.
-  string difficulty = 4;
-  int32 points = 5;
-  // Added by this school, not part of EDUCOM's starter set.
-  bool own = 6;
-  // False when hidden from students.
-  bool live = 7;
-  // The key owner has solved it.
-  bool solved = 8;
-  int32 my_tries = 9;
-  // Students of this school who tried it and who solved it.
-  int32 tried_by = 10;
-  int32 solved_by = 11;
+message PracticeSubject {
+  string subject_id = 1;
+  string name = 2;
+  int32 questions = 3;
+  // Questions the key owner has had right at least once.
+  int32 right = 4;
 }
 
-message ListPracticeChallengesRequest {
-  // python or javascript; leave out for both.
-  optional string language = 1;
-  // easy, medium or hard; leave out for all.
-  optional string difficulty = 2;
-}
+message ListPracticeSubjectsRequest {}
 
-message ListPracticeChallengesResponse {
-  repeated PracticeChallengeSummary challenges = 1;
-}
-
-message PracticeCheck {
-  // For a program: the text it reads. For a function: its inputs as a JSON list, such as [3, "Aisha"].
-  string input = 1;
-  // For a program: what it should print. For a function: the answer as JSON. Left out when hidden.
-  optional string expected = 2;
-  bool hidden = 3;
-}
-
-message GetPracticeChallengeRequest {
-  string key = 1;
-}
-
-message GetPracticeChallengeResponse {
-  PracticeChallengeSummary challenge = 1;
-  string prompt = 2;
-  // The function to write. Empty for a whole Python program that reads input() and prints.
-  string function_name = 3;
-  string starter_code = 4;
-  repeated PracticeCheck checks = 5;
-  // Shown once solved, and to teachers.
-  optional string explanation = 6;
-  // The code the key owner sent last.
-  optional string last_code = 7;
-}
-
-message PracticeOutput {
-  // For a program: what it printed. For a function: what it gave back, as JSON.
-  optional string value = 1;
-  // Set instead of value when the code failed on this check.
-  optional string error = 2;
-}
-
-message SubmitPracticeAnswerRequest {
-  string key = 1;
-  string code = 2;
-  // One for each check, in the order GetPracticeChallenge gives them.
-  repeated PracticeOutput outputs = 3;
-}
-
-message SubmitPracticeAnswerResponse {
-  bool correct = 1;
-  // Whether each check passed, in order.
-  repeated bool passed = 2;
-  // Points earned now; 0 when wrong, solved before, or sent by a teacher.
-  int32 points = 3;
-  bool already_solved = 4;
-  optional string explanation = 5;
+message ListPracticeSubjectsResponse {
+  repeated PracticeSubject subjects = 1;
 }
 
 message GetPracticeProgressRequest {}
 
+// Questions answered right for the first time in a month.
 message PracticeMonth {
   // YYYY-MM.
   string month = 1;
@@ -5580,7 +5506,7 @@ message PracticeMonth {
 message GetPracticeProgressResponse {
   int32 points = 1;
   int32 solved = 2;
-  // Challenges open to the key owner.
+  // Questions open to the key owner now, in every subject.
   int32 total = 3;
   // Days in a row with practice, up to today or yesterday.
   int32 streak_days = 4;
@@ -5631,32 +5557,6 @@ message GetClassPracticeResponse {
   string class_name = 2;
   repeated ClassPracticeRow students = 3;
 }
-
-message CreatePracticeChallengeRequest {
-  string title = 1;
-  // python or javascript.
-  string language = 2;
-  // easy, medium or hard.
-  string difficulty = 3;
-  string prompt = 4;
-  // Leave out for a whole Python program. Needed for JavaScript.
-  optional string function_name = 5;
-  optional string starter_code = 6;
-  // 2 to 10, with at least one not hidden.
-  repeated PracticeCheck checks = 7;
-  optional string explanation = 8;
-}
-
-message CreatePracticeChallengeResponse {
-  string key = 1;
-}
-
-message SetPracticeChallengeLiveRequest {
-  string key = 1;
-  bool live = 2;
-}
-
-message SetPracticeChallengeLiveResponse {}
 
 message SetPracticeBoardRequest {
   bool shown_to_students = 1;
