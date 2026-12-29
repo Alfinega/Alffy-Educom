@@ -575,3 +575,9 @@ Deployment dpl_HCMtqXzGPLmB9pPCzC1V6j47o5Qs for commit 89fbe34 on login-split-sc
   - VERIFIED: no new kind of runtime error in the hour of the release; the only group is the older database SSL notice.
 - NOT VERIFIED: anything signed in on the live site, real phones, and the competition form filling itself in when a kind is picked, by eye.
 - Desktop checks on #198 passed on Linux and Windows before it was merged; macOS had not finished. Android had not finished on #198 and #199. Web only for now, by the owner's rule.
+
+## 2026-12-29 · C-EDU-132 and C-EDU-133, live
+- V-EDU-227 VERIFIED: #195 merged as 3069ef4, deployment dpl_6KDZMULNtXpnSHU7PhU5RFvFJWf8 ready; /features no longer names a code editor. #201 merged as 2863d9c at 11:10 UTC, deployment dpl_GV2jWxVfdbCcW9RRFjhhS1tMNVbr ready; the API reference lists the consent calls, and /students/consents sends a signed-out visitor to sign in. No new runtime errors, only the older SSL-mode warning.
+- VERIFIED, migration 0083: 84 migration rows, 203 tables, consent_records empty with 3 foreign keys and 2 indexes. The consents of all 14 students are byte for byte what they were (same md5 before the migration and after the release).
+- The consent pages were looked at in a browser as still pictures from the copy: parent (English, and Arabic at 500 px wide), student record and school list. Fine.
+- NOT VERIFIED: signed in on the live site; real phones; the translations by a speaker of each language.
