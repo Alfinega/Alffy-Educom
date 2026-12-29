@@ -313,6 +313,7 @@ export const AUDIT_LABELS: Record<string, string> = {
   "security.cross_school": "Cross-school access",
   "security.ip_blocked": "Address blocked",
   "security.ip_unblocked": "Address unblocked",
+  "grades.sheet": "Mark sheet downloaded for Excel",
   "grade_scale.add": "Grade scale added",
   "grade_scale.update": "Grade scale changed",
   "grade_scale.delete": "Grade scale removed",

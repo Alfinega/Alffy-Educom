@@ -568,3 +568,9 @@
 - Kept in the school's settings, not a new table: it is a handful of rows read with every page, and a school without scales is byte for byte what it was.
 - The three starting points are common school practice and say so. UNEB and Cambridge set their own boundaries by paper and year, so no official boundary is claimed.
 - The scale in force is applied to earlier terms too, as already happens when the school edits its own scale. The page says this before saving.
+
+## D-EDU-161 · 2026-12-29 · Marks from Excel (C-EDU-121)
+- All or nothing: half a class entered from a file with a mistake is harder to put right than a file sent back.
+- The screen shows the marks before anything is saved, because a teacher should see what a file did.
+- Matching is by admission number with the name as a check, never by name alone.
+- Downloading a mark sheet counts towards the records-an-hour limit and is logged, but not towards the 20 exports a day, because a teacher with many classes would run out on an ordinary marking day.

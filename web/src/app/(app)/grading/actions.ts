@@ -10,6 +10,10 @@ import { scoresSchema, correctionSchema } from "@/lib/validation";
 import { weightedTotal, gradeFor } from "@/lib/grading";
 import { gradingFor } from "@/lib/grade-scales";
 import { assertTermEditable } from "@/lib/queries";
+import { readMarksWorkbook } from "@/lib/marks-import";
+import { getT } from "@/lib/i18n";
+import { tMessage } from "@/lib/i18n-dict";
+import { z } from "zod";
 import { canEnterGrades, canApproveGrades } from "@/lib/scope";
 import { UserError } from "@/lib/errors";
 import type { FormState } from "@/components/action-form";
@@ -64,6 +68,24 @@ export async function saveScores(_: FormState, fd: FormData): Promise<FormState>
       ? status === "published" ? `Submitted and published ${saved} marks.` : `Submitted ${saved} marks for approval.`
       : `Saved ${saved} marks as draft.`;
   });
+}
+
+export type MarksFileState = { error?: string; note?: string; problems?: { line: number; message: string }[]; marks?: { studentId: string; marks: Record<string, number> }[]; notInSheet?: string[]; at?: number } | null;
+
+/** Reads a filled-in Excel sheet (C-EDU-121) and hands its marks to the open mark sheet. Nothing is saved here. */
+export async function readMarksFile(_: MarksFileState, fd: FormData): Promise<MarksFileState> {
+  const { t } = await getT();
+  let out: MarksFileState = null;
+  const r = await attempt(async () => {
+    const ctx = await requirePerm("grades.enter");
+    const ids = readForm(fd, { termId: formId, streamId: formId, subjectId: formId });
+    await assertTermEditable(ids.termId, ctx.school.id);
+    const file = z.instanceof(File, { error: "Choose an Excel file (.xlsx) first." }).parse(fd.get("file"));
+    if (file.size && !/\.xlsx$/i.test(file.name)) throw new UserError("Save the file as an Excel workbook (.xlsx) and try again.");
+    const v = await readMarksWorkbook(ctx, ids, Buffer.from(await file.arrayBuffer()));
+    out = { problems: v.problems.slice(0, 50).map((p) => ({ line: p.line, message: tMessage(t, p.message) })), marks: v.marks.map(({ studentId, marks }) => ({ studentId, marks })), notInSheet: v.notInSheet, at: Date.now() };
+  });
+  return r?.error ? { error: r.error } : out;
 }
 
 export async function publishSheet(_: FormState, fd: FormData): Promise<FormState> {

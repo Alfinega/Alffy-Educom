@@ -180,3 +180,6 @@
 ## 2026-12-29 · C-EDU-120 (grade scales by class)
 - R-EDU-080 · Changing a class's scale after report cards are out changes the letters on them. Said on the page; the marks stay, the change is in the audit log with the old and new bands, and taking the scale away brings the old letters back. Open.
 - R-EDU-081 · (found, not changed) The order of subjects on a report card follows the order rows sit in the database, so it can move after a mark is corrected or a grade is worked out again. The figures are right. Fixing the order would change how every existing report card reads, so it waits for the owner. Open.
+
+## 2026-12-29 · C-EDU-121 (marks from Excel)
+- R-EDU-082 · A mark typed against the wrong learner in Excel, with the right number and name, can't be caught. The page shows every mark before saving and approval is unchanged. Open, accepted.

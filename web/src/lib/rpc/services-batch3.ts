@@ -5,6 +5,8 @@ import { and, count, desc, eq, inArray, or, type SQL } from "drizzle-orm";
 import { ExamService, GradingService, ReportCardService } from "@educom/brain/api";
 import { db, schema as s } from "@/db";
 import type { LevelScale } from "@/db/schema";
+import { marksContext, readMarksWorkbook } from "../marks-import";
+import { ADMISSION, checkMarks, COURSEWORK, EXAM, NAME } from "../marks-sheet";
 import { deleteScale, saveScale, scalesView } from "../grade-scales-admin";
 import { callOf, invalid, notFound, page, pageInfo, uuid } from "./auth";
 import { runAction } from "./bridge";
@@ -90,9 +92,10 @@ async function sheetCtx(hc: HC, termId: string | undefined, classId: string | un
 async function sheetRows(schoolId: string, termId: string, yearId: string, streamId: string, subjectId: string) {
   const learners = await roster(streamId, yearId);
   const marks = learners.length ? await db.select().from(s.assessments).where(and(eq(s.assessments.schoolId, schoolId), eq(s.assessments.termId, termId), eq(s.assessments.subjectId, subjectId), inArray(s.assessments.studentId, learners.map((l) => l.id)))) : [];
+  const no = new Map((learners.length ? await db.select({ id: s.students.id, no: s.students.admissionNo }).from(s.students).where(inArray(s.students.id, learners.map((l) => l.id))) : []).map((x) => [x.id, x.no]));
   return learners.map((l) => {
     const a = marks.find((m) => m.studentId === l.id);
-    return { studentId: l.id, studentName: `${l.firstName} ${l.lastName}`, assessmentId: a?.id, coursework: num(a?.coursework), exam: num(a?.exam), total: num(a?.total), grade: opt(a?.grade), status: a?.status ?? "none" };
+    return { studentId: l.id, studentName: `${l.firstName} ${l.lastName}`, assessmentId: a?.id, coursework: num(a?.coursework), exam: num(a?.exam), total: num(a?.total), grade: opt(a?.grade), status: a?.status ?? "none", admissionNo: opt(no.get(l.id)) };
   });
 }
 const score = (v: number | undefined, what: string) => {
@@ -203,6 +206,27 @@ export function batch3Routes(r: ConnectRouter) {
       });
       const note = await runAction(saveScores, fields);
       return { note, rows: await sheetRows(ctx.school.id, term.id, term.yearId, streamId, subjectId) };
+    },
+    async importMarks(req, hc) {
+      const { ctx, term, streamId, subjectId } = await sheetCtx(hc, req.termId, req.classId, req.subjectId);
+      const ids = { termId: term.id, streamId, subjectId };
+      if (!!req.workbook?.length === !!req.rows.length) throw invalid("Give either workbook or rows.");
+      const m = await marksContext(ctx, ids);
+      const v = req.workbook?.length ? await readMarksWorkbook(ctx, ids, Buffer.from(req.workbook))
+        : checkMarks([[ADMISSION, NAME, COURSEWORK.label, EXAM.label], ...req.rows.map((r) => [r.admissionNo, r.name, r.coursework, r.exam])], m.learners, m.columns);
+      const head = req.workbook?.length ? 0 : 1;
+      const base = { problems: v.problems.map((p) => ({ row: Math.max(0, p.line - head), message: p.message })), notInFile: v.notInSheet, matched: v.marks.length };
+      const rows = () => sheetRows(ctx.school.id, term.id, term.yearId, streamId, subjectId);
+      if (v.problems.length) return { ...base, saved: 0, note: "Nothing was saved. Fix the rows listed and send the file again.", rows: await rows() };
+      if (req.checkOnly) return { ...base, saved: 0, note: "Checked only. Nothing was saved.", rows: await rows() };
+      const fields: Record<string, string | number> = { ...ids, intent: req.submit ? "submit" : "save" };
+      v.marks.forEach((x, i) => {
+        const old = m.marks.get(x.studentId);
+        fields[`rows.${i}.studentId`] = x.studentId;
+        for (const c of m.columns) fields[`rows.${i}.${c.key}`] = x.marks[c.key] ?? old?.[c.key] ?? "";
+      });
+      const note = await runAction(saveScores, fields);
+      return { ...base, saved: Number(note.match(/\d+/)?.[0] ?? 0), note, rows: await rows() };
     },
     async publishMarks(req, hc) {
       need(hc, "grades.publish", "Publishing marks");

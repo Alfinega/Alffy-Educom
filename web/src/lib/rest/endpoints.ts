@@ -207,6 +207,7 @@ export const REST_ENDPOINTS: RestEndpoint[] = [
   { verb: "POST", path: "/exam-attempts/{attemptId}/mark", rpc: "ExamService/MarkAttempt", status: 200, params: ["attemptId"] },
   { verb: "GET", path: "/mark-sheets", rpc: "GradingService/GetMarkSheet", status: 200, query: ["termId", "classId", "subjectId"] },
   { verb: "POST", path: "/mark-sheets", rpc: "GradingService/SaveMarks", status: 200 },
+  { verb: "POST", path: "/mark-sheets/import", rpc: "GradingService/ImportMarks", status: 200 },
   { verb: "POST", path: "/mark-sheets/publish", rpc: "GradingService/PublishMarks", status: 200 },
   { verb: "GET", path: "/grade-scales", rpc: "GradingService/ListGradeScales", status: 200 },
   { verb: "POST", path: "/grade-scales", rpc: "GradingService/SaveGradeScale", status: 200 },

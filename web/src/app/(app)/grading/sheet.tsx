@@ -1,9 +1,9 @@
 "use client";
-import { useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import type { SchoolSettings } from "@/db/schema";
 import { weightedTotal, gradeFor } from "@/lib/grading";
 import { ActionForm, Submit } from "@/components/action-form";
-import { saveScores, publishSheet, correctGrade } from "./actions";
+import { saveScores, publishSheet, correctGrade, readMarksFile, type MarksFileState } from "./actions";
 import { fill } from "@/lib/i18n-dict";
 import { useT } from "@/lib/i18n-client";
 import { valueLabel } from "@/lib/i18n-format";
@@ -20,9 +20,20 @@ export function GradeSheet({ ids, title, rows, settings, approver, readOnly }: {
   const locked = (r: Row) => readOnly || r.status === "published" || (r.status === "submitted" && settings.lockAfterSubmit && !approver);
   const submitted = rows.filter((r) => r.status === "submitted").length;
   const n = (v: string) => (v === "" ? null : Number(v));
+  // Marks read from an Excel file go into the boxes, never over a locked row. Saving stays a separate step.
+  const [filled, setFilled] = useState<{ put: number; locked: number } | null>(null);
+  const [touched, setTouched] = useState<Set<string>>(new Set());
+  const putIn = (marks: NonNullable<NonNullable<MarksFileState>["marks"]>) => {
+    const open = new Map(rows.filter((r) => !locked(r)).map((r) => [r.studentId, r]));
+    const take = marks.filter((m) => open.has(m.studentId));
+    setVals((s) => ({ ...s, ...Object.fromEntries(take.map((m) => [m.studentId, { cw: m.marks.coursework == null ? s[m.studentId].cw : String(m.marks.coursework), ex: m.marks.exam == null ? s[m.studentId].ex : String(m.marks.exam) }])) }));
+    setTouched(new Set(take.map((m) => m.studentId)));
+    setFilled({ put: take.length, locked: marks.length - take.length });
+  };
 
   return (
     <div className="space-y-4">
+      {!readOnly && rows.length > 0 && <MarksFile ids={ids} onMarks={putIn} filled={filled} />}
       <ActionForm action={saveScores} className="card p-0">
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
           <h2 className="h2">{title}</h2>
@@ -40,7 +51,7 @@ export function GradeSheet({ ids, title, rows, settings, approver, readOnly }: {
                 const total = locked(r) ? (r.total == null ? null : Number(r.total)) : weightedTotal(n(v.cw), n(v.ex), settings.courseworkWeight);
                 const g = gradeFor(total, settings.scale);
                 return (
-                  <tr key={r.studentId} className={total != null && total < settings.passMark ? "bg-red-50/50" : ""}>
+                  <tr key={r.studentId} className={touched.has(r.studentId) ? "bg-brand-50" : total != null && total < settings.passMark ? "bg-red-50/50" : ""}>
                     <td><div className="font-medium">{r.name}</div><div className="font-mono text-xs text-stone-500">{r.studentNo}</div></td>
                     {(["cw", "ex"] as const).map((f) => (
                       <td key={f}>
@@ -98,5 +109,45 @@ export function GradeSheet({ ids, title, rows, settings, approver, readOnly }: {
         );
       })()}
     </div>
+  );
+}
+
+/** Download the class's sheet, fill it in Excel, bring it back (C-EDU-121). The marks land in the boxes below, unsaved. */
+function MarksFile({ ids, onMarks, filled }: { ids: { termId: string; streamId: string; subjectId: string }; onMarks: (m: NonNullable<NonNullable<MarksFileState>["marks"]>) => void; filled: { put: number; locked: number } | null }) {
+  const t = useT();
+  const [state, run, pending] = useActionState<MarksFileState, FormData>(async (prev, fd) => {
+    const r = await readMarksFile(prev, fd);
+    if (r?.marks?.length) onMarks(r.marks);
+    return r;
+  }, null);
+  const left = state?.notInSheet ?? [];
+  return (
+    <details className="card" open={!!state}>
+      <summary className="cursor-pointer font-medium">{t("Marks from Excel")}</summary>
+      <form className="mt-3 space-y-3 text-sm" onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); startTransition(() => run(fd)); }}>
+        {Object.entries(ids).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+        <p className="muted">{t("Download this class's sheet, type the marks in Excel, then choose the file here. Learners are matched by admission number, and a blank box leaves the mark as it is.")}</p>
+        <div className="flex flex-wrap items-end gap-3">
+          <a className="btn-secondary" href={`/api/grading/sheet?term=${ids.termId}&stream=${ids.streamId}&subject=${ids.subjectId}`} download>{t("Download this class's sheet")}</a>
+          <div><label className="label" htmlFor="marks-file">{t("Excel file (.xlsx)")}</label>
+            <input id="marks-file" name="file" type="file" required accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="input" /></div>
+          <button className="btn-secondary" disabled={pending}>{pending ? t("Working…") : t("Read the file")}</button>
+        </div>
+      </form>
+      {state?.error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>}
+      {!!state?.problems?.length && (
+        <div role="alert" className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <p className="font-medium">{t("No marks were taken. Fix these rows in Excel, save, and choose the file again:")}</p>
+          <ul className="list-disc ps-5">{state.problems.map((p, i) => <li key={i}>{t("Row")}{" "}{p.line}: {p.message}</li>)}</ul>
+        </div>
+      )}
+      {!!state?.marks?.length && filled && (
+        <div role="status" className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-700">
+          <p className="font-medium">{fill(t("Marks for %s learners are in the sheet below. Check them, then save or submit. Nothing is saved yet."), filled.put)}</p>
+          {filled.locked > 0 && <p>{fill(t("%s learners were left out, because their marks are already submitted or published."), filled.locked)}</p>}
+          {left.length > 0 && <p>{t("Not in the file:")} {left.slice(0, 10).join(", ")}{left.length > 10 ? "…" : ""}</p>}
+        </div>
+      )}
+    </details>
   );
 }
